@@ -111,6 +111,12 @@
       "expect": { "state": { "surah": 3, "ayah": 0, "playing": false, "sleep": { "kind": "off" } }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": false }] }
     },
     {
+      "name": "an interruption pauses without a command, and the ring resumes",
+      "state": { "playing": true },
+      "events": [{ "type": "interrupted" }, { "type": "toggle" }],
+      "expect": { "state": { "playing": true }, "commands": [{ "type": "play" }] }
+    },
+    {
       "name": "the ring plays and pauses",
       "events": [{ "type": "toggle" }, { "type": "toggle" }],
       "expect": { "state": { "playing": false }, "commands": [{ "type": "pause" }] }

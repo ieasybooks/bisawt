@@ -31,6 +31,8 @@ export type Event =
   | { type: "switchReciter"; reciter: string }
   | { type: "setSleep"; sleep: Sleep }
   | { type: "position"; ms: number; now: number }
+  /** Playback stopped from outside: a call, another app, unplugged headphones. */
+  | { type: "interrupted" }
   | { type: "ended" };
 
 export type Command =
@@ -98,6 +100,8 @@ export function step(state: State, event: Event, timings: Timings): Step {
         commands: [{ type: "load", reciter, surah: state.surah, ms: startOf(starts, state.ayah), play: state.playing }],
       };
     }
+    case "interrupted":
+      return { state: { ...state, playing: false }, commands: [] };
     case "setSleep":
       return { state: { ...state, sleep: event.sleep }, commands: [] };
     case "position": {
