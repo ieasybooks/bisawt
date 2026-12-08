@@ -1,0 +1,75 @@
+// The catalog: every reciter's audio for each surah, with when each ayah starts
+// in it. scripts/catalog/build.ts makes it (docs/catalog.md); the app ships a
+// copy (catalog.json beside this folder) and refreshes it from our storage.
+import { z } from "zod";
+import surahs from "./surahs.json";
+
+export type Surah = { ar: string; en: string; ayat: number };
+
+/** The 114 surahs in order, with their Arabic and English names and how many ayat each has. */
+export const SURAHS: readonly Surah[] = surahs;
+
+export const SurahAudio = z.object({
+  /** The file's key under the audio address: <reciter>/<surah>.<hash>.mp3, which never takes other bytes. */
+  file: z.string(),
+  bytes: z.number().int().positive(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  /** Playing time, in milliseconds, as are the times below. */
+  duration: z.number().int().positive(),
+  /** When the basmala starts; it ends where ayah 1 starts. Null in Al-Fatihah, where the
+   *  basmala is ayah 1, in At-Tawbah, which has none, and where the reciter doesn't say it. */
+  basmala: z.number().int().nonnegative().nullable(),
+  /** When each ayah starts: ayat[0] is ayah 1. */
+  ayat: z.array(z.number().int().nonnegative()),
+});
+export type SurahAudio = z.infer<typeof SurahAudio>;
+
+export const Reciter = z
+  .object({
+    /** Also the reciter's part of web addresses: /en/alafasy/al-kahf/10. */
+    id: z.string().regex(/^[a-z0-9-]+$/),
+    name: z.object({ ar: z.string().min(1), en: z.string().min(1) }),
+    style: z.enum(["murattal", "mujawwad"]),
+    /** surahs[0] is Al-Fatihah. */
+    surahs: z.array(SurahAudio).length(SURAHS.length),
+  })
+  .superRefine((reciter, ctx) => {
+    reciter.surahs.forEach((audio, i) => {
+      const problem = timingProblem(audio, SURAHS[i]!.ayat);
+      if (problem) ctx.addIssue({ code: "custom", path: ["surahs", i], message: problem });
+    });
+  });
+export type Reciter = z.infer<typeof Reciter>;
+
+export type Catalog = { reciters: Reciter[] };
+
+function timingProblem(audio: SurahAudio, ayat: number): string | null {
+  const { ayat: starts, basmala, duration } = audio;
+  if (starts.length !== ayat) return `${starts.length} ayah starts for ${ayat} ayat`;
+  if (starts.some((at, i) => i > 0 && at <= starts[i - 1]!)) return "ayah starts out of order";
+  if (basmala !== null && basmala >= starts[0]!) return "basmala after ayah 1";
+  if (starts[ayat - 1]! >= duration) return "an ayah starts after the end";
+  return null;
+}
+
+/** Reads a catalog as downloaded. A reciter whose entry is broken is left out
+ *  rather than failing the rest; a file that isn't a catalog at all throws. */
+export function parseCatalog(json: unknown): Catalog {
+  const { reciters } = z.object({ reciters: z.array(z.unknown()) }).parse(json);
+  return { reciters: reciters.flatMap((r) => Reciter.safeParse(r).data ?? []) };
+}
+
+/** What is being recited at `ms`: an ayah's number, 0 for the basmala, or null
+ *  before either, where a reciter may say the isti'adha. */
+export function ayahAt(audio: SurahAudio, ms: number): number | null {
+  const { ayat, basmala } = audio;
+  if (ms < ayat[0]!) return basmala !== null && ms >= basmala ? 0 : null;
+  let low = 0;
+  let high = ayat.length - 1;
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (ayat[mid]! <= ms) low = mid;
+    else high = mid - 1;
+  }
+  return low + 1;
+}
