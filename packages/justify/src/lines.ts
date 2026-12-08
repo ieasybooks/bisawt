@@ -4,9 +4,9 @@ import { measureWords, type Shaper, type Words } from "./measure.ts";
 /** DigitalKhatt writes an ayah's end as U+06DD followed by its number in Arabic-Indic digits. */
 const AYAH_END = "\u06DD";
 
-/** The mark that ends ayah `number`, to put after its last word and a space. */
-export function ayahEnd(number: number): string {
-  return AYAH_END + String(number).replace(/\d/g, (digit) => String.fromCharCode(0x0660 + Number(digit)));
+/** An ayah's text and the mark that ends it, after a space, so breakLines keeps the mark with the last word. */
+export function withAyahEnd(text: string, number: number): string {
+  return `${text} ${AYAH_END}${String(number).replace(/\d/g, (digit) => String.fromCharCode(0x0660 + Number(digit)))}`;
 }
 
 /** Fills lines with as many words as fit in `width` at natural spacing; the ayah's end stays with its last word. Gives each line's [start, end). */

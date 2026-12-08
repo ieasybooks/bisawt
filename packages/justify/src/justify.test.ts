@@ -1,14 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { harfbuzzShaper } from "./harfbuzz.ts";
-import { ayahEnd, breakLines, layoutAyah, measureWords, naturalLine, type Line } from "./index.ts";
+import { breakLines, layoutAyah, measureWords, naturalLine, withAyahEnd, type Line } from "./index.ts";
 
 // DigitalKhatt's text of 1:7, 2:6 and 2:255.
 const AYAT = [
-  `صِرَٰطَ ٱلَّذِينَ ا͏ٔ͏َنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّا͏ٓلِّينَ ${ayahEnd(7)}`,
-  `إ͏ِنَّ ٱلَّذِينَ كَفَرُوا۟ سَوَا͏ٓءٌ عَلَيْهِمْ ءَا͏ٔ͏َنذَرْتَهُمْ ا͏ٔ͏َمْ لَمْ تُنذِرْهُمْ لَا يُو͏ٔ͏ْمِنُونَ ${ayahEnd(6)}`,
-  `ٱللَّهُ لَا͏ٓ إ͏ِلَٰهَ إ͏ِلَّا هُوَ ٱلْحَيُّ ٱلْقَيُّومُۚ لَا تَا͏ٔ͏ْخُذُهُۥ سِنَةࣱ وَلَا نَوْمࣱۚ لَّهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلْا͏ٔ͏َرْضِۗ مَن ذَا ٱلَّذِي يَشْفَعُ عِندَهُۥٓ إ͏ِلَّا بِإ͏ِذْنِهِۦۚ يَعْلَمُ مَا بَيْنَ ا͏ٔ͏َيْدِيهِمْ وَمَا خَلْفَهُمْۖ وَلَا يُحِيطُونَ بِشَيْءࣲ مِّنْ عِلْمِهِۦٓ إ͏ِلَّا بِمَا شَا͏ٓءَۚ وَسِعَ كُرْسِيُّهُ ٱلسَّمَٰوَٰتِ وَٱلْا͏ٔ͏َرْضَۖ وَلَا يَـٔ͏ُودُهُۥ حِفْظُهُمَاۚ وَهُوَ ٱلْعَلِيُّ ٱلْعَظِيمُ ${ayahEnd(255)}`,
+  withAyahEnd(`صِرَٰطَ ٱلَّذِينَ ا͏ٔ͏َنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّا͏ٓلِّينَ`, 7),
+  withAyahEnd(`إ͏ِنَّ ٱلَّذِينَ كَفَرُوا۟ سَوَا͏ٓءٌ عَلَيْهِمْ ءَا͏ٔ͏َنذَرْتَهُمْ ا͏ٔ͏َمْ لَمْ تُنذِرْهُمْ لَا يُو͏ٔ͏ْمِنُونَ`, 6),
+  withAyahEnd(`ٱللَّهُ لَا͏ٓ إ͏ِلَٰهَ إ͏ِلَّا هُوَ ٱلْحَيُّ ٱلْقَيُّومُۚ لَا تَا͏ٔ͏ْخُذُهُۥ سِنَةࣱ وَلَا نَوْمࣱۚ لَّهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلْا͏ٔ͏َرْضِۗ مَن ذَا ٱلَّذِي يَشْفَعُ عِندَهُۥٓ إ͏ِلَّا بِإ͏ِذْنِهِۦۚ يَعْلَمُ مَا بَيْنَ ا͏ٔ͏َيْدِيهِمْ وَمَا خَلْفَهُمْۖ وَلَا يُحِيطُونَ بِشَيْءࣲ مِّنْ عِلْمِهِۦٓ إ͏ِلَّا بِمَا شَا͏ٓءَۚ وَسِعَ كُرْسِيُّهُ ٱلسَّمَٰوَٰتِ وَٱلْا͏ٔ͏َرْضَۖ وَلَا يَـٔ͏ُودُهُۥ حِفْظُهُمَاۚ وَهُوَ ٱلْعَلِيُّ ٱلْعَظِيمُ`, 255),
 ];
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+/** DigitalKhatt's end-of-ayah mark, U+06DD, which comes before the ayah's number. */
+const AYAH_END = "\u06DD";
 
 const SIZES = [22, 26, 30];
 const WIDTHS = [280, 345, 400];
@@ -90,11 +92,11 @@ describe("breakLines", () => {
       expect(lines[lines.length - 1]![1]).toBe(words.text.length);
       lines.forEach(([start, end], i) => {
         expect(naturalLine(words, start, end).width).toBeLessThanOrEqual(width);
-        expect(words.text[start]!.startsWith(ayahEnd(1)[0]!)).toBe(false);
+        expect(words.text[start]!.startsWith(AYAH_END)).toBe(false);
         const next = lines[i + 1];
         if (next) {
           expect(next[0]).toBe(end);
-          const unitEnd = words.text[end + 1]?.startsWith(ayahEnd(1)[0]!) ? end + 2 : end + 1;
+          const unitEnd = words.text[end + 1]?.startsWith(AYAH_END) ? end + 2 : end + 1;
           expect(naturalLine(words, start, unitEnd).width).toBeGreaterThan(width);
         }
       });
@@ -102,6 +104,6 @@ describe("breakLines", () => {
   });
 });
 
-test("ayahEnd writes the number in Arabic-Indic digits", () => {
-  expect(ayahEnd(255)).toBe("\u06DD\u0662\u0665\u0665");
+test("withAyahEnd puts the mark after a space, with the number in Arabic-Indic digits", () => {
+  expect(withAyahEnd("ٱلْعَظِيمُ", 255)).toBe("ٱلْعَظِيمُ \u06DD\u0662\u0665\u0665");
 });

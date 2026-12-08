@@ -1,6 +1,6 @@
 // Draws Al-Fatiha and Al-Baqarah 1–30 justified at reading size and times the
 // layout, to try DigitalKhatt's justification on phones before the ayat page.
-import { ayahEnd, breakLines, justifyLine, measureWords, naturalLine, type Line, type Shaper } from "@bisawt/justify";
+import { breakLines, justifyLine, measureWords, naturalLine, withAyahEnd, type Line, type Shaper } from "@bisawt/justify";
 import { Canvas, Paragraph, Skia, type SkParagraph, type SkTypefaceFontProvider } from "@shopify/react-native-skia";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -18,9 +18,9 @@ const DIM = "rgba(29, 39, 51, 0.38)";
 type Block = { key: string; portion: string; text: string };
 
 const BLOCKS: Block[] = [
-  ...sample.fatiha.map((text, i) => ({ key: `1:${i + 1}`, portion: "Al-Fatiha", text: `${text} ${ayahEnd(i + 1)}` })),
+  ...sample.fatiha.map((text, i) => ({ key: `1:${i + 1}`, portion: "Al-Fatiha", text: withAyahEnd(text, i + 1) })),
   { key: "basmala", portion: "Al-Baqarah 1–30", text: sample.basmala },
-  ...sample.baqarah.map((text, i) => ({ key: `2:${i + 1}`, portion: "Al-Baqarah 1–30", text: `${text} ${ayahEnd(i + 1)}` })),
+  ...sample.baqarah.map((text, i) => ({ key: `2:${i + 1}`, portion: "Al-Baqarah 1–30", text: withAyahEnd(text, i + 1) })),
 ];
 
 type Run = { ms: number; measureMs: number; portions: Map<string, number>; justified: number[]; lines: Line[][] };
