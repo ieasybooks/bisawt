@@ -1,9 +1,7 @@
 // Bisawt's playback rules as one pure step function. The native players
 // (Swift, Kotlin) and the web player each implement the same rules, and all
 // three run src/cases.json, so the rules can't drift apart.
-import { ayahAt, type Timing } from "@bisawt/catalog";
-
-export const SURAHS = 114;
+import { ayahAt, SURAHS, type Timing } from "@bisawt/catalog";
 
 /** A surah's timing in a reciter's recording, as the catalog gives it. */
 export type Timings = (reciter: string, surah: number) => Timing;
@@ -75,13 +73,13 @@ export function step(state: State, event: Event, timings: Timings): Step {
         ? { state: { ...state, playing: false }, commands: [{ type: "pause" }] }
         : { state: { ...state, playing: true }, commands: [{ type: "play" }] };
     case "next":
-      return state.surah < SURAHS ? resume(state.surah + 1, state.playing) : { state, commands: [] };
+      return state.surah < SURAHS.length ? resume(state.surah + 1, state.playing) : { state, commands: [] };
     case "previous":
       return state.surah > 1 ? resume(state.surah - 1, state.playing) : { state, commands: [] };
     case "stepAyah": {
       const ayah = (state.ayah ?? 0) + event.by;
       if (ayah <= timing().ayat.length) return seek(ayah >= 1 ? ayah : null, state.playing);
-      if (state.surah === SURAHS) return { state, commands: [] };
+      if (state.surah === SURAHS.length) return { state, commands: [] };
       const next = open(state.surah + 1, state.playing, null);
       return { state: { ...next.state, places: placed(null) }, commands: next.commands };
     }
@@ -110,7 +108,7 @@ export function step(state: State, event: Event, timings: Timings): Step {
     }
     case "ended": {
       const places = placed(null);
-      if (state.surah === SURAHS) return { state: { ...state, ayah: null, playing: false, places }, commands: [{ type: "pause" }, { type: "seek", ms: 0 }] };
+      if (state.surah === SURAHS.length) return { state: { ...state, ayah: null, playing: false, places }, commands: [{ type: "pause" }, { type: "seek", ms: 0 }] };
       // The next surah starts from its beginning, whatever place it had.
       const play = state.playing && state.sleep.kind !== "surahEnd";
       const next = open(state.surah + 1, play, null);
