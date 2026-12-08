@@ -6,15 +6,28 @@ import { createWebPlayer } from "./web.ts";
 // A stand-in for <audio>: it records what the player asks of it and fires the
 // events a browser would.
 class FakeAudio extends EventTarget {
-  src = "";
   currentTime = 0;
   paused = true;
   ended = false;
   refuse = false;
+  /** While set, play() waits for the file, and the next load makes it fail. */
+  loading = false;
+  #url = "";
+  #abort: (() => void) | null = null;
+  get src() {
+    return this.#url;
+  }
+  set src(url: string) {
+    this.#url = url;
+    this.paused = true;
+    this.#abort?.();
+    this.#abort = null;
+  }
   play() {
     if (this.refuse) return Promise.reject(new Error("NotAllowedError"));
     this.paused = false;
-    return Promise.resolve();
+    if (!this.loading) return Promise.resolve();
+    return new Promise<void>((_, reject) => (this.#abort = () => reject(new Error("AbortError"))));
   }
   pause() {
     if (this.paused) return;
@@ -100,6 +113,17 @@ describe("web player", () => {
     expect(session.metadata?.artist).toBe("a");
     player.send({ type: "switchReciter", reciter: "b" });
     expect(session.metadata?.artist).toBe("b");
+  });
+
+  it("two quick surah changes keep it playing", async () => {
+    const { audio, player } = setup();
+    player.send({ type: "toggle" });
+    audio.loading = true;
+    player.send({ type: "next" });
+    player.send({ type: "next" });
+    await new Promise((done) => setTimeout(done));
+    expect(audio.paused).toBe(false);
+    expect(player.state).toMatchObject({ surah: 4, playing: true });
   });
 
   it("a browser that refuses to play leaves the player paused", async () => {

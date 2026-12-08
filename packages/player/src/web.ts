@@ -41,8 +41,9 @@ export function createWebPlayer(source: Source, initial: State, audio: HTMLAudio
         break;
     }
   };
-  // Browsers refuse to play before the page is used; that reads as a pause.
-  const play = () => void audio.play()?.catch(() => send({ type: "interrupted" }));
+  // Browsers refuse to play before the page is used; that reads as a pause. A play() still
+  // loading when the next file loads fails too, though the next one plays.
+  const play = () => void audio.play()?.catch(() => audio.paused && send({ type: "interrupted" }));
 
   const send: WebPlayer["send"] = (event) => {
     const next = step(state, event, source.recording);
