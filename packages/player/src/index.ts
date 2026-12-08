@@ -51,7 +51,6 @@ export function startOf(timing: Timing, ayah: number | null): number {
 export function step(state: State, event: Event, timings: Timings): Step {
   const timing = (surah = state.surah) => timings(state.reciter, surah);
 
-  // The current surah's place at `ayah`, or none before ayah 1.
   const placed = (ayah: number | null) => {
     const { [state.surah]: _, ...places } = state.places;
     return ayah !== null && ayah >= 1 ? { ...places, [state.surah]: ayah } : places;

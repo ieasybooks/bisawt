@@ -52,7 +52,6 @@ type Measured = {
   levels: Float32Array;
 };
 
-/** Levels are kept by the file's checksum, so a rebuild decodes only what changed. */
 async function levelsOf(file: string, sha256: string): Promise<{ levels: Float32Array; errors: string }> {
   const kept = join(CACHE, "levels", `${sha256}.f32`);
   if (existsSync(kept)) {
@@ -261,7 +260,6 @@ if (import.meta.main) {
     console.log(result.summary);
     built.set(source.id, result.reciter);
   }
-  // In the shortlist's order; a reciter not rebuilt keeps its last entry, and one whose build failed is left out.
   const reciters = all.flatMap((r) => (built.has(r.id) ? (built.get(r.id) ?? []) : kept.filter((k) => k.id === r.id)));
   writeFileSync(CATALOG_FILE, catalogJson(reciters));
   console.log(`Wrote ${CATALOG_FILE} with ${reciters.length} reciters; reports in ${REPORTS}`);

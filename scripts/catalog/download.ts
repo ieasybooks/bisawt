@@ -35,7 +35,6 @@ export async function download(url: string, file: string): Promise<void> {
   }
 }
 
-/** Runs `work` on every item, `n` at a time. */
 export async function inParallel<T>(items: T[], n: number, work: (item: T) => Promise<void>): Promise<void> {
   let next = 0;
   await Promise.all(

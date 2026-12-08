@@ -53,7 +53,6 @@ function belowVoice(levels: Float32Array): Float32Array {
   const floor = speech(levels) - SOFT_VOICE_DB;
   const reach = NEAR_VOICE_MS / FRAME_MS;
   const out = new Float32Array(levels.length);
-  // The loudest level within reach, by a queue of indexes whose levels fall.
   const queue: number[] = [];
   let head = 0;
   for (let i = 0; i < levels.length + reach; i++) {
@@ -91,7 +90,6 @@ export function split(levels: Float32Array): number {
       at = i;
     }
   }
-  // Between the last half-dB step of the quieter group and the next.
   return (at + 0.5) / 2 - 100;
 }
 
