@@ -1,0 +1,9 @@
+[tools]
+bun = "1.4.4"
+node = "24.19.0"
+
+[tasks.dev]
+run = "bun run dev"
+
+[tasks.check]
+run = "bun run check"
