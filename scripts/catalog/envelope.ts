@@ -20,7 +20,7 @@ const SMOOTH_MS = 50;
  *  kept by the file's checksum and those settings, so a rebuild decodes only
  *  new files, and a change to the settings decodes them all again. */
 export async function levels(file: string, sha256: string): Promise<{ levels: Float32Array; errors: string }> {
-  const folder = join(CACHE, "levels", `${RATE}hz-${HIGHPASS_HZ}hz-${FRAME_MS}ms`);
+  const folder = join(CACHE, "levels", `${RATE}hz-${HIGHPASS_HZ}hz-${FRAME_MS}ms-${-FLOOR_DB}db`);
   const kept = join(folder, `${sha256}.f32`);
   if (existsSync(kept)) {
     const b = readFileSync(kept);
