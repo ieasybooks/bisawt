@@ -13,7 +13,7 @@ export type Line = {
   text: string;
   /** Features by character index in `text`. */
   features: CharFeatures;
-  /** Width of each space, in order. */
+  /** The gap after each word but the last: a space and the kerning between the two words, for words drawn one by one. */
   spaces: number[];
   /** Width of the words and spaces together. */
   width: number;

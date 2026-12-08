@@ -86,7 +86,7 @@ mp3quran's lists come in three shapes, and `normaliseTimings` gives them one:
 - an ayah 0, then ayat 1 to n. Ayah 0 covers what comes before ayah 1, and is dropped. Maher's Al-Baqarah has 286 entries; Abdul Basit's has 287.
 - ayat 0 to n − 1, in Al-Fatihah and At-Tawbah only. These lists number the first recited part 0, taking it for a basmala, so each number is one short: Al-Fatihah's basmala is its ayah 1, and At-Tawbah has no basmala. Such lists end where the file does.
 
-Anything else is a problem: a missing or extra ayah, ayat out of order, an ayah that starts no later than the one before it, or timings that end after the file does.
+Anything else is a problem: a missing or extra ayah, ayat out of order, an ayah that starts no later than the one before it, or timings that end more than a second after the file does.
 
 ### The pause check
 

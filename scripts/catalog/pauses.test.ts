@@ -5,7 +5,7 @@ import { betterShift, findBasmala, findPauses, offsetToPause, pauseDepth, usualB
 const levels = (...spans: [number, number][]) => Float32Array.from(spans.flatMap(([ms, db]) => Array<number>(ms / 10).fill(db)));
 
 const SPEECH = -12;
-/** A pause in a reciter with an echo, as Alafasy's are: only some 18 dB below his voice. */
+/** A pause in a reciter with an echo, as Alafasy's are, not far below his voice: 18 dB here. */
 const ECHO = -30;
 
 describe("findPauses", () => {
