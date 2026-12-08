@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+dist/
+dist-server/
+web-build/
+coverage/
+__pycache__/
+.env
+.env.*
+!.env.example
+.DS_Store
+playwright-report/
+test-results/
+apps/app/android/
+apps/app/ios/
+apps/app/.wrangler/
+artifacts/
