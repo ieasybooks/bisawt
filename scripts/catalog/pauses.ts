@@ -8,7 +8,7 @@
 import { FRAME_MS } from "./envelope.ts";
 
 /** Shorter quiet spells are a stop consonant or a breath, not a pause. */
-export const MIN_PAUSE_MS = 200;
+const MIN_PAUSE_MS = 200;
 /** A start this close to a pause counts as in it. */
 export const NEAR_MS = 250;
 /** A start with no pause this close is where the reciter joined two ayat. */
@@ -49,7 +49,7 @@ function percentile(values: ArrayLike<number>, p: number): number {
 /** How far each level sits below the voice around it, in dB. A reciter's voice
  *  rises and falls by 10 dB or more within a surah, so a soft passage measured
  *  against the whole recording would pass for a pause. */
-export function belowVoice(levels: Float32Array): Float32Array {
+function belowVoice(levels: Float32Array): Float32Array {
   const floor = speech(levels) - SOFT_VOICE_DB;
   const reach = NEAR_VOICE_MS / FRAME_MS;
   const out = new Float32Array(levels.length);

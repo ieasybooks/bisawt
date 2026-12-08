@@ -17,7 +17,7 @@ const face = new hb.Face(new hb.Blob(data));
 const font = new hb.Font(face);
 
 /** Glyphs of `text` shaped with HarfBuzz as Skia shapes it, advances and offsets in font units. */
-export function shape(text: string, features?: CharFeatures) {
+function shape(text: string, features?: CharFeatures) {
   const buffer = new hb.Buffer();
   buffer.addText(text);
   buffer.guessSegmentProperties();

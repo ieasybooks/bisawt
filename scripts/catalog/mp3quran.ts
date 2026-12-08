@@ -16,10 +16,8 @@ export type TimedRead = { id: number; name: string; rewaya: string; folder_url: 
 /** One entry of a surah's timings. Ayah 0, when present, covers what comes before ayah 1. */
 export type TimingEntry = { ayah: number; start_time: number; end_time: number };
 
-export type Style = "murattal" | "mujawwad" | "teaching" | "other";
-
 /** What the reciters listing says about the moshaf a recording belongs to. */
-export type Moshaf = { reciter: { ar: string; en: string }; label: { ar: string; en: string }; style: Style };
+export type Moshaf = { reciter: { ar: string; en: string }; label: { ar: string; en: string } };
 
 async function cached<T>(name: string, url: string): Promise<T> {
   const file = join(CACHE, "mp3quran", name);
@@ -41,13 +39,6 @@ export const timedReads = () => cached<TimedRead[]>("reads.json", `${API}/ayat_t
 
 export const isHafs = (read: TimedRead) => read.rewaya.trim() === HAFS;
 
-export function styleOf(label: string): Style {
-  if (label.includes("مرتل")) return "murattal";
-  if (label.includes("المجود")) return "mujawwad";
-  if (label.includes("المعلم")) return "teaching";
-  return "other";
-}
-
 type Listing = { reciters: { name: string; moshaf: { name: string; server: string }[] }[] };
 
 /** The moshaf behind each recording, keyed by its folder URL. */
@@ -65,7 +56,6 @@ export async function moshafs(): Promise<Map<string, Moshaf>> {
       byFolder.set(m.server, {
         reciter: { ar: r.name.trim(), en: e?.reciter ?? "" },
         label: { ar: m.name.trim(), en: e?.label ?? "" },
-        style: styleOf(m.name),
       });
     }
   return byFolder;

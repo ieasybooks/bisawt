@@ -11,12 +11,12 @@ export type ReciterSource = z.infer<typeof ReciterSource>;
 
 export const RECITERS_FILE = join(REPO, "catalog", "reciters.json");
 
-export function loadReciters(file = RECITERS_FILE): ReciterSource[] {
-  const list = z.array(ReciterSource).parse(JSON.parse(readFileSync(file, "utf8")));
+export function loadReciters(): ReciterSource[] {
+  const list = z.array(ReciterSource).parse(JSON.parse(readFileSync(RECITERS_FILE, "utf8")));
   for (const key of ["id", "read"] as const) {
     const seen = new Set<unknown>();
     for (const r of list) {
-      if (seen.has(r[key])) throw new Error(`${file}: ${key} ${r[key]} is listed twice`);
+      if (seen.has(r[key])) throw new Error(`${RECITERS_FILE}: ${key} ${r[key]} is listed twice`);
       seen.add(r[key]);
     }
   }

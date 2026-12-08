@@ -4,6 +4,5 @@ export default defineConfig({
   test: {
     include: ["packages/**/*.test.ts", "apps/*/src/**/*.test.ts", "scripts/**/*.test.ts"],
     environment: "node",
-    passWithNoTests: true,
   },
 });

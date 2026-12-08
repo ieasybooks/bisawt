@@ -7,8 +7,8 @@
 /** Below these, MP3 cuts the treble the recitation's letters are told apart by
  *  (sīn from shīn, the hiss of ṣād): an encoder at 48 kbps keeps nothing above
  *  about 10 kHz, and a 16 kHz file nothing above 8 kHz. */
-export const MIN_KBPS = 64;
-export const MIN_SAMPLE_RATE = 22_050;
+const MIN_KBPS = 64;
+const MIN_SAMPLE_RATE = 22_050;
 
 export type Mp3Scan = {
   /** Audio frames read, and how many had each bitrate, in kbps. */
