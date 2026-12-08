@@ -1,0 +1,54 @@
+import { spawn } from "node:child_process";
+
+/** Each level covers this many milliseconds of the recording. */
+export const FRAME_MS = 10;
+const RATE = 8000;
+const PER_FRAME = (RATE * FRAME_MS) / 1000;
+/** Digital silence is counted as this, not as minus infinity. */
+const FLOOR_DB = -100;
+
+/** The recording's loudness every 10 ms, in dB below full scale, and what
+ *  ffmpeg said was wrong while decoding it (a damaged frame, say). ffmpeg
+ *  decodes it to one 8 kHz channel, enough for speech, above a 100 Hz cut that
+ *  keeps hum and rumble out of the pauses. */
+export function envelope(file: string): Promise<{ levels: Float32Array; errors: string }> {
+  return new Promise((resolve, reject) => {
+    const ffmpeg = spawn(
+      "ffmpeg",
+      ["-v", "error", "-i", file, "-af", "highpass=f=100", "-ac", "1", "-ar", String(RATE), "-f", "s16le", "-"],
+      {
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    const levels: number[] = [];
+    let sum = 0;
+    let count = 0;
+    let carry: number | null = null;
+    let errors = "";
+    const take = (sample: number) => {
+      const x = sample / 32768;
+      sum += x * x;
+      if (++count === PER_FRAME) {
+        levels.push(Math.max(FLOOR_DB, 10 * Math.log10(sum / PER_FRAME + 1e-12)));
+        sum = 0;
+        count = 0;
+      }
+    };
+    ffmpeg.stdout.on("data", (chunk: Buffer) => {
+      let i = 0;
+      if (carry !== null) {
+        take((((chunk[0]! << 8) | carry) << 16) >> 16);
+        carry = null;
+        i = 1;
+      }
+      for (; i + 1 < chunk.length; i += 2) take(chunk.readInt16LE(i));
+      if (i < chunk.length) carry = chunk[i]!;
+    });
+    ffmpeg.stderr.on("data", (chunk: Buffer) => (errors += chunk));
+    ffmpeg.on("error", reject);
+    ffmpeg.on("close", (code) => {
+      if (code !== 0) reject(new Error(`ffmpeg failed on ${file}: ${errors.trim()}`));
+      else resolve({ levels: Float32Array.from(levels), errors: errors.trim() });
+    });
+  });
+}
