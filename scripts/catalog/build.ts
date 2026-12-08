@@ -7,15 +7,15 @@
 //
 //   bun run catalog:build [id ...]
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { join } from "node:path";
 import { hasBasmala, Reciter, SURAHS, type SurahAudio } from "@bisawt/catalog";
 import { download, inParallel } from "./download.ts";
-import { envelope } from "./envelope.ts";
+import { levels } from "./envelope.ts";
 import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
 import { audioUrl, isHafs, moshafs, surahTimings, timedReads } from "./mp3quran.ts";
-import { audioFile, CACHE, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.ts";
+import { audioFile, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.ts";
 import {
   betterShift,
   findBasmala,
@@ -24,7 +24,6 @@ import {
   NEAR_MS,
   offsetToPause,
   pauseDepth,
-  smooth,
   usualBasmala,
   verdict,
   type Verdict,
@@ -52,26 +51,14 @@ type Measured = {
   levels: Float32Array;
 };
 
-async function levelsOf(file: string, sha256: string): Promise<{ levels: Float32Array; errors: string }> {
-  const kept = join(CACHE, "levels", `${sha256}.f32`);
-  if (existsSync(kept)) {
-    const b = readFileSync(kept);
-    return { levels: new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4), errors: "" };
-  }
-  const result = await envelope(file);
-  mkdirSync(join(CACHE, "levels"), { recursive: true });
-  if (!result.errors) writeFileSync(kept, result.levels);
-  return result;
-}
-
 async function measure(readId: number, surah: number): Promise<Measured> {
   const file = audioFile(readId, surah);
   const data = readFileSync(file);
   const sha256 = createHash("sha256").update(data).digest("hex");
   const scan = scanMp3(data);
   const problems = fileProblems(scan);
-  const { levels, errors } = await levelsOf(file, sha256);
-  if (errors) problems.push(`ffmpeg: ${errors.split("\n")[0]}`);
+  const heard = await levels(file, sha256);
+  if (heard.errors) problems.push(`ffmpeg: ${heard.errors.split("\n")[0]}`);
   const timings = normaliseTimings(await surahTimings(readId, surah), surah, scan.ms);
   if ("problems" in timings) problems.push(...timings.problems);
   return {
@@ -84,7 +71,7 @@ async function measure(readId: number, surah: number): Promise<Measured> {
     problems,
     starts: "starts" in timings ? timings.starts : null,
     renumbered: "renumbered" in timings && timings.renumbered,
-    levels: smooth(levels),
+    levels: heard.levels,
   };
 }
 

@@ -55,7 +55,7 @@ The list's order is the app's order. `read` is the mp3quran recording that the a
 - `bun run catalog:survey` checks every reciter on the list without downloading the audio. For each file it reads the size and the first 64 KB, and it checks the timings' shape. It writes the table to edit the list from, `~/.cache/bisawt/shortlist.md`, with every other timed Hafs recording under it.
 - `bun run catalog:build [id …]` builds the reciters named, or all of them. It downloads the files into `~/.cache/bisawt/audio/<read>/` (once; three at a time), by the recording rather than the reciter, so a reciter given another `read` gets that recording's files, runs every check below, and writes `packages/catalog/catalog.json` in the list's order. A reciter not built this time keeps its entry. One whose files or timings fail is left out. It writes a report per reciter to `~/.cache/bisawt/reports/<id>.md`.
 
-Everything downloaded stays under `~/.cache/bisawt`: mp3quran's answers in `mp3quran/` (delete it to ask again), the audio, and each file's loudness in `levels/`, kept by checksum so a rebuild decodes only new files. ffmpeg must be installed.
+Everything downloaded stays under `~/.cache/bisawt`: mp3quran's answers in `mp3quran/` (delete it to ask again), the audio, and each file's loudness in `levels/`, kept by checksum and by how it was measured, so a rebuild decodes only new files and a change to the measuring decodes them all again. ffmpeg must be installed.
 
 Nothing is uploaded yet. Copying the files to R2, under their `file` keys, comes with the storage.
 

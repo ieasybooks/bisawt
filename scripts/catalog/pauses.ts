@@ -1,4 +1,4 @@
-// Pauses in a recitation, from its loudness every 10 ms (envelope.ts), and the
+// Pauses in a recitation, from its levels (envelope.ts), and the
 // checks built on them: every ayah start should fall in a pause, and the
 // basmala is found among the pauses before ayah 1.
 //
@@ -13,7 +13,6 @@ const MIN_PAUSE_MS = 200;
 export const NEAR_MS = 250;
 /** A start with no pause this close is where the reciter joined two ayat. */
 export const JOINED_MS = 2500;
-const SMOOTH_FRAMES = 5;
 /** A pause is measured against the loudest voice this near on either side… */
 const NEAR_VOICE_MS = 1000;
 /** …but never against less than the recording's speech minus this, which
@@ -24,20 +23,6 @@ const DEPTH_FROM_MS = 3 * 60_000;
 
 /** [start, end] in milliseconds. */
 export type Pause = [number, number];
-
-/** The levels averaged over 50 ms, so a single quiet frame inside a word doesn't count. */
-export function smooth(levels: Float32Array): Float32Array {
-  const power = levels.map((db) => 10 ** (db / 10));
-  const out = new Float32Array(levels.length);
-  const half = SMOOTH_FRAMES >> 1;
-  for (let i = 0; i < levels.length; i++) {
-    let sum = 0;
-    let n = 0;
-    for (let j = Math.max(0, i - half); j <= Math.min(levels.length - 1, i + half); j++, n++) sum += power[j]!;
-    out[i] = 10 * Math.log10(sum / n);
-  }
-  return out;
-}
 
 const speech = (levels: Float32Array) => percentile(levels, 0.95);
 
