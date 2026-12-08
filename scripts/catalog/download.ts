@@ -1,16 +1,27 @@
 import { existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 
-const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+/** Runs `work` up to three times, waiting longer after each failure: mp3quran's
+ *  servers drop a request now and then. */
+export async function retry<T>(url: string, work: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await work();
+    } catch (error) {
+      if (attempt === 3) throw new Error(`${url}: ${(error as Error).message}`);
+      await new Promise((done) => setTimeout(done, 5000 * attempt));
+    }
+  }
+}
 
 /** Saves `url` to `file` unless it's already there, whole. A download that
- *  breaks off is tried again, twice, and never left behind under `file`. */
+ *  breaks off is retried, and never left behind under `file`. */
 export async function download(url: string, file: string): Promise<void> {
   if (existsSync(file)) return;
   mkdirSync(dirname(file), { recursive: true });
   const part = `${file}.part`;
-  for (let attempt = 1; ; attempt++) {
-    try {
+  try {
+    await retry(url, async () => {
       const response = await fetch(url, { signal: AbortSignal.timeout(30 * 60_000) });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const expected = Number(response.headers.get("content-length"));
@@ -18,12 +29,9 @@ export async function download(url: string, file: string): Promise<void> {
       const got = statSync(part).size;
       if (expected && got !== expected) throw new Error(`got ${got} of ${expected} bytes`);
       renameSync(part, file);
-      return;
-    } catch (error) {
-      rmSync(part, { force: true });
-      if (attempt === 3) throw new Error(`${url}: ${(error as Error).message}`);
-      await wait(5000 * attempt);
-    }
+    });
+  } finally {
+    rmSync(part, { force: true });
   }
 }
 

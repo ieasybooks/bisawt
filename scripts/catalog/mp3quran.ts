@@ -4,6 +4,7 @@
 // delete that folder to fetch everything afresh.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { retry } from "./download.ts";
 import { CACHE } from "./paths.ts";
 
 const API = "https://www.mp3quran.net/api/v3";
@@ -20,27 +21,20 @@ export type Style = "murattal" | "mujawwad" | "teaching" | "other";
 /** What the reciters listing says about the moshaf a recording belongs to. */
 export type Moshaf = { reciter: { ar: string; en: string }; label: { ar: string; en: string }; style: Style };
 
-const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-
 async function cached<T>(name: string, url: string): Promise<T> {
   const file = join(CACHE, "mp3quran", name);
   if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8")) as T;
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      // Some answers carry PHP warnings, as HTML, ahead of their JSON.
-      const body = await response.text();
-      const text = body.slice(body.search(/[[{]/));
-      const value = JSON.parse(text) as T;
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, text);
-      return value;
-    } catch (error) {
-      if (attempt === 3) throw new Error(`${url}: ${(error as Error).message}`);
-      await wait(2000 * attempt);
-    }
-  }
+  return retry(url, async () => {
+    const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    // Some answers carry PHP warnings, as HTML, ahead of their JSON.
+    const body = await response.text();
+    const text = body.slice(body.search(/[[{]/));
+    const value = JSON.parse(text) as T;
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+    return value;
+  });
 }
 
 export const timedReads = () => cached<TimedRead[]>("reads.json", `${API}/ayat_timing/reads`);
