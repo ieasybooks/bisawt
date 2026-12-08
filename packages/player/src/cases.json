@@ -1,5 +1,5 @@
 {
-  "about": "Every player runs these cases. timings gives each reciter's surahs in the catalog's Timing shape. A case starts from start with its own state laid over it, field by field, and sends its events in order. It expects the last event's commands, and each field that expect.state gives, exactly. Surahs, and the keys of places, are numbers written as JSON strings; times are whole milliseconds.",
+  "about": "Every player runs these cases. timings gives each reciter's surahs in the catalog's Timing shape. A case starts from start with its own state laid over it, field by field, and sends its events in order. It expects the last event's commands, and each field that expect.state gives, exactly. The keys of timings' surahs and of places are surah numbers written as strings, as JSON keys are; everywhere else a surah is a number. Times are whole milliseconds.",
   "timings": {
     "a": {
       "1": { "basmala": null, "ayat": [400, 1000, 2000, 3000] },
@@ -108,9 +108,15 @@
       "expect": { "state": { "ayah": 2, "places": { "2": 2 } }, "commands": [{ "type": "seek", "ms": 9000 }] }
     },
     {
-      "name": "stepping back from ayah 1 restarts the surah, and stepping back again stays at its start",
+      "name": "stepping back from ayah 1 restarts the surah",
       "state": { "playing": true, "ayah": 1 },
-      "events": [{ "type": "stepAyah", "by": -1 }, { "type": "stepAyah", "by": -1 }],
+      "events": [{ "type": "stepAyah", "by": -1 }],
+      "expect": { "state": { "surah": 2, "ayah": null }, "commands": [{ "type": "seek", "ms": 0 }] }
+    },
+    {
+      "name": "stepping back at a surah's start stays there",
+      "state": { "playing": true, "ayah": null },
+      "events": [{ "type": "stepAyah", "by": -1 }],
       "expect": { "state": { "surah": 2, "ayah": null }, "commands": [{ "type": "seek", "ms": 0 }] }
     },
     {
@@ -173,7 +179,13 @@
       "expect": { "state": { "surah": 114, "ayah": null, "playing": false, "sleep": { "kind": "off" } }, "commands": [{ "type": "pause" }, { "type": "seek", "ms": 0 }] }
     },
     {
-      "name": "an interruption pauses without a command, and the ring resumes",
+      "name": "an interruption pauses without a command",
+      "state": { "playing": true },
+      "events": [{ "type": "interrupted" }],
+      "expect": { "state": { "playing": false }, "commands": [] }
+    },
+    {
+      "name": "after an interruption the ring plays again",
       "state": { "playing": true },
       "events": [{ "type": "interrupted" }, { "type": "toggle" }],
       "expect": { "state": { "playing": true }, "commands": [{ "type": "play" }] }
