@@ -40,7 +40,7 @@ The Quran text and the search spellings come next, beside these.
 - `ayat`: when each ayah starts, `ayat[0]` being ayah 1. As many as the surah has ayat, in order. An ayah ends where the next one starts, and the last one where the file does.
 - `basmala`: when the basmala starts. It ends where ayah 1 starts. `null` in Al-Fatihah, where the basmala is ayah 1, in At-Tawbah, which has none, and where the builder finds no voice before ayah 1.
 
-`ayahAt(audio, ms)` says what is being recited: an ayah's number, 0 for the basmala, or `null` before it, where a reciter may say the isti'adha.
+`ayahAt(timing, ms)` says what is being recited: an ayah's number, 0 for the basmala, or `null` before it, where a reciter may say the isti'adha. A `Timing` is a surah's `basmala` and `ayat`. The players (`packages/player`) run on it too, and `packages/player/src/cases.json` gives its timings in this shape, so the ayah a player reports is the one the ayat page lights.
 
 ## catalog/reciters.json
 

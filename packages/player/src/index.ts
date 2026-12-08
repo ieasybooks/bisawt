@@ -1,22 +1,22 @@
 // Bisawt's playback rules as one pure step function. The native players
 // (Swift, Kotlin) and the web player each implement the same rules, and all
 // three run src/cases.json, so the rules can't drift apart.
+import { ayahAt, type Timing } from "@bisawt/catalog";
 
 export const SURAHS = 114;
 
-/** When each ayah starts in a recording, in ms. Index 0 is what comes before ayah 1 (basmala, isti'adha). */
-export type Starts = readonly number[];
-export type Timings = (reciter: string, surah: number) => Starts;
+/** A surah's timing in a reciter's recording, as the catalog gives it. */
+export type Timings = (reciter: string, surah: number) => Timing;
 
 export type Sleep = { kind: "off" } | { kind: "surahEnd" } | { kind: "timer"; endsAt: number };
 
 export type State = {
   reciter: string;
   surah: number;
-  /** The ayah being recited; 0 before ayah 1. */
-  ayah: number;
+  /** What is being recited, as the catalog's ayahAt says: an ayah, 0 for the basmala, or null before it. */
+  ayah: number | null;
   playing: boolean;
-  /** The ayah to resume each surah at, kept for any reciter. A finished surah has none. */
+  /** The ayah to resume each surah at, kept for any reciter. A surah not yet at ayah 1, or finished, has none. */
   places: Readonly<Record<number, number>>;
   sleep: Sleep;
 };
@@ -43,61 +43,55 @@ export type Command =
 
 export type Step = { state: State; commands: Command[] };
 
-/** Where an ayah's recitation starts. Ayah 1 starts with the file, so its basmala plays too. */
-export function startOf(starts: Starts, ayah: number): number {
-  return ayah <= 1 ? 0 : (starts[ayah] ?? 0);
-}
-
-/** The ayah being recited at ms: the last one that has started. */
-export function ayahAt(starts: Starts, ms: number): number {
-  let ayah = 0;
-  for (let i = 1; i < starts.length && starts[i]! <= ms; i++) ayah = i;
-  return ayah;
+/** Where playing from an ayah starts. Ayah 1 starts with the file, so its basmala plays too. */
+export function startOf(timing: Timing, ayah: number | null): number {
+  return ayah !== null && ayah > 1 ? (timing.ayat[ayah - 1] ?? 0) : 0;
 }
 
 export function step(state: State, event: Event, timings: Timings): Step {
-  const lastAyah = (surah: number) => timings(state.reciter, surah).length - 1;
+  const timing = (surah = state.surah) => timings(state.reciter, surah);
 
-  // Moves to a surah at its kept place (or its start) and loads it.
-  const open = (surah: number, play: boolean, ayah = state.places[surah] ?? 0): Step => {
-    const starts = timings(state.reciter, surah);
-    return {
-      state: { ...state, surah, ayah, playing: play },
-      commands: [{ type: "load", reciter: state.reciter, surah, ms: startOf(starts, ayah), play }],
-    };
+  // The current surah's place at `ayah`, or none before ayah 1.
+  const placed = (ayah: number | null) => {
+    const { [state.surah]: _, ...places } = state.places;
+    return ayah !== null && ayah >= 1 ? { ...places, [state.surah]: ayah } : places;
   };
-  const finish = (places: Record<number, number>) => {
-    const { [state.surah]: _, ...rest } = places;
-    return rest;
-  };
+  const open = (surah: number, play: boolean, ayah: number | null): Step => ({
+    state: { ...state, surah, ayah, playing: play },
+    commands: [{ type: "load", reciter: state.reciter, surah, ms: startOf(timing(surah), ayah), play }],
+  });
+  const resume = (surah: number, play: boolean) => open(surah, play, state.places[surah] ?? null);
+  const seek = (ayah: number | null, play: boolean): Step => ({
+    state: { ...state, ayah, playing: play, places: placed(ayah) },
+    commands: [{ type: "seek", ms: startOf(timing(), ayah) }, ...(play && !state.playing ? [{ type: "play" } as const] : [])],
+  });
 
   switch (event.type) {
     case "playSurah":
       if (event.surah === state.surah) return state.playing ? { state, commands: [] } : { state: { ...state, playing: true }, commands: [{ type: "play" }] };
-      return open(event.surah, true);
+      return resume(event.surah, true);
     case "toggle":
       return state.playing
         ? { state: { ...state, playing: false }, commands: [{ type: "pause" }] }
         : { state: { ...state, playing: true }, commands: [{ type: "play" }] };
     case "next":
-      return state.surah < SURAHS ? open(state.surah + 1, state.playing) : { state, commands: [] };
+      return state.surah < SURAHS ? resume(state.surah + 1, state.playing) : { state, commands: [] };
     case "previous":
-      return state.surah > 1 ? open(state.surah - 1, state.playing) : { state, commands: [] };
+      return state.surah > 1 ? resume(state.surah - 1, state.playing) : { state, commands: [] };
     case "stepAyah": {
-      const ayah = state.ayah + event.by;
-      if (ayah <= lastAyah(state.surah)) return playAt(Math.max(ayah, 0), state.playing);
+      const ayah = (state.ayah ?? 0) + event.by;
+      if (ayah <= timing().ayat.length) return seek(ayah >= 1 ? ayah : null, state.playing);
       if (state.surah === SURAHS) return { state, commands: [] };
-      const next = open(state.surah + 1, state.playing, 0);
-      return { state: { ...next.state, places: finish(state.places) }, commands: next.commands };
+      const next = open(state.surah + 1, state.playing, null);
+      return { state: { ...next.state, places: placed(null) }, commands: next.commands };
     }
     case "playAyah":
-      return playAt(event.ayah, true);
+      return seek(event.ayah, true);
     case "switchReciter": {
       const reciter = event.reciter;
-      const starts = timings(reciter, state.surah);
       return {
         state: { ...state, reciter },
-        commands: [{ type: "load", reciter, surah: state.surah, ms: startOf(starts, state.ayah), play: state.playing }],
+        commands: [{ type: "load", reciter, surah: state.surah, ms: startOf(timings(reciter, state.surah), state.ayah), play: state.playing }],
       };
     }
     case "interrupted":
@@ -105,32 +99,23 @@ export function step(state: State, event: Event, timings: Timings): Step {
     case "setSleep":
       return { state: { ...state, sleep: event.sleep }, commands: [] };
     case "position": {
-      const ayah = ayahAt(timings(state.reciter, state.surah), event.ms);
+      const ayah = ayahAt(timing(), event.ms);
       if (ayah === state.ayah) return { state, commands: [] };
-      const moved = { ...state, ayah, places: { ...state.places, [state.surah]: ayah } };
+      const moved = { ...state, ayah, places: placed(ayah) };
       // A sleep timer ends at the end of an ayah: the first ayah to start after it runs out isn't recited.
       if (state.sleep.kind === "timer" && event.now >= state.sleep.endsAt && state.playing) {
-        const starts = timings(state.reciter, state.surah);
-        return { state: { ...moved, playing: false, sleep: { kind: "off" } }, commands: [{ type: "pause" }, { type: "seek", ms: startOf(starts, ayah) }] };
+        return { state: { ...moved, playing: false, sleep: { kind: "off" } }, commands: [{ type: "pause" }, { type: "seek", ms: startOf(timing(), ayah) }] };
       }
       return { state: moved, commands: [] };
     }
     case "ended": {
-      const places = finish(state.places);
-      if (state.surah === SURAHS) return { state: { ...state, ayah: 0, playing: false, places }, commands: [{ type: "pause" }, { type: "seek", ms: 0 }] };
+      const places = placed(null);
+      if (state.surah === SURAHS) return { state: { ...state, ayah: null, playing: false, places }, commands: [{ type: "pause" }, { type: "seek", ms: 0 }] };
       // The next surah starts from its beginning, whatever place it had.
       const play = state.playing && state.sleep.kind !== "surahEnd";
-      const next = open(state.surah + 1, play, 0);
+      const next = open(state.surah + 1, play, null);
       const sleep: Sleep = state.sleep.kind === "surahEnd" ? { kind: "off" } : state.sleep;
       return { state: { ...next.state, places, sleep }, commands: next.commands };
     }
-  }
-
-  function playAt(ayah: number, play: boolean): Step {
-    const starts = timings(state.reciter, state.surah);
-    return {
-      state: { ...state, ayah, playing: play, places: { ...state.places, [state.surah]: ayah } },
-      commands: [{ type: "seek", ms: startOf(starts, ayah) }, ...(play && !state.playing ? [{ type: "play" } as const] : [])],
-    };
   }
 }

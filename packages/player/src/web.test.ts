@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Timing } from "@bisawt/catalog";
 import type { State } from "./index.ts";
 import { createWebPlayer } from "./web.ts";
 
@@ -33,9 +34,9 @@ class FakeAudio extends EventTarget {
   }
 }
 
-const starts: Record<number, number[]> = { 1: [0, 400, 1000], 2: [0, 6000, 9000, 12000] };
+const timings: Record<number, Timing> = { 1: { basmala: null, ayat: [400, 1000] }, 2: { basmala: null, ayat: [6000, 9000, 12000] } };
 const source = {
-  timings: (_: string, surah: number) => starts[surah] ?? [0, 1000],
+  timings: (_: string, surah: number) => timings[surah] ?? { basmala: null, ayat: [1000] },
   track: (s: State) => ({ url: `https://audio.test/${s.reciter}/${s.surah}.mp3`, title: `${s.surah}`, artist: s.reciter }),
 };
 const initial: State = { reciter: "a", surah: 2, ayah: 2, playing: false, places: { 2: 2 }, sleep: { kind: "off" } };
@@ -66,7 +67,7 @@ describe("web player", () => {
     const { audio, player } = setup();
     player.send({ type: "toggle" });
     audio.finish();
-    expect(player.state).toMatchObject({ surah: 3, ayah: 0, playing: true });
+    expect(player.state).toMatchObject({ surah: 3, ayah: null, playing: true });
     expect(audio.src).toBe("https://audio.test/a/3.mp3");
     expect(audio.paused).toBe(false);
   });

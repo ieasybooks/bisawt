@@ -24,6 +24,9 @@ export const SurahAudio = z.object({
 });
 export type SurahAudio = z.infer<typeof SurahAudio>;
 
+/** When a recording's basmala and ayat start: what the player and the ayat page follow. */
+export type Timing = Pick<SurahAudio, "basmala" | "ayat">;
+
 export const Reciter = z
   .object({
     /** Also the reciter's part of web addresses: /en/alafasy/al-kahf/10. */
@@ -61,8 +64,8 @@ export function parseCatalog(json: unknown): Catalog {
 
 /** What is being recited at `ms`: an ayah's number, 0 for the basmala, or null
  *  before either, where a reciter may say the isti'adha. */
-export function ayahAt(audio: SurahAudio, ms: number): number | null {
-  const { ayat, basmala } = audio;
+export function ayahAt(timing: Timing, ms: number): number | null {
+  const { ayat, basmala } = timing;
   if (ms < ayat[0]!) return basmala !== null && ms >= basmala ? 0 : null;
   let low = 0;
   let high = ayat.length - 1;
