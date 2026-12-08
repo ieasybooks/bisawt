@@ -56,10 +56,10 @@
       "expect": { "state": { "ayah": 0, "places": {} }, "commands": [] }
     },
     {
-      "name": "at the end of a surah the next plays from its beginning, and the finished one has no place",
+      "name": "at the end of a surah the next plays from its beginning, and neither keeps a place",
       "state": { "playing": true, "ayah": 3, "places": { "2": 3, "3": 2 } },
       "events": [{ "type": "ended" }],
-      "expect": { "state": { "surah": 3, "ayah": null, "playing": true, "places": { "3": 2 } }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": true }] }
+      "expect": { "state": { "surah": 3, "ayah": null, "playing": true, "places": {} }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": true }] }
     },
     {
       "name": "the end of An-Nas stops at its start",
@@ -69,9 +69,9 @@
     },
     {
       "name": "next moves by surah, to the next surah's place",
-      "state": { "playing": true, "ayah": 2, "places": { "2": 2, "3": 1 } },
+      "state": { "playing": true, "ayah": 2, "places": { "2": 2, "3": 2 } },
       "events": [{ "type": "next" }],
-      "expect": { "state": { "surah": 3, "ayah": 1, "playing": true }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": true }] }
+      "expect": { "state": { "surah": 3, "ayah": 2, "playing": true }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 1500, "play": true }] }
     },
     {
       "name": "previous never restarts the current surah",
@@ -109,6 +109,12 @@
       "expect": { "state": { "surah": 2, "ayah": null }, "commands": [{ "type": "seek", "ms": 0 }] }
     },
     {
+      "name": "stepping on from the basmala goes forward, to ayah 1's first word",
+      "state": { "playing": true, "ayah": 0 },
+      "events": [{ "type": "stepAyah", "by": 1 }],
+      "expect": { "state": { "ayah": 1, "places": { "2": 1 } }, "commands": [{ "type": "seek", "ms": 6000 }] }
+    },
+    {
       "name": "stepping past the last ayah starts the next surah",
       "state": { "playing": true, "ayah": 3, "places": { "2": 3 } },
       "events": [{ "type": "stepAyah", "by": 1 }],
@@ -118,6 +124,12 @@
       "name": "tapping an ayah plays from its first word",
       "events": [{ "type": "playAyah", "ayah": 3 }],
       "expect": { "state": { "ayah": 3, "playing": true }, "commands": [{ "type": "seek", "ms": 12000 }, { "type": "play" }] }
+    },
+    {
+      "name": "tapping ayah 1 plays from the surah's start, and nothing is lit until the basmala",
+      "state": { "ayah": 3, "places": { "2": 3 } },
+      "events": [{ "type": "playAyah", "ayah": 1 }],
+      "expect": { "state": { "ayah": null, "playing": true, "places": {} }, "commands": [{ "type": "seek", "ms": 0 }, { "type": "play" }] }
     },
     {
       "name": "tapping the lit ayah hears it again",
