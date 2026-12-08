@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import type { State } from "./index.ts";
+import { createWebPlayer } from "./web.ts";
+
+// A stand-in for <audio>: it records what the player asks of it and fires the
+// events a browser would.
+class FakeAudio extends EventTarget {
+  src = "";
+  currentTime = 0;
+  paused = true;
+  ended = false;
+  refuse = false;
+  play() {
+    if (this.refuse) return Promise.reject(new Error("NotAllowedError"));
+    this.paused = false;
+    return Promise.resolve();
+  }
+  pause() {
+    if (this.paused) return;
+    this.paused = true;
+    this.dispatchEvent(new Event("pause"));
+  }
+  at(seconds: number) {
+    this.currentTime = seconds;
+    this.dispatchEvent(new Event("timeupdate"));
+  }
+  finish() {
+    this.paused = true;
+    this.ended = true;
+    this.dispatchEvent(new Event("pause"));
+    this.dispatchEvent(new Event("ended"));
+    this.ended = false;
+  }
+}
+
+const starts: Record<number, number[]> = { 1: [0, 400, 1000], 2: [0, 6000, 9000, 12000] };
+const source = {
+  timings: (_: string, surah: number) => starts[surah] ?? [0, 1000],
+  track: (s: State) => ({ url: `https://audio.test/${s.reciter}/${s.surah}.mp3`, title: `${s.surah}`, artist: s.reciter }),
+};
+const initial: State = { reciter: "a", surah: 2, ayah: 2, playing: false, places: { 2: 2 }, sleep: { kind: "off" } };
+
+function setup(state = initial) {
+  const audio = new FakeAudio();
+  const saved: State[] = [];
+  const player = createWebPlayer(source, state, audio as unknown as HTMLAudioElement, (s) => saved.push(s));
+  return { audio, player, saved };
+}
+
+describe("web player", () => {
+  it("opens on the last surah, paused at its place", () => {
+    const { audio } = setup();
+    expect(audio.src).toBe("https://audio.test/a/2.mp3#t=9");
+    expect(audio.paused).toBe(true);
+  });
+
+  it("follows the recording's ayat and keeps the place", () => {
+    const { audio, player, saved } = setup();
+    player.send({ type: "toggle" });
+    audio.at(12.5);
+    expect(player.state.ayah).toBe(3);
+    expect(saved.at(-1)?.places).toEqual({ 2: 3 });
+  });
+
+  it("plays on into the next surah; the pause before a file ends isn't an interruption", () => {
+    const { audio, player } = setup();
+    player.send({ type: "toggle" });
+    audio.finish();
+    expect(player.state).toMatchObject({ surah: 3, ayah: 0, playing: true });
+    expect(audio.src).toBe("https://audio.test/a/3.mp3");
+    expect(audio.paused).toBe(false);
+  });
+
+  it("a pause from outside, such as a call, shows as paused", () => {
+    const { audio, player } = setup();
+    player.send({ type: "toggle" });
+    audio.pause();
+    expect(player.state.playing).toBe(false);
+  });
+
+  it("a browser that refuses to play leaves the player paused", async () => {
+    const { audio, player } = setup();
+    audio.refuse = true;
+    player.send({ type: "toggle" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(player.state.playing).toBe(false);
+  });
+});
