@@ -20,6 +20,12 @@
       "expect": { "state": { "surah": 2, "ayah": 2, "playing": false }, "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 9000, "play": false }] }
     },
     {
+      "name": "launching leaves the last session's sleep behind",
+      "state": { "sleep": { "kind": "timer", "endsAt": 1000 } },
+      "events": [{ "type": "launch" }],
+      "expect": { "state": { "sleep": { "kind": "off" } }, "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 0, "play": false }] }
+    },
+    {
       "name": "playing a surah starts it from its kept place",
       "state": { "places": { "3": 2 } },
       "events": [{ "type": "playSurah", "surah": 3 }],
