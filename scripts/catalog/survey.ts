@@ -99,7 +99,7 @@ export function shortlistMarkdown(results: Survey[], reads: TimedRead[], byFolde
     const kbps = [...s.kbps].sort().join(", ");
     const khz = [...s.sampleRates].map((r) => `${r / 1000} kHz`).join(", ");
     const problems = [...s.problems].map(([p, surahs]) => (surahs[0] ? `${p} (${surahList(surahs)})` : p)).join("; ") || "pass";
-    const built = pauseCheckFile(s.source.id);
+    const built = pauseCheckFile(s.source.id, s.source.read);
     const checks = existsSync(built) ? `${problems}; pause check: ${readFileSync(built, "utf8")}` : problems;
     return `| ${i + 1} | ${s.source.name.en} · ${s.source.name.ar} | \`${s.source.id}\` | ${s.source.style} | ${s.moshaf?.label.ar ?? "?"} | ${s.source.read} | ${kbps} kbps, ${khz} | ${gb(s.bytes)} | ${checks} |`;
   });

@@ -1,6 +1,6 @@
 // Builds the catalog for the reciters in catalog/reciters.json, or for the ones
 // named. For each surah it downloads the exact file mp3quran's timings were
-// measured on into ~/.cache/bisawt/audio/<id>/, checks the file, puts the
+// measured on into ~/.cache/bisawt/audio/<read>/, checks the file, puts the
 // timings in the catalog's shape, finds the basmala, and checks every ayah
 // start against the recording's pauses. Writes packages/catalog/catalog.json
 // and a report per reciter, ~/.cache/bisawt/reports/<id>.md; see docs/catalog.md.
@@ -64,8 +64,8 @@ async function levelsOf(file: string, sha256: string): Promise<{ levels: Float32
   return result;
 }
 
-async function measure(source: ReciterSource, readId: number, surah: number): Promise<Measured> {
-  const file = audioFile(source.id, surah);
+async function measure(readId: number, surah: number): Promise<Measured> {
+  const file = audioFile(readId, surah);
   const data = readFileSync(file);
   const sha256 = createHash("sha256").update(data).digest("hex");
   const scan = scanMp3(data);
@@ -100,10 +100,10 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     return { reciter: null, report: `# ${source.name.en}\n\n${why}\n`, summary: `${source.id}: ${why}` };
   }
   const surahs = SURAHS.map((_, i) => i + 1);
-  await inParallel(surahs, 3, (surah) => download(audioUrl(read, surah), audioFile(source.id, surah)));
+  await inParallel(surahs, 3, (surah) => download(audioUrl(read, surah), audioFile(read.id, surah)));
   const measured: Measured[] = [];
   await inParallel(surahs, Math.max(1, cpus().length - 2), async (surah) => {
-    measured[surah - 1] = await measure(source, read.id, surah);
+    measured[surah - 1] = await measure(read.id, surah);
   });
 
   const depth = pauseDepth(measured.map((m) => m.levels));
@@ -256,7 +256,7 @@ if (import.meta.main) {
   for (const source of all.filter((r) => !named.length || named.includes(r.id))) {
     const result = await buildReciter(source);
     writeFileSync(join(REPORTS, `${source.id}.md`), result.report);
-    if (result.pauseCheck) writeFileSync(pauseCheckFile(source.id), result.pauseCheck);
+    if (result.pauseCheck) writeFileSync(pauseCheckFile(source.id, source.read), result.pauseCheck);
     console.log(result.summary);
     built.set(source.id, result.reciter);
   }
