@@ -82,6 +82,8 @@ function decode(file: string): Promise<{ levels: Float32Array; errors: string }>
     });
     ffmpeg.stderr.on("data", (chunk: Buffer) => (errors += chunk));
     ffmpeg.on("error", reject);
-    ffmpeg.on("close", (code) => resolve({ levels: Float32Array.from(levels), errors: errors.trim() || (code ? `exited with code ${code}` : "") }));
+    ffmpeg.on("close", (code) =>
+      resolve({ levels: Float32Array.from(levels), errors: errors.trim() || (code ? `exited with code ${code}` : "") }),
+    );
   });
 }
