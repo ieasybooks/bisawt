@@ -15,7 +15,7 @@ import { download, inParallel } from "./download.ts";
 import { envelope } from "./envelope.ts";
 import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
 import { audioUrl, isHafs, moshafs, surahTimings, timedReads } from "./mp3quran.ts";
-import { AUDIO, CACHE, pauseCheckFile, REPO, REPORTS } from "./paths.ts";
+import { audioFile, CACHE, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.ts";
 import {
   betterShift,
   findBasmala,
@@ -29,7 +29,7 @@ import {
   verdict,
   type Verdict,
 } from "./pauses.ts";
-import { loadReciters, surahNumber, type ReciterSource } from "./reciters.ts";
+import { loadReciters, type ReciterSource } from "./reciters.ts";
 import { normaliseTimings } from "./timings.ts";
 
 export const CATALOG_FILE = join(REPO, "packages", "catalog", "catalog.json");
@@ -66,7 +66,7 @@ async function levelsOf(file: string, sha256: string): Promise<{ levels: Float32
 }
 
 async function measure(source: ReciterSource, readId: number, surah: number): Promise<Measured> {
-  const file = join(AUDIO, source.id, `${surahNumber(surah)}.mp3`);
+  const file = audioFile(source.id, surah);
   const data = readFileSync(file);
   const sha256 = createHash("sha256").update(data).digest("hex");
   const scan = scanMp3(data);
@@ -101,7 +101,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     return { reciter: null, report: `# ${source.name.en}\n\n${why}\n`, summary: `${source.id}: ${why}` };
   }
   const surahs = SURAHS.map((_, i) => i + 1);
-  await inParallel(surahs, 3, (surah) => download(audioUrl(read, surah), join(AUDIO, source.id, `${surahNumber(surah)}.mp3`)));
+  await inParallel(surahs, 3, (surah) => download(audioUrl(read, surah), audioFile(source.id, surah)));
   const measured: Measured[] = [];
   await inParallel(surahs, Math.max(1, cpus().length - 2), async (surah) => {
     measured[surah - 1] = await measure(source, read.id, surah);

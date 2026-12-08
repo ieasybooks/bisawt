@@ -22,5 +22,3 @@ export function loadReciters(file = RECITERS_FILE): ReciterSource[] {
   }
   return list;
 }
-
-export const surahNumber = (surah: number) => String(surah).padStart(3, "0");
