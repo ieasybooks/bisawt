@@ -32,7 +32,7 @@ const RATES: Record<number, number[]> = { 3: [44100, 48000, 32000], 2: [22050, 2
 type Header = { kbps: number; sampleRate: number; channels: 1 | 2; length: number; samples: number; mpeg1: boolean };
 
 /** A Layer III frame header at `at`, or null. Free-format and reserved values count as no frame. */
-export function frameHeader(bytes: Uint8Array, at: number): Header | null {
+function frameHeader(bytes: Uint8Array, at: number): Header | null {
   if (at + 4 > bytes.length) return null;
   const b1 = bytes[at + 1]!;
   const b2 = bytes[at + 2]!;

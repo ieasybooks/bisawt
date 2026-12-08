@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { constantKbps, fileProblems, frameHeader, scanMp3 } from "./mp3.ts";
+import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
 
 // Second header byte: MPEG-1 or MPEG-2.5, Layer III, no CRC. Third: bitrate and sample-rate indexes.
 const MPEG1 = 0xfb;
 const MPEG25 = 0xe3;
-const KBPS_INDEX: Record<number, number> = { 32: 4, 64: 5, 128: 9, 160: 10 };
+/** Each bitrate's index in the header, and its frame's length in bytes as the
+ *  MPEG spec gives it: at 44.1 kHz for MPEG-1, at 11.025 kHz for MPEG-2.5. */
+const FRAMES: Record<number, Record<number, [index: number, length: number]>> = {
+  [MPEG1]: { 64: [5, 208], 128: [9, 417], 160: [10, 522] },
+  [MPEG25]: { 32: [4, 208] },
+};
 
 function frame(kbps: number, { version = MPEG1, tag = "" } = {}): Uint8Array {
-  const header = new Uint8Array([0xff, version, (version === MPEG1 ? KBPS_INDEX[kbps]! : 4) << 4, 0]);
-  const bytes = new Uint8Array(frameHeader(header, 0)!.length);
-  bytes.set(header);
+  const [index, length] = FRAMES[version]![kbps]!;
+  const bytes = new Uint8Array(length);
+  bytes.set([0xff, version, index << 4, 0]);
   // A stereo MPEG-1 frame's side information takes 32 bytes after the header.
   if (tag) bytes.set(new TextEncoder().encode(tag), 36);
   return bytes;
@@ -29,13 +34,6 @@ function id3(size: number): Uint8Array {
   tag.set([0xff, MPEG1, 0x90, 0], 20);
   return tag;
 }
-
-describe("frameHeader", () => {
-  it("knows how long frames are", () => {
-    expect(frameHeader(frame(128), 0)).toMatchObject({ kbps: 128, sampleRate: 44100, length: 417 });
-    expect(frameHeader(frame(32, { version: MPEG25 }), 0)).toMatchObject({ kbps: 32, sampleRate: 11025, length: 208 });
-  });
-});
 
 describe("scanMp3", () => {
   it("passes a constant-bitrate file, past its ID3 tags", () => {
