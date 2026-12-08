@@ -18,7 +18,7 @@ export type WebPlayer = {
 export function createWebPlayer(source: Source, initial: State, audio: HTMLAudioElement, onChange: (state: State) => void): WebPlayer {
   let state = initial;
   let ownPause = false;
-  let title = "";
+  let shown = "";
 
   const run = (command: Command) => {
     switch (command.type) {
@@ -60,8 +60,8 @@ export function createWebPlayer(source: Source, initial: State, audio: HTMLAudio
     if (!session) return;
     session.playbackState = state.playing ? "playing" : "paused";
     const track = source.track(state);
-    if (track.title === title) return;
-    title = track.title;
+    if (JSON.stringify(track) === shown) return;
+    shown = JSON.stringify(track);
     session.metadata = new MediaMetadata({ title: track.title, artist: track.artist, artwork: track.artwork ? [{ src: track.artwork }] : [] });
   };
 

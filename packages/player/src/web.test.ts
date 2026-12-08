@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Timing } from "@bisawt/catalog";
 import type { State } from "./index.ts";
 import { createWebPlayer } from "./web.ts";
@@ -49,6 +49,8 @@ function setup(state = initial) {
 }
 
 describe("web player", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("opens on the last surah, paused at its place, even if it was saved playing", () => {
     const { audio, player } = setup({ ...initial, playing: true });
     expect(audio.src).toBe("https://audio.test/a/2.mp3#t=9");
@@ -78,6 +80,23 @@ describe("web player", () => {
     player.send({ type: "toggle" });
     audio.pause();
     expect(player.state.playing).toBe(false);
+  });
+
+  it("the lock screen shows the new reciter after a switch", () => {
+    const session = { playbackState: "none", metadata: null as { artist: string } | null, setActionHandler: () => {} };
+    vi.stubGlobal("navigator", { mediaSession: session });
+    vi.stubGlobal(
+      "MediaMetadata",
+      class {
+        constructor(init: { artist: string }) {
+          Object.assign(this, init);
+        }
+      },
+    );
+    const { player } = setup();
+    expect(session.metadata?.artist).toBe("a");
+    player.send({ type: "switchReciter", reciter: "b" });
+    expect(session.metadata?.artist).toBe("b");
   });
 
   it("a browser that refuses to play leaves the player paused", async () => {
