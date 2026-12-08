@@ -73,7 +73,7 @@ export function createWebPlayer(source: Source, initial: State, audio: HTMLAudio
     if (ownPause || audio.ended || !audio.paused) ownPause = false;
     else send({ type: "interrupted" });
   });
-  audio.addEventListener("timeupdate", () => send({ type: "position", ms: audio.currentTime * 1000, now: Date.now() }));
+  audio.addEventListener("timeupdate", () => send({ type: "position", ms: Math.round(audio.currentTime * 1000), now: Date.now() }));
 
   const session = globalThis.navigator?.mediaSession;
   if (session) {

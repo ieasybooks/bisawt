@@ -47,7 +47,12 @@ class FakeAudio extends EventTarget {
   }
 }
 
-const timings: Record<number, Timing> = { 1: { basmala: null, ayat: [400, 1000] }, 2: { basmala: null, ayat: [6000, 9000, 12000] } };
+const timings: Record<number, Timing> = {
+  1: { basmala: null, ayat: [400, 1000] },
+  2: { basmala: null, ayat: [6000, 9000, 12000] },
+  // An ayah start from the catalog that seconds can't hold exactly: 518.059 × 1000 is 518058.99999999994.
+  3: { basmala: null, ayat: [1000, 518059] },
+};
 const source = {
   recording: (reciter: string, surah: number) => ({
     url: `https://audio.test/${reciter}/${surah}.mp3`,
@@ -80,6 +85,13 @@ describe("web player", () => {
     audio.at(12.5);
     expect(player.state.ayah).toBe(3);
     expect(saved.at(-1)?.places).toEqual({ 2: 3 });
+  });
+
+  it("reads the playhead in whole milliseconds, as the catalog's times are", () => {
+    const { audio, player } = setup();
+    player.send({ type: "next" });
+    audio.at(518.059);
+    expect(player.state).toMatchObject({ surah: 3, ayah: 2 });
   });
 
   it("plays on into the next surah; the pause before a file ends isn't an interruption", () => {
