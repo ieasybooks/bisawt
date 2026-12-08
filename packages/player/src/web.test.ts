@@ -6,6 +6,8 @@ import { createWebPlayer } from "./web.ts";
 // A stand-in for <audio>: it records what the player asks of it and fires the
 // events a browser would.
 class FakeAudio extends EventTarget {
+  readonly HAVE_METADATA = 1;
+  readyState = 0;
   currentTime = 0;
   paused = true;
   ended = false;
@@ -22,6 +24,9 @@ class FakeAudio extends EventTarget {
     this.paused = true;
     this.#abort?.();
     this.#abort = null;
+    this.readyState = 0;
+    this.currentTime = 0;
+    this.dispatchEvent(new Event("timeupdate"));
   }
   play() {
     if (this.refuse) return Promise.reject(new Error("NotAllowedError"));
@@ -34,7 +39,9 @@ class FakeAudio extends EventTarget {
     this.paused = true;
     this.dispatchEvent(new Event("pause"));
   }
+  /** The file has loaded, and plays at `seconds`. */
   at(seconds: number) {
+    this.readyState = this.HAVE_METADATA;
     this.currentTime = seconds;
     this.dispatchEvent(new Event("timeupdate"));
   }
@@ -85,6 +92,15 @@ describe("web player", () => {
     audio.at(12.5);
     expect(player.state.ayah).toBe(3);
     expect(saved.at(-1)?.places).toEqual({ 2: 3 });
+  });
+
+  it("a reciter switch keeps the ayah and its place while the new file loads", () => {
+    const { audio, player, saved } = setup();
+    player.send({ type: "toggle" });
+    audio.at(9.5);
+    player.send({ type: "switchReciter", reciter: "b" });
+    expect(player.state).toMatchObject({ reciter: "b", ayah: 2, places: { 2: 2 } });
+    expect(saved.at(-1)?.places).toEqual({ 2: 2 });
   });
 
   it("reads the playhead in whole milliseconds, as the catalog's times are", () => {
