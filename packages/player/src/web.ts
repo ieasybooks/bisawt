@@ -1,14 +1,18 @@
-import { step, type Command, type State, type Timings } from "./index.ts";
+import type { Timing } from "@bisawt/catalog";
+import { step, type Command, type Event, type State } from "./index.ts";
 
 // The web player: the rules in index.ts driving an <audio> element, with the
 // browser's media keys and lock-screen controls through the Media Session API.
 
-export type Track = { url: string; title: string; artist: string; artwork?: string };
-export type Source = { timings: Timings; track: (state: State) => Track };
+/** A surah's file in a reciter's recording, with its timing, which fits only that file. */
+export type Recording = Timing & { url: string };
+/** What the lock screen shows. */
+export type Track = { title: string; artist: string; artwork?: string };
+export type Source = { recording: (reciter: string, surah: number) => Recording; track: (state: State) => Track };
 
 export type WebPlayer = {
   readonly state: State;
-  send: (event: Parameters<typeof step>[1]) => void;
+  send: (event: Event) => void;
 };
 
 export function createWebPlayer(source: Source, initial: State, audio: HTMLAudioElement, onChange: (state: State) => void): WebPlayer {
@@ -19,7 +23,7 @@ export function createWebPlayer(source: Source, initial: State, audio: HTMLAudio
   const run = (command: Command) => {
     switch (command.type) {
       case "load": {
-        const { url } = source.track({ ...state, reciter: command.reciter, surah: command.surah });
+        const { url } = source.recording(command.reciter, command.surah);
         // A media fragment starts the file at the ayah, with no seek after loading.
         audio.src = command.ms > 0 ? `${url}#t=${command.ms / 1000}` : url;
         if (command.play) play();
@@ -41,7 +45,7 @@ export function createWebPlayer(source: Source, initial: State, audio: HTMLAudio
   const play = () => void audio.play()?.catch(() => send({ type: "interrupted" }));
 
   const send: WebPlayer["send"] = (event) => {
-    const next = step(state, event, source.timings);
+    const next = step(state, event, source.recording);
     const changed = next.state !== state;
     state = next.state;
     next.commands.forEach(run);

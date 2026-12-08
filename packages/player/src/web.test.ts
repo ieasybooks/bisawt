@@ -36,8 +36,8 @@ class FakeAudio extends EventTarget {
 
 const timings: Record<number, Timing> = { 1: { basmala: null, ayat: [400, 1000] }, 2: { basmala: null, ayat: [6000, 9000, 12000] } };
 const source = {
-  timings: (_: string, surah: number) => timings[surah] ?? { basmala: null, ayat: [1000] },
-  track: (s: State) => ({ url: `https://audio.test/${s.reciter}/${s.surah}.mp3`, title: `${s.surah}`, artist: s.reciter }),
+  recording: (reciter: string, surah: number) => ({ url: `https://audio.test/${reciter}/${surah}.mp3`, ...(timings[surah] ?? { basmala: null, ayat: [1000] }) }),
+  track: (s: State) => ({ title: `${s.surah}`, artist: s.reciter }),
 };
 const initial: State = { reciter: "a", surah: 2, ayah: 2, playing: false, places: { 2: 2 }, sleep: { kind: "off" } };
 
