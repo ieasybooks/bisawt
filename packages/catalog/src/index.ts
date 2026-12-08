@@ -33,16 +33,18 @@ export type SurahAudio = z.infer<typeof SurahAudio>;
 /** When a recording's basmala and ayat start: what the player and the ayat page follow. */
 export type Timing = Pick<SurahAudio, "basmala" | "ayat">;
 
-export const Reciter = z
-  .object({
-    /** Also the reciter's part of web addresses: /en/alafasy/al-kahf/10. */
-    id: z.string().regex(/^[a-z0-9-]+$/),
-    name: z.object({ ar: z.string().min(1), en: z.string().min(1) }),
-    style: z.enum(["murattal", "mujawwad"]),
-    /** surahs[0] is Al-Fatihah. */
-    surahs: z.array(SurahAudio).length(SURAHS.length),
-  })
-  .superRefine((reciter, ctx) => {
+/** A reciter as the app lists him, in catalog/reciters.json and in the catalog. */
+export const ReciterInfo = z.object({
+  /** Also the reciter's part of web addresses: /en/alafasy/al-kahf/10. */
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  name: z.object({ ar: z.string().min(1), en: z.string().min(1) }),
+  style: z.enum(["murattal", "mujawwad"]),
+});
+
+export const Reciter = ReciterInfo.extend({
+  /** surahs[0] is Al-Fatihah. */
+  surahs: z.array(SurahAudio).length(SURAHS.length),
+}).superRefine((reciter, ctx) => {
     reciter.surahs.forEach((audio, i) => {
       const problem = timingProblem(audio, SURAHS[i]!.ayat);
       if (problem) ctx.addIssue({ code: "custom", path: ["surahs", i], message: problem });

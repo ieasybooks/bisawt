@@ -163,7 +163,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     basmala: basmala.get(m.surah) ?? null,
     ayat: m.starts ?? [],
   }));
-  const parsed = problems.length ? null : Reciter.safeParse({ id: source.id, name: source.name, style: source.style, surahs: entries });
+  const parsed = problems.length ? null : Reciter.safeParse({ ...source, surahs: entries });
   if (parsed && !parsed.success) problems.push(...parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`));
 
   const count = (v: Verdict) => starts.filter((s) => s.verdict === v).length;
@@ -242,9 +242,9 @@ function describe(s: Start): string {
 
 /** One line per surah, so a rebuild's changes read well in a diff. */
 export function catalogJson(reciters: Reciter[]): string {
-  const lines = reciters.map((r) => {
-    const head = JSON.stringify({ id: r.id, name: r.name, style: r.style });
-    const surahs = r.surahs.map((s) => `        ${JSON.stringify(s)}`).join(",\n");
+  const lines = reciters.map(({ surahs: audio, ...reciter }) => {
+    const head = JSON.stringify(reciter);
+    const surahs = audio.map((s) => `        ${JSON.stringify(s)}`).join(",\n");
     return `    ${head.slice(0, -1)},\n      "surahs": [\n${surahs}\n      ]\n    }`;
   });
   return `{\n  "reciters": [\n${lines.join(",\n")}\n  ]\n}\n`;

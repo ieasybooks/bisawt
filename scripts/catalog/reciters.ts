@@ -1,16 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ReciterInfo } from "@bisawt/catalog";
 import { z } from "zod";
 import { REPO } from "./paths.ts";
 
 /** catalog/reciters.json: the reciters the app offers, in the order it lists
  *  them, each with the mp3quran recording (`read`) its audio and timings come from. */
-export const ReciterSource = z.object({
-  id: z.string().regex(/^[a-z0-9-]+$/),
-  read: z.number().int().positive(),
-  name: z.object({ ar: z.string().min(1), en: z.string().min(1) }),
-  style: z.enum(["murattal", "mujawwad"]),
-});
+export const ReciterSource = ReciterInfo.extend({ read: z.number().int().positive() });
 export type ReciterSource = z.infer<typeof ReciterSource>;
 
 export const RECITERS_FILE = join(REPO, "catalog", "reciters.json");
