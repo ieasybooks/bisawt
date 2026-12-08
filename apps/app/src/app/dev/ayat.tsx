@@ -1,12 +1,12 @@
 // Draws Al-Fatiha and Al-Baqarah 1–30 justified at reading size and times the
 // layout, to try DigitalKhatt's justification on phones before the ayat page.
 import { ayahEnd, breakLines, justifyLine, measureWords, naturalLine, type Line, type Shaper } from "@bisawt/justify";
-import { Canvas, Paragraph, Skia, useFonts, type SkParagraph, type SkTypefaceFontProvider } from "@shopify/react-native-skia";
+import { Canvas, Paragraph, Skia, type SkParagraph, type SkTypefaceFontProvider } from "@shopify/react-native-skia";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { FAMILY, LAYOUT_WIDTH, skiaText } from "../../ayat/skia";
+import { LAYOUT_WIDTH, skiaText, useMadina } from "../../ayat/skia";
 import sample from "../../dev/sample-ayat.json";
 
 const FONT_SIZE = 26;
@@ -98,7 +98,7 @@ function stats(ms: number[]): string {
 
 export default function AyatDev() {
   const mounted = useRef(performance.now());
-  const fonts = useFonts({ [FAMILY]: [require("@bisawt/justify/madina.otf")] });
+  const fonts = useMadina();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { page } = useLocalSearchParams<{ page?: string }>();

@@ -3,6 +3,7 @@ import {
   Skia,
   TextAlign,
   TextDirection,
+  useFonts,
   type SkColor,
   type SkParagraph,
   type SkParagraphBuilder,
@@ -10,13 +11,18 @@ import {
   type SkTypefaceFontProvider,
 } from "@shopify/react-native-skia";
 
-export const FAMILY = "DigitalKhatt";
+const FAMILY = "DigitalKhatt";
 
 /** Wider than any line, so Skia never wraps one. */
 export const LAYOUT_WIDTH = 1e5;
 
 /** A line's height in ems: New Madina's own ascent and descent (1500 and 700 units of 1000). */
 const LINE_HEIGHT = 2.2;
+
+/** Loads New Madina, the font skiaText draws with; null until it's loaded. */
+export function useMadina(): SkTypefaceFontProvider | null {
+  return useFonts({ [FAMILY]: [require("@bisawt/justify/madina.otf")] });
+}
 
 /** The ayat's text in Skia at one font size: measuring for the layout, and the lines to draw. */
 export function skiaText(fonts: SkTypefaceFontProvider, fontSize: number) {
