@@ -45,19 +45,21 @@ export const Reciter = ReciterInfo.extend({
   /** surahs[0] is Al-Fatihah. */
   surahs: z.array(SurahAudio).length(SURAHS.length),
 }).superRefine((reciter, ctx) => {
-    reciter.surahs.forEach((audio, i) => {
-      const problem = timingProblem(audio, SURAHS[i]!.ayat);
-      if (problem) ctx.addIssue({ code: "custom", path: ["surahs", i], message: problem });
-    });
+  reciter.surahs.forEach((audio, i) => {
+    const problem = timingProblem(audio, i + 1);
+    if (problem) ctx.addIssue({ code: "custom", path: ["surahs", i], message: problem });
   });
+});
 export type Reciter = z.infer<typeof Reciter>;
 
 export type Catalog = { reciters: Reciter[] };
 
-function timingProblem(audio: SurahAudio, ayat: number): string | null {
+function timingProblem(audio: SurahAudio, surah: number): string | null {
   const { ayat: starts, basmala, duration } = audio;
+  const ayat = SURAHS[surah - 1]!.ayat;
   if (starts.length !== ayat) return `${starts.length} ayah starts for ${ayat} ayat`;
   if (starts.some((at, i) => i > 0 && at <= starts[i - 1]!)) return "ayah starts out of order";
+  if (basmala !== null && !hasBasmala(surah)) return "a basmala where the surah has none";
   if (basmala !== null && basmala >= starts[0]!) return "basmala after ayah 1";
   if (starts[ayat - 1]! >= duration) return "an ayah starts after the end";
   return null;

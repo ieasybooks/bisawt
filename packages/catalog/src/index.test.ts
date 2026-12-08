@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ayahAt, parseCatalog, SURAHS, type SurahAudio } from "./index.ts";
+import { ayahAt, hasBasmala, parseCatalog, SURAHS, type SurahAudio } from "./index.ts";
 
 const audio = (ayat: number[], basmala: number | null, duration = 100_000): SurahAudio => ({
   file: "reciter/001.0123456789ab.mp3",
@@ -11,10 +11,10 @@ const audio = (ayat: number[], basmala: number | null, duration = 100_000): Sura
 });
 
 function reciter(id: string, change?: (surahs: SurahAudio[]) => void) {
-  const surahs = SURAHS.map((s) =>
+  const surahs = SURAHS.map((s, index) =>
     audio(
       Array.from({ length: s.ayat }, (_, i) => 5000 + i * 1000),
-      2000,
+      hasBasmala(index + 1) ? 2000 : null,
       5000 + s.ayat * 1000,
     ),
   );
@@ -59,7 +59,8 @@ describe("parseCatalog", () => {
     const outOfOrder = reciter("backwards", (s) => s[0]!.ayat.reverse());
     const lateBasmala = reciter("late", (s) => (s[1]!.basmala = 6000));
     const pastTheEnd = reciter("past", (s) => (s[2]!.duration = 1000));
-    const { reciters } = parseCatalog({ reciters: [missingAyah, reciter("good"), outOfOrder, lateBasmala, pastTheEnd] });
+    const tawbahBasmala = reciter("tawbah", (s) => (s[8]!.basmala = 500));
+    const { reciters } = parseCatalog({ reciters: [missingAyah, reciter("good"), outOfOrder, lateBasmala, pastTheEnd, tawbahBasmala] });
     expect(reciters.map((r) => r.id)).toEqual(["good"]);
   });
 
