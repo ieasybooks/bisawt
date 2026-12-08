@@ -15,6 +15,12 @@
   "start": { "reciter": "a", "surah": 2, "ayah": null, "playing": false, "places": {}, "sleep": { "kind": "off" } },
   "cases": [
     {
+      "name": "the player launches on the last surah, paused, at its ayah",
+      "state": { "playing": true, "ayah": 2, "places": { "2": 2 } },
+      "events": [{ "type": "launch" }],
+      "expect": { "state": { "surah": 2, "ayah": 2, "playing": false }, "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 9000, "play": false }] }
+    },
+    {
       "name": "playing a surah starts it from its kept place",
       "state": { "places": { "3": 2 } },
       "events": [{ "type": "playSurah", "surah": 3 }],

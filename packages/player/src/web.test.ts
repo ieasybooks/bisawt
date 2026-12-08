@@ -49,10 +49,11 @@ function setup(state = initial) {
 }
 
 describe("web player", () => {
-  it("opens on the last surah, paused at its place", () => {
-    const { audio } = setup();
+  it("opens on the last surah, paused at its place, even if it was saved playing", () => {
+    const { audio, player } = setup({ ...initial, playing: true });
     expect(audio.src).toBe("https://audio.test/a/2.mp3#t=9");
     expect(audio.paused).toBe(true);
+    expect(player.state.playing).toBe(false);
   });
 
   it("follows the recording's ayat and keeps the place", () => {

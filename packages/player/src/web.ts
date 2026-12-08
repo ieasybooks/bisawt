@@ -1,4 +1,4 @@
-import { startOf, step, type Command, type State, type Timings } from "./index.ts";
+import { step, type Command, type State, type Timings } from "./index.ts";
 
 // The web player: the rules in index.ts driving an <audio> element, with the
 // browser's media keys and lock-screen controls through the Media Session API.
@@ -79,9 +79,7 @@ export function createWebPlayer(source: Source, initial: State, audio: HTMLAudio
     session.setActionHandler("previoustrack", () => send({ type: "previous" }));
   }
 
-  // The first surah is loaded paused, at its place, ready for the ring.
-  run({ type: "load", reciter: state.reciter, surah: state.surah, ms: startOf(source.timings(state.reciter, state.surah), state.ayah), play: false });
-  describe();
+  send({ type: "launch" });
 
   return {
     get state() {

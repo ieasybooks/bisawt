@@ -20,6 +20,8 @@ export type State = {
 };
 
 export type Event =
+  /** The app, the car or the media service starts the player: on the last surah, paused. */
+  | { type: "launch" }
   | { type: "playSurah"; surah: number }
   | { type: "toggle" }
   | { type: "next" }
@@ -65,6 +67,8 @@ export function step(state: State, event: Event, timings: Timings): Step {
   });
 
   switch (event.type) {
+    case "launch":
+      return open(state.surah, false, state.ayah);
     case "playSurah":
       if (event.surah === state.surah) return state.playing ? { state, commands: [] } : { state: { ...state, playing: true }, commands: [{ type: "play" }] };
       return resume(event.surah, true);
