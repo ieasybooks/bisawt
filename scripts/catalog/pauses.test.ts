@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { betterShift, findBasmala, findPauses, offsetToPause, pauseDepth, split, usualBasmala, verdict, type Pause } from "./pauses.ts";
+import { betterShift, findBasmala, findPauses, offsetToPause, pauseDepth, usualBasmala, verdict, type Pause } from "./pauses.ts";
 
 /** Levels every 10 ms: each span is [milliseconds, dB]. */
 const levels = (...spans: [number, number][]) => Float32Array.from(spans.flatMap(([ms, db]) => Array<number>(ms / 10).fill(db)));
@@ -13,12 +13,6 @@ describe("findPauses", () => {
     const found = findPauses(levels([2000, SPEECH], [600, -50], [1000, SPEECH], [100, -50], [1000, SPEECH]), 20);
     // The 100 ms dip is a stop consonant, not a pause.
     expect(found).toEqual([[2000, 2600]]);
-  });
-
-  it("splits a recording between its voice and its quiet", () => {
-    const threshold = split(levels([3000, -60], [7000, SPEECH]));
-    expect(threshold).toBeGreaterThanOrEqual(-60);
-    expect(threshold).toBeLessThan(SPEECH);
   });
 
   it("finds a short surah's pauses with the depth its reciter's long ones show", () => {

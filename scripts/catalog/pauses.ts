@@ -70,7 +70,7 @@ function belowVoice(levels: Float32Array): Float32Array {
 
 /** The level that best splits values into two groups, such as speech and the
  *  rest (Otsu's method on half-dB steps from -100 to 0). */
-export function split(levels: Float32Array): number {
+function split(levels: Float32Array): number {
   const counts = new Float64Array(201);
   for (const db of levels) counts[Math.min(200, Math.max(0, Math.round((db + 100) * 2)))]!++;
   let all = 0;
