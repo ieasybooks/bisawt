@@ -44,6 +44,13 @@
         "zod": "^4.6.7",
       },
     },
+    "packages/justify": {
+      "name": "@bisawt/justify",
+      "version": "0.1.0",
+      "devDependencies": {
+        "harfbuzzjs": "1.6.4",
+      },
+    },
     "packages/player": {
       "name": "@bisawt/player",
       "version": "0.1.0",
@@ -199,6 +206,8 @@
     "@bisawt/app": ["@bisawt/app@workspace:apps/app"],
 
     "@bisawt/catalog": ["@bisawt/catalog@workspace:packages/catalog"],
+
+    "@bisawt/justify": ["@bisawt/justify@workspace:packages/justify"],
 
     "@bisawt/player": ["@bisawt/player@workspace:packages/player"],
 
@@ -713,6 +722,8 @@
     "get-caller-file": ["get-caller-file@2.0.5", "", {}, "sha512-DyFP3BM/3YHTQOCUL/w0OZHR0lpKeGrxotcHWcqNEdnltqFwXVfhEBQ94eIo34AfQpo0rGki4cyIiftY06h2Fg=="],
 
     "graceful-fs": ["graceful-fs@4.2.12", "", {}, "sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw=="],
+
+    "harfbuzzjs": ["harfbuzzjs@1.6.4", "", {}, "sha512-T/PyfhVt1gGR2Tkf5KJUj1DQFkVBXHw552lS1iLEEDhV1Lukb3eq1pk2ov85kgbT2YUiZtJBTak9w+M7YgzUEQ=="],
 
     "has-flag": ["has-flag@4.0.0", "", {}, "sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ=="],
 

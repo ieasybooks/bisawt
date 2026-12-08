@@ -1,0 +1,13 @@
+{
+  "name": "@bisawt/justify",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./madina.otf": "./font/madina.otf"
+  },
+  "devDependencies": {
+    "harfbuzzjs": "1.6.4"
+  }
+}
