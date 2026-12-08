@@ -2,7 +2,7 @@ import { hasBasmala, SURAHS } from "@bisawt/catalog";
 import type { TimingEntry } from "./mp3quran.ts";
 
 /** One surah's timings in the catalog's shape: when each ayah starts, ayah 1
- *  first, and when the last one ends. mp3quran's lists come in three shapes:
+ *  first. mp3quran's lists come in three shapes:
  *
  *  - ayat 1 to n;
  *  - ayah 0, then ayat 1 to n, where ayah 0 covers what comes before ayah 1
@@ -14,11 +14,13 @@ import type { TimingEntry } from "./mp3quran.ts";
  *    Al-Fatihah the basmala is ayah 1 and At-Tawbah has none, so each number is
  *    one short. Such lists end where the recording does.
  *
- *  Anything else is a problem. */
+ *  Anything else is a problem, and so are timings that end more than a second
+ *  after the file does (`fileMs`, its playing time). */
 export function normaliseTimings(
   entries: TimingEntry[],
   surah: number,
-): { starts: number[]; end: number; renumbered: boolean } | { problems: string[] } {
+  fileMs: number,
+): { starts: number[]; renumbered: boolean } | { problems: string[] } {
   const ayat = SURAHS[surah - 1]!.ayat;
   const renumbered = !hasBasmala(surah) && entries.length === ayat && entries.every((e, i) => e.ayah === i);
   const listed = renumbered ? entries.map((e) => ({ ...e, ayah: e.ayah + 1 })) : entries.filter((e) => e.ayah !== 0);
@@ -36,7 +38,8 @@ export function normaliseTimings(
   if (back) problems.push(`ayah ${back.ayah} starts no later than the one before it`);
   if (starts.some((at) => !Number.isInteger(at) || at < 0)) problems.push("a start that isn't a whole number of milliseconds from 0");
   if (problems.length) return { problems };
-  return { starts, end: listed.at(-1)!.end_time, renumbered };
+  if (listed.at(-1)!.end_time > fileMs + 1000) return { problems: ["timings run past the end of the file"] };
+  return { starts, renumbered };
 }
 
 function ayahList(numbers: number[]): string {

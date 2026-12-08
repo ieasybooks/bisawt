@@ -78,12 +78,9 @@ export async function survey(sources: ReciterSource[]): Promise<Survey[]> {
     s.kbps.add(kbps ?? "variable");
     s.sampleRates.add(head.scan.sampleRate);
     for (const problem of fileProblems(head.scan)) note(s, problem, surah);
-    const timings = normaliseTimings(entries, surah);
+    const fileMs = kbps ? ((head.bytes - head.scan.audioStart) * 8) / kbps : Infinity;
+    const timings = normaliseTimings(entries, surah, fileMs);
     if ("problems" in timings) for (const problem of timings.problems) note(s, problem, surah);
-    else if (kbps) {
-      const ms = ((head.bytes - head.scan.audioStart) * 8) / kbps;
-      if (timings.end > ms + 1000) note(s, "timings run past the end of the file, as its size and bitrate put it", surah);
-    }
     if (++done % 500 === 0) console.log(`${done} of ${jobs.length} files`);
   });
   return results;

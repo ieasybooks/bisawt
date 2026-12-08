@@ -73,12 +73,8 @@ async function measure(source: ReciterSource, readId: number, surah: number): Pr
   const problems = fileProblems(scan);
   const { levels, errors } = await levelsOf(file, sha256);
   if (errors) problems.push(`ffmpeg: ${errors.split("\n")[0]}`);
-  const timings = normaliseTimings(await surahTimings(readId, surah), surah);
-  let starts: number[] | null = null;
+  const timings = normaliseTimings(await surahTimings(readId, surah), surah, scan.ms);
   if ("problems" in timings) problems.push(...timings.problems);
-  else if (timings.end > scan.ms + 1000) problems.push(`timings end at ${clock(timings.end)}, after the file's ${clock(scan.ms)}`);
-  else starts = timings.starts;
-  const renumbered = "renumbered" in timings && timings.renumbered;
   return {
     surah,
     bytes: data.length,
@@ -87,8 +83,8 @@ async function measure(source: ReciterSource, readId: number, surah: number): Pr
     kbps: constantKbps(scan),
     sampleRate: scan.sampleRate,
     problems,
-    starts,
-    renumbered,
+    starts: "starts" in timings ? timings.starts : null,
+    renumbered: "renumbered" in timings && timings.renumbered,
     levels: smooth(levels),
   };
 }
