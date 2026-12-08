@@ -33,7 +33,7 @@ export type Event =
   | { type: "position"; ms: number; now: number }
   /** Playback stopped from outside: a call, another app, unplugged headphones. */
   | { type: "interrupted" }
-  | { type: "ended" };
+  | { type: "ended"; now: number };
 
 export type Command =
   | { type: "load"; reciter: string; surah: number; ms: number; play: boolean }
@@ -57,6 +57,8 @@ function at(state: State, surah: number, ms: number, timings: Timings): State {
 
 export function step(state: State, event: Event, timings: Timings): Step {
   const timing = (surah = state.surah) => timings(state.reciter, surah);
+  // A sleep timer ends at the end of an ayah: the first ayah to start after it runs out isn't recited.
+  const timerDone = (now: number) => state.sleep.kind === "timer" && now >= state.sleep.endsAt;
 
   const open = (surah: number, play: boolean, ms: number): Step => ({
     state: { ...at(state, surah, ms, timings), playing: play },
@@ -111,22 +113,22 @@ export function step(state: State, event: Event, timings: Timings): Step {
     case "position": {
       const moved = at(state, state.surah, event.ms, timings);
       if (moved.ayah === state.ayah) return { state, commands: [] };
-      // A sleep timer ends at the end of an ayah: the first ayah to start after it runs out isn't recited.
-      if (state.sleep.kind === "timer" && event.now >= state.sleep.endsAt && state.playing) {
+      if (timerDone(event.now) && state.playing) {
         const back = seek(startOf(timing(), moved.ayah), false);
         return { state: { ...back.state, sleep: { kind: "off" } }, commands: [{ type: "pause" }, ...back.commands] };
       }
       return { state: moved, commands: [] };
     }
     case "ended": {
+      // A surah's end is its last ayah's end too.
+      const asleep = state.sleep.kind === "surahEnd" || timerDone(event.now);
+      const sleep: Sleep = asleep ? { kind: "off" } : state.sleep;
       if (state.surah === SURAHS.length) {
         const start = seek(0, false);
         const { [state.surah]: _, ...places } = start.state.places;
-        return { state: { ...start.state, places }, commands: [{ type: "pause" }, ...start.commands] };
+        return { state: { ...start.state, places, sleep }, commands: [{ type: "pause" }, ...start.commands] };
       }
-      const play = state.playing && state.sleep.kind !== "surahEnd";
-      const next = finish(play);
-      const sleep: Sleep = state.sleep.kind === "surahEnd" ? { kind: "off" } : state.sleep;
+      const next = finish(state.playing && !asleep);
       return { state: { ...next.state, sleep }, commands: next.commands };
     }
   }

@@ -58,13 +58,13 @@
     {
       "name": "at the end of a surah the next plays from its beginning, and neither keeps a place",
       "state": { "playing": true, "ayah": 3, "places": { "2": 3, "3": 2 } },
-      "events": [{ "type": "ended" }],
+      "events": [{ "type": "ended", "now": 0 }],
       "expect": { "state": { "surah": 3, "ayah": null, "playing": true, "places": {} }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": true }] }
     },
     {
       "name": "the end of An-Nas stops at its start",
       "state": { "surah": 114, "ayah": 3, "playing": true, "places": { "114": 3 } },
-      "events": [{ "type": "ended" }],
+      "events": [{ "type": "ended", "now": 0 }],
       "expect": { "state": { "surah": 114, "ayah": null, "playing": false, "places": {} }, "commands": [{ "type": "pause" }, { "type": "seek", "ms": 0 }] }
     },
     {
@@ -150,10 +150,22 @@
       "expect": { "state": { "ayah": 2, "playing": false, "sleep": { "kind": "off" }, "places": { "2": 2 } }, "commands": [{ "type": "pause" }, { "type": "seek", "ms": 9000 }] }
     },
     {
+      "name": "a sleep timer that runs out in a surah's last ayah stops at the surah's end",
+      "state": { "playing": true, "ayah": 3, "sleep": { "kind": "timer", "endsAt": 1000 } },
+      "events": [{ "type": "ended", "now": 2000 }],
+      "expect": { "state": { "surah": 3, "ayah": null, "playing": false, "sleep": { "kind": "off" } }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": false }] }
+    },
+    {
       "name": "stop after this surah moves to the next surah, paused, and turns sleep off",
       "state": { "playing": true, "ayah": 3, "sleep": { "kind": "surahEnd" } },
-      "events": [{ "type": "ended" }],
+      "events": [{ "type": "ended", "now": 0 }],
       "expect": { "state": { "surah": 3, "ayah": null, "playing": false, "sleep": { "kind": "off" } }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": false }] }
+    },
+    {
+      "name": "stop after this surah turns sleep off at the end of An-Nas too",
+      "state": { "surah": 114, "ayah": 3, "playing": true, "places": { "114": 3 }, "sleep": { "kind": "surahEnd" } },
+      "events": [{ "type": "ended", "now": 0 }],
+      "expect": { "state": { "surah": 114, "ayah": null, "playing": false, "sleep": { "kind": "off" } }, "commands": [{ "type": "pause" }, { "type": "seek", "ms": 0 }] }
     },
     {
       "name": "an interruption pauses without a command, and the ring resumes",

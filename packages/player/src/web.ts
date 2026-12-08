@@ -65,7 +65,7 @@ export function createWebPlayer(source: Source, initial: State, audio: HTMLAudio
     session.metadata = new MediaMetadata({ title: track.title, artist: track.artist, artwork: track.artwork ? [{ src: track.artwork }] : [] });
   };
 
-  audio.addEventListener("ended", () => send({ type: "ended" }));
+  audio.addEventListener("ended", () => send({ type: "ended", now: Date.now() }));
   audio.addEventListener("pause", () => {
     // The element also pauses itself at the end of a file, before "ended", and
     // while a new file loads, which play() has already resumed.
