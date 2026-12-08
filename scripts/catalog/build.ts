@@ -77,6 +77,12 @@ async function measure(readId: number, surah: number): Promise<Measured> {
 
 type Start = { surah: number; ayah: number; at: number; offset: number; verdict: Verdict };
 
+/** A reciter's catalog entry: who he is from the list, with his surahs, checked as the app checks them. */
+function catalogEntry(source: ReciterSource, surahs: unknown) {
+  const { read: _, ...reciter } = source;
+  return Reciter.safeParse({ ...reciter, surahs });
+}
+
 export type Built = { reciter: Reciter | null; report: string; summary: string; pauseCheck?: string };
 
 export async function buildReciter(source: ReciterSource): Promise<Built> {
@@ -145,7 +151,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     basmala: basmala.get(m.surah) ?? null,
     ayat: m.starts ?? [],
   }));
-  const parsed = problems.length ? null : Reciter.safeParse({ ...source, surahs: entries });
+  const parsed = problems.length ? null : catalogEntry(source, entries);
   if (parsed && !parsed.success) problems.push(...parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`));
 
   const count = (v: Verdict) => starts.filter((s) => s.verdict === v).length;
@@ -237,7 +243,7 @@ if (import.meta.main) {
   const named = process.argv.slice(2);
   const unknown = named.filter((id) => !all.some((r) => r.id === id));
   if (unknown.length) throw new Error(`not in catalog/reciters.json: ${unknown.join(", ")}`);
-  const kept = (JSON.parse(readFileSync(CATALOG_FILE, "utf8")) as { reciters: Reciter[] }).reciters;
+  const kept = (JSON.parse(readFileSync(CATALOG_FILE, "utf8")) as { reciters: { id: string; surahs: unknown }[] }).reciters;
   const built = new Map<string, Reciter | null>();
   mkdirSync(REPORTS, { recursive: true });
   for (const source of all.filter((r) => !named.length || named.includes(r.id))) {
@@ -247,7 +253,14 @@ if (import.meta.main) {
     console.log(result.summary);
     built.set(source.id, result.reciter);
   }
-  const reciters = all.flatMap((r) => (built.has(r.id) ? (built.get(r.id) ?? []) : kept.filter((k) => k.id === r.id)));
+  const reciters = all.flatMap((source) => {
+    if (built.has(source.id)) return built.get(source.id) ?? [];
+    const surahs = kept.find((k) => k.id === source.id)?.surahs;
+    if (surahs === undefined) return [];
+    const entry = catalogEntry(source, surahs);
+    if (!entry.success) console.log(`${source.id}: left out, as its kept entry no longer passes the catalog's checks`);
+    return entry.data ?? [];
+  });
   writeFileSync(CATALOG_FILE, catalogJson(reciters));
   console.log(`Wrote ${CATALOG_FILE} with ${reciters.length} reciters; reports in ${REPORTS}`);
 }
