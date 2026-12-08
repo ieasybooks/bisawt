@@ -1,14 +1,13 @@
 {
+  "about": "Every player runs these cases. timings gives each reciter's surahs in the catalog's Timing shape. A case starts from start with its own state laid over it, field by field, and sends its events in order. It expects the last event's commands, and each field that expect.state gives, exactly. Surahs, and the keys of places, are numbers written as JSON strings; times are whole milliseconds.",
   "timings": {
     "a": {
       "1": { "basmala": null, "ayat": [400, 1000, 2000, 3000] },
       "2": { "basmala": 2000, "ayat": [6000, 9000, 12000] },
       "3": { "basmala": null, "ayat": [500, 1500] },
-      "113": { "basmala": null, "ayat": [700, 1400] },
       "114": { "basmala": null, "ayat": [800, 1600, 2400] }
     },
     "b": {
-      "1": { "basmala": null, "ayat": [900, 2200, 4100, 6000] },
       "2": { "basmala": 3000, "ayat": [8000, 12500, 17000] }
     }
   },
@@ -40,19 +39,19 @@
     {
       "name": "the position moves the ayah and keeps the place",
       "state": { "playing": true },
-      "events": [{ "type": "position", "ms": 9500, "now": 0 }],
+      "events": [{ "type": "position", "ms": 9000, "now": 0 }],
       "expect": { "state": { "ayah": 2, "places": { "2": 2 } }, "commands": [] }
     },
     {
       "name": "before the basmala, where an isti'adha may be, no ayah is recited and the surah keeps no place",
       "state": { "playing": true, "ayah": 3, "places": { "2": 3 } },
-      "events": [{ "type": "position", "ms": 1000, "now": 0 }],
+      "events": [{ "type": "position", "ms": 1999, "now": 0 }],
       "expect": { "state": { "ayah": null, "places": {} }, "commands": [] }
     },
     {
       "name": "the basmala is lit while it's recited",
       "state": { "playing": true },
-      "events": [{ "type": "position", "ms": 2500, "now": 0 }],
+      "events": [{ "type": "position", "ms": 2000, "now": 0 }],
       "expect": { "state": { "ayah": 0, "places": {} }, "commands": [] }
     },
     {
@@ -103,7 +102,7 @@
       "expect": { "state": { "ayah": 2, "places": { "2": 2 } }, "commands": [{ "type": "seek", "ms": 9000 }] }
     },
     {
-      "name": "stepping back from ayah 1 restarts the surah",
+      "name": "stepping back from ayah 1 restarts the surah, and stepping back again stays at its start",
       "state": { "playing": true, "ayah": 1 },
       "events": [{ "type": "stepAyah", "by": -1 }, { "type": "stepAyah", "by": -1 }],
       "expect": { "state": { "surah": 2, "ayah": null }, "commands": [{ "type": "seek", "ms": 0 }] }

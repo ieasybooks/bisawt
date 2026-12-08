@@ -1,6 +1,6 @@
-// Bisawt's playback rules as one pure step function. The native players
-// (Swift, Kotlin) and the web player each implement the same rules, and all
-// three run src/cases.json, so the rules can't drift apart.
+// Bisawt's playback rules as one pure step function, which the web player runs.
+// The native players (Swift, Kotlin) implement the same rules, and they all run
+// src/cases.json, so the rules can't drift apart.
 import { ayahAt, SURAHS, type Timing } from "@bisawt/catalog";
 
 /** A surah's timing in a reciter's recording, as the catalog gives it. */

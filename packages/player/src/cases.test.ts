@@ -3,9 +3,7 @@ import { describe, expect, it } from "vitest";
 import cases from "./cases.json" with { type: "json" };
 import { step, type Command, type Event, type State } from "./index.ts";
 
-// Every case starts from `start` with its own state on top, runs its events,
-// and expects the last event's commands, and each field of the final state it
-// gives, exactly.
+// How a case runs is in cases.json's "about".
 const timings = (reciter: string, surah: number) => {
   const timing = (cases.timings as Record<string, Record<string, Timing>>)[reciter]?.[surah];
   if (!timing) throw new Error(`no timings for ${reciter} ${surah}`);
