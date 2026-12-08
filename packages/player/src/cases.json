@@ -80,15 +80,21 @@
       "expect": { "state": { "surah": 1, "ayah": null }, "commands": [{ "type": "load", "reciter": "a", "surah": 1, "ms": 0, "play": true }] }
     },
     {
-      "name": "previous on Al-Fatiha and next on An-Nas do nothing",
+      "name": "previous on Al-Fatiha does nothing",
       "state": { "surah": 1, "ayah": 2 },
       "events": [{ "type": "previous" }],
       "expect": { "state": { "surah": 1, "ayah": 2 }, "commands": [] }
     },
     {
-      "name": "next and previous keep a paused player paused",
+      "name": "next on An-Nas does nothing",
+      "state": { "surah": 114, "ayah": 2 },
       "events": [{ "type": "next" }],
-      "expect": { "state": { "surah": 3, "playing": false }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": false }] }
+      "expect": { "state": { "surah": 114, "ayah": 2 }, "commands": [] }
+    },
+    {
+      "name": "next and previous keep a paused player paused",
+      "events": [{ "type": "next" }, { "type": "previous" }],
+      "expect": { "state": { "surah": 2, "playing": false }, "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 0, "play": false }] }
     },
     {
       "name": "the car's ayah buttons step within the surah",
