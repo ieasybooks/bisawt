@@ -14,7 +14,10 @@ import {
 const FAMILY = "DigitalKhatt";
 
 /** Wider than any line, so Skia never wraps one. */
-export const LAYOUT_WIDTH = 1e5;
+const LAYOUT_WIDTH = 1e5;
+
+/** A line ready for <Paragraph>, which also takes a y. */
+export type DrawnLine = { paragraph: SkParagraph; x: number; width: number };
 
 /** A line's height in ems: New Madina's own ascent and descent (1500 and 700 units of 1000). */
 const LINE_HEIGHT = 2.2;
@@ -47,11 +50,20 @@ export function skiaText(fonts: SkTypefaceFontProvider, fontSize: number) {
   const space = shaper.width(" ");
 
   /**
-   * A line `lineHeight` tall, laid out to draw at x = its right edge minus
-   * `getLongestLine()`. Skia ignores letter and word spacing in Arabic, so each
-   * space gets its width from its own font size; every run is given the same
-   * height so those sizes leave the line box alone. (React Native Skia drops a
-   * strut's font families, so a strut can't pin it.)
+   * A line `lineHeight` tall, placed in a column `column` wide: a justified
+   * line from edge to edge, an ayah's last line centred.
+   */
+  function draw(line: Line, color: SkColor, column: number): DrawnLine {
+    const built = paragraph(line, color);
+    const drawn = built.getLongestLine();
+    return { paragraph: built, x: line.justified ? column - drawn : (column - drawn) / 2, width: LAYOUT_WIDTH };
+  }
+
+  /**
+   * Skia ignores letter and word spacing in Arabic, so each space gets its
+   * width from its own font size; every run is given the same height so those
+   * sizes leave the line box alone. (React Native Skia drops a strut's font
+   * families, so a strut can't pin it.)
    */
   function paragraph(line: Line, color: SkColor): SkParagraph {
     drawing.reset();
@@ -72,7 +84,7 @@ export function skiaText(fonts: SkTypefaceFontProvider, fontSize: number) {
     return built;
   }
 
-  return { shaper, paragraph, lineHeight };
+  return { shaper, draw, lineHeight };
 }
 
 /** Adds `text` in `style`, each character with its features (`features` indexes from `offset`). */

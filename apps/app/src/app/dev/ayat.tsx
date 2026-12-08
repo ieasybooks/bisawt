@@ -1,12 +1,12 @@
 // Draws Al-Fatiha and Al-Baqarah 1–30 justified at reading size and times the
 // layout, to try DigitalKhatt's justification on phones before the ayat page.
 import { breakLines, justifyLine, measureWords, naturalLine, withAyahEnd, type Line, type Shaper } from "@bisawt/justify";
-import { Canvas, Paragraph, Skia, type SkParagraph, type SkTypefaceFontProvider } from "@shopify/react-native-skia";
+import { Canvas, Paragraph, Skia, type SkTypefaceFontProvider } from "@shopify/react-native-skia";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LAYOUT_WIDTH, skiaText, useMadina } from "../../ayat/skia";
+import { skiaText, useMadina, type DrawnLine } from "../../ayat/skia";
 import sample from "../../dev/sample-ayat.json";
 
 const FONT_SIZE = 26;
@@ -48,8 +48,7 @@ function layOut(shaper: Shaper, width: number): Run {
   return run;
 }
 
-type Drawn = { paragraph: SkParagraph; x: number };
-type Result = { summary: string[]; ayat: Drawn[][]; pitch: number };
+type Result = { summary: string[]; ayat: DrawnLine[][]; pitch: number };
 
 function measure(fonts: SkTypefaceFontProvider, columnWidth: number, fontMs: number): Result {
   const cold = layOut(skiaText(fonts, FONT_SIZE).shaper, columnWidth);
@@ -61,11 +60,10 @@ function measure(fonts: SkTypefaceFontProvider, columnWidth: number, fontMs: num
   let tallest = 0;
   const ayat = again.lines.map((lines, a) =>
     lines.map((line) => {
-      const paragraph = text.paragraph(line, Skia.Color(BLOCKS[a]!.key === LIT ? INK : DIM));
-      const drawn = paragraph.getLongestLine();
-      if (line.justified) edge = Math.max(edge, Math.abs(drawn - columnWidth));
-      tallest = Math.max(tallest, paragraph.getHeight());
-      return { paragraph, x: line.justified ? PADDING + columnWidth - drawn : PADDING + (columnWidth - drawn) / 2 };
+      const drawn = text.draw(line, Skia.Color(BLOCKS[a]!.key === LIT ? INK : DIM), columnWidth);
+      if (line.justified) edge = Math.max(edge, Math.abs(drawn.paragraph.getLongestLine() - columnWidth));
+      tallest = Math.max(tallest, drawn.paragraph.getHeight());
+      return drawn;
     }),
   );
   const drawMs = performance.now() - start;
@@ -126,8 +124,8 @@ export default function AyatDev() {
           </View>
           {result.ayat.map((lines, a) => (
             <Canvas key={BLOCKS[a]!.key} style={{ width, height: lines.length * result.pitch, marginBottom: FONT_SIZE * 0.5 }}>
-              {lines.map(({ paragraph, x }, i) => (
-                <Paragraph key={i} paragraph={paragraph} x={x} y={i * result.pitch} width={LAYOUT_WIDTH} />
+              {lines.map((line, i) => (
+                <Paragraph key={i} {...line} x={PADDING + line.x} y={i * result.pitch} />
               ))}
             </Canvas>
           ))}
