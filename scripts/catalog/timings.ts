@@ -1,8 +1,5 @@
-import { SURAHS } from "@bisawt/catalog";
+import { hasBasmala, SURAHS } from "@bisawt/catalog";
 import type { TimingEntry } from "./mp3quran.ts";
-
-const AL_FATIHAH = 1;
-const AT_TAWBAH = 9;
 
 /** One surah's timings in the catalog's shape: when each ayah starts, ayah 1
  *  first, and when the last one ends. mp3quran's lists come in three shapes:
@@ -11,7 +8,8 @@ const AT_TAWBAH = 9;
  *  - ayah 0, then ayat 1 to n, where ayah 0 covers what comes before ayah 1
  *    (a basmala, an isti'adha, or silence). It is dropped: the builder finds the
  *    basmala in the recording itself.
- *  - ayat 0 to n − 1, in Al-Fatihah and At-Tawbah only. These lists number the
+ *  - ayat 0 to n − 1, only where a surah has no basmala before ayah 1
+ *    (hasBasmala): Al-Fatihah and At-Tawbah. These lists number the
  *    first recited part 0, taking it for a basmala before ayah 1, but in
  *    Al-Fatihah the basmala is ayah 1 and At-Tawbah has none, so each number is
  *    one short. Such lists end where the recording does.
@@ -22,7 +20,7 @@ export function normaliseTimings(
   surah: number,
 ): { starts: number[]; end: number; renumbered: boolean } | { problems: string[] } {
   const ayat = SURAHS[surah - 1]!.ayat;
-  const renumbered = (surah === AL_FATIHAH || surah === AT_TAWBAH) && entries.length === ayat && entries.every((e, i) => e.ayah === i);
+  const renumbered = !hasBasmala(surah) && entries.length === ayat && entries.every((e, i) => e.ayah === i);
   const listed = renumbered ? entries.map((e) => ({ ...e, ayah: e.ayah + 1 })) : entries.filter((e) => e.ayah !== 0);
   const problems: string[] = [];
   const numbers = listed.map((e) => e.ayah);

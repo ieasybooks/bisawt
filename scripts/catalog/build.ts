@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { join } from "node:path";
-import { Reciter, SURAHS, type SurahAudio } from "@bisawt/catalog";
+import { hasBasmala, Reciter, SURAHS, type SurahAudio } from "@bisawt/catalog";
 import { download, inParallel } from "./download.ts";
 import { envelope } from "./envelope.ts";
 import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
@@ -33,7 +33,6 @@ import { loadReciters, surahNumber, type ReciterSource } from "./reciters.ts";
 import { normaliseTimings } from "./timings.ts";
 
 export const CATALOG_FILE = join(REPO, "packages", "catalog", "catalog.json");
-const AT_TAWBAH = 9;
 /** Moving every start this far should leave few in a pause: how much the check proves for a recording. */
 const CONTROL_SHIFT_MS = 3700;
 /** A basmala this many times longer or shorter than the reciter's usual one is reported. */
@@ -137,7 +136,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
       );
   }
 
-  const withBasmala = measured.filter((m) => m.surah !== 1 && m.surah !== AT_TAWBAH && m.starts);
+  const withBasmala = measured.filter((m) => hasBasmala(m.surah) && m.starts);
   const usual = usualBasmala(withBasmala.map((m) => ({ firstAyah: m.starts![0]!, pauses: pauses[m.surah - 1]! }))) ?? 0;
   const basmala = new Map<number, number>();
   const basmalaNotes: string[] = [];

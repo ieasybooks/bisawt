@@ -9,6 +9,12 @@ export type Surah = { ar: string; en: string; ayat: number };
 /** The 114 surahs in order, with their Arabic and English names and how many ayat each has. */
 export const SURAHS: readonly Surah[] = surahs;
 
+const AL_FATIHAH = 1;
+const AT_TAWBAH = 9;
+
+/** Whether a surah has a basmala before ayah 1: all but Al-Fatihah, where the basmala is ayah 1, and At-Tawbah, which has none. */
+export const hasBasmala = (surah: number) => surah !== AL_FATIHAH && surah !== AT_TAWBAH;
+
 export const SurahAudio = z.object({
   /** The file's key under the audio address: <reciter>/<surah>.<hash>.mp3, which never takes other bytes. */
   file: z.string(),
@@ -16,8 +22,8 @@ export const SurahAudio = z.object({
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   /** Playing time, in milliseconds, as are the times below. */
   duration: z.number().int().positive(),
-  /** When the basmala starts; it ends where ayah 1 starts. Null in Al-Fatihah, where the
-   *  basmala is ayah 1, in At-Tawbah, which has none, and where the reciter doesn't say it. */
+  /** When the basmala starts; it ends where ayah 1 starts. Null where the surah has none
+   *  (hasBasmala) and where the reciter doesn't say it. */
   basmala: z.number().int().nonnegative().nullable(),
   /** When each ayah starts: ayat[0] is ayah 1. */
   ayat: z.array(z.number().int().nonnegative()),
