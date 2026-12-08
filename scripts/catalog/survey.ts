@@ -10,7 +10,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SURAHS } from "@bisawt/catalog";
-import { inParallel } from "./download.ts";
+import { inParallel, retry } from "./download.ts";
 import { constantKbps, fileProblems, id3Size, scanMp3, type Mp3Scan } from "./mp3.ts";
 import { audioUrl, isHafs, moshafs, surahTimings, timedReads, type Moshaf, type TimedRead } from "./mp3quran.ts";
 import { CACHE, pauseCheckFile } from "./paths.ts";
@@ -20,15 +20,16 @@ import { normaliseTimings } from "./timings.ts";
 const HEAD_BYTES = 65_536;
 
 async function fileHead(url: string): Promise<{ bytes: number; scan: Mp3Scan }> {
-  const get = async (from: number) => {
-    const response = await fetch(url, {
-      headers: { Range: `bytes=${from}-${from + HEAD_BYTES - 1}` },
-      signal: AbortSignal.timeout(60_000),
+  const get = (from: number) =>
+    retry(url, async () => {
+      const response = await fetch(url, {
+        headers: { Range: `bytes=${from}-${from + HEAD_BYTES - 1}` },
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (response.status !== 206) throw new Error(`HTTP ${response.status}, not 206`);
+      const bytes = Number(response.headers.get("content-range")?.split("/")[1]);
+      return { bytes, data: new Uint8Array(await response.arrayBuffer()) };
     });
-    if (response.status !== 206) throw new Error(`${url}: HTTP ${response.status}, not 206`);
-    const bytes = Number(response.headers.get("content-range")?.split("/")[1]);
-    return { bytes, data: new Uint8Array(await response.arrayBuffer()) };
-  };
   const first = await get(0);
   const tag = id3Size(first.data);
   if (tag + 4 <= first.data.length) return { bytes: first.bytes, scan: scanMp3(first.data) };
