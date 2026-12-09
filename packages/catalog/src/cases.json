@@ -1,0 +1,50 @@
+{
+  "about": "Every reader of the catalog runs these: parseCatalog here, and the iOS and Android players' own. ayahAt gives a timing and pairs of a time and what is recited then. Each broken case changes the first reciter of catalog.json by a JSON Patch (RFC 6902, its replace and remove, with paths that need no escapes); the reader must leave that reciter out and keep every other, as it keeps every reciter of catalog.json as it is. Times are whole milliseconds.",
+  "ayahAt": [
+    {
+      "name": "before the basmala, where an isti'adha may be, nothing is recited, then the basmala is 0",
+      "timing": { "basmala": 1500, "ayat": [6000, 9000, 12000, 15000] },
+      "at": [
+        [0, null],
+        [1499, null],
+        [1500, 0],
+        [5999, 0]
+      ]
+    },
+    {
+      "name": "an ayah is recited from its first millisecond to the next one's, and the last to the end",
+      "timing": { "basmala": 1500, "ayat": [6000, 9000, 12000, 15000] },
+      "at": [
+        [6000, 1],
+        [8999, 1],
+        [9000, 2],
+        [15000, 4],
+        [19999, 4]
+      ]
+    },
+    {
+      "name": "there is no basmala to light where there is none, as in At-Tawbah",
+      "timing": { "basmala": null, "ayat": [700, 4000] },
+      "at": [
+        [300, null],
+        [700, 1]
+      ]
+    }
+  ],
+  "broken": [
+    { "name": "an ayah start missing", "patch": [{ "op": "remove", "path": "/surahs/1/ayat/0" }] },
+    { "name": "ayah starts out of order", "patch": [{ "op": "replace", "path": "/surahs/0/ayat/1", "value": 0 }] },
+    { "name": "a basmala after ayah 1", "patch": [{ "op": "replace", "path": "/surahs/1/basmala", "value": 100000000 }] },
+    { "name": "a basmala in At-Tawbah, which has none", "patch": [{ "op": "replace", "path": "/surahs/8/basmala", "value": 0 }] },
+    { "name": "an ayah that starts after the file ends", "patch": [{ "op": "replace", "path": "/surahs/2/duration", "value": 1 }] },
+    { "name": "a time before the file starts", "patch": [{ "op": "replace", "path": "/surahs/1/ayat/0", "value": -1 }] },
+    { "name": "a time that isn't whole", "patch": [{ "op": "replace", "path": "/surahs/1/ayat/0", "value": 0.5 }] },
+    { "name": "an empty file", "patch": [{ "op": "replace", "path": "/surahs/0/bytes", "value": 0 }] },
+    { "name": "a checksum that isn't one", "patch": [{ "op": "replace", "path": "/surahs/0/sha256", "value": "82cba81f14ee" }] },
+    { "name": "a file key that isn't text", "patch": [{ "op": "replace", "path": "/surahs/0/file", "value": 1 }] },
+    { "name": "113 surahs", "patch": [{ "op": "remove", "path": "/surahs/113" }] },
+    { "name": "an id a web address can't carry", "patch": [{ "op": "replace", "path": "/id", "value": "Maher Al-Muaiqly" }] },
+    { "name": "a name with no English", "patch": [{ "op": "replace", "path": "/name/en", "value": "" }] },
+    { "name": "a style the app doesn't show", "patch": [{ "op": "replace", "path": "/style", "value": "teaching" }] }
+  ]
+}

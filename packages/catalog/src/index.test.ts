@@ -1,68 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { ayahAt, hasBasmala, parseCatalog, SURAHS, type SurahAudio } from "./index.ts";
+import bundled from "../catalog.json" with { type: "json" };
+import cases from "./cases.json" with { type: "json" };
+import { ayahAt, parseCatalog, type Timing } from "./index.ts";
 
-const audio = (ayat: number[], basmala: number | null, duration = 100_000): SurahAudio => ({
-  file: "reciter/001.0123456789ab.mp3",
-  bytes: 1000,
-  sha256: "0".repeat(64),
-  duration,
-  basmala,
-  ayat,
-});
+// How the cases run is in cases.json's "about".
+type Patch = { op: string; path: string; value?: unknown };
 
-function reciter(id: string, change?: (surahs: SurahAudio[]) => void) {
-  const surahs = SURAHS.map((s, index) =>
-    audio(
-      Array.from({ length: s.ayat }, (_, i) => 5000 + i * 1000),
-      hasBasmala(index + 1) ? 2000 : null,
-      5000 + s.ayat * 1000,
-    ),
-  );
-  change?.(surahs);
-  return { id, name: { ar: "قارئ", en: "Reciter" }, style: "murattal", surahs };
+function patched(json: unknown, patch: Patch[]): unknown {
+  const copy = structuredClone(json);
+  for (const { op, path, value } of patch) {
+    const keys = path.split("/").slice(1);
+    const last = keys.pop()!;
+    const parent = keys.reduce((node, key) => (node as Record<string, unknown>)[key], copy) as Record<string, unknown>;
+    if (op === "replace") parent[last] = value;
+    else if (Array.isArray(parent)) parent.splice(Number(last), 1);
+    else delete parent[last];
+  }
+  return copy;
 }
 
 describe("ayahAt", () => {
-  const ikhlas = audio([6000, 9000, 12000, 15000], 1500, 20_000);
-
-  it("is null before the basmala, where an isti'adha may be, and 0 while it's recited", () => {
-    expect(ayahAt(ikhlas, 0)).toBeNull();
-    expect(ayahAt(ikhlas, 1499)).toBeNull();
-    expect(ayahAt(ikhlas, 1500)).toBe(0);
-    expect(ayahAt(ikhlas, 5999)).toBe(0);
-  });
-
-  it("gives an ayah from its first millisecond to the next one's", () => {
-    expect(ayahAt(ikhlas, 6000)).toBe(1);
-    expect(ayahAt(ikhlas, 8999)).toBe(1);
-    expect(ayahAt(ikhlas, 9000)).toBe(2);
-    expect(ayahAt(ikhlas, 15000)).toBe(4);
-    expect(ayahAt(ikhlas, 19_999)).toBe(4);
-  });
-
-  it("has no basmala to light where there is none, as in At-Tawbah", () => {
-    const tawbah = audio([700, 4000], null);
-    expect(ayahAt(tawbah, 300)).toBeNull();
-    expect(ayahAt(tawbah, 700)).toBe(1);
-  });
+  for (const c of cases.ayahAt) {
+    it(c.name, () => {
+      for (const [ms, ayah] of c.at) expect(ayahAt(c.timing as Timing, ms!), `${ms}`).toBe(ayah);
+    });
+  }
 });
 
 describe("parseCatalog", () => {
-  it("reads a catalog whose timings fit the surahs", () => {
-    const { reciters } = parseCatalog({ reciters: [reciter("alafasy")] });
-    expect(reciters.map((r) => r.id)).toEqual(["alafasy"]);
-    expect(reciters[0]!.surahs[1]!.ayat).toHaveLength(286);
+  const ids = bundled.reciters.map((r) => r.id);
+
+  it("keeps every reciter of the catalog the app ships", () => {
+    expect(parseCatalog(bundled).reciters.map((r) => r.id)).toEqual(ids);
   });
 
-  it("leaves out a broken reciter and keeps the rest", () => {
-    const missingAyah = reciter("short", (s) => s[1]!.ayat.pop());
-    const outOfOrder = reciter("backwards", (s) => s[0]!.ayat.reverse());
-    const lateBasmala = reciter("late", (s) => (s[1]!.basmala = 6000));
-    const pastTheEnd = reciter("past", (s) => (s[2]!.duration = 1000));
-    const tawbahBasmala = reciter("tawbah", (s) => (s[8]!.basmala = 500));
-    const { reciters } = parseCatalog({ reciters: [missingAyah, reciter("good"), outOfOrder, lateBasmala, pastTheEnd, tawbahBasmala] });
-    expect(reciters.map((r) => r.id)).toEqual(["good"]);
-  });
+  for (const c of cases.broken) {
+    it(`leaves out a reciter with ${c.name}`, () => {
+      const [first, ...rest] = bundled.reciters;
+      const reciters = [patched(first, c.patch), ...rest];
+      expect(parseCatalog({ reciters }).reciters.map((r) => r.id)).toEqual(ids.slice(1));
+    });
+  }
 
   it("refuses what isn't a catalog", () => {
     expect(() => parseCatalog({ reciter: [] })).toThrow();

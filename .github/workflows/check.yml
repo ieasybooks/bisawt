@@ -78,7 +78,7 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      # The native player's rules against packages/player/src/cases.json, and its catalog reading.
+      # The native player's rules and catalog reading against the shared cases in packages/player and packages/catalog.
       - name: Test the player's rules
         working-directory: apps/app/modules/bisawt-player/ios
         run: swift test
