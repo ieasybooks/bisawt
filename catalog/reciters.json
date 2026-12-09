@@ -141,14 +141,6 @@
     "style": "mujawwad",
     "reencode": [6, 7]
   },
-  { "id": "islam-sobhi", "qua": "islam_sobhi_way2quran", "name": { "ar": "إسلام صبحي", "en": "Islam Sobhi" }, "style": "murattal" },
-  {
-    "id": "ajmi",
-    "recitation": "ahmad-ajmi/r1",
-    "name": { "ar": "أحمد العجمي", "en": "Ahmad Al-Ajmi" },
-    "style": "murattal",
-    "reencode": [42]
-  },
   { "id": "shuraim", "recitation": "saud-shuraim/r1", "name": { "ar": "سعود الشريم", "en": "Saud Al-Shuraim" }, "style": "murattal" },
   {
     "id": "minshawi",
@@ -210,7 +202,6 @@
     "name": { "ar": "محمود علي البنا", "en": "Mahmoud Ali Al-Banna" },
     "style": "murattal"
   },
-  { "id": "baleela", "recitation": "bandar-baleela/r1", "name": { "ar": "بندر بليلة", "en": "Bandar Baleela" }, "style": "murattal" },
   {
     "id": "zain-ahmad",
     "recitation": "zain-ahmad/r1",
@@ -252,12 +243,6 @@
     "style": "murattal"
   },
   { "id": "hani-rifai", "recitation": "hani-rifai/r1", "name": { "ar": "هاني الرفاعي", "en": "Hani Al-Rifai" }, "style": "murattal" },
-  {
-    "id": "haneef",
-    "recitation": "abdulwadood-haneef/r1",
-    "name": { "ar": "عبد الودود حنيف", "en": "Abdulwadood Haneef" },
-    "style": "murattal"
-  },
   { "id": "budair", "recitation": "salah-budair/r1", "name": { "ar": "صلاح البدير", "en": "Salah Al-Budair" }, "style": "murattal" },
   { "id": "naina", "recitation": "ahmad-naina/r1", "name": { "ar": "أحمد نعينع", "en": "Ahmad Nuaina" }, "style": "murattal" },
   { "id": "sayegh", "recitation": "tawfeeq-sayegh/r1", "name": { "ar": "توفيق الصايغ", "en": "Tawfeeq Al-Sayegh" }, "style": "murattal" },
@@ -287,14 +272,12 @@
     "style": "murattal",
     "reencode": [36, 37]
   },
-  { "id": "nabil-rifai", "recitation": "nabil-rifai/r1", "name": { "ar": "نبيل الرفاعي", "en": "Nabil Al-Rifai" }, "style": "murattal" },
   {
     "id": "kandari",
     "recitation": "abdullah-kandari/r1",
     "name": { "ar": "عبد الله الكندري", "en": "Abdullah Al-Kandari" },
     "style": "murattal"
   },
-  { "id": "saltani", "recitation": "muftah-saltani/r3", "name": { "ar": "مفتاح السلطني", "en": "Muftah Al-Saltani" }, "style": "murattal" },
   {
     "id": "abdulbari-muhammad",
     "recitation": "abdulbari-muhammad/r1",

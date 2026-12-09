@@ -140,9 +140,7 @@ test("a reciter is found by either name and common spellings", () => {
       ...["Abkar", "Abkr", "Idris Abkar", "Edrees Abkar", "Idrees Abker", "أبكر", "ادريس ابكر"].map((q) => [q, "abkar"] as const),
       ...["Bukhatir", "Bu Khatir", "Salah Bu Khater", "Boukhatir", "بوخاطر", "صلاح بوخاطر"].map((q) => [q, "bukhatir"] as const),
       ...["Jalil", "Jaleel", "Khaled Al-Jalil", "Khalid Al-Jileel", "الجليل", "خالد جليل"].map((q) => [q, "jalil"] as const),
-      ...["Ajmi", "Al-Ajmy", "Ahmed Al-Ajamy", "Ahmad Al-Ajamy", "العجمي", "أحمد العجمي"].map((q) => [q, "ajmi"] as const),
       ...["Qatami", "Katami", "Nasser Al-Qatamy", "Naser Al Qatami", "القطامي"].map((q) => [q, "qatami"] as const),
-      ...["Islam Sobhi", "Islam Sobhy", "Eslam Sobhi", "إسلام صبحي", "اسلام صبحي"].map((q) => [q, "islam-sobhi"] as const),
       ...["Yasser Al-Dosari", "Yasser Al-Dossary", "Yasser Al-Dawsari", "Dossari", "الدوسري", "ياسر الدوسري"].map(
         (q) => [q, "yasser-dosari"] as const,
       ),
