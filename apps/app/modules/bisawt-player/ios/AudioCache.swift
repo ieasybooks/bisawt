@@ -246,7 +246,13 @@ extension AudioCache: URLSessionDataDelegate {
 
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
     guard let stream = stream(of: dataTask) else { return }
-    stream.write(data)
+    guard stream.write(data) else {
+      // As with a full disk: what AVPlayer waits for fails, which reaches the player as an interruption.
+      log.error("\(stream.audio.file, privacy: .public): can't write to the cache")
+      dataTask.cancel()
+      stream.task = nil
+      return stream.fail(CocoaError(.fileWriteUnknown))
+    }
     serve(stream)
   }
 
@@ -304,12 +310,14 @@ private final class Stream {
     return try? handle?.read(upToCount: range.count)
   }
 
-  func write(_ data: Data) {
-    guard let handle, (try? handle.seek(toOffset: UInt64(fetched))) != nil, (try? handle.write(contentsOf: data)) != nil else { return }
+  /// Whether the bytes went into the file.
+  func write(_ data: Data) -> Bool {
+    guard let handle, (try? handle.seek(toOffset: UInt64(fetched))) != nil, (try? handle.write(contentsOf: data)) != nil else { return false }
     have.add(fetched..<fetched + data.count)
     fetched += data.count
     unsaved += data.count
     if unsaved > 4 << 20 { save() }
+    return true
   }
 
   /// Saves the ranges after the bytes, so they never claim bytes the file doesn't have.
