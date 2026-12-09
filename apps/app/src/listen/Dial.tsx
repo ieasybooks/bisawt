@@ -17,7 +17,7 @@ import {
 } from "react-native";
 import { digits, t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
-import { MADINA, madinaName, uiFont } from "../ui/fonts";
+import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
 import { glide, useReduceMotion } from "../ui/motion";
 
 const web = Platform.OS === "web";
@@ -263,7 +263,7 @@ const Row = memo(function Row({
           accessibilityState={{ selected: playing }}
         >
           <Animated.Text
-            style={[styles.number, { fontFamily: uiFont(lang), color: palette.ink, opacity: lens.number }]}
+            style={[styles.number, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink, opacity: lens.number }]}
             allowFontScaling={false}
           >
             {digits(n, lang)}
@@ -297,7 +297,7 @@ const Row = memo(function Row({
 const styles = StyleSheet.create({
   dial: { flex: 1, overflow: "hidden" },
   row: { flex: 1, flexDirection: "row", alignItems: "center" },
-  number: { width: 56, textAlign: "center", fontSize: 12 },
+  number: { width: 56, textAlign: "center" },
   side: { width: 56 },
   lit: { flex: 1 },
   names: { flex: 1, alignItems: "center" },

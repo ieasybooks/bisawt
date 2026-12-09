@@ -4,8 +4,8 @@
 import { SURAHS, type Reciter } from "@bisawt/catalog";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { t, type Lang } from "../i18n";
-import { useTheme } from "../theme";
-import { MADINA, madinaName, uiFont } from "../ui/fonts";
+import { SECONDARY, useTheme } from "../theme";
+import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
 import { ChevronIcon, DotsIcon, DownIcon, SearchIcon } from "../ui/icons";
 import { useFade } from "./fade";
 
@@ -32,6 +32,7 @@ export function Header({
   const shown = useFade(reading);
   const ink = palette.ink;
   const name = reciter?.name[lang] ?? "";
+  const under = [styles.under, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: ink }];
   return (
     <View style={styles.bar}>
       <Animated.View
@@ -51,7 +52,7 @@ export function Header({
             <Text style={[styles.name, { fontFamily: uiFont(lang, "medium"), color: ink }]} numberOfLines={1}>
               {name}
             </Text>
-            <Text style={[styles.style, { fontFamily: uiFont(lang), color: ink }]}>{reciter && t(lang, reciter.style)}</Text>
+            <Text style={under}>{reciter && t(lang, reciter.style)}</Text>
           </View>
           <ChevronIcon color={ink} />
         </Pressable>
@@ -73,7 +74,7 @@ export function Header({
               {SURAHS[surah - 1]!.en}
             </Text>
           )}
-          <Text style={[styles.style, { fontFamily: uiFont(lang), color: ink }]} numberOfLines={1}>
+          <Text style={under} numberOfLines={1}>
             {name}
           </Text>
         </View>
@@ -99,7 +100,7 @@ const styles = StyleSheet.create({
   button: { width: 22, height: 44, alignItems: "center", justifyContent: "center" },
   who: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
   name: { fontSize: 16, textAlign: "center" },
-  style: { fontSize: 12, opacity: 0.6, textAlign: "center" },
+  under: { opacity: SECONDARY, textAlign: "center" },
   title: { alignItems: "center", flexShrink: 1 },
   surah: { fontFamily: MADINA, fontSize: 22, lineHeight: 30 },
 });

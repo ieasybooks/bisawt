@@ -9,9 +9,9 @@ import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { size, t, type Lang } from "../i18n";
 import type { Connection, Download, Downloads as Store } from "../player/api";
-import { useTheme } from "../theme";
+import { MUTED, SECONDARY, useTheme } from "../theme";
 import { Chip } from "../ui/Chip";
-import { uiFont } from "../ui/fonts";
+import { captionSize, uiFont } from "../ui/fonts";
 import { Sheet } from "../ui/Sheet";
 
 /** How long a removed reciter's circle takes to drain. */
@@ -83,7 +83,7 @@ export function Downloads({
     />
   );
   const heading = (label: string) => (
-    <Text style={[styles.heading, { fontFamily: uiFont(lang, "medium"), color: palette.ink }]}>{label}</Text>
+    <Text style={[styles.heading, { fontFamily: uiFont(lang, "medium"), fontSize: captionSize(lang), color: palette.ink }]}>{label}</Text>
   );
 
   return (
@@ -94,7 +94,9 @@ export function Downloads({
         {onPhone.map(row)}
         {onPhone.length > 0 && heading(t(lang, "otherReciters"))}
         {rest.map(row)}
-        <Text style={[styles.note, { fontFamily: uiFont(lang), color: palette.ink }]}>{t(lang, "cacheNote")}</Text>
+        <Text style={[styles.note, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink }]}>
+          {t(lang, "cacheNote")}
+        </Text>
       </ScrollView>
     </Sheet>
   );
@@ -152,7 +154,7 @@ function Row({
       >
         <View style={styles.who}>
           <Text style={[styles.name, { fontFamily: uiFont(lang, "medium"), color: palette.ink }]}>{name}</Text>
-          <Text style={[styles.line, { fontFamily: uiFont(lang), color: palette.ink }]}>{line}</Text>
+          <Text style={[styles.line, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink }]}>{line}</Text>
         </View>
         <View style={styles.icon}>{icon}</View>
       </Pressable>
@@ -187,7 +189,7 @@ function GetIcon() {
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
-      opacity={0.6}
+      opacity={SECONDARY}
     >
       <Circle cx={13} cy={13} r={R} />
       <Path d="M13 8.2v8.6M9.4 13.4 13 17l3.6-3.6" />
@@ -258,8 +260,8 @@ function WaitIcon() {
   const { palette } = useTheme();
   return (
     <Svg width={26} height={26} viewBox="0 0 26 26">
-      <Circle cx={13} cy={13} r={R} fill="none" stroke={palette.ink} strokeOpacity={0.55} strokeWidth={1.5} strokeDasharray="2.2 3" />
-      <Rect x={10} y={10} width={6} height={6} rx={1.2} fill={palette.ink} opacity={0.7} />
+      <Circle cx={13} cy={13} r={R} fill="none" stroke={palette.ink} strokeOpacity={MUTED} strokeWidth={1.5} strokeDasharray="2.2 3" />
+      <Rect x={10} y={10} width={6} height={6} rx={1.2} fill={palette.ink} opacity={SECONDARY} />
     </Svg>
   );
 }
@@ -268,7 +270,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, textAlign: "center", paddingBottom: 10 },
   list: { flex: 1, marginHorizontal: -22 },
   content: { paddingHorizontal: 22, paddingBottom: 40 },
-  heading: { fontSize: 12.5, opacity: 0.55, paddingTop: 16, paddingBottom: 4, paddingHorizontal: 4 },
+  heading: { opacity: MUTED, paddingTop: 16, paddingBottom: 4, paddingHorizontal: 4 },
   row: {
     minHeight: 64,
     flexDirection: "row",
@@ -281,11 +283,11 @@ const styles = StyleSheet.create({
   gone: { opacity: 0.5 },
   who: { flex: 1 },
   name: { fontSize: 16, lineHeight: 25 },
-  line: { fontSize: 12.5, opacity: 0.62, marginTop: 1 },
+  line: { opacity: SECONDARY, marginTop: 1 },
   icon: { minWidth: 28, height: 28, alignItems: "center", justifyContent: "center" },
   remove: { height: 32, paddingHorizontal: 16 },
   ask: { paddingHorizontal: 4, paddingTop: 2, paddingBottom: 14, borderBottomWidth: 1, marginTop: -1 },
-  askText: { fontSize: 13.5, marginBottom: 10 },
+  askText: { fontSize: 14, marginBottom: 10 },
   chips: { flexDirection: "row", gap: 8 },
-  note: { fontSize: 12.5, lineHeight: 22, opacity: 0.6, paddingTop: 16, paddingHorizontal: 4, paddingBottom: 40 },
+  note: { lineHeight: 22, opacity: SECONDARY, paddingTop: 16, paddingHorizontal: 4, paddingBottom: 40 },
 });

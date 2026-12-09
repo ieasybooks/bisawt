@@ -20,5 +20,8 @@ export function uiFont(lang: Lang, weight: "regular" | "medium" = "regular"): st
   return weight === "medium" ? "Inter_500Medium" : "Inter_400Regular";
 }
 
+/** Captions, notes and the line under the ring. Arabic reads smaller than Latin at the same size, so it never goes under 13. */
+export const captionSize = (lang: Lang) => (lang === "ar" ? 13 : 12);
+
 /** A surah's name for New Madina, whose own space is a tenth of an em: a name of two words («آل عمران») gets a quarter-em space. */
 export const madinaName = (name: string) => name.replace(/ /g, "\u2005");

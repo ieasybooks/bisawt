@@ -20,8 +20,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { digits, t, type Lang } from "../i18n";
 import { useFade } from "../listen/fade";
-import { useTheme } from "../theme";
-import { MADINA, madinaName, uiFont } from "../ui/fonts";
+import { alpha, MUTED, SECONDARY, useTheme } from "../theme";
+import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
 import { SearchIcon } from "../ui/icons";
 import { Page } from "../ui/Page";
 
@@ -76,7 +76,7 @@ export function Search({
               value={query}
               onChangeText={setQuery}
               placeholder={t(lang, "searchHint")}
-              placeholderTextColor={palette.line}
+              placeholderTextColor={alpha(ink, MUTED)}
               returnKeyType="go"
               autoCorrect={false}
               autoCapitalize="none"
@@ -150,7 +150,7 @@ function Result({
       >
         {title}
       </Text>
-      <Text style={[styles.line, font]}>{line}</Text>
+      <Text style={[styles.line, font, { fontSize: captionSize(lang) }]}>{line}</Text>
     </Pressable>
   );
 }
@@ -168,6 +168,6 @@ const styles = StyleSheet.create({
   surah: { fontFamily: MADINA, fontSize: 23, lineHeight: 34 },
   english: { fontSize: 17, lineHeight: 26 },
   reciter: { fontSize: 16, lineHeight: 26 },
-  line: { fontSize: 12.5, opacity: 0.62, marginTop: 1 },
-  none: { fontSize: 14, opacity: 0.6, textAlign: "center", marginTop: 24 },
+  line: { opacity: SECONDARY, marginTop: 1 },
+  none: { fontSize: 14, opacity: SECONDARY, textAlign: "center", marginTop: 24 },
 });

@@ -1,6 +1,7 @@
 // The mocks' icons, drawn the same on every platform.
 import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
+import { MUTED } from "../theme";
 
 type Props = { color: string; size?: number };
 
@@ -22,7 +23,7 @@ export function ChevronIcon({ color, size = 16 }: Props) {
       viewBox="0 0 24 24"
       fill="none"
       stroke={color}
-      strokeOpacity={0.55}
+      strokeOpacity={MUTED}
       strokeWidth={2}
       strokeLinecap="round"
     >

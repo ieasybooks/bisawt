@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { t, type Lang } from "../i18n";
-import { useTheme } from "../theme";
-import { uiFont } from "../ui/fonts";
+import { MUTED, SECONDARY, useTheme } from "../theme";
+import { captionSize, uiFont } from "../ui/fonts";
 import { PauseIcon, PlayIcon } from "../ui/icons";
 
 const R = 34;
@@ -30,7 +30,7 @@ export function Ring({
 }) {
   const { palette } = useTheme();
   const rtl = lang === "ar";
-  const font = { fontFamily: uiFont(lang), color: palette.ink };
+  const font = { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink };
   return (
     <View style={styles.foot}>
       <Pressable
@@ -69,8 +69,8 @@ export function Ring({
         ) : (
           line && (
             <Text style={[styles.line, font]} numberOfLines={1}>
-              <Text style={{ opacity: 0.8 }}>{line[0]}</Text>
-              <Text style={{ opacity: 0.5 }}>{`  ·  ${line[1]}`}</Text>
+              <Text style={{ opacity: SECONDARY }}>{line[0]}</Text>
+              <Text style={{ opacity: MUTED }}>{`  ·  ${line[1]}`}</Text>
             </Text>
           )
         )}
@@ -83,7 +83,9 @@ const styles = StyleSheet.create({
   foot: { alignItems: "center" },
   ring: { width: 66, height: 66, borderRadius: 33, alignItems: "center", justifyContent: "center" },
   track: { position: "absolute", left: -12, top: -12 },
-  under: { marginTop: 10, height: 20, justifyContent: "center", alignItems: "center" },
-  line: { fontSize: 11.5 },
-  note: { fontSize: 11.5, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 1, overflow: "hidden" },
+  // Tall enough for a line of Noto Kufi at 13: in a shorter box Android scattered the dots of its letters.
+  under: { marginTop: 8, height: 24, justifyContent: "center", alignItems: "center" },
+  // The time counts every second: tabular figures keep the centred line from shifting as it does.
+  line: { fontVariant: ["tabular-nums"] },
+  note: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 1, overflow: "hidden" },
 });

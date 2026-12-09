@@ -8,8 +8,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { t, type Lang } from "../i18n";
 import { useConnection, useFavourites, useOnPhone } from "../player";
-import { useTheme } from "../theme";
-import { uiFont } from "../ui/fonts";
+import { MUTED, SECONDARY, useTheme } from "../theme";
+import { captionSize, uiFont } from "../ui/fonts";
 import { StarIcon } from "../ui/icons";
 import { Sheet } from "../ui/Sheet";
 
@@ -61,12 +61,12 @@ export function Reciters({
   );
 
   const heading = (label: string) => (
-    <Text style={[styles.heading, { fontFamily: uiFont(lang, "medium"), color: palette.ink }]}>{label}</Text>
+    <Text style={[styles.heading, { fontFamily: uiFont(lang, "medium"), fontSize: captionSize(lang), color: palette.ink }]}>{label}</Text>
   );
 
   return (
     <Sheet open={open} onClose={onClose} lang={lang} tall>
-      <Text style={[styles.hint, { fontFamily: uiFont(lang), color: palette.ink }]}>{hint}</Text>
+      <Text style={[styles.hint, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink }]}>{hint}</Text>
       <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {favoured.length > 0 && heading(t(lang, "favourites"))}
         {favoured.map((r) => row(r, "favourites"))}
@@ -113,7 +113,9 @@ function Row({
         accessibilityLabel={`${name}${lang === "ar" ? "، " : ", "}${t(lang, reciter.style)}`}
       >
         <Text style={[styles.name, { fontFamily: uiFont(lang, "medium"), color: palette.ink }]}>{name}</Text>
-        <Text style={[styles.style, { fontFamily: uiFont(lang), color: palette.ink }]}>{t(lang, reciter.style)}</Text>
+        <Text style={[styles.style, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink }]}>
+          {t(lang, reciter.style)}
+        </Text>
       </Pressable>
       <Pressable
         onPress={onStar}
@@ -129,15 +131,15 @@ function Row({
 }
 
 const styles = StyleSheet.create({
-  hint: { fontSize: 12.5, opacity: 0.6, textAlign: "center", paddingBottom: 10 },
+  hint: { opacity: SECONDARY, textAlign: "center", paddingBottom: 10 },
   list: { flex: 1, marginHorizontal: -22 },
   content: { paddingHorizontal: 22, paddingBottom: 40 },
-  heading: { fontSize: 12.5, opacity: 0.55, paddingTop: 16, paddingBottom: 4, paddingHorizontal: 4 },
+  heading: { opacity: MUTED, paddingTop: 16, paddingBottom: 4, paddingHorizontal: 4 },
   row: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4, borderBottomWidth: 1 },
   bar: { position: "absolute", start: -10, top: 16, bottom: 16, width: 2, borderRadius: 2 },
   who: { flex: 1, paddingVertical: 6 },
   name: { fontSize: 16, lineHeight: 25 },
-  style: { fontSize: 12.5, opacity: 0.62, marginTop: 1 },
+  style: { opacity: SECONDARY, marginTop: 1 },
   star: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
   faint: { opacity: 0.32 },
   dim: { opacity: 0.5 },

@@ -8,9 +8,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { clock, t, type Lang } from "../i18n";
 import { paths, SITE } from "../paths";
-import { THEMES, useTheme, type ThemeName } from "../theme";
+import { SECONDARY, THEMES, useTheme, type ThemeName } from "../theme";
 import { Chip } from "../ui/Chip";
-import { uiFont } from "../ui/fonts";
+import { captionSize, uiFont } from "../ui/fonts";
 import { Sheet } from "../ui/Sheet";
 
 const MINUTE = 60_000;
@@ -177,7 +177,7 @@ function Item({ label, note, lang, onPress }: { label: string; note?: string; la
     >
       <Text style={[styles.itemLabel, { fontFamily: uiFont(lang), color: palette.ink }]}>{label}</Text>
       {note ? (
-        <Text style={[styles.note, { fontFamily: uiFont(lang), color: palette.ink }]} numberOfLines={1}>
+        <Text style={[styles.note, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink }]} numberOfLines={1}>
           {note}
         </Text>
       ) : null}
@@ -192,9 +192,9 @@ const styles = StyleSheet.create({
   fill: { gap: 6 },
   grow: { flexGrow: 1, paddingHorizontal: 9 },
   sleeping: { height: 34, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  sleepText: { fontSize: 14.5, flexShrink: 1 },
+  sleepText: { fontSize: 14, flexShrink: 1 },
   swatch: { width: 14, height: 14, borderRadius: 7 },
   item: { justifyContent: "center", borderTopWidth: 1, paddingVertical: 6 },
   itemLabel: { fontSize: 16 },
-  note: { fontSize: 12.5, opacity: 0.6, marginTop: 1 },
+  note: { opacity: SECONDARY, marginTop: 1 },
 });

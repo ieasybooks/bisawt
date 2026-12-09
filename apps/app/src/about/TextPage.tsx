@@ -7,8 +7,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { digits, t, type Lang } from "../i18n";
 import { useLang } from "../lang";
 import { paths } from "../paths";
-import { useTheme } from "../theme";
-import { uiFont } from "../ui/fonts";
+import { MUTED, useTheme } from "../theme";
+import { captionSize, uiFont } from "../ui/fonts";
 import { BackIcon } from "../ui/icons";
 import { Page } from "../ui/Page";
 import { useTitle } from "../ui/title";
@@ -47,7 +47,7 @@ export function TextPage({ page }: { page: PageName }) {
       <ScrollView contentContainerStyle={[styles.prose, { paddingBottom: insets.bottom + 60 }]}>
         <View style={styles.column}>
           <Paragraph text={text.lead} lang={lang} style={[styles.lead, font()]} />
-          {note ? <Text style={[styles.meta, font()]}>{note}</Text> : <View style={styles.gap} />}
+          {note ? <Text style={[styles.meta, font(), { fontSize: captionSize(lang) }]}>{note}</Text> : <View style={styles.gap} />}
           {text.sections.map((section) => (
             <View key={section.title}>
               <Text style={[styles.h3, font("medium")]} accessibilityRole="header">
@@ -104,11 +104,11 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, textAlign: "center", flexShrink: 1 },
   prose: { paddingHorizontal: 26, paddingTop: 18, alignItems: "center" },
   column: { width: "100%", maxWidth: 640 },
-  lead: { fontSize: 16.5, lineHeight: 30, marginBottom: 8 },
-  meta: { fontSize: 12.5, opacity: 0.55, marginBottom: 22 },
+  lead: { fontSize: 16, lineHeight: 30, marginBottom: 8 },
+  meta: { opacity: MUTED, marginBottom: 22 },
   gap: { height: 14 },
   h3: { fontSize: 15, marginTop: 22, marginBottom: 6 },
-  p: { fontSize: 14, lineHeight: 27, marginBottom: 10, opacity: 0.88 },
+  p: { fontSize: 14, lineHeight: 27, marginBottom: 10 },
   link: { textDecorationLine: "underline" },
   pages: { flexDirection: "row", flexWrap: "wrap", columnGap: 22, rowGap: 12, marginTop: 28, paddingTop: 18, borderTopWidth: 1 },
   pageLink: { fontSize: 14 },

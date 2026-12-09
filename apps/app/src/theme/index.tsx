@@ -24,6 +24,10 @@ export type Palette = Sky & {
   dark: boolean;
 };
 
+/** Text has three roles: the ink itself, and two quieter steps of it (as opacities) for what sits under a name or heads a list. */
+export const SECONDARY = 0.7;
+export const MUTED = 0.55;
+
 const DARK: Sky = { t: "#0b0f17", m: "#0c111a", l: "#0f141f", h: "#111723", ink: "#eceae6" };
 const LIGHT: Sky = { t: "#f5f6f7", m: "#f5f6f7", l: "#f5f6f7", h: "#f5f6f7", ink: "#10151f" };
 
