@@ -57,8 +57,9 @@ internal class Downloads(private val context: Context, storage: Storage, private
     saved.edit().putBoolean(WIFI, wifi).apply()
     manager.requirements = requirements(wifi)
     add(reciter)
-    // The service downloads on with the app closed, and shows the progress.
-    DownloadService.start(context, DownloadsService::class.java)
+    // The service downloads on with the app closed, and shows the progress. Media3 brings it to the foreground,
+    // where Android lets it stay, only once something downloads, not for downloads waiting for Wi-Fi.
+    DownloadService.startForeground(context, DownloadsService::class.java)
   }
 
   fun remove(reciter: Reciter) = reciter.surahs.forEach { manager.removeDownload(it.file) }
