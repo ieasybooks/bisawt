@@ -29,7 +29,7 @@ function shape(text: string, features?: CharFeatures) {
   return buffer.getGlyphInfosAndPositions();
 }
 
-/** Measures with HarfBuzz at `fontSize` px, for tests and scripts off the phone. */
+/** Measures with HarfBuzz at `fontSize` px, for the tests, which run off the phone. */
 export function harfbuzzShaper(fontSize: number): Shaper {
   const scale = fontSize / face.upem;
   return { width: (text, features) => shape(text, features).reduce((sum, glyph) => sum + (glyph.xAdvance ?? 0), 0) * scale };

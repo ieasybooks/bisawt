@@ -31,7 +31,6 @@ export const MUTED = 0.55;
 export const DARK: Sky = { t: "#0b0f17", m: "#0c111a", l: "#0f141f", h: "#111723", ink: "#eceae6" };
 export const LIGHT: Sky = { t: "#f5f6f7", m: "#f5f6f7", l: "#f5f6f7", h: "#f5f6f7", ink: "#10151f" };
 
-/** `hex` at `alpha` opacity. */
 export function alpha(hex: string, a: number): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return `rgba(${r}, ${g}, ${b}, ${a})`;

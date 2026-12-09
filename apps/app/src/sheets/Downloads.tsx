@@ -173,7 +173,7 @@ function Row({
   );
 }
 
-// The mocks' download controls: one circle that fills as the reciter arrives, the way the ring does.
+// The mocks' download controls: one circle that fills as the reciter arrives (Arc), as the ring does.
 const R = 10;
 
 function GetIcon() {
