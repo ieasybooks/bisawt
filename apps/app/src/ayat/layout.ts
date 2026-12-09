@@ -3,7 +3,7 @@
 // words is the slow part, so it runs in slices that leave the screen free, and
 // each surah is kept for its width and size. A line is justified only when it
 // is first drawn.
-import { hasBasmala } from "@bisawt/catalog";
+import { hasBasmala, type Timing } from "@bisawt/catalog";
 import { breakLines, measureWords, setLines, withAyahEnd, type Line, type Shaper, type Words } from "@bisawt/justify";
 import { BASMALA, ayat } from "@bisawt/quran";
 
@@ -17,6 +17,16 @@ export type Block = { ayah: number; text: string; spoken: string };
 export function blocksOf(surah: number): Block[] {
   const blocks = ayat(surah).map((text, i) => ({ ayah: i + 1, text: withAyahEnd(text, i + 1), spoken: text }));
   return hasBasmala(surah) ? [{ ayah: 0, text: BASMALA, spoken: BASMALA }, ...blocks] : blocks;
+}
+
+/**
+ * The block lit for the player's ayah. Before the recitation reaches one, it is
+ * what the recording says first: the basmala, or ayah 1 where the reciter
+ * doesn't say it (Mahmoud Ali Al-Banna), so a basmala that won't be heard isn't lit.
+ */
+export function litBlock(surah: number, ayah: number | null, timing: Timing | undefined): number {
+  if (ayah !== null) return ayah;
+  return hasBasmala(surah) && timing?.basmala !== null ? 0 : 1;
 }
 
 /** A block broken into lines: its words, and where each line starts and ends. */

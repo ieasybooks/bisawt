@@ -28,7 +28,7 @@ import { useTheme } from "../theme";
 import { MADINA } from "../ui/fonts";
 import { ease, FADE_MS, RETURN_MS, useReduceMotion } from "../ui/motion";
 import { Faded } from "../ui/Faded";
-import { blocksOf } from "./layout";
+import { blocksOf, litBlock } from "./layout";
 import type { Drawing } from "./draw";
 import { useDrawing, type Drawn } from "./useDrawing";
 
@@ -118,7 +118,7 @@ export function Ayat({
   const blocks = useMemo(() => blocksOf(surah), [surah]);
   const lit = Math.max(
     0,
-    blocks.findIndex((b) => b.ayah === (ayah ?? blocks[0]!.ayah)),
+    blocks.findIndex((b) => b.ayah === litBlock(surah, ayah, timing)),
   );
 
   const drawn = useDrawing(surah, box.width > 0 ? column : 0, fontSize, palette.ink);
