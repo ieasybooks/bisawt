@@ -18,13 +18,11 @@ import {
 import { digits, t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
 import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
-import { glide, useReduceMotion } from "../ui/motion";
+import { glide, RETURN_MS, useReduceMotion } from "../ui/motion";
 
 const web = Platform.OS === "web";
 /** A row's height, and how far one surah is from the next. English rows carry two names. */
 export const rowHeight = (lang: Lang) => (lang === "ar" ? 54 : 64);
-/** After you stop turning the dial, it waits this long, then glides back to the playing surah. */
-const RETURN_MS = 4000;
 /** How far either side of a row the lens reaches, in rows. */
 const REACH = 7;
 

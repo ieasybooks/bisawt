@@ -7,8 +7,8 @@ import { t, type Lang } from "../i18n";
 import { SECONDARY, useTheme } from "../theme";
 import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
 import { ChevronIcon, DotsIcon, DownIcon, SearchIcon } from "../ui/icons";
+import { useFade } from "../ui/motion";
 import { GUTTER } from "../ui/Page";
-import { useFade } from "./fade";
 
 export function Header({
   lang,

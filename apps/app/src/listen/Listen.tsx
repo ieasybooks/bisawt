@@ -16,12 +16,12 @@ import { useLang } from "../lang";
 import { goBack, isSurahPath, paths } from "../paths";
 import { useConnection, useDownloads, useOnPhone, usePlayer, usePosition, useReciters } from "../player";
 import type { Position } from "../player/api";
+import { FADE_MS, useFade } from "../ui/motion";
 import { Page } from "../ui/Page";
 import { useTitle } from "../ui/title";
 import { useWindowWidth, WIDE } from "../ui/viewport";
 import { useAddress } from "./address";
 import { Dial } from "./Dial";
-import { useFade } from "./fade";
 import { Header } from "./Header";
 import { Ring } from "./Ring";
 
@@ -40,8 +40,8 @@ function useClock(position: Position, playing: boolean): () => number {
   }, []);
 }
 
-/** True while `on`, and for the fade after it turns off. */
-function useLingering(on: boolean, ms = 400): boolean {
+/** True while `on`, and until its fade has run after it turns off. */
+function useLingering(on: boolean, ms = FADE_MS + 50): boolean {
   const [shown, setShown] = useState(on);
   useEffect(() => {
     if (on) return setShown(true);

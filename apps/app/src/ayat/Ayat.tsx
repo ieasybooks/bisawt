@@ -24,7 +24,7 @@ import {
 import { t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
 import { MADINA } from "../ui/fonts";
-import { ease, useReduceMotion } from "../ui/motion";
+import { ease, FADE_MS, RETURN_MS, useReduceMotion } from "../ui/motion";
 import { Faded } from "../ui/Faded";
 import { blocksOf } from "./layout";
 import { SkiaLayer } from "./skiaLoader";
@@ -39,7 +39,6 @@ const MAX_COLUMN = 600;
 /** The clear middle of the page, as fractions of its height: the lit ayah sits in it. */
 const CLEAR_TOP = 0.09;
 const CLEAR_BOTTOM = 0.87;
-const RETURN_MS = 4000;
 /** The return fades instead of gliding past more than this many page heights. */
 const FAR = 1.5;
 /** Two critically damped springs in series, so a glide eases in and out (the mocks'). */
@@ -211,7 +210,7 @@ export function Ayat({
           m.v = m.gv = 0;
           setScroll(target);
           reach(target);
-          Animated.timing(fade, { toValue: 1, duration: reduce ? 0 : 350, easing: ease, useNativeDriver: !web }).start();
+          Animated.timing(fade, { toValue: 1, duration: reduce ? 0 : FADE_MS, easing: ease, useNativeDriver: !web }).start();
         }
         if (!m.follow && !m.dragging && now - m.lastUser > RETURN_MS) {
           m.follow = true;

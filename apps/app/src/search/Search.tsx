@@ -19,10 +19,10 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { digits, t, type Lang } from "../i18n";
-import { useFade } from "../listen/fade";
 import { alpha, MUTED, SECONDARY, useTheme } from "../theme";
 import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
 import { SearchIcon } from "../ui/icons";
+import { useFade } from "../ui/motion";
 import { GUTTER, Page } from "../ui/Page";
 
 const web = Platform.OS === "web";
