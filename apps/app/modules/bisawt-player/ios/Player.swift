@@ -1,0 +1,246 @@
+import AVFoundation
+import Foundation
+
+/// What changed, named as the screens' events.
+enum Change: String, CaseIterable {
+  case state = "onState"
+  case catalog = "onCatalog"
+}
+
+/// Bisawt's player: the rules in Core driving an AVPlayer. It starts once per
+/// process, from whichever needs it first (the app's module now, the car's
+/// scene later), so the lock screen and the car work with no JavaScript
+/// running. It lives on the main thread; what the JavaScript thread reads is
+/// kept in `Locked` copies.
+final class Player: NSObject {
+  static let shared = Player()
+
+  let library = Library()
+
+  private let rules: Rules
+  private(set) var state: State
+  /// The state as JSON, for the screens.
+  let stateJSON = Locked("")
+  /// Where the player is in the surah's file, for the ring.
+  let position = Locked(["ms": 0, "duration": 0])
+
+  let avPlayer = AVPlayer()
+  /// Where a loading file starts, once it's ready; the playhead reads 0 until then.
+  private var pendingStart: Int?
+  /// Seeks still under way, before which the playhead reads where it was.
+  private var seeking = 0
+  /// An interruption paused playback, which resumes if iOS says so when it ends.
+  private var resumeAfterInterruption = false
+  private var itemStatus: NSKeyValueObservation?
+  private var timeObserver: Any?
+  private let listeners = Locked([UUID: (Change) -> Void]())
+
+  private static let saved = "bisawt.player"
+
+  private override init() {
+    rules = Rules(surahs: library.surahs.count) { [library] reciter, surah in library.audio(reciter, surah).timing }
+    state = Self.load(library)
+    super.init()
+    // Launching is one of the rules; the first state is ready for the screens before the audio is.
+    let launched = rules.step(state, .launch)
+    state = launched.state
+    publish()
+    onMain {
+      self.setUp()
+      launched.commands.forEach(self.run)
+      self.library.refresh(self.catalogChanged)
+    }
+  }
+
+  /// Calls `listener` on the main thread with each change, until the returned function is called.
+  func listen(_ listener: @escaping (Change) -> Void) -> () -> Void {
+    let id = UUID()
+    listeners.update { $0[id] = listener }
+    return { [listeners] in listeners.update { $0[id] = nil } }
+  }
+
+  func emit(_ change: Change) {
+    onMain { self.listeners.wrapped.values.forEach { $0(change) } }
+  }
+
+  /// Runs an event through the rules and carries out their commands. Main thread only.
+  func send(_ event: Event) {
+    let next = rules.step(state, event)
+    let changed = next.state != state
+    state = next.state
+    next.commands.forEach(run)
+    guard changed else { return }
+    publish()
+    save()
+    emit(.state)
+  }
+
+  // MARK: - Carrying out the rules' commands
+
+  private func run(_ command: Command) {
+    switch command {
+    case let .load(reciter, surah, ms, _):
+      // Whether it plays once loaded is the state's, which may change while it loads.
+      load(library.audio(reciter, surah), at: ms)
+    case let .seek(ms):
+      if pendingStart != nil { pendingStart = ms } else { seek(to: ms) }
+    case .play:
+      // A file that failed to load, as with no connection, loads again where the player is.
+      if avPlayer.currentItem?.status == .failed {
+        load(library.audio(state.reciter, state.surah), at: position.wrapped["ms"] ?? 0)
+      } else if pendingStart == nil {
+        play()
+      }
+    case .pause:
+      avPlayer.pause()
+    }
+  }
+
+  private func load(_ audio: SurahAudio, at ms: Int) {
+    let item = AVPlayerItem(url: Library.base.appendingPathComponent(audio.file))
+    itemStatus = item.observe(\.status) { [weak self] item, _ in onMain { self?.statusChanged(item) } }
+    pendingStart = ms
+    position.wrapped = ["ms": ms, "duration": audio.duration]
+    avPlayer.replaceCurrentItem(with: item)
+  }
+
+  private func statusChanged(_ item: AVPlayerItem) {
+    guard item === avPlayer.currentItem else { return }
+    switch item.status {
+    case .readyToPlay:
+      guard let ms = pendingStart else { return }
+      pendingStart = nil
+      if ms > 0 { seek(to: ms) }
+      if state.playing { play() }
+    case .failed:
+      let url = (item.asset as? AVURLAsset)?.url
+      log.error("can't play \(String(describing: url), privacy: .public): \(String(describing: item.error), privacy: .public)")
+      pendingStart = nil
+      if state.playing { send(.interrupted) }
+    default:
+      break
+    }
+  }
+
+  private func seek(to ms: Int) {
+    seeking += 1
+    position.update { $0["ms"] = ms }
+    avPlayer.seek(to: CMTime(value: CMTimeValue(ms), timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+      onMain { self?.seeking -= 1 }
+    }
+  }
+
+  private func play() {
+    do {
+      try AVAudioSession.sharedInstance().setActive(true)
+    } catch {
+      log.error("audio session: \(error, privacy: .public)")
+    }
+    avPlayer.play()
+  }
+
+  // MARK: - What AVPlayer and iOS report
+
+  private func setUp() {
+    try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+
+    timeObserver = avPlayer.addPeriodicTimeObserver(forInterval: CMTime(value: 250, timescale: 1000), queue: .main) { [weak self] time in
+      self?.moved(to: time)
+    }
+    let center = NotificationCenter.default
+    center.addObserver(self, selector: #selector(ended), name: AVPlayerItem.didPlayToEndTimeNotification, object: nil)
+    center.addObserver(self, selector: #selector(failed), name: AVPlayerItem.failedToPlayToEndTimeNotification, object: nil)
+    center.addObserver(self, selector: #selector(interruption), name: AVAudioSession.interruptionNotification, object: nil)
+    center.addObserver(self, selector: #selector(routeChange), name: AVAudioSession.routeChangeNotification, object: nil)
+  }
+
+  private func moved(to time: CMTime) {
+    // A loading file and a seek under way read where the player isn't going to be.
+    guard pendingStart == nil, seeking == 0, avPlayer.currentItem?.status == .readyToPlay, time.isNumeric else { return }
+    let ms = Int((time.seconds * 1000).rounded())
+    position.update { $0["ms"] = ms }
+    send(.position(ms: ms, now: now()))
+  }
+
+  @objc private func ended(_ notification: Notification) {
+    onMain {
+      guard notification.object as? AVPlayerItem === self.avPlayer.currentItem else { return }
+      self.send(.ended(now: now()))
+    }
+  }
+
+  @objc private func failed(_ notification: Notification) {
+    onMain {
+      guard notification.object as? AVPlayerItem === self.avPlayer.currentItem else { return }
+      log.error("stopped: \(String(describing: notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey]), privacy: .public)")
+      if self.state.playing { self.send(.interrupted) }
+    }
+  }
+
+  /// A call, Siri, an alarm or another app. Spoken audio is paused rather than
+  /// ducked, so a navigation prompt pauses the recitation too, and it resumes
+  /// when iOS says it should.
+  @objc private func interruption(_ notification: Notification) {
+    guard let info = notification.userInfo, let raw = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+      let type = AVAudioSession.InterruptionType(rawValue: raw)
+    else { return }
+    let options = AVAudioSession.InterruptionOptions(rawValue: info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
+    onMain {
+      switch type {
+      case .began:
+        guard self.state.playing else { return }
+        self.resumeAfterInterruption = true
+        self.send(.interrupted)
+      case .ended:
+        if self.resumeAfterInterruption && options.contains(.shouldResume) && !self.state.playing { self.send(.toggle(now: now())) }
+        self.resumeAfterInterruption = false
+      @unknown default:
+        break
+      }
+    }
+  }
+
+  /// Unplugged headphones, or a Bluetooth device gone: AVPlayer pauses itself.
+  @objc private func routeChange(_ notification: Notification) {
+    guard let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+      AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable
+    else { return }
+    onMain {
+      self.resumeAfterInterruption = false
+      if self.state.playing { self.send(.interrupted) }
+    }
+  }
+
+  private func catalogChanged() {
+    emit(.catalog)
+  }
+
+  // MARK: - The place, kept for the next launch
+
+  private func publish() {
+    stateJSON.wrapped = String(decoding: try! JSONEncoder().encode(state), as: UTF8.self)
+  }
+
+  private struct Saved: Codable {
+    let reciter: String
+    let surah: Int
+    let places: [String: Int]
+  }
+
+  /// The reciter, the surah and the places; launching sets the rest.
+  private func save() {
+    let places = Dictionary(uniqueKeysWithValues: state.places.map { (String($0), $1) })
+    let saved = Saved(reciter: state.reciter, surah: state.surah, places: places)
+    UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: Self.saved)
+  }
+
+  /// The last session's place, or the first launch's: Al-Fatihah with the catalog's first reciter.
+  private static func load(_ library: Library) -> State {
+    let first = State(reciter: library.reciters[0].id, surah: 1, ayah: nil, playing: false, places: [:], sleep: .off)
+    guard let data = UserDefaults.standard.data(forKey: saved), let saved = try? JSONDecoder().decode(Saved.self, from: data),
+      library.has(saved.reciter), (1...library.surahs.count).contains(saved.surah)
+    else { return first }
+    let places = Dictionary(saved.places.compactMap { key, ayah in Int(key).map { ($0, ayah) } }) { _, last in last }
+    return State(reciter: saved.reciter, surah: saved.surah, ayah: nil, playing: false, places: places, sleep: .off)
+  }
+}

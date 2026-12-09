@@ -3,6 +3,13 @@ import os
 
 let log = Logger(subsystem: "com.bisawt.player", category: "player")
 
+/// Milliseconds since 1970, the `now` the rules take.
+func now() -> Int { Int(Date().timeIntervalSince1970 * 1000) }
+
+func onMain(_ work: @escaping () -> Void) {
+  if Thread.isMainThread { work() } else { DispatchQueue.main.async(execute: work) }
+}
+
 /// A value that the JavaScript thread reads while the player changes it.
 final class Locked<Value>: @unchecked Sendable {
   private var value: Value
