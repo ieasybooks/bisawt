@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.bisawt'
+version = '0.1.0'
+
+// The repository's root, where the rules' shared cases and the catalog are.
+def repo = file('../../../../..')
+
+android {
+  namespace 'com.bisawt.player'
+  testOptions {
+    unitTests.all { systemProperty 'bisawt.repo', repo.absolutePath }
+  }
+}
+
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+  // Android's own org.json is a stub in unit tests.
+  testImplementation 'org.json:json:20250517'
+}

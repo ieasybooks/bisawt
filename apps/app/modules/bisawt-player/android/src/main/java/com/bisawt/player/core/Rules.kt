@@ -1,0 +1,159 @@
+// Bisawt's playback rules: packages/player/src/index.ts in Kotlin, step for step.
+// Every player runs packages/player/src/cases.json (CasesTest), so the rules
+// can't drift apart. Plain Kotlin, so the tests run on the JVM.
+package com.bisawt.player.core
+
+/** A surah's timing in a reciter's recording, as the catalog gives it. */
+typealias Timings = (reciter: String, surah: Int) -> Timing
+
+sealed interface Sleep {
+  data object Off : Sleep
+
+  data object SurahEnd : Sleep
+
+  data class Timer(val endsAt: Long) : Sleep
+}
+
+data class State(
+  val reciter: String,
+  val surah: Int,
+  /** What is being recited where the player is, as ayahAt says: an ayah, 0 for the basmala, or null before it. */
+  val ayah: Int?,
+  val playing: Boolean,
+  /** The ayah to resume each surah at, kept for any reciter. A surah not yet at ayah 1, or finished, has none. */
+  val places: Map<Int, Int>,
+  val sleep: Sleep,
+)
+
+sealed interface Event {
+  /** The app, the car or the media service starts the player: on the last surah, paused, with no sleep set. */
+  data object Launch : Event
+
+  // Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
+  data class PlaySurah(val surah: Int, val now: Long) : Event
+
+  data class Toggle(val now: Long) : Event
+
+  data object Next : Event
+
+  data object Previous : Event
+
+  data class StepAyah(val by: Int) : Event
+
+  data class PlayAyah(val ayah: Int, val now: Long) : Event
+
+  data class SwitchReciter(val reciter: String) : Event
+
+  data class SetSleep(val sleep: Sleep) : Event
+
+  data class Position(val ms: Long, val now: Long) : Event
+
+  /** Playback stopped from outside: a call, another app, unplugged headphones. */
+  data object Interrupted : Event
+
+  data class Ended(val now: Long) : Event
+}
+
+sealed interface Command {
+  data class Load(val reciter: String, val surah: Int, val ms: Long, val play: Boolean) : Command
+
+  data class Seek(val ms: Long) : Command
+
+  data object Play : Command
+
+  data object Pause : Command
+}
+
+data class Step(val state: State, val commands: List<Command>)
+
+/** Where playing from an ayah, or resuming at it, starts. Ayah 1 starts with the file, so its basmala plays too. */
+private fun startOf(timing: Timing, ayah: Int?): Long = if (ayah != null && ayah > 1) timing.ayat.getOrNull(ayah - 1) ?: 0 else 0
+
+/** `state` with the player at `ms` in `surah`: the ayah there, and the surah's place with it. */
+private fun at(state: State, surah: Int, ms: Long, timings: Timings): State {
+  val ayah = ayahAt(timings(state.reciter, surah), ms)
+  val places = state.places - surah
+  return state.copy(surah = surah, ayah = ayah, places = if (ayah != null && ayah >= 1) places + (surah to ayah) else places)
+}
+
+fun step(state: State, event: Event, timings: Timings): Step {
+  fun timing(surah: Int = state.surah) = timings(state.reciter, surah)
+  val stay = Step(state, emptyList())
+  // A sleep timer ends at the end of an ayah: the first ayah to start after it runs out isn't recited.
+  fun timerDone(now: Long) = state.sleep.let { it is Sleep.Timer && now >= it.endsAt }
+  // Starting to play after the timer ran out turns it off, so it never stops playback later.
+  fun awake(now: Long): Sleep = if (timerDone(now)) Sleep.Off else state.sleep
+
+  fun open(surah: Int, play: Boolean, ms: Long) =
+    Step(at(state, surah, ms, timings).copy(playing = play), listOf(Command.Load(state.reciter, surah, ms, play)))
+  fun resume(surah: Int, play: Boolean) = open(surah, play, startOf(timing(surah), state.places[surah]))
+  fun seek(ms: Long, play: Boolean) =
+    Step(
+      at(state, state.surah, ms, timings).copy(playing = play),
+      listOf(Command.Seek(ms)) + if (play && !state.playing) listOf(Command.Play) else emptyList(),
+    )
+  // The next surah from its beginning, whatever place it had, and the finished one without a place.
+  fun finish(play: Boolean): Step {
+    val next = open(state.surah + 1, play, 0)
+    return next.copy(state = next.state.copy(places = next.state.places - state.surah))
+  }
+  fun Step.with(sleep: Sleep) = Step(this.state.copy(sleep = sleep), commands)
+
+  return when (event) {
+    Event.Launch -> resume(state.surah, false).with(Sleep.Off)
+    is Event.PlaySurah -> {
+      val sleep = awake(event.now)
+      when {
+        event.surah != state.surah -> resume(event.surah, true).with(sleep)
+        state.playing -> stay
+        else -> Step(state.copy(playing = true, sleep = sleep), listOf(Command.Play))
+      }
+    }
+    is Event.Toggle ->
+      if (state.playing) Step(state.copy(playing = false), listOf(Command.Pause))
+      else Step(state.copy(playing = true, sleep = awake(event.now)), listOf(Command.Play))
+    Event.Next -> if (state.surah < SURAH_COUNT) resume(state.surah + 1, state.playing) else stay
+    Event.Previous -> if (state.surah > 1) resume(state.surah - 1, state.playing) else stay
+    is Event.StepAyah -> {
+      // A step goes to the ayah's own first word, so stepping on from the basmala goes forward.
+      val ayah = (state.ayah ?: 0) + event.by
+      when {
+        ayah <= timing().ayat.size -> seek(if (ayah >= 1) timing().ayat[ayah - 1] else 0, state.playing)
+        state.surah < SURAH_COUNT -> finish(state.playing)
+        else -> stay
+      }
+    }
+    is Event.PlayAyah -> seek(startOf(timing(), event.ayah), true).with(awake(event.now))
+    is Event.SwitchReciter -> {
+      val ms = startOf(timings(event.reciter, state.surah), state.ayah)
+      Step(
+        at(state.copy(reciter = event.reciter), state.surah, ms, timings),
+        listOf(Command.Load(event.reciter, state.surah, ms, state.playing)),
+      )
+    }
+    Event.Interrupted -> Step(state.copy(playing = false), emptyList())
+    is Event.SetSleep -> Step(state.copy(sleep = event.sleep), emptyList())
+    is Event.Position -> {
+      val moved = at(state, state.surah, event.ms, timings)
+      when {
+        moved.ayah == state.ayah -> stay
+        timerDone(event.now) && state.playing -> {
+          val back = seek(startOf(timing(), moved.ayah), false)
+          Step(back.state.copy(sleep = Sleep.Off), listOf(Command.Pause) + back.commands)
+        }
+        else -> Step(moved, emptyList())
+      }
+    }
+    is Event.Ended -> {
+      // A surah's end is its last ayah's end too.
+      val asleep = state.sleep is Sleep.SurahEnd || timerDone(event.now)
+      val sleep = if (asleep) Sleep.Off else state.sleep
+      if (state.surah == SURAH_COUNT) {
+        val start = seek(0, false)
+        Step(start.state.copy(places = start.state.places - state.surah, sleep = sleep), listOf(Command.Pause) + start.commands)
+      } else {
+        finish(state.playing && !asleep).with(sleep)
+      }
+    }
+  }
+}

@@ -1,0 +1,63 @@
+package com.bisawt.player.core
+
+import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+
+/** The shared cases every player runs, read from packages/player/src/cases.json. How a case runs is in its "about". */
+@RunWith(Parameterized::class)
+class CasesTest(@Suppress("unused") private val name: String, private val case: JSONObject) {
+  companion object {
+    private val cases = JSONObject(File(System.getProperty("bisawt.repo")!!, "packages/player/src/cases.json").readText())
+
+    @JvmStatic
+    @Parameterized.Parameters(name = "{0}")
+    fun cases(): List<Array<Any>> =
+      cases.getJSONArray("cases").let { all -> List(all.length()) { all.getJSONObject(it) } }.map { arrayOf(it.getString("name"), it) }
+  }
+
+  private val timings: Timings = { reciter, surah ->
+    val timing = cases.getJSONObject("timings").optJSONObject(reciter)?.optJSONObject(surah.toString())
+    timingFrom(timing ?: throw AssertionError("no timings for $reciter $surah"))
+  }
+
+  @Test
+  fun runs() {
+    val start = JSONObject(cases.getJSONObject("start").toString())
+    val given = case.optJSONObject("state") ?: JSONObject()
+    for (field in given.keys()) start.put(field, given.get(field))
+    var result = Step(stateFrom(start), emptyList())
+    val events = case.getJSONArray("events")
+    for (i in 0 until events.length()) result = step(result.state, eventFrom(events.getJSONObject(i)), timings)
+
+    val expect = case.getJSONObject("expect")
+    val state = result.state.toJson()
+    val expected = expect.optJSONObject("state") ?: JSONObject()
+    for (field in expected.keys()) assertEquals(field, plain(expected.get(field)), plain(state.get(field)))
+    assertEquals(plain(expect.getJSONArray("commands")), result.commands.map(::plain))
+  }
+
+  /** JSON as Kotlin values, so equal JSON compares equal whatever org.json parsed its numbers as. */
+  private fun plain(value: Any?): Any? =
+    when (value) {
+      JSONObject.NULL, null -> null
+      is JSONObject -> value.keys().asSequence().associateWith { plain(value.get(it)) }
+      is JSONArray -> List(value.length()) { plain(value.get(it)) }
+      is Number -> value.toLong()
+      is Command -> plain(commandJson(value))
+      else -> value
+    }
+
+  private fun commandJson(command: Command): JSONObject =
+    when (command) {
+      is Command.Load ->
+        JSONObject().put("type", "load").put("reciter", command.reciter).put("surah", command.surah).put("ms", command.ms).put("play", command.play)
+      is Command.Seek -> JSONObject().put("type", "seek").put("ms", command.ms)
+      Command.Play -> JSONObject().put("type", "play")
+      Command.Pause -> JSONObject().put("type", "pause")
+    }
+}
