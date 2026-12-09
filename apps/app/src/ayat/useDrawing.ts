@@ -3,8 +3,8 @@ import { Platform } from "react-native";
 import type { Drawing } from "./draw";
 import { loadDraw } from "./loadDraw";
 
-/** A surah's drawing, and the size it was set at. */
-export type Drawn = { drawing: Drawing; surah: number; size: string };
+/** A surah's drawing, and the size it was set at: `size` tells sizes apart, `fontSize` spaces its blocks. */
+export type Drawn = { drawing: Drawing; surah: number; size: string; fontSize: number };
 
 /** The size a drawing is set at: its column's width and its text size. */
 const sizeOf = (width: number, fontSize: number) => `${width}|${fontSize}`;
@@ -27,7 +27,7 @@ export function useDrawing(surah: number, width: number, fontSize: number, ink: 
     loadDraw()
       .then((draw) => draw.prepare(surah, width, fontSize, ink))
       .then(
-        (drawing) => live && setDrawn({ drawing, surah, size }),
+        (drawing) => live && setDrawn({ drawing, surah, size, fontSize }),
         // Without Skia the web keeps its plain text.
         (error: unknown) => console.warn("The ayat can't be drawn", error),
       );

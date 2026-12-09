@@ -125,7 +125,9 @@ export function Ayat({
   /** The drawing on the page, which a drawing of a new size replaces only once the old has faded out. */
   const [shown, setShown] = useState<Drawn | null>(drawn);
   const drawing = shown?.surah === surah ? shown.drawing : null;
-  const gap = fontSize * 0.8;
+  // The drawing on the page keeps the gaps of its own text size: while a new size is set, the old lines
+  // stay where they were instead of the gaps above the lit ayah adding up to push it off the page.
+  const gap = (drawing ? shown!.fontSize : fontSize) * 0.8;
   /** Room above the first block and below the last, so either can come to the middle. */
   const pad = box.height * 0.45;
 
