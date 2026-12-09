@@ -6,10 +6,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ayat, SetAhead } from "../ayat/Ayat";
+import { Menu } from "../sheets/Menu";
 import { clock, t } from "../i18n";
 import { useLang } from "../lang";
 import { paths } from "../paths";
-import { usePlayer, usePosition, useReciters } from "../player";
+import { useDownloads, usePlayer, usePosition, useReciters } from "../player";
 import type { Position } from "../player/api";
 import { Page } from "../ui/Page";
 import { Dial } from "./Dial";
@@ -56,6 +57,9 @@ export function Listen() {
   const ayatShown = useLingering(reading);
   const clockNow = useClock(position, state.playing);
   const { width } = useWindowDimensions();
+  const downloads = useDownloads();
+  const [sheet, setSheet] = useState<"menu" | "reciters" | "downloads" | "search" | null>(null);
+  const closeSheet = useCallback(() => setSheet(null), []);
 
   const duration = reciter?.surahs[state.surah - 1]?.duration ?? position.duration;
   const ms = Math.min(position.ms, duration);
@@ -81,7 +85,7 @@ export function Listen() {
           reading={reading}
           onSearch={() => {}}
           onReciter={() => {}}
-          onMenu={() => {}}
+          onMenu={() => setSheet("menu")}
           onClose={close}
         />
       </View>
@@ -124,6 +128,20 @@ export function Listen() {
           note={null}
         />
       </View>
+      <Menu
+        open={sheet === "menu"}
+        onClose={closeSheet}
+        lang={lang}
+        state={state}
+        reciter={reciter}
+        setSleep={(sleep) => send({ type: "setSleep", sleep })}
+        downloads={downloads !== null}
+        onDownloads={() => setSheet("downloads")}
+        onAbout={() => {
+          setSheet(null);
+          router.push(paths.about(lang));
+        }}
+      />
     </Page>
   );
 }

@@ -1,0 +1,200 @@
+// The ⋯ sheet, on the listen and ayat pages alike: Sleep and Theme are chosen
+// in place; Downloads (on the phones) and About open; Share hands the phone a
+// link to the surah, the reciter and the ayah being recited.
+import { SURAHS, type Reciter } from "@bisawt/catalog";
+import type { Sleep, State } from "@bisawt/player";
+import { LinearGradient } from "expo-linear-gradient";
+import { useEffect, useState, type ReactNode } from "react";
+import { Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { clock, t, type Lang } from "../i18n";
+import { paths, SITE } from "../paths";
+import { THEMES, useTheme, type ThemeName } from "../theme";
+import { Chip } from "../ui/Chip";
+import { uiFont } from "../ui/fonts";
+import { Sheet } from "../ui/Sheet";
+
+const MINUTE = 60_000;
+const TIMERS = [
+  ["sleep15", 15],
+  ["sleep30", 30],
+  ["sleep60", 60],
+] as const;
+
+/** What Share sends: the surah, from the ayah being recited, in this reciter's voice, and its address. */
+export function shareOf(state: State, reciter: Reciter | undefined, lang: Lang) {
+  const surah = SURAHS[state.surah - 1]![lang];
+  const name = reciter?.name[lang] ?? "";
+  const ayah = state.ayah !== null && state.ayah >= 1 ? state.ayah : undefined;
+  return {
+    text: ayah ? t(lang, "shareWhat", { surah, n: ayah, reciter: name }) : t(lang, "shareSurah", { surah, reciter: name }),
+    url: SITE + paths.surah(lang, state.reciter, state.surah, ayah),
+  };
+}
+
+export function Menu({
+  open,
+  onClose,
+  lang,
+  state,
+  reciter,
+  setSleep,
+  downloads,
+  onDownloads,
+  onAbout,
+}: {
+  open: boolean;
+  onClose(): void;
+  lang: Lang;
+  state: State;
+  reciter: Reciter | undefined;
+  setSleep(sleep: Sleep): void;
+  /** False on the web, which streams only. */
+  downloads: boolean;
+  onDownloads(): void;
+  onAbout(): void;
+}) {
+  const { theme, setTheme } = useTheme();
+  const share = shareOf(state, reciter, lang);
+  const [copied, setCopied] = useState(false);
+
+  const send = async () => {
+    try {
+      await Share.share(
+        Platform.OS === "ios" ? { message: share.text, url: share.url } : { message: `${share.text}\n${share.url}`, url: share.url },
+      );
+    } catch {
+      // A browser that can't share copies the link instead.
+      await navigator.clipboard?.writeText(share.url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  return (
+    <Sheet open={open} onClose={onClose} lang={lang}>
+      <Group label={t(lang, "sleep")} lang={lang} first>
+        <SleepRow lang={lang} state={state} setSleep={setSleep} />
+      </Group>
+      {downloads && <Item label={t(lang, "downloads")} lang={lang} onPress={onDownloads} />}
+      <Item label={t(lang, "share")} note={copied ? t(lang, "linkCopied") : share.text} lang={lang} onPress={send} />
+      <Group label={t(lang, "theme")} lang={lang}>
+        <View style={styles.chips}>
+          {THEMES.map((name) => (
+            <Chip key={name} label={t(lang, name)} lang={lang} on={name === theme} onPress={() => setTheme(name)}>
+              <Swatch theme={name} />
+            </Chip>
+          ))}
+        </View>
+      </Group>
+      <Item label={t(lang, "about")} lang={lang} onPress={onAbout} />
+    </Sheet>
+  );
+}
+
+function SleepRow({ lang, state, setSleep }: { lang: Lang; state: State; setSleep(sleep: Sleep): void }) {
+  const { palette } = useTheme();
+  const [now, setNow] = useState(Date.now());
+  const sleep = state.sleep;
+  useEffect(() => {
+    if (sleep.kind !== "timer") return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [sleep.kind]);
+  const text = { fontFamily: uiFont(lang), color: palette.ink };
+
+  let line: ReactNode = null;
+  if (sleep.kind === "surahEnd") line = t(lang, "sleepAtEnd", { surah: SURAHS[state.surah - 1]![lang] });
+  else if (sleep.kind === "timer" && sleep.endsAt > now) {
+    const [before, after] = t(lang, "sleepIn", { t: "\u0000" }).split("\u0000");
+    line = (
+      <>
+        {before}
+        <Text style={{ fontFamily: uiFont(lang, "medium"), fontVariant: ["tabular-nums"] }}>{clock(sleep.endsAt - now, lang)}</Text>
+        {after}
+      </>
+    );
+  } else if (sleep.kind === "timer" && state.playing) line = t(lang, "sleepAyahEnd");
+
+  if (line)
+    return (
+      <View style={styles.sleeping}>
+        <Text style={[styles.sleepText, text]}>{line}</Text>
+        <Chip label={t(lang, "cancel")} lang={lang} quiet onPress={() => setSleep({ kind: "off" })} />
+      </View>
+    );
+  return (
+    <View style={[styles.chips, styles.fill]}>
+      <Chip label={t(lang, "sleepEnd")} lang={lang} onPress={() => setSleep({ kind: "surahEnd" })} style={styles.grow} />
+      {TIMERS.map(([key, minutes]) => (
+        <Chip
+          key={key}
+          label={t(lang, key)}
+          lang={lang}
+          onPress={() => setSleep({ kind: "timer", endsAt: Date.now() + minutes * MINUTE })}
+          style={styles.grow}
+        />
+      ))}
+    </View>
+  );
+}
+
+function Swatch({ theme }: { theme: ThemeName }) {
+  const { palette } = useTheme();
+  if (theme === "sky")
+    return (
+      <LinearGradient
+        colors={["#7fa7d1", "#b5cde3", "#e8dcc2"]}
+        locations={[0, 0.55, 1]}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        style={styles.swatch}
+      />
+    );
+  return (
+    <View
+      style={[styles.swatch, { backgroundColor: theme === "dark" ? "#0b0f17" : "#f5f6f7", borderColor: palette.line, borderWidth: 1 }]}
+    />
+  );
+}
+
+function Group({ label, lang, first, children }: { label: string; lang: Lang; first?: boolean; children: ReactNode }) {
+  const { palette } = useTheme();
+  return (
+    <View style={[styles.group, !first && { borderTopWidth: 1, borderTopColor: palette.sep }]}>
+      <Text style={[styles.label, { fontFamily: uiFont(lang), color: palette.ink }]}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+function Item({ label, note, lang, onPress }: { label: string; note?: string; lang: Lang; onPress(): void }) {
+  const { palette } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={[styles.item, { borderTopColor: palette.sep, minHeight: lang === "ar" ? 54 : 58 }]}
+    >
+      <Text style={[styles.itemLabel, { fontFamily: uiFont(lang), color: palette.ink }]}>{label}</Text>
+      {note ? (
+        <Text style={[styles.note, { fontFamily: uiFont(lang), color: palette.ink }]} numberOfLines={1}>
+          {note}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  group: { paddingTop: 11, paddingBottom: 14 },
+  label: { fontSize: 16, marginBottom: 10, textAlign: "auto" },
+  chips: { flexDirection: "row", gap: 8 },
+  fill: { gap: 6 },
+  grow: { flexGrow: 1, paddingHorizontal: 9 },
+  sleeping: { height: 34, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
+  sleepText: { fontSize: 14.5, flexShrink: 1 },
+  swatch: { width: 14, height: 14, borderRadius: 7 },
+  item: { justifyContent: "center", borderTopWidth: 1, paddingVertical: 6 },
+  itemLabel: { fontSize: 16 },
+  note: { fontSize: 12.5, opacity: 0.6, marginTop: 1 },
+});
