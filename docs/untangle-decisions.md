@@ -324,3 +324,249 @@ Two fresh subagents read the code after those fixes. Findings worth fixing:
 - The owner's caches: renaming `~/.cache/bisawt/audio/<id>` to the reads
   (muaiqly 133, alafasy 123, sudais 54) and moving `levels/*.f32` into
   `levels/8000hz-100hz-10ms-100db/` saves downloading and decoding them again.
+
+# Round 2: the players
+
+The `untangle-codebase` skill again, with both additions (Comments and Tests),
+on the player chunk from `7e67ccc`: `packages/player`, `apps/app/src/player`,
+and the native module in `apps/app/modules/bisawt-player` (the Swift package
+and iOS module, the Kotlin module and its Media3 services, the config plugin),
+with how they reach `packages/catalog` and `app.config.ts`. The screens code
+against `api.ts` and the hooks `index.ts` and `index.web.ts` export, so those
+kept their exports and meaning. The `NativePlayer` contract is unchanged; the
+rules' `Event` lost `launch`, which only the players sent (see below).
+
+## Baseline
+
+- `bun run check`: typecheck and 109 tests pass; the web export passes.
+- `swift test` in the iOS package: the 35 shared cases and three catalog tests.
+- `:bisawt-player:testDebugUnitTest`: the same 35 cases and three catalog
+  tests in Kotlin.
+
+## The problems
+
+### Hidden links
+
+- The audio address reached the players three ways: `src/player/config.ts` for
+  the screens, `app.config.ts` through the iOS plugin into Info.plist at
+  prebuild, and `android/build.gradle:18` reading `EXPO_PUBLIC_AUDIO_BASE` at
+  build time with its own copy of the production address. Gradle doesn't read
+  Expo's `.env` files.
+- A saved reciter the catalog no longer has: Android (`Playback.kt:291`) took
+  the catalog's first and kept every place; iOS (`Player.swift:278`) and the web
+  (`index.web.ts:162`) started over and dropped them all. `cases.json` checked
+  none of it.
+- Each player made its own first launch and read back its own place, four times
+  with the silent player, checking it differently (Android not the surah's
+  range), and Android kept the whole state the screens get, so a field added to
+  it would have reset every place.
+- Only Android checked what the screens send (`Playback.kt:116-117`). On iOS a
+  switch to a reciter the catalog lacks played the first reciter's file under the
+  missing name and saved it, and a surah past 114 crashed; on the web both threw.
+- A refreshed catalog without the playing reciter: Android switched to the first
+  (`Playback.kt:281`); iOS and the web read the first reciter's timings against
+  the old file and saved it. iOS also took the catalog on the URL session's
+  thread and told the player later.
+- A refreshed catalog that replaced the playing surah's file (a new key) left
+  every player on the old file with the new timings: wrong ayat lit, wrong places
+  kept. iOS and the web refresh just after launching, so this is the usual case
+  after a reciter is rebuilt.
+- The catalog's rules are ported to Swift and Kotlin with nothing shared keeping
+  them in step: the TypeScript tests built five kinds of broken reciter by hand,
+  Swift copied them, Kotlin had one. They already disagreed on a surah with no
+  `basmala` field (zod drops the reciter, both ports kept him). `ayahAt` was
+  tested only in TypeScript. Each player also turned away an empty catalog
+  itself, three times.
+- No case sent `setSleep`, so neither port's decoding of it ran in a test.
+- The Kotlin tests read `cases.json` at run time without Gradle knowing:
+  after a change to a case alone, the tests passed without running.
+- The background audio mode was in `app.json`; the rest of what iOS needs for
+  the player was in the plugin.
+- "2 GB" was 2,000,000,000 bytes on iOS and 2 GiB on Android.
+- iOS's module had to emit the favourites' change after toggling; Android's
+  favourites say so themselves.
+- iOS's `Rules` took the number of surahs as a parameter, always 114.
+- Kotlin's catalog checks were split between `Catalog.kt` and `Json.kt`.
+- Android learned of a refreshed catalog only at the next download event: a
+  refresh that replaced a downloaded reciter's files left him "downloading"
+  forever, never fetched the new files, and kept the old ones where nothing
+  evicts them. (The authors' third open question.)
+- Android fetched the catalog twice when the connection changed during the
+  launch's fetch, and told the screens what a refresh put on or took off the
+  phone only because the downloads reported after every status.
+- TypeScript read only `index.ts`, so a hook missing from `index.web.ts` would
+  have shown only in the web bundle.
+- Threads: Android told listeners on whichever thread a change came from (iOS on
+  the main thread); iOS's cache evicted from its initializer before the player
+  set where it reports; iOS's `send` was main-thread-only, so the module hopped
+  for it.
+
+### Needless links
+
+- Every player looked a reciter up with a fallback to the catalog's first, so a
+  missing one played someone else silently; iOS asked `has` then `reciter` from
+  other threads.
+- The web hooks read the `<audio>` element themselves, beside the web player,
+  without its guard against the 0 a new file reports first: the ring dropped to
+  empty on every load.
+- `index.web.ts` typed an event as `Parameters<WebPlayer["send"]>[0]`.
+
+### Surplus
+
+- `@bisawt/player` exported `cases.json`; nothing imports it.
+- Swift's `Command` decoding was in the core only for the tests.
+- `build.gradle`'s `buildConfig` field, once the plugin carries the address.
+- `silent()` said it stood in until the native players were built in.
+
+### Special cases
+
+- Goes, into the rules: `Playback.kt:116-117,281,291`, `Player.swift:278`,
+  `index.web.ts:162`; the fallbacks to the first reciter; the three empty-catalog
+  checks.
+- Kept, the platforms': ATS's exception for the plain-HTTP dev server; the xcode
+  package's unknown JSON fields; Android not preparing the surah opened at
+  launch; a pause pressed during a call (Android pauses ExoPlayer, iOS clears its
+  resume); iOS reloading a failed item on play and not seeking in one;
+  `pendingStart` and `seeking`; resuming after an interruption only when iOS
+  says so; three failures per download on iOS; a paused surah read a megabyte
+  ahead; skipping an unchanged catalog; `runCatching` around starting a service
+  from the background; `text()` and `whole()` against org.json's coercions; the
+  silent player for Expo Go; the web's `ownPause`, refused `play()` and
+  `timeupdate` before metadata.
+
+### Bugs the checks found
+
+- iOS crashed on a seek in a surah that had failed to load (AVPlayer raises).
+- A pause pressed during a call: iOS resumed when the call ended anyway.
+- The phones' ring kept the last surah while paused until play; iOS's ring kept
+  the old place while a surah loaded.
+- iOS could play a new file from its start for a moment before seeking to the
+  ayah, when changing surah while playing.
+- Android's DownloadManager starts paused and only its service resumes it, which
+  Android may refuse to start from the background; the download service also
+  ran in the background while downloads waited for Wi-Fi, so Android stopped it.
+- The web: no handler for a file that fails to load (playing over silence,
+  play refused after); the player made inside React's snapshot read, which
+  re-entered on hydration and made players until the stack ran out; server
+  snapshots of favourites and reciters that hydration wouldn't match.
+- iOS skipped a failed cache write and then served wrong bytes or none.
+
+### Comments
+
+- Restating the code: `AudioCache.swift:136`, `Downloads.swift:197`,
+  `Playback.kt:152`.
+
+### Tests
+
+- The three hand-built catalog test sets above, and the Gradle inputs.
+
+## The fixes
+
+- **One plugin carries the audio address to both players**, written into
+  Info.plist and the Android manifest under one name, `BisawtAudioBase`, with the
+  background audio mode beside it; `app.config.ts` applies it as a function and
+  is typechecked with it.
+  - The three ways of the address; the background mode in `app.json`; the
+    `buildConfig` field.
+- **The rules read the catalog's reciters (`Recordings`) and keep the player's
+  reciter in it.** Launching is a rule of its own, `launch(kept)`, from what a
+  player keeps (the reciter, the surah and the places, in the web's shape) or
+  nothing: Al-Fatihah when nothing or no surah of the Quran was kept, the
+  catalog's first reciter when his is gone. A switch to a reciter the catalog
+  lacks, or a surah outside 1–114, does nothing. A `refreshed` event loads the
+  surah again at the same ayah, with the catalog's first reciter if his is gone.
+  Each has its cases (`launches` in `cases.json`); the lookups lose their
+  fallbacks; iOS takes a refreshed catalog on the main thread; the web takes one
+  only when it changed.
+  - The saved reciter; the first launch and kept places four times; the screens'
+    unchecked events; the refresh without the reciter; the replaced file; the
+    fallbacks.
+- **Every reader of the catalog runs `packages/catalog/src/cases.json`**:
+  `ayahAt`'s cases, texts that aren't a catalog, and broken reciters, each the
+  bundled catalog's first reciter changed by a JSON Patch. `parseCatalog` and
+  both ports throw when no reciter is left. Both ports require `basmala`. The
+  Kotlin tests declare the shared files as inputs. Kotlin's catalog reading
+  moves into `Catalog.kt`; Swift counts the surahs by a constant.
+  - The hand-built test sets; the `basmala` disagreement; the empty-catalog
+    checks; `setSleep`; the false pass; the split Kotlin checks; `Rules(surahs:)`.
+- **Android's downloads follow the catalog**: each download carries its reciter;
+  a refresh removes the files it dropped and downloads his new ones. The manager
+  is resumed by the player; starting a download starts the service in the
+  foreground.
+- **The players say where they are as the state changes.** The phones' hook
+  reads the position with every state, Android sets it before telling; iOS sets
+  it with every seek; the web player reports it, with the length, and the hooks
+  no longer touch the element.
+- **The players agree on threads and on who reports what**: Android tells
+  listeners on the main thread; iOS's `send` hops itself; favourites call back on
+  iOS too; iOS's cache starts once wired; Android fetches the catalog once at a
+  time and reports what it put on the phone.
+- **The web player is made once, as its module runs in a browser**, and its
+  server snapshots are what pages were rendered with.
+- **TypeScript checks both `index.ts` and `index.web.ts` against `Player`.**
+- **2 GB is 2,000,000,000 bytes on both phones.**
+- **The bugs above, each in its own commit.**
+- **Comments and tests** as listed.
+
+## Check: two rounds of independent reviews
+
+Two subagents after the first fixes (one on the rules, cases and TypeScript,
+one on the native players), and two fresh ones after the second, read the code
+without this log. Everything above under "Bugs the checks found", the launch
+rule, the replaced file on refresh, the ring, the empty catalog, the missing
+cases, the Kotlin file split, the Swift constant, the hooks' type check and the
+threading came from them. What they raised that stays is below.
+
+## Left as they are, or for the owner
+
+- **Android keeps only what it streamed of a surah** (ExoPlayer reads about 50 s
+  ahead), while iOS fetches the rest of the file as it plays. Resuming a surah
+  half heard yesterday, offline, plays a minute and fails. Fixing it means a
+  Media3 `CacheWriter` filling the surah while it plays: a feature, not a
+  refactor.
+- **Android has one network requirement for all downloads** (the authors' first
+  question), so the last "now" or "wifi" holds for every unfinished one, and a
+  reciter asked to wait for Wi-Fi can download on mobile data. Per-download
+  requirements would need stop reasons and a connection watcher that survives
+  the app being closed.
+- **iOS can't be woken when background downloads finish** (the second
+  question): the module has no AppDelegate subscriber, so the session's
+  completion handler is never called. Downloads still complete; their status
+  updates when the app opens. Expo modules can subscribe; a feature.
+- **A download that gives up shows "downloading" forever** on both phones (three
+  failures on iOS, Media3's on Android), and nothing tries again. It needs a
+  shared rule: retry when the connection comes back, or a failed status in the
+  screens' `Download` type.
+- **The screens send the rules' whole `Event`**, so they stamp `now` themselves
+  and could send `position` or `ended`. A narrower request type in `api.ts` would
+  change the contract the screens code against.
+- **iOS and the web refresh the catalog once per launch; Android tries again
+  when the connection comes back.** An iPhone that starts offline in the car
+  refreshes at its next launch.
+- The position check runs every 250 ms on iOS and 100 ms on Android, which is
+  how far into the next ayah a sleep timer goes before it pauses and seeks back.
+- iOS moves a streamed surah into a download; Android copies it, so after the
+  download is removed the surah stays on an Android phone.
+- The change events' names and the `Download` JSON are written in TypeScript,
+  Swift and Kotlin with nothing checking them; the iOS plugin and `build.gradle`
+  each name `catalog.json` and `surahs.json`, found by Node on iOS and by a
+  relative path in Gradle; Android builds a surah's URL and cache key in three
+  places; `Catalog` is `{ reciters }`; broken reciters are dropped without
+  logging why; the phones' JavaScript imports the bundled catalog only for Expo
+  Go; Android reads its launch position from the launch's one load command.
+- A refreshed catalog loads the playing surah again even when its file didn't
+  change: catalogs change rarely, and a player mostly takes one before anything
+  plays.
+
+## Result
+
+- `bun run check`: typecheck and 139 tests pass; prettier and the web export
+  pass.
+- `swift test`: the 42 shared cases (4 launches, 38 of events) and the
+  catalog's 3 `ayahAt` cases, 4 non-catalogs and 19 broken reciters; the iOS
+  module's Swift typechecks against the Simulator SDK.
+- Kotlin: the same cases pass in `testDebugUnitTest`.
+- Debug builds for the iOS Simulator and Android (arm64) on the Mac, playing from
+  `bun run dev:audio`: Al-Fatihah with Maher Al-Muaiqly on first launch, next and
+  previous by surah at their places, the ring following next while paused, and a
+  relaunch resuming the surah at its ayah, on both.
