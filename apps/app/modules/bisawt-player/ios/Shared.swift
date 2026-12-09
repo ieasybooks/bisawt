@@ -28,16 +28,18 @@ final class Locked<Value>: @unchecked Sendable {
 
 /// Where the player keeps its files.
 enum Files {
-  /// The refreshed catalog, which stays until replaced, and isn't backed up.
+  /// The refreshed catalog and downloaded reciters, which stay until removed, and aren't backed up.
   static let support = folder(.applicationSupportDirectory, excludedFromBackup: true)
+  static let downloads = folder(.applicationSupportDirectory, "downloads", excludedFromBackup: true)
   /// Surahs kept as they stream, which iOS may clear when the phone is short of space.
   static let cache = folder(.cachesDirectory, "audio")
 
+  static func downloaded(_ sha256: String) -> URL { downloads.appendingPathComponent("\(sha256).mp3") }
   static func cached(_ sha256: String) -> URL { cache.appendingPathComponent("\(sha256).mp3") }
 
   /// The surah's whole file, if it's on the phone.
   static func onPhone(_ audio: SurahAudio) -> URL? {
-    [cached(audio.sha256)].first { FileManager.default.fileExists(atPath: $0.path) }
+    [downloaded(audio.sha256), cached(audio.sha256)].first { FileManager.default.fileExists(atPath: $0.path) }
   }
 
   private static func folder(_ directory: FileManager.SearchPathDirectory, _ name: String? = nil, excludedFromBackup: Bool = false) -> URL {

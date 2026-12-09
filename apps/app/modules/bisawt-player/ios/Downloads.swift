@@ -1,0 +1,201 @@
+import Foundation
+
+/// Whole reciters fetched ahead of time and kept, outside the cache's 2 GB, until
+/// removed. They download in background sessions, which go on while the app is
+/// suspended. On mobile data the screens ask first; a download asked to wait for
+/// Wi-Fi runs in a session that never uses an expensive network.
+final class Downloads: NSObject {
+  enum When: String { case now, wifi }
+
+  /// JSON Record<reciter, Download>, for the screens.
+  let status = Locked("{}")
+  /// Called on the main thread; true when surahs came onto the phone or left it.
+  var onChange: (_ onPhone: Bool) -> Void = { _ in }
+
+  private static let key = "bisawt.downloads"
+  private let library: Library
+  private let connection: Connection
+  private let cache: AudioCache
+  private let queue = DispatchQueue(label: "bisawt.downloads")
+  // On `queue`:
+  private var sessions: [When: URLSession] = [:]
+  private var asked: [String: When]
+  /// By the file's sha256.
+  private var tasks: [String: (task: URLSessionDownloadTask, when: When)] = [:]
+  private var written: [String: Int64] = [:]
+  private var failures: [String: Int] = [:]
+  private var published = Date.distantPast
+  /// Whether the tasks from before a relaunch are known, so none is started twice.
+  private var restored = false
+
+  init(library: Library, connection: Connection, cache: AudioCache) {
+    self.library = library
+    self.connection = connection
+    self.cache = cache
+    let saved = UserDefaults.standard.dictionary(forKey: Self.key) as? [String: String] ?? [:]
+    asked = saved.compactMapValues(When.init(rawValue:))
+  }
+
+  func start() {
+    queue.async { [self] in
+      let delegateQueue = OperationQueue()
+      delegateQueue.underlyingQueue = queue
+      delegateQueue.maxConcurrentOperationCount = 1
+      for when in [When.now, .wifi] {
+        let id = "\(Bundle.main.bundleIdentifier ?? "bisawt").downloads.\(when.rawValue)"
+        let config = URLSessionConfiguration.background(withIdentifier: id)
+        config.allowsExpensiveNetworkAccess = when == .now
+        config.isDiscretionary = false
+        config.sessionSendsLaunchEvents = true
+        sessions[when] = URLSession(configuration: config, delegate: self, delegateQueue: delegateQueue)
+      }
+      publish()
+      // Downloads from before the app was closed carry on.
+      let found = DispatchGroup()
+      for (when, session) in sessions {
+        found.enter()
+        session.getAllTasks { tasks in
+          self.queue.async {
+            for case let task as URLSessionDownloadTask in tasks {
+              if let sha = task.taskDescription { self.tasks[sha] = (task, when) }
+            }
+            found.leave()
+          }
+        }
+      }
+      found.notify(queue: queue) {
+        self.restored = true
+        self.sync()
+      }
+    }
+  }
+
+  func start(_ reciter: String, _ when: When) {
+    queue.async { [self] in
+      asked[reciter] = when
+      failures = [:]
+      save()
+      sync()
+    }
+  }
+
+  /// Stops a download, or removes a kept one.
+  func remove(_ reciter: String) {
+    queue.async { [self] in
+      asked[reciter] = nil
+      save()
+      sync()
+    }
+  }
+
+  func connectionChanged() { queue.async { self.publish() } }
+
+  func catalogChanged() { queue.async { self.sync() } }
+
+  // MARK: - On `queue`
+
+  /// The files the downloads asked for, by sha256.
+  private func wanted() -> [String: (audio: SurahAudio, when: When)] {
+    var files: [String: (audio: SurahAudio, when: When)] = [:]
+    for (reciter, when) in asked where library.has(reciter) {
+      for audio in library.reciter(reciter).surahs { files[audio.sha256] = (audio, when) }
+    }
+    return files
+  }
+
+  /// Starts what's asked for and isn't on the phone, and stops and deletes what isn't asked for any more.
+  private func sync() {
+    guard restored else { return publish() }
+    let wanted = wanted()
+    var onPhone = false
+    for (sha, running) in tasks where wanted[sha]?.when != running.when {
+      running.task.cancel()
+      tasks[sha] = nil
+      written[sha] = nil
+    }
+    for (sha, file) in wanted where tasks[sha] == nil && !FileManager.default.fileExists(atPath: Files.downloaded(sha).path) {
+      // A surah kept as it streamed needn't be fetched again.
+      if cache.take(sha, to: Files.downloaded(sha)) { continue }
+      guard failures[sha, default: 0] < 3, let session = sessions[file.when] else { continue }
+      let task = session.downloadTask(with: Library.base.appendingPathComponent(file.audio.file))
+      task.taskDescription = sha
+      tasks[sha] = (task, file.when)
+      task.resume()
+    }
+    // A removed reciter's files, and files a refreshed catalog replaced.
+    for file in (try? FileManager.default.contentsOfDirectory(at: Files.downloads, includingPropertiesForKeys: nil)) ?? []
+    where wanted[file.deletingPathExtension().lastPathComponent] == nil {
+      try? FileManager.default.removeItem(at: file)
+      onPhone = true
+    }
+    publish(onPhone: onPhone)
+  }
+
+  private func publish(onPhone: Bool = false) {
+    published = Date()
+    var downloads: [String: [String: Any]] = [:]
+    for (reciter, when) in asked where library.has(reciter) {
+      let surahs = library.reciter(reciter).surahs
+      let kept = surahs.filter { FileManager.default.fileExists(atPath: Files.downloaded($0.sha256).path) }
+      if kept.count == surahs.count {
+        downloads[reciter] = ["kind": "kept"]
+      } else if when == .wifi && connection.value.wrapped != .wifi {
+        downloads[reciter] = ["kind": "waiting"]
+      } else {
+        let bytes = kept.reduce(0) { $0 + $1.bytes } + surahs.reduce(0) { $0 + Int(written[$1.sha256] ?? 0) }
+        downloads[reciter] = ["kind": "downloading", "bytes": bytes]
+      }
+    }
+    let json = String(decoding: try! JSONSerialization.data(withJSONObject: downloads, options: .sortedKeys), as: UTF8.self)
+    let changed = status.update { status in
+      defer { status = json }
+      return status != json
+    }
+    if changed || onPhone { onMain { self.onChange(onPhone) } }
+  }
+
+  private func save() {
+    UserDefaults.standard.set(asked.mapValues(\.rawValue), forKey: Self.key)
+  }
+}
+
+extension Downloads: URLSessionDownloadDelegate {
+  func urlSession(
+    _ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData _: Int64, totalBytesWritten: Int64,
+    totalBytesExpectedToWrite _: Int64
+  ) {
+    guard let sha = downloadTask.taskDescription else { return }
+    written[sha] = totalBytesWritten
+    // Twice a second is enough for a progress figure.
+    if Date().timeIntervalSince(published) > 0.5 { publish() }
+  }
+
+  func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+    guard let sha = downloadTask.taskDescription else { return }
+    let status = (downloadTask.response as? HTTPURLResponse)?.statusCode
+    guard status == 200, sha256(of: location) == sha else {
+      log.error("download \(sha, privacy: .public): HTTP \(String(describing: status)), or not the catalog's file")
+      failures[sha, default: 0] += 1
+      return
+    }
+    try? FileManager.default.removeItem(at: Files.downloaded(sha))
+    do {
+      try FileManager.default.moveItem(at: location, to: Files.downloaded(sha))
+    } catch {
+      log.error("download \(sha, privacy: .public): \(error, privacy: .public)")
+    }
+  }
+
+  func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    guard let sha = task.taskDescription, tasks[sha]?.task === task else { return }
+    tasks[sha] = nil
+    written[sha] = nil
+    if let error, (error as? URLError)?.code != .cancelled {
+      log.error("download \(sha, privacy: .public): \(error, privacy: .public)")
+      failures[sha, default: 0] += 1
+    }
+    // Starts it again if it failed, a few times at most.
+    sync()
+    if error == nil { publish(onPhone: true) }
+  }
+}

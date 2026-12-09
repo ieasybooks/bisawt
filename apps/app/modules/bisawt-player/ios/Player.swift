@@ -5,7 +5,9 @@ import Foundation
 enum Change: String, CaseIterable {
   case state = "onState"
   case catalog = "onCatalog"
+  case connection = "onConnection"
   case onPhone = "onOnPhone"
+  case downloads = "onDownloads"
 }
 
 /// Bisawt's player: the rules in Core driving an AVPlayer. It starts once per
@@ -18,6 +20,8 @@ final class Player: NSObject {
 
   let library = Library()
   let cache = AudioCache()
+  let connection = Connection()
+  let downloads: Downloads
 
   private let rules: Rules
   private(set) var state: State
@@ -43,12 +47,23 @@ final class Player: NSObject {
   private override init() {
     rules = Rules(surahs: library.surahs.count) { [library] reciter, surah in library.audio(reciter, surah).timing }
     state = Self.load(library)
+    downloads = Downloads(library: library, connection: connection, cache: cache)
     super.init()
     cache.onChange = { [weak self] in self?.emit(.onPhone) }
+    connection.onChange = { [weak self] in
+      self?.emit(.connection)
+      self?.downloads.connectionChanged()
+    }
+    downloads.onChange = { [weak self] onPhone in
+      self?.emit(.downloads)
+      if onPhone { self?.emit(.onPhone) }
+    }
     // Launching is one of the rules; the first state is ready for the screens before the audio is.
     let launched = rules.step(state, .launch)
     state = launched.state
     publish()
+    connection.start()
+    downloads.start()
     onMain {
       self.setUp()
       launched.commands.forEach(self.run)
@@ -232,6 +247,7 @@ final class Player: NSObject {
   private func catalogChanged() {
     emit(.catalog)
     emit(.onPhone)
+    downloads.catalogChanged()
   }
 
   // MARK: - The place, kept for the next launch
