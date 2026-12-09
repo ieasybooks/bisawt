@@ -11,6 +11,7 @@ import { size, t, type Lang } from "../i18n";
 import { useConnection } from "../player";
 import type { Download, Downloads as Store } from "../player/api";
 import { MUTED, SECONDARY, useTheme } from "../theme";
+import { Arc } from "../ui/Arc";
 import { Chip } from "../ui/Chip";
 import { captionSize, uiFont } from "../ui/fonts";
 import { list, ListHeading } from "../ui/List";
@@ -174,7 +175,6 @@ function Row({
 
 // The mocks' download controls: one circle that fills as the reciter arrives, the way the ring does.
 const R = 10;
-const C = 2 * Math.PI * R;
 
 function GetIcon() {
   const { palette } = useTheme();
@@ -210,33 +210,16 @@ function Progress({ p, rtl }: { p: number; rtl: boolean }) {
   const { palette } = useTheme();
   return (
     <Svg width={26} height={26} viewBox="0 0 26 26">
-      <Arc p={p} rtl={rtl} />
+      <Fill p={p} rtl={rtl} />
       <Rect x={10} y={10} width={6} height={6} rx={1.2} fill={palette.ink} />
     </Svg>
   );
 }
 
-function Arc({ p, rtl }: { p: number; rtl: boolean }) {
+/** The circle a download fills. */
+function Fill({ p, rtl }: { p: number; rtl: boolean }) {
   const { palette } = useTheme();
-  return (
-    <>
-      <Circle cx={13} cy={13} r={R} fill="none" stroke={palette.line} strokeWidth={1.6} />
-      {p > 0.005 && (
-        <Circle
-          cx={13}
-          cy={13}
-          r={R}
-          fill="none"
-          stroke={palette.ink}
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeDasharray={`${C} ${C}`}
-          strokeDashoffset={C * (1 - p)}
-          transform={rtl ? "matrix(-1 0 0 1 26 0) rotate(-90 13 13)" : "rotate(-90 13 13)"}
-        />
-      )}
-    </>
-  );
+  return <Arc cx={13} cy={13} r={R} p={p} rtl={rtl} ink={palette.ink} track={palette.line} width={2} trackWidth={1.6} />;
 }
 
 /** A removed reciter's circle empties while the files go. */
@@ -250,7 +233,7 @@ function Drain({ rtl }: { rtl: boolean }) {
   }, [value]);
   return (
     <Svg width={26} height={26} viewBox="0 0 26 26">
-      <Arc p={p} rtl={rtl} />
+      <Fill p={p} rtl={rtl} />
     </Svg>
   );
 }

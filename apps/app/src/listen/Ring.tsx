@@ -1,14 +1,13 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Circle } from "react-native-svg";
+import Svg from "react-native-svg";
 import { t, type Lang } from "../i18n";
 import { lineOf, MUTED, SECONDARY, useTheme } from "../theme";
 import { colourAt, inkOn } from "../theme/sky";
+import { Arc } from "../ui/Arc";
 import { captionSize, uiFont } from "../ui/fonts";
 import { PauseIcon, PlayIcon } from "../ui/icons";
 import { useWindowPlace } from "../ui/viewport";
 
-const R = 34;
-const C = 2 * Math.PI * R;
 /** The ring's button, the gap under it, and the line's box, top to bottom. */
 const BUTTON = 66;
 const GAP = 8;
@@ -35,7 +34,6 @@ export function Ring({
   lang: Lang;
 }) {
   const { palette } = useTheme();
-  const rtl = lang === "ar";
   // The theme's ink is chosen for the top of the page; at dawn and sunset the horizon behind the ring
   // glows too bright for it. The ring and its line take an ink that reads on the sky behind them: the
   // line's text at 4.5:1 in its middle, the ring's stroke at 3:1 from its top to its bottom. When no one
@@ -62,26 +60,8 @@ export function Ring({
         style={styles.ring}
         hitSlop={12}
       >
-        <Svg
-          width={90}
-          height={90}
-          viewBox="0 0 90 90"
-          style={[styles.track, { transform: rtl ? [{ scaleX: -1 }, { rotate: "-90deg" }] : [{ rotate: "-90deg" }] }]}
-        >
-          <Circle cx={45} cy={45} r={R} fill="none" stroke={lineOf(ringInk)} strokeWidth={1.5} />
-          {progress > 0.002 && (
-            <Circle
-              cx={45}
-              cy={45}
-              r={R}
-              fill="none"
-              stroke={ringInk}
-              strokeWidth={2.2}
-              strokeLinecap="round"
-              strokeDasharray={`${C} ${C}`}
-              strokeDashoffset={C * (1 - Math.min(1, progress))}
-            />
-          )}
+        <Svg width={90} height={90} viewBox="0 0 90 90" style={styles.track}>
+          <Arc cx={45} cy={45} r={34} p={progress} rtl={lang === "ar"} ink={ringInk} track={lineOf(ringInk)} width={2.2} trackWidth={1.5} />
         </Svg>
         {playing ? <PauseIcon color={ringInk} /> : <PlayIcon color={ringInk} />}
       </Pressable>
