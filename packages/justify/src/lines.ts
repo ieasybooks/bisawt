@@ -1,8 +1,8 @@
 import { justifyLine, naturalLine, type Line } from "./justify.ts";
-import { measureWords, type Shaper, type Words } from "./measure.ts";
+import type { Shaper, Words } from "./measure.ts";
 
 /** DigitalKhatt writes an ayah's end as U+06DD followed by its number in Arabic-Indic digits. */
-const AYAH_END = "\u06DD";
+export const AYAH_END = "\u06DD";
 
 /** An ayah's text and the mark that ends it, after a space, so breakLines keeps the mark with the last word. */
 export function withAyahEnd(text: string, number: number): string {
@@ -28,13 +28,7 @@ export function breakLines(words: Words, width: number): [number, number][] {
   return lines;
 }
 
-/** An ayah set in `width`: every line justified but the last, which keeps its natural width. */
-export function layoutAyah(text: string, width: number, shaper: Shaper): Line[] {
-  const words = measureWords(text, shaper);
-  return setLines(words, breakLines(words, width), width, shaper);
-}
-
-/** The lines `breakLines` gave, set in `width` as `layoutAyah` sets them, for callers that keep the measured words. */
+/** The lines `breakLines` gave, set in `width`: every line justified but an ayah's last, which keeps its natural width. */
 export function setLines(words: Words, lines: [number, number][], width: number, shaper: Shaper): Line[] {
   return lines.map(([start, end], i) =>
     i < lines.length - 1 ? justifyLine(words, start, end, width, shaper) : naturalLine(words, start, end),

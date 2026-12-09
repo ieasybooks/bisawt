@@ -7,12 +7,16 @@ import { hasBasmala } from "@bisawt/catalog";
 import { breakLines, measureWords, setLines, withAyahEnd, type Line, type Shaper, type Words } from "@bisawt/justify";
 import { BASMALA, ayat } from "@bisawt/quran";
 
-/** What the page shows of a surah: the basmala (ayah 0) above all but Al-Fatihah and At-Tawbah, then the ayat. */
-export type Block = { ayah: number; text: string };
+/**
+ * What the page shows of a surah: the basmala (ayah 0) above all but
+ * Al-Fatihah and At-Tawbah, then the ayat. `text` is set as drawn, an ayah's
+ * with its end mark; `spoken` is what a screen reader reads, without it.
+ */
+export type Block = { ayah: number; text: string; spoken: string };
 
 export function blocksOf(surah: number): Block[] {
-  const blocks = ayat(surah).map((text, i) => ({ ayah: i + 1, text: withAyahEnd(text, i + 1) }));
-  return hasBasmala(surah) ? [{ ayah: 0, text: BASMALA }, ...blocks] : blocks;
+  const blocks = ayat(surah).map((text, i) => ({ ayah: i + 1, text: withAyahEnd(text, i + 1), spoken: text }));
+  return hasBasmala(surah) ? [{ ayah: 0, text: BASMALA, spoken: BASMALA }, ...blocks] : blocks;
 }
 
 /** A block broken into lines: its words, and where each line starts and ends. */

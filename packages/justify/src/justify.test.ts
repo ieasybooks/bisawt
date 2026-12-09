@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { harfbuzzShaper } from "./harfbuzz.ts";
-import { breakLines, layoutAyah, measureWords, naturalLine, withAyahEnd, type Line } from "./index.ts";
+import { AYAH_END, breakLines, measureWords, naturalLine, setLines, withAyahEnd, type Line } from "./index.ts";
 
 // DigitalKhatt's text of 1:7, 2:6 and 2:255.
 const AYAT = [
@@ -12,8 +12,6 @@ const AYAT = [
   ),
 ];
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
-/** DigitalKhatt's end-of-ayah mark, U+06DD, which comes before the ayah's number. */
-const AYAH_END = "\u06DD";
 
 const SIZES = [22, 26, 30];
 const WIDTHS = [280, 345, 400];
@@ -22,7 +20,8 @@ const layouts = SIZES.flatMap((size) =>
   WIDTHS.flatMap((width) =>
     AYAT.map((text) => {
       const shaper = shapers.get(size)!;
-      return { size, width, text, words: measureWords(text, shaper), lines: layoutAyah(text, width, shaper) };
+      const words = measureWords(text, shaper);
+      return { size, width, text, words, lines: setLines(words, breakLines(words, width), width, shaper) };
     }),
   ),
 );
@@ -40,7 +39,7 @@ function drawnWidth(line: Line, size: number): number {
   return width;
 }
 
-describe("layoutAyah", () => {
+describe("setLines", () => {
   test("keeps the ayah's text, word for word", () => {
     for (const { text, lines } of layouts) expect(lines.map((line) => line.text).join(" ")).toBe(text);
   });

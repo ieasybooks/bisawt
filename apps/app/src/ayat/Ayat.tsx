@@ -4,7 +4,7 @@
 // stop, it goes back to the ayah being recited, gliding when it is near and
 // fading across when it is far. Tap an ayah to play from its first word.
 import type { Timing } from "@bisawt/catalog";
-import { BASMALA } from "@bisawt/quran";
+import { AYAH_END } from "@bisawt/justify";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -330,7 +330,7 @@ export function Ayat({
                   key={`${surah}:${i}`}
                   i={i}
                   text={block.text}
-                  label={block.ayah === 0 ? BASMALA : t(lang, "ayahLabel", { n: block.ayah, text: block.text.replace(/ \u06DD.*$/, "") })}
+                  label={block.ayah === 0 ? block.spoken : t(lang, "ayahLabel", { n: block.ayah, text: block.spoken })}
                   state={i === lit ? "lit" : browsing ? "browsing" : "dim"}
                   width={column}
                   gap={gap}
@@ -417,8 +417,8 @@ const Block = memo(function Block({
   else
     content = (
       <Text style={[styles.plain, { width, fontSize, lineHeight: fontSize * 1.95, color: ink }]}>
-        {/* The end mark stays with the ayah's last word. */}
-        {text.replace(/ (?=\u06DD)/, "\u00A0")}
+        {/* The end mark stays with the ayah's last word, as breakLines keeps it. */}
+        {text.replace(` ${AYAH_END}`, `\u00A0${AYAH_END}`)}
       </Text>
     );
   return (
