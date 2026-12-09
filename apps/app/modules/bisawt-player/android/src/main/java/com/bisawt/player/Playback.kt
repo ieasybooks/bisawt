@@ -14,7 +14,6 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -27,7 +26,9 @@ import com.bisawt.player.core.Sleep
 import com.bisawt.player.core.stateFrom
 import com.bisawt.player.core.step
 import com.bisawt.player.core.toJson
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import org.json.JSONObject
 
@@ -43,6 +44,8 @@ class Playback private constructor(private val context: Context) {
   enum class Change(val event: String) {
     State("onState"),
     Catalog("onCatalog"),
+    Connection("onConnection"),
+    OnPhone("onOnPhone"),
   }
 
   data class Position(val ms: Long, val duration: Long)
@@ -50,7 +53,14 @@ class Playback private constructor(private val context: Context) {
   private val main = Handler(Looper.getMainLooper())
   private val listeners = CopyOnWriteArraySet<(Change) -> Unit>()
   private val saved = context.getSharedPreferences("bisawt-player", Context.MODE_PRIVATE)
+  // Set before the storage, which calls back from its own threads.
+  private val onPhonePending = AtomicBoolean()
+  @Volatile private var catalogFetched = false
   internal val catalog = CatalogStore(context)
+  private val storage = Storage(context, ::onPhoneChanged)
+
+  /** Watched once the player has launched, as it may refresh the catalog. */
+  internal val connection: Connection
 
   @Volatile
   var state: State
@@ -188,7 +198,7 @@ class Playback private constructor(private val context: Context) {
       ExoPlayer.Builder(context)
         // The files' own tags and pictures stay off the lock screen.
         .setMediaSourceFactory(
-          DefaultMediaSourceFactory(DefaultHttpDataSource.Factory(), DefaultExtractorsFactory().setMp3ExtractorFlags(Mp3Extractor.FLAG_DISABLE_ID3_METADATA))
+          DefaultMediaSourceFactory(storage.playing, DefaultExtractorsFactory().setMp3ExtractorFlags(Mp3Extractor.FLAG_DISABLE_ID3_METADATA))
         )
         // Recitation is speech: rather than talk over it, the player pauses for a moment's sound.
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true)
@@ -208,9 +218,36 @@ class Playback private constructor(private val context: Context) {
     if (Looper.myLooper() == Looper.getMainLooper()) run() else main.post(run)
   }
 
+  /** The surahs of `reciter` that play with no connection. */
+  fun onPhone(reciter: String): List<Int> =
+    catalog.reciter(reciter)?.surahs?.withIndex()?.filter { storage.onPhone(it.value) }?.map { it.index + 1 } ?: emptyList()
+
+  // Streaming adds to the phone a few megabytes at a time, so the screens read it again at most twice a second.
+  private fun onPhoneChanged() {
+    if (onPhonePending.compareAndSet(false, true))
+      main.postDelayed(
+        {
+          onPhonePending.set(false)
+          changed(Change.OnPhone)
+        },
+        500,
+      )
+  }
+
+  private fun connectionChanged(kind: String) {
+    changed(Change.Connection)
+    if (!catalogFetched && kind != "offline") refreshCatalog()
+  }
+
   private fun refreshCatalog() =
     thread(name = "catalog") {
-      val fresh = runCatching { catalog.fetch() }.getOrNull() ?: return@thread
+      val fresh =
+        try {
+          catalog.fetch().also { catalogFetched = true }
+        } catch (e: IOException) {
+          // Tried again when the connection comes back.
+          return@thread
+        } ?: return@thread
       onMain {
         catalog.use(fresh)
         changed(Change.Catalog)
@@ -229,6 +266,7 @@ class Playback private constructor(private val context: Context) {
     state = launched.state
     position = Position((launched.commands.single() as Command.Load).ms, catalog.recording(state.reciter, state.surah).duration)
     onMain { launched.commands.forEach(::run) }
+    connection = Connection(context, ::connectionChanged)
     refreshCatalog()
   }
 

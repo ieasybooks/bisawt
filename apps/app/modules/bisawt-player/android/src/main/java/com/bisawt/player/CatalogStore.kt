@@ -7,6 +7,7 @@ import com.bisawt.player.core.SurahAudio
 import com.bisawt.player.core.parseCatalog
 import com.bisawt.player.core.parseSurahs
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -48,7 +49,7 @@ internal class CatalogStore(context: Context) {
     connection.readTimeout = 15_000
     val json =
       try {
-        if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+        if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${connection.responseCode}")
         connection.inputStream.use { it.readBytes().decodeToString() }
       } finally {
         connection.disconnect()
