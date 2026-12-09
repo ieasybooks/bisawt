@@ -37,13 +37,13 @@ export const TEXTS: Record<PageName, Record<Lang, PageText>> = {
   about: {
     ar: {
       title: "عن بصوت",
-      description: "بصوت: تطبيق للاستماع إلى القرآن الكريم بأصوات نحو ثلاثين قارئًا، تتابع فيه الآيات وهي تُتلى. من الكتب المُيسّرة.",
+      description: "بصوت: تطبيق للاستماع إلى القرآن الكريم بأصوات قرّاء مرتّلين ومجوّدين، تتابع فيه الآيات وهي تُتلى. من الكتب المُيسّرة.",
       lead: "بصوت تطبيق للاستماع إلى القرآن الكريم: تختار القارئ والسورة، ثم تتابع الآيات وهي تُتلى.",
       sections: [
         {
           title: "ما يقدّمه بصوت",
           body: [
-            "نحو ثلاثين قارئًا بين مرتّل ومجوّد، كلهم برواية حفص عن عاصم. تبدأ كل سورة من حيث توقفت فيها، وتليها السورة التالية بالصوت نفسه، وإن غيّرت القارئ أكمل الجديد من الآية نفسها.",
+            "يضمّ بصوت قرّاءً بين مرتّل ومجوّد، كلهم برواية حفص عن عاصم، وينضمّ إليهم غيرهم تباعًا. تبدأ كل سورة من حيث توقفت فيها، وتليها السورة التالية بالصوت نفسه، وإن غيّرت القارئ أكمل الجديد من الآية نفسها.",
             "ويعمل بصوت على آيفون وأندرويد والويب، وفي السيارة مع كار بلاي وأندرويد أوتو. وما سمعته حديثًا أو نزّلته تسمعه دون اتصال.",
           ],
         },
@@ -65,13 +65,13 @@ export const TEXTS: Record<PageName, Record<Lang, PageText>> = {
     en: {
       title: "About Bisawt",
       description:
-        "Bisawt: listen to the Quran in the voices of about thirty reciters, and follow the ayat as they are recited. By EasyBooks.",
+        "Bisawt: listen to the Quran in the voices of murattal and mujawwad reciters, and follow the ayat as they are recited. By EasyBooks.",
       lead: "Bisawt is an app for listening to the Quran: pick a reciter and a surah, then follow the ayat as they are recited.",
       sections: [
         {
           title: "What Bisawt offers",
           body: [
-            "About thirty reciters, murattal and mujawwad, all reading Hafs from Asim. Each surah picks up where you left it, the next one follows in the same voice, and if you change reciter, the new one carries on from the same ayah.",
+            "Bisawt has murattal and mujawwad reciters, all reading Hafs from Asim, and more join over time. Each surah picks up where you left it, the next one follows in the same voice, and if you change reciter, the new one carries on from the same ayah.",
             "Bisawt works on iPhone, Android and the web, and in the car with CarPlay and Android Auto. What you played recently or downloaded plays without a connection.",
           ],
         },
