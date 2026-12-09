@@ -7,7 +7,7 @@ import { useEffect, type ReactNode } from "react";
 import { PixelRatio, Platform } from "react-native";
 import { setSurah } from "./layout";
 import { Raster } from "./Raster";
-import { skiaText, useMadina, type DrawnLine } from "./skia";
+import { textAt, type DrawnLine } from "./skia";
 
 /** How the page draws a surah's blocks once they are set. */
 export type Drawing = {
@@ -20,8 +20,6 @@ export type Drawing = {
 const PITCH = 2;
 /** Lines in one canvas, so the tallest ayah at the largest text size never asks for a canvas taller than a phone draws. */
 const CANVAS_LINES = 12;
-
-const texts = new Map<number, ReturnType<typeof skiaText>>();
 
 export function SkiaLayer({
   surah,
@@ -36,20 +34,16 @@ export function SkiaLayer({
   ink: string;
   onReady(drawing: Drawing): void;
 }) {
-  const fonts = useMadina();
   useEffect(() => {
-    if (!fonts || width <= 0) return;
+    if (width <= 0) return;
     let live = true;
-    let text = texts.get(fontSize);
-    if (!text) texts.set(fontSize, (text = skiaText(fonts, fontSize)));
-    const typeset = text;
-    void setSurah(surah, width, typeset.shaper, String(fontSize)).then((setting) => {
+    void textAt(fontSize).then(async (typeset) => {
+      const setting = await setSurah(surah, width, typeset.shaper);
       if (!live) return;
       const color = Skia.Color(ink);
       const pitch = PITCH * fontSize;
       const drawn = new Map<number, DrawnLine[]>();
-      const lines = (i: number) => setting.blocks[i]!.breaks.length;
-      const height = (i: number) => (lines(i) - 1) * pitch + typeset.lineHeight;
+      const height = (i: number) => (setting.lineCount(i) - 1) * pitch + typeset.lineHeight;
       const paragraphs = (i: number) => {
         let made = drawn.get(i);
         if (!made) drawn.set(i, (made = setting.lines(i).map((line) => typeset.draw(line, color, width))));
@@ -101,7 +95,7 @@ export function SkiaLayer({
     return () => {
       live = false;
     };
-  }, [fonts, surah, width, fontSize, ink, onReady]);
+  }, [surah, width, fontSize, ink, onReady]);
   return null;
 }
 

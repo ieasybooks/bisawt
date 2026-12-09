@@ -20,10 +20,11 @@ export function blocksOf(surah: number): Block[] {
 }
 
 /** A block broken into lines: its words, and where each line starts and ends. */
-export type SetBlock = Block & { words: Words; breaks: [number, number][] };
+type SetBlock = Block & { words: Words; breaks: [number, number][] };
 
 export type Setting = {
-  blocks: SetBlock[];
+  /** How many lines block `i` takes. */
+  lineCount(i: number): number;
   /** Block `i`'s lines, justified to the column (all but its last line). */
   lines(i: number): Line[];
 };
@@ -33,14 +34,18 @@ const SLICE_MS = 8;
 const KEEP = 6;
 
 const kept = new Map<string, Promise<Setting>>();
+/** Each shaper measures at one text size, so settings are kept by it. */
+const shapers = new WeakMap<Shaper, number>();
+let nextShaper = 0;
 
 /**
- * `surah` set in `width` with `shaper` (whose text size `key` names). Settings
- * are kept for the last few surahs and sizes, so the ayat page opens at once
- * on a surah the listen page has already set.
+ * `surah` set in `width` with `shaper`. Settings are kept for the last few
+ * surahs and sizes, so the ayat page opens at once on a surah the listen page
+ * has already set.
  */
-export function setSurah(surah: number, width: number, shaper: Shaper, key: string): Promise<Setting> {
-  const id = `${surah}|${Math.round(width)}|${key}`;
+export function setSurah(surah: number, width: number, shaper: Shaper): Promise<Setting> {
+  if (!shapers.has(shaper)) shapers.set(shaper, nextShaper++);
+  const id = `${surah}|${Math.round(width)}|${shapers.get(shaper)}`;
   const known = kept.get(id);
   if (known) {
     kept.delete(id);
@@ -66,7 +71,7 @@ async function measure(blocks: Block[], width: number, shaper: Shaper): Promise<
   }
   const justified = new Map<number, Line[]>();
   return {
-    blocks: set,
+    lineCount: (i) => set[i]!.breaks.length,
     lines(i) {
       let lines = justified.get(i);
       if (!lines) {

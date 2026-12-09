@@ -1,9 +1,9 @@
 import type { CharFeatures, Line, Shaper } from "@bisawt/justify";
+import { Image } from "react-native";
 import {
   Skia,
   TextAlign,
   TextDirection,
-  useFonts,
   type SkColor,
   type SkParagraph,
   type SkParagraphBuilder,
@@ -22,13 +22,40 @@ export type DrawnLine = { paragraph: SkParagraph; x: number; width: number };
 /** A line's height in ems: New Madina's own ascent and descent (1500 and 700 units of 1000). */
 const LINE_HEIGHT = 2.2;
 
-/** Loads New Madina, the font skiaText draws with; null until it's loaded. */
-export function useMadina(): SkTypefaceFontProvider | null {
-  return useFonts({ [FAMILY]: [require("@bisawt/justify/madina.otf")] });
+/** The font's file: a path on the web, an asset the phones resolve. */
+const FILE: string | number = require("@bisawt/justify/madina.otf");
+
+let madina: Promise<SkTypefaceFontProvider> | undefined;
+
+/** New Madina, loaded once for as long as the app runs. */
+function loadMadina(): Promise<SkTypefaceFontProvider> {
+  madina ??= Skia.Data.fromURI(typeof FILE === "string" ? FILE : Image.resolveAssetSource(FILE)!.uri).then((data) => {
+    const typeface = Skia.Typeface.MakeFreeTypeFaceFromData(data);
+    if (!typeface) throw new Error("New Madina didn't load");
+    const fonts = Skia.TypefaceFontProvider.Make();
+    fonts.registerFont(typeface, FAMILY);
+    return fonts;
+  });
+  madina.catch(() => (madina = undefined));
+  return madina;
+}
+
+export type SkiaText = ReturnType<typeof skiaText>;
+
+const texts = new Map<number, Promise<SkiaText>>();
+
+/** The ayat's text in Skia at `fontSize`, made once for each size. */
+export function textAt(fontSize: number): Promise<SkiaText> {
+  let text = texts.get(fontSize);
+  if (!text) {
+    texts.set(fontSize, (text = loadMadina().then((fonts) => skiaText(fonts, fontSize))));
+    text.catch(() => texts.delete(fontSize));
+  }
+  return text;
 }
 
 /** The ayat's text in Skia at one font size: measuring for the layout, and the lines to draw. */
-export function skiaText(fonts: SkTypefaceFontProvider, fontSize: number) {
+function skiaText(fonts: SkTypefaceFontProvider, fontSize: number) {
   // React Native Skia's paragraph builders have no dispose(), so each is made once and reset.
   const measuring = Skia.ParagraphBuilder.Make({ textDirection: TextDirection.RTL }, fonts);
   const drawing = Skia.ParagraphBuilder.Make({ textDirection: TextDirection.RTL, textAlign: TextAlign.Left }, fonts);
