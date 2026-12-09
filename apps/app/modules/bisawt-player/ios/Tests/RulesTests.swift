@@ -34,7 +34,7 @@ struct Cases: Decodable, Sendable {
   static let shared = try! load(Cases.self, "packages/player/src/cases.json")
 
   static var rules: Rules {
-    Rules(surahs: surahs.count, reciters: { shared.catalog.map(\.id) }) { reciter, surah in
+    Rules(reciters: { shared.catalog.map(\.id) }) { reciter, surah in
       guard let timing = shared.catalog.first(where: { $0.id == reciter })?.timings["\(surah)"] else {
         fatalError("no timings for \(reciter) \(surah)")
       }

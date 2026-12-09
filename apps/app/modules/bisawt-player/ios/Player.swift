@@ -47,7 +47,7 @@ final class Player: NSObject {
   private static let saved = "bisawt.player"
 
   private override init() {
-    rules = Rules(surahs: library.surahs.count, reciters: { [library] in library.reciters.map(\.id) }) { [library] reciter, surah in
+    rules = Rules(reciters: { [library] in library.reciters.map(\.id) }) { [library] reciter, surah in
       library.audio(reciter, surah).timing
     }
     let launched = rules.launch(Self.kept())

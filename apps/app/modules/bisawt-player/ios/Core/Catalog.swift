@@ -3,6 +3,9 @@
 // rules' tests run it with `swift test`.
 import Foundation
 
+/// The Quran's surahs. surahs.json, which the catalog is checked against, lists each of them.
+let surahCount = 114
+
 /// A surah as packages/catalog/src/surahs.json lists it.
 struct Surah: Codable, Equatable, Sendable {
   let ar: String

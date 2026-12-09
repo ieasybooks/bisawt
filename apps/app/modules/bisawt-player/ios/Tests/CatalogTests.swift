@@ -35,6 +35,10 @@ func tellsWhatIsRecited(_ c: CatalogCases.AyahAt) {
   for pair in c.at { #expect(ayahAt(c.timing, pair[0]!) == pair[1], "\(pair[0]!)") }
 }
 
+@Test func countsTheSurahsSurahsJsonLists() {
+  #expect(surahs.count == surahCount)
+}
+
 @Test func keepsEveryReciterOfTheCatalogTheAppShips() throws {
   #expect(try parseCatalog(bundled, surahs: surahs).map(\.id) == ids())
 }

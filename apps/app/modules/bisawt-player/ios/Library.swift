@@ -26,6 +26,7 @@ final class Library: @unchecked Sendable {
 
   init() {
     surahs = try! JSONDecoder().decode([Surah].self, from: Data(contentsOf: Self.bundled("surahs")))
+    precondition(surahs.count == surahCount, "surahs.json has \(surahs.count) surahs")
     let kept = (try? Data(contentsOf: Self.kept)).flatMap { [surahs] in Self.read($0, surahs: surahs) }
     guard let read = kept ?? Self.read(try! Data(contentsOf: Self.bundled("catalog")), surahs: surahs) else {
       fatalError("the catalog the app ships has no reciters")

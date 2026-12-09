@@ -59,9 +59,8 @@ struct Step: Equatable, Sendable {
   var commands: [Command]
 }
 
-/// The rules over a catalog: how many surahs there are, its reciters in the app's order, and each recording's timing.
+/// The rules over a catalog: its reciters in the app's order, and each recording's timing.
 struct Rules {
-  let surahs: Int
   let reciters: () -> [String]
   let timings: (_ reciter: String, _ surah: Int) -> Timing
 
@@ -71,7 +70,7 @@ struct Rules {
   func launch(_ kept: Kept?) -> Step {
     let reciters = self.reciters()
     let reciter = kept.flatMap { reciters.contains($0.reciter) ? $0.reciter : nil } ?? reciters[0]
-    let surah = kept.flatMap { (1...surahs).contains($0.surah) ? $0.surah : nil } ?? 1
+    let surah = kept.flatMap { (1...surahCount).contains($0.surah) ? $0.surah : nil } ?? 1
     let places = kept?.places ?? [:]
     let ms = startOf(timings(reciter, surah), places[surah])
     let state = State(reciter: reciter, surah: surah, ayah: nil, playing: false, places: places, sleep: .off)
@@ -113,7 +112,7 @@ struct Rules {
       // The surah loads again at the same ayah; a reciter the catalog no longer has hands it to its first.
       return step(state, .switchReciter(reciters.contains(state.reciter) ? state.reciter : reciters[0]))
     case .playSurah(let surah, let now):
-      guard (1...surahs).contains(surah) else { return unchanged }
+      guard (1...surahCount).contains(surah) else { return unchanged }
       if surah == state.surah {
         if state.playing { return unchanged }
         var next = state
@@ -131,7 +130,7 @@ struct Rules {
       next.sleep = awake(now)
       return Step(state: next, commands: [.play])
     case .next:
-      return state.surah < surahs ? resume(state.surah + 1, state.playing) : unchanged
+      return state.surah < surahCount ? resume(state.surah + 1, state.playing) : unchanged
     case .previous:
       return state.surah > 1 ? resume(state.surah - 1, state.playing) : unchanged
     case .stepAyah(let by):
@@ -139,7 +138,7 @@ struct Rules {
       let ayah = (state.ayah ?? 0) + by
       let ayat = timing(state.surah).ayat
       if ayah <= ayat.count { return seek(ayah >= 1 ? ayat[ayah - 1] : 0, state.playing) }
-      return state.surah < surahs ? finish(state.playing) : unchanged
+      return state.surah < surahCount ? finish(state.playing) : unchanged
     case .playAyah(let ayah, let now):
       var played = seek(startOf(timing(state.surah), ayah), true)
       played.state.sleep = awake(now)
@@ -173,7 +172,7 @@ struct Rules {
       // A surah's end is its last ayah's end too.
       let asleep = state.sleep == .surahEnd || timerDone(now)
       let sleep = asleep ? .off : state.sleep
-      if state.surah == surahs {
+      if state.surah == surahCount {
         var start = seek(0, false)
         start.state.places[state.surah] = nil
         start.state.sleep = sleep
