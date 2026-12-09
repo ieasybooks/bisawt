@@ -7,6 +7,7 @@ import { t, type Lang } from "../i18n";
 import { SECONDARY, useTheme } from "../theme";
 import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
 import { ChevronIcon, DotsIcon, DownIcon, SearchIcon } from "../ui/icons";
+import { GUTTER } from "../ui/Page";
 import { useFade } from "./fade";
 
 export function Header({
@@ -96,7 +97,13 @@ function Button({ label, onPress, children }: { label: string; onPress(): void; 
 
 const styles = StyleSheet.create({
   bar: { height: 44 },
-  head: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 22 },
+  head: {
+    ...StyleSheet.absoluteFill,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: GUTTER,
+  },
   button: { width: 22, height: 44, alignItems: "center", justifyContent: "center" },
   who: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
   name: { fontSize: 16, textAlign: "center" },

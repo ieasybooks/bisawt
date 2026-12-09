@@ -8,6 +8,7 @@ import { t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
 import { ease, useReduceMotion } from "./motion";
 import { Grain } from "./Grain";
+import { GUTTER } from "./Page";
 
 const web = Platform.OS === "web";
 
@@ -102,7 +103,7 @@ const styles = StyleSheet.create({
     marginHorizontal: "auto",
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    paddingHorizontal: 22,
+    paddingHorizontal: GUTTER,
     overflow: "hidden",
   },
   grip: { paddingTop: 8, paddingBottom: 8, alignItems: "center" },

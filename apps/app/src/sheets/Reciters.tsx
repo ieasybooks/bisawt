@@ -11,6 +11,7 @@ import { useConnection, useFavourites, useOnPhone } from "../player";
 import { MUTED, SECONDARY, useTheme } from "../theme";
 import { captionSize, uiFont } from "../ui/fonts";
 import { StarIcon } from "../ui/icons";
+import { GUTTER } from "../ui/Page";
 import { Sheet } from "../ui/Sheet";
 
 export function Reciters({
@@ -132,8 +133,8 @@ function Row({
 
 const styles = StyleSheet.create({
   hint: { opacity: SECONDARY, textAlign: "center", paddingBottom: 10 },
-  list: { flex: 1, marginHorizontal: -22 },
-  content: { paddingHorizontal: 22, paddingBottom: 40 },
+  list: { flex: 1, marginHorizontal: -GUTTER },
+  content: { paddingHorizontal: GUTTER, paddingBottom: 40 },
   heading: { opacity: MUTED, paddingTop: 16, paddingBottom: 4, paddingHorizontal: 4 },
   row: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4, borderBottomWidth: 1 },
   bar: { position: "absolute", start: -10, top: 16, bottom: 16, width: 2, borderRadius: 2 },

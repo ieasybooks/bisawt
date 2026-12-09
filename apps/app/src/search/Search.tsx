@@ -23,7 +23,7 @@ import { useFade } from "../listen/fade";
 import { alpha, MUTED, SECONDARY, useTheme } from "../theme";
 import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
 import { SearchIcon } from "../ui/icons";
-import { Page } from "../ui/Page";
+import { GUTTER, Page } from "../ui/Page";
 
 const web = Platform.OS === "web";
 const SHOWN = 12;
@@ -158,11 +158,11 @@ function Result({
 const NO_OUTLINE = { outlineStyle: "none" } as object;
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },
+  bar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: GUTTER },
   field: { flex: 1, height: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14 },
   input: { flex: 1, minWidth: 0, fontSize: 16, height: 44, padding: 0 },
   cancel: { fontSize: 15 },
-  list: { flex: 1, marginTop: 14, paddingHorizontal: 16 },
+  list: { flex: 1, marginTop: 14, paddingHorizontal: GUTTER },
   result: { minHeight: 64, justifyContent: "center", paddingVertical: 6, paddingHorizontal: 4, borderBottomWidth: 1 },
   mark: { position: "absolute", start: -10, top: 14, bottom: 14, width: 2, borderRadius: 2 },
   surah: { fontFamily: MADINA, fontSize: 23, lineHeight: 34 },

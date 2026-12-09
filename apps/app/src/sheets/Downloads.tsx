@@ -12,6 +12,7 @@ import type { Connection, Download, Downloads as Store } from "../player/api";
 import { MUTED, SECONDARY, useTheme } from "../theme";
 import { Chip } from "../ui/Chip";
 import { captionSize, uiFont } from "../ui/fonts";
+import { GUTTER } from "../ui/Page";
 import { Sheet } from "../ui/Sheet";
 
 /** How long a removed reciter's circle takes to drain. */
@@ -268,8 +269,8 @@ function WaitIcon() {
 
 const styles = StyleSheet.create({
   title: { fontSize: 16, textAlign: "center", paddingBottom: 10 },
-  list: { flex: 1, marginHorizontal: -22 },
-  content: { paddingHorizontal: 22, paddingBottom: 40 },
+  list: { flex: 1, marginHorizontal: -GUTTER },
+  content: { paddingHorizontal: GUTTER, paddingBottom: 40 },
   heading: { opacity: MUTED, paddingTop: 16, paddingBottom: 4, paddingHorizontal: 4 },
   row: {
     minHeight: 64,

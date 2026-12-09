@@ -10,7 +10,7 @@ import { paths } from "../paths";
 import { MUTED, useTheme } from "../theme";
 import { captionSize, uiFont } from "../ui/fonts";
 import { BackIcon } from "../ui/icons";
-import { Page } from "../ui/Page";
+import { GUTTER, Page } from "../ui/Page";
 import { useTitle } from "../ui/title";
 import { PAGES, TEXTS, UPDATED, runs, type PageName } from "./texts";
 
@@ -99,10 +99,10 @@ function Paragraph({ text, lang, style }: { text: string; lang: Lang; style: Sty
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 22, paddingBottom: 12 },
+  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: GUTTER, paddingBottom: 12 },
   side: { width: 22, height: 44, alignItems: "center", justifyContent: "center" },
   title: { fontSize: 16, textAlign: "center", flexShrink: 1 },
-  prose: { paddingHorizontal: 26, paddingTop: 18, alignItems: "center" },
+  prose: { paddingHorizontal: GUTTER, paddingTop: 18, alignItems: "center" },
   column: { width: "100%", maxWidth: 640 },
   lead: { fontSize: 16, lineHeight: 30, marginBottom: 8 },
   meta: { opacity: MUTED, marginBottom: 22 },
