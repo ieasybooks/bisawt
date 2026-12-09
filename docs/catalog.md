@@ -58,7 +58,7 @@ Where a reciter goes back, the light, the lock screen's ayah and the place a sur
 { "id": "muaiqly", "recitation": "maher-muaiqly/r3", "name": { "ar": "ماهر المعيقلي", "en": "Maher Al-Muaiqly" }, "style": "mujawwad" }
 ```
 
-The list's order is the app's order. `recitation` is the mp3quran recording that the audio and timings come from, by its code: one of the recordings listed at `https://api.mp3quran.net/v4/recitations?has=ayah_timings`. `style` is ours to choose, whatever mp3quran's says.
+The list's order is the app's order: Maher Al-Muaiqly first, as the reciter the app opens with, then the others by how much listeners want them, a reciter's two recordings side by side, murattal first. Demand was read on 9 December 2026 from ten signals over 103 reciters (YouTube, Spotify, Google Trends, tvquran.com, Google Play, Assabile, Quran Pro); the reciters it didn't rank come last. `recitation` is the mp3quran recording that the audio and timings come from, by its code: one of the recordings listed at `https://api.mp3quran.net/v4/recitations?has=ayah_timings`. `style` is ours to choose, whatever mp3quran's says.
 
 Where mp3quran's file for a surah won't do, two fields put another in its place (see [Files in place of mp3quran's](#files-in-place-of-mp3qurans)):
 
