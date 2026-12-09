@@ -57,6 +57,9 @@ jobs:
       - name: Generate the Android project
         working-directory: apps/app
         run: bunx expo prebuild --platform android --no-install
+      - name: Run the Kotlin player's rules on the shared cases
+        working-directory: apps/app/android
+        run: ./gradlew --no-daemon :bisawt-player:testDebugUnitTest
       - name: Build a debug APK
         working-directory: apps/app/android
         run: ./gradlew --no-daemon assembleDebug -PreactNativeArchitectures=arm64-v8a
