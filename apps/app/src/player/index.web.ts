@@ -76,17 +76,19 @@ function start(): WebPlayer {
 
 /** The catalog from our storage, so new reciters and timing fixes need no release. */
 async function refresh() {
+  let fresh: readonly Reciter[];
   try {
     const response = await fetch(`${AUDIO_BASE}/catalog.json`);
-    const fresh = parseCatalog(await response.json()).reciters;
-    if (fresh.length) {
-      reciters = fresh;
-      player!.send({ type: "refreshed" });
-      changed();
-    }
+    fresh = parseCatalog(await response.json()).reciters;
   } catch {
     // The copy the app ships keeps working.
+    return;
   }
+  // As the phones do, only a catalog that changed is taken, since taking one loads the surah again.
+  if (!fresh.length || JSON.stringify(fresh) === JSON.stringify(reciters)) return;
+  reciters = fresh;
+  player!.send({ type: "refreshed" });
+  changed();
 }
 
 const browser = typeof window !== "undefined";
