@@ -7,7 +7,6 @@ import { t, type Lang } from "../i18n";
 import { SECONDARY, useTheme } from "../theme";
 import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
 import { BackIcon, ChevronIcon, DotsIcon, SearchIcon } from "../ui/icons";
-import { useFade } from "../ui/motion";
 import { BAR_BUTTON, GUTTER } from "../ui/Page";
 
 export function Header({
@@ -15,6 +14,7 @@ export function Header({
   reciter,
   surah,
   reading,
+  shown,
   onSearch,
   onReciter,
   onMenu,
@@ -24,13 +24,14 @@ export function Header({
   reciter: Reciter | undefined;
   surah: number;
   reading: boolean;
+  /** The ayat page's 1 to the listen page's 0, as the page fades or a finger swipes it back. */
+  shown: Animated.Value;
   onSearch(): void;
   onReciter(): void;
   onMenu(): void;
   onClose(): void;
 }) {
   const { palette } = useTheme();
-  const shown = useFade(reading);
   const ink = palette.ink;
   const name = reciter?.name[lang] ?? "";
   const under = [styles.under, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: ink }];

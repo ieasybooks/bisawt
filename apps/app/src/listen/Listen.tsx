@@ -3,8 +3,8 @@
 import { SURAHS } from "@bisawt/catalog";
 import type { Match } from "@bisawt/quran";
 import { usePathname, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { Animated, BackHandler, StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Animated, BackHandler, Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ayat, SetAhead } from "../ayat/Ayat";
 import { Downloads } from "../sheets/Downloads";
@@ -24,6 +24,7 @@ import { Dial } from "./Dial";
 import { Header } from "./Header";
 import { useNote, usePlayable } from "./recitation";
 import { Ring } from "./Ring";
+import { SwipeBack } from "./SwipeBack";
 import { footPadding } from "./ringInks";
 
 /** True while `on`, and until its fade has run after it turns off. */
@@ -59,6 +60,11 @@ export function Listen() {
   useAddress({ lang, path: covered ? null : pathname, state, reciters, send });
   const shown = useFade(reading);
   const ayatShown = useLingering(reading);
+  /** How far a finger has carried the ayat back across, on the iPhone. */
+  const swipe = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reading) swipe.setValue(0);
+  }, [reading, swipe]);
   const downloads = useDownloads();
   const [sheet, setSheet] = useState<"menu" | "reciters" | "downloads" | "search" | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
@@ -85,9 +91,10 @@ export function Listen() {
   const open = useCallback(() => {
     if (!isSurahPath(pathname)) router.push(paths.surah(lang, state.reciter, state.surah));
   }, [router, pathname, lang, state.reciter, state.surah]);
-  // On the phones the ayat lie over the dial rather than in a history, so closing them, by the back arrow
-  // or Android's back, shows the dial. Going back would land on whatever page a link opened them over, and
-  // that surah's address would open it again. The web keeps its history, where each address is a page.
+  // On the phones the ayat lie over the dial rather than in a history, so closing them, by the back arrow,
+  // the iPhone's swipe or Android's back, shows the dial. Going back would land on whatever page a link
+  // opened them over, and that surah's address would open it again. The web keeps its history, where each
+  // address is a page.
   const close = useCallback(() => (web ? goBack(router, lang) : router.dismissTo(paths.listen(lang))), [router, lang]);
   useEffect(() => {
     if (web || !surahPage || covered) return;
@@ -112,6 +119,7 @@ export function Listen() {
         reciter={reciter}
         surah={state.surah}
         reading={reading}
+        shown={shown}
         onSearch={() => setSheet("search")}
         onReciter={() => setSheet("reciters")}
         onMenu={() => setSheet("menu")}
@@ -173,12 +181,16 @@ export function Listen() {
               {dial}
             </Animated.View>
             {ayatShown ? (
-              <Animated.View style={[StyleSheet.absoluteFill, styles.read, { opacity: shown }]} pointerEvents={reading ? "auto" : "none"}>
+              <Animated.View
+                style={[StyleSheet.absoluteFill, styles.read, { opacity: shown, transform: [{ translateX: swipe }] }]}
+                pointerEvents={reading ? "auto" : "none"}
+              >
                 {ayat}
               </Animated.View>
             ) : (
               <SetAhead surah={state.surah} />
             )}
+            {Platform.OS === "ios" && reading && <SwipeBack rtl={lang === "ar"} shown={shown} swipe={swipe} onBack={close} />}
           </View>
           {ring}
         </>
