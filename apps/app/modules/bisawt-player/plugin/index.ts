@@ -12,7 +12,7 @@ import path from "node:path";
 
 /** What the app's iOS and Android projects carry for the player, which runs with no JavaScript (the lock screen, the car). */
 const withPlayer: ConfigPlugin<{ audioBase: string }> = (config, { audioBase }) =>
-  withLateLink(withLinkOnce(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase)))));
+  withTextSize(withLateLink(withLinkOnce(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase))))));
 
 /**
  * Where the audio and the catalog are served. Both players read it from their app's own manifest under this
@@ -116,6 +116,19 @@ const withLateLink: ConfigPlugin = (config) =>
     );
     lines.splice(at, 0, "import android.content.Intent");
     config.modResults.contents = lines.join("\n");
+    return config;
+  });
+
+/**
+ * A new text size in Android's settings reaches the app in place, as on iOS: React Native takes it up as
+ * the app comes back, and the ayat page fades to the new size at the ayah it was on. Left to Android, the
+ * activity was made again: a blank screen for two seconds, then the listen page in place of the ayat.
+ */
+const withTextSize: ConfigPlugin = (config) =>
+  withAndroidManifest(config, (config) => {
+    const activity = AndroidConfig.Manifest.getMainActivityOrThrow(config.modResults);
+    const changes = (activity.$["android:configChanges"] ?? "").split("|").filter(Boolean);
+    if (!changes.includes("fontScale")) activity.$["android:configChanges"] = [...changes, "fontScale"].join("|");
     return config;
   });
 
