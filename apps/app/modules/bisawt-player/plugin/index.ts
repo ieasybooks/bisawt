@@ -1,10 +1,18 @@
-import { AndroidConfig, IOSConfig, withAndroidManifest, withInfoPlist, withXcodeProject, type ConfigPlugin } from "expo/config-plugins";
+import {
+  AndroidConfig,
+  IOSConfig,
+  withAndroidManifest,
+  withInfoPlist,
+  withMainActivity,
+  withXcodeProject,
+  type ConfigPlugin,
+} from "expo/config-plugins";
 import { createRequire } from "node:module";
 import path from "node:path";
 
 /** What the app's iOS and Android projects carry for the player, which runs with no JavaScript (the lock screen, the car). */
 const withPlayer: ConfigPlugin<{ audioBase: string }> = (config, { audioBase }) =>
-  withCatalog(withBackgroundAudio(withAudioBase(config, audioBase)));
+  withLinkOnce(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase))));
 
 /**
  * Where the audio and the catalog are served. Both players read it from their app's own manifest under this
@@ -58,6 +66,30 @@ const withCatalog: ConfigPlugin = (config) =>
         for (const field of ["fileEncoding", "explicitFileType", "includeInIndex"]) delete ref[field];
       }
     }
+    return config;
+  });
+
+/**
+ * A link that started the app opens its surah once. Android makes the activity again with the intent that
+ * first started it, after a change such as another language or after it closed the app in the background,
+ * and the screens would follow the link again, back to its surah and reciter. An activity made again is
+ * handed the state it saved and a new one isn't, so only a new one keeps its link.
+ */
+const withLinkOnce: ConfigPlugin = (config) =>
+  withMainActivity(config, (config) => {
+    const line = "if (savedInstanceState != null) intent.data = null";
+    const lines = config.modResults.contents.split("\n");
+    if (lines.some((l) => l.trim() === line)) return config;
+    const at = lines.findIndex((l) => l.trim().startsWith("super.onCreate("));
+    if (at < 0) throw new Error("withLinkOnce: MainActivity has no super.onCreate to come before");
+    const indent = lines[at]!.match(/^\s*/)![0];
+    lines.splice(
+      at,
+      0,
+      `${indent}// The link that started the app opened its surah already (withLinkOnce in bisawt-player's plugin).`,
+      `${indent}${line}`,
+    );
+    config.modResults.contents = lines.join("\n");
     return config;
   });
 
