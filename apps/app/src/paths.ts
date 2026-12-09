@@ -43,6 +43,9 @@ export function surahPathOf(pathname: string): { reciter: string; slug: string; 
 
 export const isSurahPath = (pathname: string) => surahPathOf(pathname) !== null;
 
+/** Whether an address is the listen page's, /<lang>, in either language. */
+export const isListenPath = (pathname: string) => langOfPath(pathname) !== null && pathname.split("/").filter(Boolean).length === 1;
+
 /** Back where the listener came from, or to the listen page when a link opened this one. */
 export function goBack(router: { canGoBack(): boolean; back(): void; replace(href: string): void }, lang: Lang) {
   if (router.canGoBack()) router.back();

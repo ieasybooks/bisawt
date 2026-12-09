@@ -13,7 +13,7 @@ import { Reciters } from "../sheets/Reciters";
 import { Search } from "../search/Search";
 import { clock, t } from "../i18n";
 import { useLang } from "../lang";
-import { goBack, isSurahPath, paths } from "../paths";
+import { goBack, isListenPath, isSurahPath, paths } from "../paths";
 import { useDownloads, usePlayer, usePosition, useReciters } from "../player";
 import { FADE_MS, useFade } from "../ui/motion";
 import { BAR_TOP, Page } from "../ui/Page";
@@ -49,7 +49,7 @@ export function Listen() {
   const pathname = usePathname();
   // About and the policies open over this screen without unmounting it: under them it keeps the page it
   // showed, and its ayat rest.
-  const covered = pathname !== paths.listen(lang) && !isSurahPath(pathname);
+  const covered = !isListenPath(pathname) && !isSurahPath(pathname);
   const [shownPath, setShownPath] = useState(pathname);
   if (!covered && shownPath !== pathname) setShownPath(pathname);
   const surahPage = isSurahPath(shownPath);
@@ -59,7 +59,7 @@ export function Listen() {
   const position = usePosition();
   const reciters = useReciters();
   const reciter = reciters.find((r) => r.id === state.reciter);
-  useAddress({ lang, state, reciters, send });
+  useAddress({ lang, path: covered ? null : pathname, state, reciters, send });
   const shown = useFade(reading);
   const ayatShown = useLingering(reading);
   const downloads = useDownloads();

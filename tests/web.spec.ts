@@ -88,6 +88,22 @@ test("on a wide screen the lit surah gives its address once, and Back leaves it"
   await expect(page).toHaveURL(/\/en$/);
 });
 
+test("going forward to a surah's ayat opens that surah, though another played since", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "wide windows always show the ayat beside the dial");
+  await open(page, "/en");
+  const kahf = page.getByRole("button", { name: "Al-Kahf, Surah 18" });
+  await kahf.click();
+  await kahf.click();
+  await expect(page).toHaveURL(/\/al-kahf$/);
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/en$/);
+  await page.getByRole("button", { name: "Maryam, Surah 19" }).click();
+  await expect(ring(page)).toContainText("of 98");
+  await page.goForward();
+  await expect(page).toHaveURL(/\/al-kahf$/);
+  await expect(ring(page)).toContainText("of 110");
+});
+
 test("a shared link opens the surah, in that voice, at that ayah, paused", async ({ page }) => {
   await leftOff(page, "/en/muaiqly/al-baqarah/250", 250);
   await open(page, "/en/alafasy/al-kahf/10");
