@@ -19,6 +19,7 @@
     "quran:extract": "bun scripts/quran/extract.ts",
     "format": "prettier --write .",
     "dev:audio": "bun scripts/dev-audio.ts",
+    "audio:upload": "bun scripts/upload-audio.ts",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
