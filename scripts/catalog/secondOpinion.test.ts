@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { agreement, confirmedProblems, movedOpinion, ourAlignment, voiceStarts, type Opinion, type Starts } from "./secondOpinion.ts";
 
-/** One surah's starts, ayah 1 first. */
-const surah = (...ms: number[]): Starts => new Map([[1, new Map(ms.map((at, i) => [i + 1, at]))]]);
+/** The same starts, ayah 1 first, in four surahs: an opinion's way of placing a start is measured on the three
+ *  besides the one judged. */
+const surah = (...ms: number[]): Starts => new Map([1, 2, 3, 4].map((s) => [s, new Map(ms.map((at, i) => [i + 1, at]))]));
 const opinion = (starts: Starts): Opinion => ({ source: "test", starts });
 
 describe("voiceStarts", () => {
@@ -41,6 +42,24 @@ describe("agreement", () => {
     expect([1, 2, 3, 4, 5].map((ayah) => agrees(1, ayah, first(ayah)))).toEqual([true, true, true, true, true]);
     expect(agreement([qua], v4).agrees(1, 5, first(5))).toBeNull();
     expect(agreement([], v4).agrees(1, 1, first(1))).toBeNull();
+  });
+
+  it("never lets the surah judged set the opinion's way of placing a start, and needs three others to measure it", () => {
+    // The aligner's eight starts of Az-Zalzalah are all 3 s early; an alignment of that surah alone can't tell, as
+    // its median difference would be the very shift, and so can't confirm them.
+    const truth = [5000, 9000, 13000, 17000, 21000, 25000, 29000, 33000];
+    const early = (surahs: number[], shifted: number) =>
+      new Map(surahs.map((s) => [s, new Map(truth.map((at, i) => [i + 1, s === shifted ? at - 3000 : at]))]));
+    const ours = (surahs: number[]) => opinion(new Map(surahs.map((s) => [s, new Map(truth.map((at, i) => [i + 1, at + 120]))])));
+    const alone = agreement([ours([99])], early([99], 99));
+    expect(truth.map((at, i) => alone.agrees(99, i + 1, at - 3000))).toEqual(truth.map(() => null));
+    // Timing it among other surahs it measures the opinion's way (120 ms late) on those, and the shift shows.
+    const among = agreement([ours([96, 97, 98, 99])], early([96, 97, 98, 99], 99));
+    expect(truth.map((at, i) => among.agrees(99, i + 1, at - 3000))).toEqual(truth.map(() => false));
+    expect(truth.map((at, i) => among.agrees(98, i + 1, at))).toEqual(truth.map(() => true));
+    expect(among.offset(0, 99)).toBe(120);
+    // With only two others, one of them could set it.
+    expect(agreement([ours([97, 98, 99])], early([97, 98, 99], 99)).agrees(99, 1, 2000)).toBeNull();
   });
 
   it("confirms a later pass by an opinion that times every pass, at any of its starts of that ayah", () => {

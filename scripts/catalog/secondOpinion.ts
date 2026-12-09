@@ -161,38 +161,55 @@ export function voiceStarts(entries: AyahTiming[]): Map<number, number> {
   return voices;
 }
 
+/** An opinion's way of placing a start is measured on at least this many surahs besides the one judged. */
+export const OFFSET_SURAHS = 3;
+
 /** Each aligner puts an ayah's start by its own convention, the same all
  *  through a recording: QUA 40 to 135 ms before v4's (290 ms in Husary's
  *  murattal), voltarostudio up to 70 ms after it. So an opinion agrees on a
- *  pass when, less its median difference from v4's first passes over the
- *  recording, one of its starts of that ayah is within NEAR_MS of the pass's
- *  voice, the same margin that puts a start in a pause. An opinion that times
- *  every pass (QUA) has a start for each; one that times an ayah once
- *  (voltarostudio) can confirm one of its passes. `heard` gives, by opinion,
- *  every start it has of an ayah, less that difference. */
+ *  pass when, less its difference from v4's first passes, one of its starts of
+ *  that ayah is within NEAR_MS of the pass's voice, the same margin that puts a
+ *  start in a pause. That difference (`offset`) is the middle of its median
+ *  differences in the other surahs it times, at least OFFSET_SURAHS of them, and
+ *  the opinion has no say in a surah without them: measured with the surah
+ *  judged, an opinion of that surah alone would take its error for the
+ *  opinion's way, and agree with any shift; and no one other surah can set it.
+ *  An opinion that times every pass (QUA) has a start for each; one that times
+ *  an ayah once (voltarostudio) can confirm one of its passes. `heard` gives, by
+ *  opinion, every start it has of an ayah, less that difference. */
 export function agreement(
   opinions: Opinion[],
   voices: Starts,
 ): {
   agrees: (surah: number, ayah: number, voice: number) => boolean | null;
   heard: (surah: number, ayah: number) => number[][];
+  offset: (opinion: number, surah: number) => number | null;
 } {
-  const offsets = opinions.map(({ starts }) => {
-    const differences: number[] = [];
-    for (const [surah, ayat] of starts)
-      for (const [ayah, at] of ayat) {
+  const bySurah = opinions.map(({ starts }) => {
+    const medians = new Map<number, number>();
+    for (const [surah, ayat] of starts) {
+      const differences = [...ayat].flatMap(([ayah, at]) => {
         const voice = voices.get(surah)?.get(ayah);
-        if (voice !== undefined) differences.push(at - voice);
-      }
-    return differences.sort((a, b) => a - b)[differences.length >> 1] ?? 0;
+        return voice === undefined ? [] : [at - voice];
+      });
+      if (differences.length) medians.set(surah, median(differences));
+    }
+    return medians;
   });
+  const offset = (opinion: number, surah: number) => {
+    const others = [...bySurah[opinion]!].filter(([s]) => s !== surah).map(([, difference]) => difference);
+    return others.length >= OFFSET_SURAHS ? median(others) : null;
+  };
   const heard = (surah: number, ayah: number) =>
     opinions.map(({ starts, timelines }, i) => {
+      const by = offset(i, surah);
+      if (by === null) return [];
       const passes = timelines?.get(surah)?.entries.filter(([n]) => n === ayah);
       const ats = passes?.length ? passes.map(([, at]) => at) : [starts.get(surah)?.get(ayah)].filter((at) => at !== undefined);
-      return ats.map((at) => at - offsets[i]!);
+      return ats.map((at) => at - by);
     });
   return {
+    offset,
     heard,
     agrees: (surah, ayah, voice) => {
       const all = heard(surah, ayah).filter((ats) => ats.length);
@@ -232,3 +249,6 @@ export function confirmedProblems(
 }
 
 const percent = (x: number) => `${(x * 100).toFixed(x < 0.01 ? 2 : 1)}%`;
+
+/** The middle value, the upper of the two middle ones where there are as many below as above. */
+const median = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1]!;
