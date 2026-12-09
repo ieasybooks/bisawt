@@ -58,9 +58,15 @@ export function Listen() {
   const router = useRouter();
   const width = useWindowWidth();
   const wide = width >= WIDE;
-  // On a wide screen the ayat are always beside the dial.
   const pathname = usePathname();
-  const reading = !wide && isSurahPath(pathname);
+  // About and the policies open over this screen without unmounting it: under them it keeps the page it
+  // showed, and its ayat rest.
+  const covered = pathname !== paths.listen(lang) && !isSurahPath(pathname);
+  const [shownPath, setShownPath] = useState(pathname);
+  if (!covered && shownPath !== pathname) setShownPath(pathname);
+  const surahPage = isSurahPath(shownPath);
+  // On a wide screen the ayat are always beside the dial.
+  const reading = !wide && surahPage;
   const { state, send } = usePlayer();
   const position = usePosition();
   const reciters = useReciters();
@@ -136,7 +142,7 @@ export function Listen() {
       clock={clockNow}
       onPlayAyah={playAyah}
       lang={lang}
-      active={wide || reading}
+      active={!covered && (wide || reading)}
     />
   );
   const ring = (
@@ -152,11 +158,7 @@ export function Listen() {
     </View>
   );
 
-  useTitle(
-    isSurahPath(pathname)
-      ? [SURAHS[state.surah - 1]![lang], reciter?.name[lang] ?? "", t(lang, "appName")].join(" · ")
-      : t(lang, "appName"),
-  );
+  useTitle(surahPage ? [SURAHS[state.surah - 1]![lang], reciter?.name[lang] ?? "", t(lang, "appName")].join(" · ") : t(lang, "appName"));
 
   return (
     <Page>
