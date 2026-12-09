@@ -1,6 +1,7 @@
 // A surah's address, /<lang>/<reciter>/<surah>/<ayah>, both ways: a link opens
 // the surah in that voice at that ayah, paused, and while the ayat are open the
-// address follows the surah and the reciter being recited. The address is read
+// address follows the surah and the reciter being recited. A link's ayah leaves
+// the address once applied, so reloading resumes where the listener got to. The address is read
 // from the path: the router's params can still hold a surah the address has
 // moved on from, as when About opens over the ayat, and while About is open the
 // listen screen has no address of its own.
@@ -57,6 +58,10 @@ export function useAddress({
     // The rules open a link paused, on the phones as in a browser, which won't play a page nobody has touched.
     const ayah = Number(address.ayah);
     send({ type: "open", surah, ayah: Number.isInteger(ayah) ? ayah : null });
+    if (address.ayah !== undefined) {
+      settled.current = keyOf(address.reciter, surahSlug(surah));
+      router.replace(paths.surah(lang, address.reciter, surah));
+    }
     // The state this reads is the one before these events; the address is what counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, path]);

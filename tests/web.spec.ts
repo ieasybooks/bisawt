@@ -113,6 +113,19 @@ test("a shared link opens the surah, in that voice, at that ayah, paused", async
   await expect(page).toHaveTitle("Al-Kahf · Mishary Alafasy · Bisawt");
 });
 
+test("a link's ayah leaves the address once opened, so a reload resumes where the listener got to", async ({ page }) => {
+  await open(page, "/en/alafasy/al-kahf/10");
+  await expect(page).toHaveURL(/\/en\/alafasy\/al-kahf$/);
+  await page.getByRole("button", { name: /^Ayah 20:/ }).click();
+  const pause = page.getByRole("button", { name: "Pause" });
+  if (await pause.isVisible()) await pause.click();
+  await expect(ring(page)).toHaveText(/^Ayah 2\d of 110$/);
+  const reached = await ring(page).textContent();
+  await page.reload();
+  await page.locator('[data-hydrated="true"]').waitFor();
+  await expect(ring(page)).toHaveText(reached!);
+});
+
 test("the address follows the surah the media keys move to, also from About", async ({ page, isMobile }) => {
   test.skip(!isMobile, "the same on wide windows, whose ⋯ is the listen page's");
   // The browser's media keys and lock screen call the handlers the page gives the Media Session.
