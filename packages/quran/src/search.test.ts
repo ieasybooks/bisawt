@@ -131,6 +131,10 @@ test("a reciter is found by either name and common spellings", () => {
       ),
       ...["Sudais", "Sudaes", "Al-Sudais", "السديس", "Abdurrahman As-Sudais"].map((q) => [q, "sudais"] as const),
       ...["Maher", "Muaiqly", "Mu'aiqly", "Maaiqly", "Al-Muaiqli", "المعيقلي", "ماهر"].map((q) => [q, "muaiqly"] as const),
+      ...["Minshawi", "Menshawy", "El-Minshawy", "المنشاوي"].map((q) => [q, "minshawi"] as const),
+      ...["Shuraim", "Shuraym", "Shureim", "الشريم"].map((q) => [q, "shuraim"] as const),
+      ...["Hudhaifi", "Huthaify", "Huzaifi", "الحذيفي"].map((q) => [q, "hudhaifi"] as const),
+      ...["Basfar", "Basfer", "بصفر"].map((q) => [q, "basfar"] as const),
     ].map(([q, id]) => [q, reciter(id)]),
   );
 });
@@ -174,6 +178,7 @@ describe("a surah and a reciter together", () => {
 
 test("a style keeps only that style's reciters", () => {
   expect(search("Husary", RECITERS)).toEqual([reciter("husary"), reciter("husary-mujawwad")]);
+  expect(search("Husri", RECITERS)).toEqual([reciter("husary"), reciter("husary-mujawwad")]);
   expect(search("الحصري مجود", RECITERS)).toEqual([reciter("husary-mujawwad")]);
   finds([
     ["Abdul Basit murattal", reciter("abdulbasit-murattal")],
