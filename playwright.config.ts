@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 // The web app's checks, against `bun run dev` or BASE_URL, as in Shawared.
-const baseURL = process.env.BASE_URL ?? "http://localhost:8081";
+const baseURL = process.env.BASE_URL ?? "http://localhost:8091";
 
 export default defineConfig({
   testDir: "./tests",

@@ -4,7 +4,7 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "dev": "bun ../../scripts/canvaskit.ts && expo start --web --port 8081",
+    "dev": "bun ../../scripts/canvaskit.ts && expo start --web --port 8091",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
