@@ -18,7 +18,8 @@
     "catalog:build": "bun scripts/catalog/build.ts",
     "quran:extract": "bun scripts/quran/extract.ts",
     "format": "prettier --write .",
-    "dev:audio": "bun scripts/dev-audio.ts"
+    "dev:audio": "bun scripts/dev-audio.ts",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@bisawt/catalog": "workspace:*",

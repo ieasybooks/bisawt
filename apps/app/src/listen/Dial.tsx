@@ -248,7 +248,7 @@ const Row = memo(function Row({
           onPress={() => onPress(n)}
           style={styles.row}
           accessibilityRole="button"
-          accessibilityLabel={`${name}, ${t(lang, "surahNumber", { n })}`}
+          accessibilityLabel={`${name}${lang === "ar" ? "، " : ", "}${t(lang, "surahNumber", { n })}`}
           accessibilityState={{ selected: playing }}
         >
           <Animated.Text

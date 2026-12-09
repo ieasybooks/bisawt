@@ -110,7 +110,7 @@ function Row({
         style={[styles.who, dim && styles.dim]}
         accessibilityRole="button"
         accessibilityState={{ selected: current }}
-        accessibilityLabel={`${name}, ${t(lang, reciter.style)}`}
+        accessibilityLabel={`${name}${lang === "ar" ? "، " : ", "}${t(lang, reciter.style)}`}
       >
         <Text style={[styles.name, { fontFamily: uiFont(lang, "medium"), color: palette.ink }]}>{name}</Text>
         <Text style={[styles.style, { fontFamily: uiFont(lang), color: palette.ink }]}>{t(lang, reciter.style)}</Text>
