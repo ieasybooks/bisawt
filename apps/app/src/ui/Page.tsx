@@ -2,7 +2,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useTheme } from "../theme";
-import { STOPS } from "../theme/sky";
+import { gradientOf, STOPS } from "../theme/sky";
 import { Grain } from "./Grain";
 
 /** The page's side margin, shared by the top bar, the sheets, search and the text pages so their edges line up. */
@@ -13,7 +13,7 @@ export function Page({ children, style }: { children?: ReactNode; style?: StyleP
   const { palette } = useTheme();
   return (
     <View style={[styles.page, { backgroundColor: palette.h }, style]}>
-      <LinearGradient colors={[palette.t, palette.m, palette.l, palette.h]} locations={[...STOPS]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={gradientOf(palette)} locations={STOPS} style={StyleSheet.absoluteFill} />
       <Grain />
       {children}
     </View>

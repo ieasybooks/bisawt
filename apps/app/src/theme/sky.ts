@@ -124,12 +124,15 @@ export function sheetOf(sky: Sky): string {
   return sky.t;
 }
 
+/** A page's colours from its top to its foot, at `STOPS`. */
+export const gradientOf = (sky: Sky) => [sky.t, sky.m, sky.l, sky.h] as const;
+
 /** Where a page's colours sit, as fractions of its height: the top (t), the middle (m), low (l), and the horizon (h) at its foot. */
 export const STOPS = [0, 0.5, 0.93, 1] as const;
 
 /** The page's colour `y` of the way down it. */
 export function colourAt(sky: Sky, y: number): string {
-  const colours = [sky.t, sky.m, sky.l, sky.h];
+  const colours = gradientOf(sky);
   const i = STOPS.findIndex((stop) => stop >= y);
   if (i <= 0) return i === 0 ? sky.t : sky.h;
   return mix(colours[i - 1]!, colours[i]!, (y - STOPS[i - 1]!) / (STOPS[i]! - STOPS[i - 1]!));

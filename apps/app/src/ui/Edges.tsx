@@ -6,6 +6,7 @@
 import { Canvas, Group, ImageShader, LinearGradient, Mask, Rect, useImage, vec } from "@shopify/react-native-skia";
 import { Dimensions, StyleSheet } from "react-native";
 import { useTheme } from "../theme";
+import { gradientOf, STOPS } from "../theme/sky";
 import { GRAIN_TILE as TILE } from "./Grain";
 
 export function Edges({ top, bottom, width, fade }: { top: number; bottom: number; width: number; fade: [number, number] }) {
@@ -53,12 +54,7 @@ function Band({
       >
         <Group>
           <Rect x={0} y={0} width={width} height={height}>
-            <LinearGradient
-              start={vec(0, -y)}
-              end={vec(0, screen - y)}
-              positions={[0, 0.5, 0.93, 1]}
-              colors={[palette.t, palette.m, palette.l, palette.h]}
-            />
+            <LinearGradient start={vec(0, -y)} end={vec(0, screen - y)} positions={[...STOPS]} colors={[...gradientOf(palette)]} />
           </Rect>
           {grain && (
             <Rect x={0} y={0} width={width} height={height}>

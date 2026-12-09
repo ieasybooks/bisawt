@@ -8,7 +8,7 @@ import { SURAHS } from "@bisawt/catalog";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { SKIES } from "../apps/app/src/theme/sky.ts";
+import { SKIES, STOPS, gradientOf } from "../apps/app/src/theme/sky.ts";
 
 /** A square big enough for the largest lock-screen and car artwork. */
 const SIZE = 600;
@@ -63,8 +63,8 @@ function picture(name: string): Uint8Array {
     CK.Shader.MakeLinearGradient(
       [0, 0],
       [0, SIZE],
-      [sky.t, sky.m, sky.l, sky.h].map((c) => CK.parseColorString(c)),
-      [0, 0.5, 0.93, 1],
+      gradientOf(sky).map((c) => CK.parseColorString(c)),
+      [...STOPS],
       CK.TileMode.Clamp,
     ),
   );
