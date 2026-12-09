@@ -1,0 +1,12 @@
+{
+  "name": "@bisawt/quran",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@bisawt/catalog": "workspace:*"
+  }
+}
