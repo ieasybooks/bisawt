@@ -1,8 +1,8 @@
-# The Quran's text
+# The Quran's text and search
 
 The ayat page and the surah names are set in DigitalKhatt's New Madina font, so the text is DigitalKhatt's own, written for that font: the same letters as the printed Madina mushaf, with the marks in the order the font's shaping expects.
 
-- `packages/quran` (`@bisawt/quran`): `ayat(surah)`, `BASMALA` and `title(surah)`, read from `packages/quran/text.json`, which the app ships.
+- `packages/quran` (`@bisawt/quran`): `ayat(surah)`, `BASMALA` and `title(surah)`, read from `packages/quran/text.json`, which the app ships; and `search`, below.
 - `scripts/quran/extract.ts`: writes `text.json`, after checking its letters against the QPC Hafs text. Never edit it by hand.
 
 ## The source
@@ -41,9 +41,24 @@ QPC Hafs is the King Fahd Complex's Uthmani text in the Hafs reading. Before wri
 
 ## Search spellings
 
-Search finds each surah by its names in `SURAHS` and each reciter by the names in the catalog, folded so that most other spellings meet them (see Search). The spellings that folding doesn't reach are data, so that adding one needs no code:
+Search finds each surah by its names in `SURAHS` and each reciter by the names in the catalog, folded so that most other spellings meet them. The spellings that folding doesn't reach are data, so that adding one needs no code:
 
 - `packages/quran/src/surah-spellings.json`, by surah number: the other Arabic names («براءة», «بني إسرائيل», «المؤمن», «حم السجدة», «الدهر», «تبت», «تبارك», «عم», …), letters spelled out («ياسين», «طاها», «صاد», «قاف», «نون»), and English spellings: tanzil.net's transliterations (`quran-data.js`) and mp3quran's English names where folding doesn't reach them (Ad-Dhuhaa, Az-Zariyat, Al-Mumtahinah), and everyday ones (Kahaf, Rehman, Kausar, Zilzal, Inshirah, Tabarak, Amma, …).
 - `packages/quran/src/reciter-spellings.json`: under `reciters`, by id, fuller Arabic names («مشاري بن راشد العفاسي») and English spellings folding doesn't reach (Maaiqly, Abdel Basset, Dawsari, Ajamy, Huthaify, …); under `styles`, the words for murattal and mujawwad.
 
 Spellings that folding already reaches are left out. The tests check that every spelling finds its surah, or a reciter of that name, first.
+
+## Search
+
+`search(query, reciters)` finds surahs and reciters, never passages, and gives its matches best first: a surah, a reciter, or a pair of both. Return plays the first.
+
+- **By number:** «٣٦», «۳۶» or 36 is surah 36.
+- **By name:** the query and every name are folded before they're compared:
+  - Arabic: no marks or tatweel; no hamza, so أ إ آ ٱ ؤ ئ read as ا و ي; ة as ه; ى and Persian ی as ي; ک as ك.
+  - Latin: lower case; no accents or apostrophes; hyphens break words like spaces; e as i, o as u, y as i, w as u, q as k; a final h after a vowel dropped; doubled letters, and doubled sh, th, dh, kh and gh, as one. So Yaseen and Yasin, Hood and Hud, Quraysh and Quraish, Baqarah and Baqara, Muddaththir and Muddathir meet.
+  - Articles (al, el, an, ash, at, … and «ال»), written apart or onto the word, may be there or not: Al Kahf, Al-Kahf, Alkahf, El Kahf and Kahf; العفاسي and عفاسي.
+  - «سورة», surah, by, «بصوت», «الشيخ», sheikh and the like are left out: «سورة الكهف بصوت العفاسي».
+- **How well it matches,** best first: the whole name (Al-Kahf); some of its words (Alafasy, for Mishary Alafasy); the start of the name; the start of a later word. A start counts while typing, and the last word may be half typed: Kah finds Al-Kahf.
+- **A surah and a reciter:** the query is split in two, in every place and either order. When one side names a surah or a reciter in whole words, and the other matches the other kind, even by its start, the pair is a match. The order is: what the whole query names in full, the pairs, the rest of what the whole query matches, and then what each side matches on its own, so «الكهف السديس» gives Al-Kahf by Sudais, then Al-Kahf, then Sudais.
+- **Style:** murattal, mujawwad, «مرتل» or «مجود» keeps that style's reciters: «الحصري مجود» is Husary's mujawwad recording.
+- Equally good matches keep the surahs' order and the reciters' list order, surahs first.

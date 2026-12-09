@@ -13,3 +13,5 @@ export const ayat = (surah: number): readonly string[] => text.surahs[surah - 1]
 
 /** The surah's heading as the mushaf writes it: «سُورَةُ الفَاتِحَةِ». */
 export const title = (surah: number): string => text.surahs[surah - 1]!.title;
+
+export { search, type Match } from "./search.ts";

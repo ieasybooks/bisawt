@@ -40,6 +40,7 @@ export const ReciterInfo = z.object({
   name: z.object({ ar: z.string().min(1), en: z.string().min(1) }),
   style: z.enum(["murattal", "mujawwad"]),
 });
+export type ReciterInfo = z.infer<typeof ReciterInfo>;
 
 export const Reciter = ReciterInfo.extend({
   /** surahs[0] is Al-Fatihah. */
