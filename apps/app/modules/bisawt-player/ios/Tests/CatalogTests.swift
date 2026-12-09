@@ -15,7 +15,17 @@ struct CatalogCases: Decodable, Sendable {
     struct Operation: Decodable, Sendable {
       let op: String
       let path: String
+      /// What an add or a replace puts there, JSON's null too; nil for a remove, which has none.
       let value: JSON?
+
+      private enum Keys: String, CodingKey { case op, path, value }
+
+      init(from decoder: Decoder) throws {
+        let json = try decoder.container(keyedBy: Keys.self)
+        op = try json.decode(String.self, forKey: .op)
+        path = try json.decode(String.self, forKey: .path)
+        value = json.contains(.value) ? try json.decode(JSON.self, forKey: .value) : nil
+      }
     }
     let name: String
     let patch: [Operation]

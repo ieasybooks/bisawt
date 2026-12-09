@@ -42,12 +42,12 @@ extension Timing {
   private enum Keys: String, CodingKey { case basmala, ayat, again }
 
   /// As zod reads it: the basmala is given in every surah, null where there is none, and `again` only where the
-  /// reciter goes back.
+  /// reciter goes back, absent elsewhere, never null.
   init(from decoder: Decoder) throws {
     let json = try decoder.container(keyedBy: Keys.self)
     self.init(
       basmala: try json.decode(Int?.self, forKey: .basmala), ayat: try json.decode([Int].self, forKey: .ayat),
-      again: try json.decodeIfPresent([Pass].self, forKey: .again) ?? [])
+      again: json.contains(.again) ? try json.decode([Pass].self, forKey: .again) : [])
   }
 }
 

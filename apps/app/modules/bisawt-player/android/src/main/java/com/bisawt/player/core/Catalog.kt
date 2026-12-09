@@ -102,12 +102,15 @@ fun timingFrom(json: JSONObject) =
     // Given in every surah, null where there is none, as zod reads it.
     basmala = json.get("basmala").let { if (it == JSONObject.NULL) null else whole(it).also { basmala -> require(basmala >= 0) } },
     ayat = json.getJSONArray("ayat").let { ayat -> List(ayat.length()) { ayat.whole(it).also { start -> require(start >= 0) } } },
-    // Only where the reciter goes back, each pass as [ayah, start].
+    // Only where the reciter goes back, each pass as [ayah, start]: null there is broken, as an ayah past an Int is,
+    // which toInt() would wrap round to another.
     again =
       if (!json.has("again")) emptyList()
       else
         json.getJSONArray("again").let { again ->
-          List(again.length()) { i -> again.getJSONArray(i).also { require(it.length() == 2) }.let { Pass(it.whole(0).toInt(), it.whole(1)) } }
+          List(again.length()) { i ->
+            again.getJSONArray(i).also { require(it.length() == 2) }.let { Pass(Math.toIntExact(it.whole(0)), it.whole(1)) }
+          }
         },
   )
 

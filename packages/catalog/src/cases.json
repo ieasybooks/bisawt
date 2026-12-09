@@ -179,7 +179,12 @@
     { "name": "a later pass at the file's end", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": [[1, 62616]] }] },
     { "name": "a later pass at a time that isn't whole", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": [[1, 50000.5]] }] },
     { "name": "a later pass without its time", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": [[1]] }] },
-    { "name": "later passes that aren't a list", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": 50000 }] }
+    { "name": "later passes that aren't a list", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": 50000 }] },
+    { "name": "later passes written as null", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": null }] },
+    {
+      "name": "a later pass of an ayah past what 32 bits hold, which wraps round to ayah 1",
+      "patch": [{ "op": "add", "path": "/surahs/0/again", "value": [[4294967297, 50000]] }]
+    }
   ],
   "valid": [
     { "name": "a later pass just before the file ends", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": [[1, 62615]] }] },
