@@ -3,7 +3,7 @@
 import { SURAHS } from "@bisawt/catalog";
 import type { Match } from "@bisawt/quran";
 import { usePathname, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ayat, SetAhead } from "../ayat/Ayat";
@@ -15,7 +15,6 @@ import { clock, t } from "../i18n";
 import { useLang } from "../lang";
 import { goBack, isSurahPath, paths } from "../paths";
 import { useDownloads, usePlayer, usePosition, useReciters } from "../player";
-import type { Position } from "../player/api";
 import { FADE_MS, useFade } from "../ui/motion";
 import { BAR_TOP, Page } from "../ui/Page";
 import { useTitle } from "../ui/title";
@@ -29,18 +28,6 @@ import { footPadding } from "./ringInks";
 
 /** How long the note under the ring stays. */
 const NOTE_MS = 3000;
-
-/** Where the recitation is, between the player's few updates a second: the ayat page scrolls by it. */
-function useClock(position: Position, playing: boolean): () => number {
-  const at = useRef({ ms: position.ms, time: performance.now(), playing });
-  useEffect(() => {
-    at.current = { ms: position.ms, time: performance.now(), playing };
-  }, [position.ms, playing]);
-  return useCallback(() => {
-    const { ms, time, playing } = at.current;
-    return playing ? ms + Math.min(1000, performance.now() - time) : ms;
-  }, []);
-}
 
 /** True while `on`, and until its fade has run after it turns off. */
 function useLingering(on: boolean, ms = FADE_MS + 50): boolean {
@@ -75,7 +62,6 @@ export function Listen() {
   useAddress({ lang, state, reciters, send });
   const shown = useFade(reading);
   const ayatShown = useLingering(reading);
-  const clockNow = useClock(position, state.playing);
   const downloads = useDownloads();
   const [sheet, setSheet] = useState<"menu" | "reciters" | "downloads" | "search" | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
@@ -140,7 +126,7 @@ export function Listen() {
       ayah={state.ayah}
       playing={state.playing}
       timing={audio}
-      clock={clockNow}
+      position={position}
       onPlayAyah={playAyah}
       lang={lang}
       active={!covered && (wide || reading)}

@@ -23,6 +23,7 @@ import {
   type ViewInstance,
 } from "react-native";
 import { t, type Lang } from "../i18n";
+import type { Position } from "../player/api";
 import { useTheme } from "../theme";
 import { MADINA } from "../ui/fonts";
 import { ease, FADE_MS, RETURN_MS, useReduceMotion } from "../ui/motion";
@@ -74,12 +75,24 @@ export function SetAhead({ surah }: { surah: number }) {
   return <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} />;
 }
 
+/** Where the recitation is, between the player's few updates a second: the ayat page scrolls by it. */
+function useClock(position: Position, playing: boolean): () => number {
+  const at = useRef({ ms: position.ms, time: performance.now(), playing });
+  useEffect(() => {
+    at.current = { ms: position.ms, time: performance.now(), playing };
+  }, [position.ms, playing]);
+  return useCallback(() => {
+    const { ms, time, playing } = at.current;
+    return playing ? ms + Math.min(1000, performance.now() - time) : ms;
+  }, []);
+}
+
 export function Ayat({
   surah,
   ayah,
   playing,
   timing,
-  clock,
+  position,
   onPlayAyah,
   lang,
   active,
@@ -89,8 +102,8 @@ export function Ayat({
   ayah: number | null;
   playing: boolean;
   timing: (Timing & { duration: number }) | undefined;
-  /** Where the recitation is now, in ms. */
-  clock(): number;
+  /** Where the player last said it is. */
+  position: Position;
   onPlayAyah(ayah: number): void;
   lang: Lang;
   /** False while the page is closing. */
@@ -98,6 +111,7 @@ export function Ayat({
 }) {
   const { palette } = useTheme();
   const reduce = useReduceMotion();
+  const clock = useClock(position, playing);
   const [box, setBox] = useState({ width: 0, height: 0 });
   const column = columnWidth(box.width);
   const fontSize = useTextSize(column);
