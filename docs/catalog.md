@@ -69,7 +69,7 @@ Recordings made in prayer are in, as `murattal`: the catalog carries every pass 
 
 The build stops, rather than leave a reciter out, when mp3quran's release didn't accept a surah's timings, or when a downloaded file isn't the one it timed (its sha256 differs). Either means the timings can't be trusted for that file: delete the file to download it again, and if it still differs, mp3quran has replaced it since the release.
 
-Everything downloaded stays under `~/.cache/bisawt`: mp3quran's answers in `mp3quran/` (delete it to ask again), the audio, and each file's loudness in `levels/`, kept by checksum and by how it was measured, so a rebuild decodes only new files and a change to the measuring decodes them all again. ffmpeg must be installed.
+Everything downloaded stays under `~/.cache/bisawt`: mp3quran's answers in `mp3quran/` (delete it to ask again), the second opinions in `qua/` and `voltaro/`, the audio, and each file's loudness in `levels/`, kept by checksum and by how it was measured, so a rebuild decodes only new files and a change to the measuring decodes them all again. ffmpeg must be installed.
 
 Nothing is uploaded yet. Copying the files to R2, under their `file` keys, comes with the storage.
 
@@ -135,4 +135,33 @@ Each start is then:
 
 The report also gives a control: the share still in a pause when every start moves 3.7 s, which ought to break them all. On the first three reciters, 2% to 17% stay in a pause when moved, against 92% to 99% unmoved. A recording with many short breaths, like Sudais's, passes more by chance, so its check proves less. Loudness can't tell a joined ayah from a start that is wrong by more than 2.5 s inside continuous recitation, so the report lists every joined start, to check by ear. The report also lists surahs whose starts fit at least a quarter better when all of them move by the same amount, up to 3 s. That is the sign of timings measured on another cut of the file.
 
-A reciter passes when at least 90% of his starts are in a pause, at most 3% are off one, and no surah fits better with every start moved more than 1.5 s. Below 90% the check proves too little: Hani Al-Rifai's echo fills his pauses, so 93% of his starts read as joined and his timings can't be told right or wrong. Most reciters' short surahs fit better half a second earlier, which a listener hardly sees; Salah Bukhatir's Ash-Sharh fits 2.6 s later, which they would. A reciter who fails is left out of the catalog, with the reasons among his report's problems. The marks were set on 9 December 2026 from the first 21 reciters, where every one who passed had 93% or more in a pause and 2.5% or fewer off.
+A reciter passes when at least 90% of his starts are in a pause, at most 3% are off one, and no surah fits better with every start moved more than 1.5 s. Below 90% the check proves too little: Hani Al-Rifai's echo fills his pauses, so 93% of his starts read as joined and his timings can't be told right or wrong. Most reciters' short surahs fit better half a second earlier, which a listener hardly sees; Salah Bukhatir's Ash-Sharh fits 2.6 s later, which they would. A reciter who fails is left out of the catalog, with the reasons among his report's problems. The marks were set on 9 December 2026 from the first 21 reciters, where every one who passed had 93% or more in a pause and 2.5% or fewer off. This is the check for a recording with no second opinion.
+
+### A second opinion
+
+Some reciters barely pause, and some fill their pauses with echo. Sudais joins ayat in under 200 ms; only 6% of Hani Al-Rifai's starts read as in a pause. Loudness can't confirm their timings, though they may well be right. Another aligner can: two built apart that hear an ayah begin at the same moment of the same bytes confirm it. `secondOpinion.ts` takes every second opinion there is on a recording's files:
+
+- **QUA** (Quranic Universal Audio, `qua.ts`), release v5.1.0: its catalog and index are pinned by their sha256, and each recording's zip by the index's. It counts where QUA times mp3quran's files at the address ours come from (mp3quran's v4 addresses redirect there). QUA publishes no checksum of the files it aligned, so for each surah the builder asks mp3quran's CDN, and uses the surah only if the file there has our size and MD5 (the CDN's ETag) and was last changed before QUA's release was cut, on 29 November 2026, when QUA checked that each file was still the one it had aligned. Of its rows, the canonical one per ayah, its first complete take.
+- **voltarostudio**'s `quran-word-timings-mp3quran` on Hugging Face, revision `0d8f5e7` (v3.7): its own CTC alignment of 139 mp3quran recordings, made without mp3quran's timings, for the files whose sha256 in its `audio-sha256.csv` is ours.
+
+Each is compared with where v4 hears the ayah begin, not with our starts, which sit 200 ms ahead. Each aligner places a start in its own way, the same all through a recording: QUA 40 to 135 ms before v4 (290 ms in Husary's murattal), voltarostudio from 10 ms before to 70 ms after. So an opinion **agrees** on a start when, less its median difference from v4 over the recording, it is within 250 ms of v4's, the margin that puts a start in a pause. On the reciters already in the catalog, QUA agrees on 99.3% of the starts of the 13 it times, and voltarostudio on 97.8% of the 21 it times: it is half a second to a second off on a few percent of some reciters' starts, and its Ibrahim for Ibrahim Al-Dosari is 20 minutes off.
+
+It catches what is wrong. mp3quran's earlier timings (v3) put 22 of Maher's starts and 408 of Minshawi's a second or more from where the voice begins; neither opinion agrees with one of them. And it finds v4's own mistakes: in Alafasy's 8:64 and 64:14 and Ghamdi's 40:42, v4's start is off a pause, and both opinions hear the ayah begin 1.2 to 1.5 s earlier, where v3 has it.
+
+With a second opinion, a start is **confirmed** in a pause, or where an opinion agrees on it, and one off a pause that no opinion agrees on is an **error**. A reciter passes when at least 98% of his starts are confirmed, at most 0.37% are errors, and every surah that fits better with all its starts moved over 1.5 s has the opinions agreeing on at least 98% of its starts as they are. The marks were set on 9 December 2026 from the 24 reciters then in the catalog: the least confirmed had 99.4%, and the most errors were Abdullah Basfar's 23 of 6,236 (0.37%). Fares Abbad's An-Nas fits 1.6 s later, but both opinions agree with all six of its starts: he joins ayat 1 and 2, and 4 and 5, so the shifted starts land on his breaths within the ayat.
+
+| Reciter | In a pause | Second opinions (agreeing) | Confirmed | Errors | Verdict |
+|---|---|---|---|---|---|
+| The 24 in the catalog | 92.0–100% | | 99.4–100% | 0–23 (0.37%) | pass |
+| Abdulrahman Al-Sudais | 92.9% | voltarostudio (94.5%) | 99.4% | 21 | pass |
+| Fares Abbad | 96.5% | QUA (99.0%), voltarostudio (96.2%) | 99.9% | 7 | pass |
+| Ali Jaber | 88.7% | QUA (99.1%), voltarostudio (98.1%) | 99.9% | 1 | pass |
+| Hani Al-Rifai | 6.3% | QUA (98.3%), voltarostudio (95.7%) | 99.3% | 1 | pass |
+| Salah Al-Budair | 77.7% | QUA (97.7%), voltarostudio (95.1%) | 99.8% | 2 | pass |
+| Tawfeeq Al-Sayegh | 96.0% | QUA (99.0%), voltarostudio (95.4%) | 99.8% | 11 | pass |
+| Abdullah Khayyat | 88.3% | QUA (98.7%), voltarostudio (97.5%) | 99.5% | 25 (0.40%) | out |
+| Zaki Daghistani | 82.4% | QUA (95.8%), voltarostudio (97.6%) | 98.9% | 26 (0.42%) | out |
+
+Khayyat's and Daghistani's errors are of the kind a listener sees: at 14 and 15 of them, both opinions hear the ayah begin, in a pause, 1 to 3 s after v4's start, which puts the light on the next ayah while the reciter is still finishing the one before.
+
+No surah has an opinion that disagrees with v4 all through it: per surah, the opinions' median difference stays within a quarter of a second of the recording's, but for voltarostudio's broken Ibrahim. So the builder never takes a surah's timings from an opinion.

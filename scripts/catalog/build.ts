@@ -29,6 +29,7 @@ import {
 import { audioFile, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.ts";
 import { betterShift, findPauses, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict, type Verdict } from "./pauses.ts";
 import { loadReciters, type ReciterSource } from "./reciters.ts";
+import { agreement, confirmedProblems, secondOpinions, voiceStarts } from "./secondOpinion.ts";
 import { returns, surahTimings } from "./timings.ts";
 
 export const CATALOG_FILE = join(REPO, "packages", "catalog", "catalog.json");
@@ -36,7 +37,8 @@ export const CATALOG_FILE = join(REPO, "packages", "catalog", "catalog.json");
 const CONTROL_SHIFT_MS = 3700;
 
 /**
- * The pause check a reciter must pass. A start "off" a pause (one is near, but
+ * The pause check a reciter with no second opinion must pass (secondOpinion.ts
+ * has the one with). A start "off" a pause (one is near, but
  * the start isn't in it) is a timing error a listener sees as the light
  * moving early or late; joined ayat are allowed, but too few starts in a
  * pause leave the timings unchecked; and a surah whose starts all fit
@@ -77,6 +79,8 @@ type Measured = {
   again: [number, number][] | undefined;
   /** The ayat the reciter went back to (timings.ts). */
   returns: number[];
+  /** Where mp3quran hears each ayah begin, for the second opinion. */
+  voices: Map<number, number>;
   levels: Float32Array;
 };
 
@@ -103,11 +107,12 @@ async function measure(code: string, surah: number, timed: TimedSurah | undefine
     basmala: "ayat" in timings ? timings.basmala : null,
     again: "ayat" in timings ? timings.again : undefined,
     returns: returns(entries),
+    voices: voiceStarts(entries),
     levels: heard.levels,
   };
 }
 
-type Start = { surah: number; ayah: number; again: boolean; at: number; offset: number; verdict: Verdict };
+type Start = { surah: number; ayah: number; again: boolean; at: number; offset: number; verdict: Verdict; agreed?: boolean | null };
 
 /** A reciter's catalog entry: who he is from the list, with his surahs, checked as the app checks them. */
 function catalogEntry(source: ReciterSource, surahs: unknown) {
@@ -168,16 +173,33 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
       );
   }
 
+  const opinions = await secondOpinions(
+    code,
+    measured.map((m) => ({ surah: m.surah, bytes: m.bytes, sha256: m.sha256, path: audioFile(code, m.surah) })),
+  );
+  const agrees = agreement(opinions, new Map(measured.map((m) => [m.surah, m.voices])));
+  // The opinions time each ayah once, so a later pass is left to the pause check.
+  for (const s of starts) s.agreed = s.again ? null : agrees(s.surah, s.ayah);
+  const confirmed = (s: Start) => s.verdict === "pause" || s.agreed === true;
+  const errors = starts.filter((s) => s.verdict === "off" && !confirmed(s));
+
   const withBasmala = measured.filter((m) => hasBasmala(m.surah) && m.starts);
   const noBasmala = withBasmala.filter((m) => m.basmala === null).map((m) => surahName(m.surah));
   const returned = measured.flatMap((m) => m.returns.map((ayah) => `${m.surah}:${ayah}`));
 
   const count = (v: Verdict) => starts.filter((s) => s.verdict === v).length;
   const total = starts.length;
-  const problems = [
-    ...measured.flatMap((m) => m.problems.map((p) => `${surahName(m.surah)}: ${p}`)),
-    ...(total ? pauseCheckProblems({ total, inPause: count("pause"), off: count("off") }, shifts) : []),
-  ];
+  const surahAgreed = (surah: number) => starts.filter((s) => s.surah === surah && s.agreed === true).length;
+  const surahStarts = (surah: number) => starts.filter((s) => s.surah === surah).length;
+  const pauseProblems = !total
+    ? []
+    : opinions.length
+      ? confirmedProblems(
+          { total, confirmed: starts.filter(confirmed).length, errors: errors.length },
+          shifts.map(({ surah, shift }) => ({ surah, shift, agreed: surahAgreed(surah), of: surahStarts(surah) })),
+        )
+      : pauseCheckProblems({ total, inPause: count("pause"), off: count("off") }, shifts);
+  const problems = [...measured.flatMap((m) => m.problems.map((p) => `${surahName(m.surah)}: ${p}`)), ...pauseProblems];
   const entries: SurahAudio[] = measured.map((m) => ({
     file: `${source.id}/${surahNumber(m.surah)}.${m.sha256.slice(0, 12)}.mp3`,
     bytes: m.bytes,
@@ -210,6 +232,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     `- Off, a pause ${NEAR_MS} ms to ${seconds(JOINED_MS)} away: ${count("off")} (${percent(count("off") / total)})`,
     `- Every start moved ${CONTROL_SHIFT_MS / 1000} s, as a control: ${percent(control / total)} in a pause`,
     `- Pauses are ${depth.toFixed(1)} dB below the voice around them in this recording`,
+    `- Second opinion: ${opinions.length ? `${opinions.map((o) => o.source).join("; ")}; it agrees on ${starts.filter((s) => s.agreed).length} of the ${starts.filter((s) => s.agreed !== null).length} starts it times, which confirms ${starts.filter(confirmed).length} of ${total} (${percent(starts.filter(confirmed).length / total)}), and leaves ${errors.length} off a pause unconfirmed` : "none"}`,
     `- Basmala: said in ${withBasmala.length - noBasmala.length} of ${withBasmala.length} surahs${noBasmala.length ? `; not in ${noBasmala.join(", ")}` : ""}`,
     `- Goes back to an ayah already recited, as in prayer: ${returned.length ? `${returned.length} time${returned.length === 1 ? "" : "s"}, at ${returned.slice(0, 20).join(", ")}${returned.length > 20 ? " …" : ""}` : "never"}`,
     "",
@@ -230,7 +253,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     ...(shifted.length ? shifted.map((s) => `- ${s}`) : ["None."]),
     "",
   ].join("\n");
-  const pauseCheck = `${percent(count("pause") / total)} of ${total} starts in a pause, ${count("joined")} joined, ${count("off")} off (control ${percent(control / total)})`;
+  const pauseCheck = `${percent(count("pause") / total)} of ${total} starts in a pause, ${count("joined")} joined, ${count("off")} off (control ${percent(control / total)})${opinions.length ? `; ${percent(starts.filter(confirmed).length / total)} confirmed with the second opinion, ${errors.length} unconfirmed off` : ""}`;
   const summary = `${source.id}: ${measured.length} files, ${(bytes / 1e9).toFixed(2)} GB, ${rates.join("; ")}; ${pauseCheck}; ${problems.length} problems`;
   return { reciter: parsed?.success ? parsed.data : null, report, summary, pauseCheck };
 }
@@ -249,7 +272,8 @@ function clock(ms: number): string {
 
 function describe(s: Start): string {
   const where = s.offset > 0 ? `the next pause starts ${seconds(s.offset)} later` : `the last pause ended ${seconds(-s.offset)} earlier`;
-  return `${s.surah}:${s.ayah} ${SURAHS[s.surah - 1]!.en}${s.again ? " recited again" : ""}, at ${clock(s.at)}: ${s.verdict === "joined" && !Number.isFinite(s.offset) ? "no pause in the recording" : where}`;
+  const opinion = s.agreed === true ? "; the second opinion agrees" : s.agreed === false ? "; the second opinion doesn't agree" : "";
+  return `${s.surah}:${s.ayah} ${SURAHS[s.surah - 1]!.en}${s.again ? " recited again" : ""}, at ${clock(s.at)}: ${s.verdict === "joined" && !Number.isFinite(s.offset) ? "no pause in the recording" : where}${opinion}`;
 }
 
 /** One line per surah, so a rebuild's changes read well in a diff. */

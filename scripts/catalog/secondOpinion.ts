@@ -1,0 +1,175 @@
+// A second opinion on mp3quran's timings: another project's alignment of the
+// very same files, made apart from mp3quran's. The pause check confirms a start
+// by the pause before it, which a reciter who barely pauses (Sudais joins ayat
+// in under 200 ms) or whose echo fills his pauses (Hani Al-Rifai) doesn't
+// leave. Two aligners built apart that hear the same ayah begin at the same
+// moment of the same bytes confirm it instead; see docs/catalog.md.
+//
+// - QUA (qua.ts), where its release times mp3quran's file at the same address:
+//   the CDN has served our very bytes there since before QUA's release.
+// - voltarostudio/quran-word-timings-mp3quran on Hugging Face: its own CTC
+//   alignment of 139 mp3quran recordings, made without mp3quran's timings,
+//   used only for the files whose sha256 it lists equals ours.
+import { createHash } from "node:crypto";
+import { SURAHS } from "@bisawt/catalog";
+import { readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { download, inParallel, retry } from "./download.ts";
+import type { AyahTiming } from "./mp3quran.ts";
+import { CACHE, surahNumber } from "./paths.ts";
+import { NEAR_MS } from "./pauses.ts";
+import { QUA_CUT, QUA_RELEASE, quaCatalog, quaStarts, quaTimings } from "./qua.ts";
+
+/** By surah, where each ayah's voice begins, in milliseconds from the start of our file. */
+export type Starts = Map<number, Map<number, number>>;
+export type Opinion = { source: string; starts: Starts };
+/** What the build knows of each file: its surah, size and checksum. */
+export type FileId = { surah: number; bytes: number; sha256: string; path: string };
+
+const VOLTARO = "voltarostudio/quran-word-timings-mp3quran";
+/** The dataset's revision (v3.7, 30 November 2026), and the files read from it, by their sha256. */
+const VOLTARO_REVISION = "0d8f5e7683fd01a5f9a676040c377ac9fddd954e";
+const VOLTARO_FILES = {
+  "ayah-timings.csv": "7391f9e3bb283f74f7f73c70805fec48f791dbdbfbd2f5bf9368dceee6984a63",
+  "audio-sha256.csv": "c477f53d0dfa7010a0088a052e3fb16f1861b53245649216280c3a558c9bd035",
+};
+
+/** Where mp3quran serves a recording's files, which its v4 addresses redirect to. */
+const cdnUrl = (code: string, surah: number) => `https://cdn.mp3quran.net/audio/${code}/${surahNumber(surah)}.mp3`;
+
+async function voltaroFile(name: keyof typeof VOLTARO_FILES): Promise<string[]> {
+  const file = join(CACHE, "voltaro", VOLTARO_REVISION, name);
+  await download(`https://huggingface.co/datasets/${VOLTARO}/resolve/${VOLTARO_REVISION}/${name}`, file);
+  const data = readFileSync(file);
+  if (createHash("sha256").update(data).digest("hex") !== VOLTARO_FILES[name]) {
+    rmSync(file);
+    throw new Error(`${VOLTARO}@${VOLTARO_REVISION} ${name}: not the file pinned; deleted it, run again`);
+  }
+  return data.toString().trim().split(/\r?\n/).slice(1);
+}
+
+/** voltarostudio's ayah starts for the files it aligned that are byte for byte ours. */
+export async function voltaroOpinion(code: string, files: FileId[]): Promise<Opinion | null> {
+  const folder = `https://cdn.mp3quran.net/audio/${code}/`;
+  let name: string | undefined;
+  const same = new Set<number>();
+  for (const line of await voltaroFile("audio-sha256.csv")) {
+    const [reciter, , surah, url, , sha256] = line.split(",");
+    if (!url?.startsWith(folder)) continue;
+    name = reciter;
+    if (files.find((f) => f.surah === Number(surah))?.sha256 === sha256) same.add(Number(surah));
+  }
+  if (!name || !same.size) return null;
+  const starts: Starts = new Map();
+  for (const line of await voltaroFile("ayah-timings.csv")) {
+    const [reciter, surah, ayah, start] = line.split(",");
+    if (reciter !== name || !same.has(Number(surah))) continue;
+    if (!starts.has(Number(surah))) starts.set(Number(surah), new Map());
+    starts.get(Number(surah))!.set(Number(ayah), Number(start));
+  }
+  return { source: `${VOLTARO}@${VOLTARO_REVISION.slice(0, 7)} (${name}, ${starts.size} surahs)`, starts };
+}
+
+/** QUA's canonical starts, where its release times mp3quran's files at the
+ *  address ours come from, for the surahs whose file the CDN has served
+ *  unchanged since before QUA's release cut: the same size and MD5 (the CDN's
+ *  ETag) as ours, last modified before it. QUA publishes no checksum of the
+ *  files it aligned, but its cut checked each one was still the file it had
+ *  aligned. */
+export async function quaOpinion(code: string, files: FileId[]): Promise<Opinion | null> {
+  const recording = (await quaCatalog()).find((r) => {
+    const urls = Object.entries(r.audio.chapter_urls);
+    return urls.length && !r.audio.chapter_offsets_ms && urls.every(([surah, url]) => url === cdnUrl(code, Number(surah)));
+  });
+  if (!recording) return null;
+  const all = quaStarts((await quaTimings(recording.slug)).rows);
+  const starts: Starts = new Map();
+  await inParallel(files, 8, async (f) => {
+    if (all.has(f.surah) && (await unchangedSinceCut(cdnUrl(code, f.surah), f))) starts.set(f.surah, all.get(f.surah)!);
+  });
+  return starts.size ? { source: `QUA ${QUA_RELEASE} (${recording.slug}, ${starts.size} surahs)`, starts } : null;
+}
+
+async function unchangedSinceCut(url: string, file: FileId): Promise<boolean> {
+  const head = await retry(url, async () => {
+    const response = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(60_000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.headers;
+  });
+  const md5 = createHash("md5").update(readFileSync(file.path)).digest("hex");
+  const modified = new Date(head.get("last-modified") ?? NaN);
+  return (
+    Number(head.get("content-length")) === file.bytes &&
+    head.get("etag")?.replaceAll('"', "") === md5 &&
+    modified.getTime() < QUA_CUT.getTime()
+  );
+}
+
+/** Every second opinion on a recording: QUA where it times these files, and voltarostudio. */
+export async function secondOpinions(code: string, files: FileId[]): Promise<Opinion[]> {
+  return [await quaOpinion(code, files), await voltaroOpinion(code, files)].filter((o) => o !== null);
+}
+
+/** Where mp3quran's v4 hears each ayah begin: its first pass, at the voice. */
+export function voiceStarts(entries: AyahTiming[]): Map<number, number> {
+  const voices = new Map<number, number>();
+  for (const [ayah, start] of entries) if (ayah > 0 && !voices.has(ayah)) voices.set(ayah, start);
+  return voices;
+}
+
+/** Each aligner puts an ayah's start by its own convention, the same all
+ *  through a recording: QUA 40 to 135 ms before v4's (290 ms in Husary's
+ *  murattal), voltarostudio up to 70 ms after it. So an opinion agrees on a
+ *  start when, less its median difference from v4 over the recording, it is
+ *  within NEAR_MS of v4's voice, the same margin that puts a start in a pause. */
+export function agreement(opinions: Opinion[], voices: Starts): (surah: number, ayah: number) => boolean | null {
+  const offsets = opinions.map(({ starts }) => {
+    const differences: number[] = [];
+    for (const [surah, ayat] of starts)
+      for (const [ayah, at] of ayat) {
+        const voice = voices.get(surah)?.get(ayah);
+        if (voice !== undefined) differences.push(at - voice);
+      }
+    return differences.sort((a, b) => a - b)[differences.length >> 1] ?? 0;
+  });
+  return (surah, ayah) => {
+    const voice = voices.get(surah)?.get(ayah);
+    const heard = opinions.flatMap(({ starts }, i) => {
+      const at = starts.get(surah)?.get(ayah);
+      return at === undefined || voice === undefined ? [] : [Math.abs(at - offsets[i]! - voice) <= NEAR_MS];
+    });
+    return heard.length ? heard.some(Boolean) : null;
+  };
+}
+
+/**
+ * The pause check where there is a second opinion. A start is confirmed in a
+ * pause, or where an opinion agrees on it; one off a pause that no opinion
+ * agrees on is an error. A surah whose starts all fit the pauses better moved
+ * by over 1.5 s passes only where the opinions agree with nearly all its
+ * starts as they are. Set on 9 December 2026 from the 24 reciters then in the
+ * catalog, where the least confirmed had 99.4% and the most errors were
+ * Abdullah Basfar's 23 of 6,236 (0.37%).
+ */
+const CONFIRMED = { share: 0.98, errors: 0.0037, shiftMs: 1500, shiftAgreed: 0.98 };
+
+export function confirmedProblems(
+  tally: { total: number; confirmed: number; errors: number },
+  shifts: { surah: number; shift: number; agreed: number; of: number }[],
+): string[] {
+  const problems: string[] = [];
+  if (tally.confirmed < CONFIRMED.share * tally.total)
+    problems.push(`pause check: ${percent(tally.confirmed / tally.total)} of starts confirmed, under ${percent(CONFIRMED.share)}`);
+  if (tally.errors > CONFIRMED.errors * tally.total)
+    problems.push(
+      `pause check: ${tally.errors} starts (${percent(tally.errors / tally.total)}) off a pause with no opinion agreeing, over ${percent(CONFIRMED.errors)}`,
+    );
+  for (const { surah, shift, agreed, of } of shifts)
+    if (Math.abs(shift) > CONFIRMED.shiftMs && agreed < CONFIRMED.shiftAgreed * of)
+      problems.push(
+        `pause check: ${surah} ${SURAHS[surah - 1]!.en} fits better with every start ${(Math.abs(shift) / 1000).toFixed(1)} s ${shift > 0 ? "later" : "earlier"}, and the second opinion agrees on only ${agreed} of its ${of} starts`,
+      );
+  return problems;
+}
+
+const percent = (x: number) => `${(x * 100).toFixed(x < 0.01 ? 2 : 1)}%`;
