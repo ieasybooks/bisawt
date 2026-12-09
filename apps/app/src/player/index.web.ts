@@ -65,8 +65,8 @@ function start(): WebPlayer {
       localStorage.setItem(SAVED, JSON.stringify({ reciter: state.reciter, surah: state.surah, places: state.places }));
       changed();
     },
-    (ms, state) => {
-      position = { ms, duration: reciter(state.reciter).surahs[state.surah - 1]!.duration };
+    (at) => {
+      position = at;
       changed();
     },
   );

@@ -4,8 +4,8 @@ import { launch, step, type Command, type Event, type Kept, type Recordings, typ
 // The web player: the rules in index.ts driving an <audio> element, with the
 // browser's media keys and lock-screen controls through the Media Session API.
 
-/** A surah's file in a reciter's recording, with its timing, which fits only that file. */
-export type Recording = Timing & { url: string };
+/** A surah's file in a reciter's recording, with its length and its timing, which fits only that file. */
+export type Recording = Timing & { url: string; duration: number };
 /** What the lock screen shows. */
 export type Track = { title: string; artist: string; artwork?: string };
 export type Source = {
@@ -22,20 +22,26 @@ export type WebPlayer = {
 
 /**
  * Starts the player from what it kept, or from nothing the first time. onChange hears of each new state, and
- * onPosition of where the player is in the surah's file: where it loads or seeks to, then the playhead as it plays.
+ * onPosition of where the player is in the surah's file, and its length: where it loads or seeks to, then the
+ * playhead as it plays.
  */
 export function createWebPlayer(
   source: Source,
   kept: Kept | null,
   audio: HTMLAudioElement,
   onChange: (state: State) => void,
-  onPosition: (ms: number, state: State) => void,
+  onPosition: (position: { ms: number; duration: number }) => void,
 ): WebPlayer {
   const recordings = (): Recordings => ({ reciters: source.reciters, timing: source.recording });
   const launched = launch(kept, recordings());
   let state = launched.state;
   let ownPause = false;
   let shown = "";
+  let at = 0;
+  const moved = (ms: number) => {
+    at = ms;
+    onPosition({ ms, duration: source.recording(state.reciter, state.surah).duration });
+  };
 
   const run = (command: Command) => {
     switch (command.type) {
@@ -43,16 +49,18 @@ export function createWebPlayer(
         const { url } = source.recording(command.reciter, command.surah);
         // A media fragment starts the file at the ayah, with no seek after loading.
         audio.src = command.ms > 0 ? `${url}#t=${command.ms / 1000}` : url;
-        onPosition(command.ms, state);
+        moved(command.ms);
         if (command.play) play();
         break;
       }
       case "seek":
         audio.currentTime = command.ms / 1000;
-        onPosition(command.ms, state);
+        moved(command.ms);
         break;
       case "play":
-        play();
+        // A file that failed to load, as with no connection, loads again where the player is, as on the phones.
+        if (audio.error) run({ type: "load", reciter: state.reciter, surah: state.surah, ms: at, play: true });
+        else play();
         break;
       case "pause":
         ownPause = !audio.paused;
@@ -100,9 +108,11 @@ export function createWebPlayer(
     // Loading a file puts the playhead at 0, and says so, before the file's #t= start applies.
     if (audio.readyState < audio.HAVE_METADATA) return;
     const ms = Math.round(audio.currentTime * 1000);
-    onPosition(ms, state);
+    moved(ms);
     send({ type: "position", ms, now: Date.now() });
   });
+  // A file that can't be loaded leaves the element unpaused, though nothing plays.
+  audio.addEventListener("error", () => state.playing && send({ type: "interrupted" }));
 
   const session = globalThis.navigator?.mediaSession;
   if (session) {

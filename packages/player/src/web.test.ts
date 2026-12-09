@@ -12,6 +12,7 @@ class FakeAudio extends EventTarget {
   paused = true;
   ended = false;
   refuse = false;
+  error: { code: number } | null = null;
   /** While set, play() waits for the file, and the next load makes it fail. */
   loading = false;
   #url = "";
@@ -21,6 +22,7 @@ class FakeAudio extends EventTarget {
   }
   set src(url: string) {
     this.#url = url;
+    this.error = null;
     this.paused = true;
     this.#abort?.();
     this.#abort = null;
@@ -45,6 +47,11 @@ class FakeAudio extends EventTarget {
     this.currentTime = seconds;
     this.dispatchEvent(new Event("timeupdate"));
   }
+  /** The file can't be loaded, as with no connection: the element stays unpaused. */
+  fail() {
+    this.error = { code: 2 };
+    this.dispatchEvent(new Event("error"));
+  }
   finish() {
     this.paused = true;
     this.ended = true;
@@ -64,6 +71,7 @@ const source = {
   reciters: ["a", "b"],
   recording: (reciter: string, surah: number) => ({
     url: `https://audio.test/${reciter}/${surah}.mp3`,
+    duration: 600_000,
     ...(timings[surah] ?? { basmala: null, ayat: [1000] }),
   }),
   track: (s: State) => ({ title: `${s.surah}`, artist: s.reciter }),
@@ -79,7 +87,7 @@ function setup() {
     kept,
     audio as unknown as HTMLAudioElement,
     (s) => saved.push(s),
-    (ms) => positions.push(ms),
+    ({ ms }) => positions.push(ms),
   );
   return { audio, player, saved, positions };
 }
@@ -158,6 +166,18 @@ describe("web player", () => {
     expect(session.metadata?.artist).toBe("a");
     player.send({ type: "switchReciter", reciter: "b" });
     expect(session.metadata?.artist).toBe("b");
+  });
+
+  it("a surah that can't load shows as paused, and playing again loads it again where it was", () => {
+    const { audio, player } = setup();
+    player.send({ type: "toggle", now: 0 });
+    audio.fail();
+    expect(player.state.playing).toBe(false);
+    player.send({ type: "toggle", now: 0 });
+    expect(audio.error).toBeNull();
+    expect(audio.src).toBe("https://audio.test/a/2.mp3#t=9");
+    expect(audio.paused).toBe(false);
+    expect(player.state.playing).toBe(true);
   });
 
   it("two quick surah changes keep it playing", async () => {
