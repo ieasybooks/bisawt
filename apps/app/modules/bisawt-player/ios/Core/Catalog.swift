@@ -14,38 +14,67 @@ struct Surah: Codable, Equatable, Sendable {
 }
 
 /// When a recording's basmala and ayat start: what the player and the ayat page follow.
-struct Timing: Codable, Equatable, Sendable {
+struct Timing: Decodable, Equatable, Sendable {
   /// Null where the surah has none and where the reciter doesn't say it.
   let basmala: Int?
-  /// ayat[0] is ayah 1.
+  /// When each ayah is first recited: ayat[0] is ayah 1.
   let ayat: [Int]
+  /// Each time the reciter recites an ayah again, as an imam does in prayer, in time order.
+  var again: [Pass] = []
 }
 
-struct SurahAudio: Codable, Equatable, Sendable {
+/// A stretch of a recitation: an ayah (0 for the basmala) from `start` until the next pass starts, or the file ends.
+struct Pass: Equatable, Sendable {
+  let ayah: Int
+  let start: Int
+}
+
+extension Pass: Decodable {
+  /// As the catalog writes it: [ayah, start].
+  init(from decoder: Decoder) throws {
+    var json = try decoder.unkeyedContainer()
+    self.init(ayah: try json.decode(Int.self), start: try json.decode(Int.self))
+    guard json.isAtEnd else { throw DecodingError.dataCorruptedError(in: json, debugDescription: "more than [ayah, start]") }
+  }
+}
+
+extension Timing {
+  private enum Keys: String, CodingKey { case basmala, ayat, again }
+
+  /// As zod reads it: the basmala is given in every surah, null where there is none, and `again` only where the
+  /// reciter goes back.
+  init(from decoder: Decoder) throws {
+    let json = try decoder.container(keyedBy: Keys.self)
+    self.init(
+      basmala: try json.decode(Int?.self, forKey: .basmala), ayat: try json.decode([Int].self, forKey: .ayat),
+      again: try json.decodeIfPresent([Pass].self, forKey: .again) ?? [])
+  }
+}
+
+struct SurahAudio: Decodable, Equatable, Sendable {
   /// The file's key under the audio address: <reciter>/<surah>.<hash>.mp3, which never takes other bytes.
   let file: String
   let bytes: Int
   let sha256: String
   /// Playing time, in milliseconds, as are the times below.
   let duration: Int
-  let basmala: Int?
-  let ayat: [Int]
-
-  var timing: Timing { Timing(basmala: basmala, ayat: ayat) }
+  let timing: Timing
 }
 
 extension SurahAudio {
-  /// As zod reads it: the basmala is given in every surah, null where there is none.
+  private enum Keys: String, CodingKey { case file, bytes, sha256, duration }
+
+  /// The file's fields, with the timing's beside them.
   init(from decoder: Decoder) throws {
-    let json = try decoder.container(keyedBy: CodingKeys.self)
+    let json = try decoder.container(keyedBy: Keys.self)
     self.init(
       file: try json.decode(String.self, forKey: .file), bytes: try json.decode(Int.self, forKey: .bytes),
       sha256: try json.decode(String.self, forKey: .sha256), duration: try json.decode(Int.self, forKey: .duration),
-      basmala: try json.decode(Int?.self, forKey: .basmala), ayat: try json.decode([Int].self, forKey: .ayat))
+      timing: try Timing(from: decoder))
   }
 }
 
-struct Reciter: Codable, Equatable, Sendable {
+struct Reciter: Decodable, Equatable, Sendable {
   enum Style: String, Codable, Sendable { case murattal, mujawwad }
   struct Name: Codable, Equatable, Sendable {
     let ar: String
@@ -62,21 +91,42 @@ struct Reciter: Codable, Equatable, Sendable {
 /// Whether a surah has a basmala before ayah 1: all but Al-Fatihah, where the basmala is ayah 1, and At-Tawbah, which has none.
 func hasBasmala(_ surah: Int) -> Bool { surah != 1 && surah != 9 }
 
+/// The recitation in time order: the basmala, each ayah's first recitation and every later pass.
+func passes(_ timing: Timing) -> [Pass] {
+  let first = timing.ayat.enumerated().map { Pass(ayah: $0.offset + 1, start: $0.element) }
+  var all = timing.basmala.map { [Pass(ayah: 0, start: $0)] } ?? []
+  var later = timing.again[...]
+  for pass in first {
+    while let next = later.first, next.start < pass.start { all.append(later.removeFirst()) }
+    all.append(pass)
+  }
+  return all + later
+}
+
 /// What is being recited at `ms`: an ayah's number, 0 for the basmala, or nil
-/// before either, where a reciter may say the isti'adha.
+/// before either, where a reciter may say the isti'adha. A later pass counts from
+/// its start, as an ayah's first does.
 func ayahAt(_ timing: Timing, _ ms: Int) -> Int? {
   let ayat = timing.ayat
   if ms < ayat[0] {
     guard let basmala = timing.basmala, ms >= basmala else { return nil }
     return 0
   }
-  var low = 0
-  var high = ayat.count - 1
+  let first = lastAtOrBefore(ayat.count, ms) { ayat[$0] }!
+  let again = timing.again
+  if let later = lastAtOrBefore(again.count, ms, { again[$0].start }), again[later].start > ayat[first] { return again[later].ayah }
+  return first + 1
+}
+
+/// The index of the last of `count` starts, in time order, at or before `ms`; nil if none is.
+private func lastAtOrBefore(_ count: Int, _ ms: Int, _ start: (Int) -> Int) -> Int? {
+  var low = -1
+  var high = count - 1
   while low < high {
     let mid = (low + high + 1) / 2
-    if ayat[mid] <= ms { low = mid } else { high = mid - 1 }
+    if start(mid) <= ms { low = mid } else { high = mid - 1 }
   }
-  return low + 1
+  return low >= 0 ? low : nil
 }
 
 struct NotACatalog: Error {}
@@ -107,17 +157,26 @@ private func problem(_ reciter: Reciter, surahs: [Surah]) -> String? {
 }
 
 private func audioProblem(_ audio: SurahAudio, surah: Int, ayat: Int) -> String? {
-  let starts = audio.ayat
+  let starts = audio.timing.ayat
+  let basmala = audio.timing.basmala
+  let again = audio.timing.again
   if audio.bytes <= 0 || audio.duration <= 0 { return "no audio" }
   if audio.sha256.count != 64 || !audio.sha256.only("0123456789abcdef") { return "sha256" }
-  if starts.contains(where: { $0 < 0 }) || (audio.basmala ?? 0) < 0 { return "a negative time" }
+  if starts.contains(where: { $0 < 0 }) || (basmala ?? 0) < 0 { return "a negative time" }
   if starts.count != ayat { return "\(starts.count) ayah starts for \(ayat) ayat" }
   if zip(starts, starts.dropFirst()).contains(where: { $0 >= $1 }) { return "ayah starts out of order" }
-  if let basmala = audio.basmala {
+  if let basmala {
     if !hasBasmala(surah) { return "a basmala where the surah has none" }
     if basmala >= starts[0] { return "basmala after ayah 1" }
   }
   if starts[ayat - 1] >= audio.duration { return "an ayah starts after the end" }
+  for (i, pass) in again.enumerated() {
+    guard (1...ayat).contains(pass.ayah) else { return "a later pass of ayah \(pass.ayah), which the surah doesn't have" }
+    if pass.start <= starts[pass.ayah - 1] { return "a later pass of ayah \(pass.ayah) before its first" }
+    if i > 0 && pass.start <= again[i - 1].start { return "later passes out of order" }
+    if starts.contains(pass.start) { return "a later pass that starts with another ayah" }
+    if pass.start >= audio.duration { return "a later pass after the end" }
+  }
   return nil
 }
 

@@ -16,9 +16,14 @@ data class Name(val ar: String, val en: String)
 data class Timing(
   /** Null where the surah has none (hasBasmala) and where the reciter doesn't say it. */
   val basmala: Long?,
-  /** ayat[0] is ayah 1. */
+  /** When each ayah is first recited: ayat[0] is ayah 1. */
   val ayat: List<Long>,
+  /** Each time the reciter recites an ayah again, as an imam does in prayer, in time order. */
+  val again: List<Pass> = emptyList(),
 )
+
+/** A stretch of a recitation: an ayah (0 for the basmala) from `start` until the next pass starts, or the file ends. */
+data class Pass(val ayah: Int, val start: Long)
 
 data class SurahAudio(
   /** The file's key under the audio address: <reciter>/<surah>.<hash>.mp3, which never takes other bytes. */
@@ -40,6 +45,7 @@ fun hasBasmala(surah: Int) = surah != 1 && surah != 9
 fun timingProblem(audio: SurahAudio, surah: Int, surahs: List<Surah>): String? {
   val starts = audio.timing.ayat
   val basmala = audio.timing.basmala
+  val again = audio.timing.again
   val ayat = surahs[surah - 1].ayat
   return when {
     starts.size != ayat -> "${starts.size} ayah starts for $ayat ayat"
@@ -47,21 +53,48 @@ fun timingProblem(audio: SurahAudio, surah: Int, surahs: List<Surah>): String? {
     basmala != null && !hasBasmala(surah) -> "a basmala where the surah has none"
     basmala != null && basmala >= starts[0] -> "basmala after ayah 1"
     starts[ayat - 1] >= audio.duration -> "an ayah starts after the end"
-    else -> null
+    else ->
+      again.withIndex().firstNotNullOfOrNull { (i, pass) ->
+        when {
+          pass.ayah !in 1..ayat -> "a later pass of ayah ${pass.ayah}, which the surah doesn't have"
+          pass.start <= starts[pass.ayah - 1] -> "a later pass of ayah ${pass.ayah} before its first"
+          i > 0 && pass.start <= again[i - 1].start -> "later passes out of order"
+          pass.start in starts -> "a later pass that starts with another ayah"
+          pass.start >= audio.duration -> "a later pass after the end"
+          else -> null
+        }
+      }
   }
 }
 
-/** What is being recited at `ms`: an ayah's number, 0 for the basmala, or null before either, where a reciter may say the isti'adha. */
+/** The recitation in time order: the basmala, each ayah's first recitation and every later pass. */
+fun passes(timing: Timing): List<Pass> {
+  val first = timing.ayat.mapIndexed { i, start -> Pass(i + 1, start) }
+  return listOfNotNull(timing.basmala?.let { Pass(0, it) }) + (first + timing.again).sortedBy { it.start }
+}
+
+/**
+ * What is being recited at `ms`: an ayah's number, 0 for the basmala, or null before either, where a reciter may say
+ * the isti'adha. A later pass counts from its start, as an ayah's first does.
+ */
 fun ayahAt(timing: Timing, ms: Long): Int? {
   val ayat = timing.ayat
+  val again = timing.again
   if (ms < ayat[0]) return if (timing.basmala != null && ms >= timing.basmala) 0 else null
-  var low = 0
-  var high = ayat.size - 1
+  val first = lastAtOrBefore(ayat.size, ms) { ayat[it] }
+  val later = lastAtOrBefore(again.size, ms) { again[it].start }
+  return if (later >= 0 && again[later].start > ayat[first]) again[later].ayah else first + 1
+}
+
+/** The index of the last of `count` starts, in time order, at or before `ms`; -1 if none is. */
+private inline fun lastAtOrBefore(count: Int, ms: Long, start: (Int) -> Long): Int {
+  var low = -1
+  var high = count - 1
   while (low < high) {
     val mid = (low + high + 1) ushr 1
-    if (ayat[mid] <= ms) low = mid else high = mid - 1
+    if (start(mid) <= ms) low = mid else high = mid - 1
   }
-  return low + 1
+  return low
 }
 
 fun timingFrom(json: JSONObject) =
@@ -69,6 +102,13 @@ fun timingFrom(json: JSONObject) =
     // Given in every surah, null where there is none, as zod reads it.
     basmala = json.get("basmala").let { if (it == JSONObject.NULL) null else whole(it).also { basmala -> require(basmala >= 0) } },
     ayat = json.getJSONArray("ayat").let { ayat -> List(ayat.length()) { ayat.whole(it).also { start -> require(start >= 0) } } },
+    // Only where the reciter goes back, each pass as [ayah, start].
+    again =
+      if (!json.has("again")) emptyList()
+      else
+        json.getJSONArray("again").let { again ->
+          List(again.length()) { i -> again.getJSONArray(i).also { require(it.length() == 2) }.let { Pass(it.whole(0).toInt(), it.whole(1)) } }
+        },
   )
 
 /** surahs.json: the 114 surahs in order, with their names and how many ayat each has. */

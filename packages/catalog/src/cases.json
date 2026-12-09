@@ -1,5 +1,5 @@
 {
-  "about": "Every reader of the catalog runs these: parseCatalog here, and the iOS and Android players' own. ayahAt gives a timing and pairs of a time and what is recited then. Each broken case changes the first reciter of catalog.json by a JSON Patch (RFC 6902, its replace and remove, with paths that need no escapes); the reader must leave that reciter out and keep every other, as it keeps every reciter of catalog.json as it is. Reading any of notCatalogs fails: each isn't a catalog at all, or has no reciter left to play. Times are whole milliseconds.",
+  "about": "Every reader of the catalog runs these: parseCatalog here, and the iOS and Android players' own. ayahAt gives a timing and pairs of a time and what is recited then; passes gives a timing and its passes in time order, each [ayah, start]. Each broken and each valid case changes the first reciter of catalog.json by a JSON Patch (RFC 6902, its add to an object, replace and remove, with paths that need no escapes); the reader must leave that reciter out after a broken one and keep him after a valid one, and keep every other, as it keeps every reciter of catalog.json as it is. Reading any of notCatalogs fails: each isn't a catalog at all, or has no reciter left to play. Times are whole milliseconds.",
   "ayahAt": [
     {
       "name": "before the basmala, where an isti'adha may be, nothing is recited, then the basmala is 0",
@@ -29,6 +29,90 @@
         [300, null],
         [700, 1]
       ]
+    },
+    {
+      "name": "where the reciter goes back, the ayah he goes back to is recited from that pass's start to the next pass's",
+      "timing": {
+        "basmala": 1500,
+        "ayat": [6000, 9000, 12000, 20000],
+        "again": [
+          [2, 14000],
+          [3, 17000]
+        ]
+      },
+      "at": [
+        [13999, 3],
+        [14000, 2],
+        [16999, 2],
+        [17000, 3],
+        [19999, 3]
+      ]
+    },
+    {
+      "name": "after going back the reciter goes on, and the ayah after the repeat is lit from its first recitation",
+      "timing": {
+        "basmala": 1500,
+        "ayat": [6000, 9000, 12000, 20000],
+        "again": [
+          [2, 14000],
+          [3, 17000]
+        ]
+      },
+      "at": [
+        [20000, 4],
+        [40000, 4]
+      ]
+    },
+    {
+      "name": "a reciter may go back to ayah 1, and the basmala comes only before it",
+      "timing": { "basmala": null, "ayat": [700, 4000, 8000], "again": [[1, 6000]] },
+      "at": [
+        [5999, 2],
+        [6000, 1],
+        [7999, 1],
+        [8000, 3]
+      ]
+    }
+  ],
+  "passes": [
+    {
+      "name": "without repeats, the basmala and each ayah once",
+      "timing": { "basmala": 1500, "ayat": [6000, 9000] },
+      "passes": [
+        [0, 1500],
+        [1, 6000],
+        [2, 9000]
+      ]
+    },
+    {
+      "name": "later passes fall among the first recitations by time",
+      "timing": {
+        "basmala": 1500,
+        "ayat": [6000, 9000, 12000, 20000],
+        "again": [
+          [2, 14000],
+          [3, 17000]
+        ]
+      },
+      "passes": [
+        [0, 1500],
+        [1, 6000],
+        [2, 9000],
+        [3, 12000],
+        [2, 14000],
+        [3, 17000],
+        [4, 20000]
+      ]
+    },
+    {
+      "name": "a surah without a basmala starts with ayah 1",
+      "timing": { "basmala": null, "ayat": [700, 4000, 8000], "again": [[1, 6000]] },
+      "passes": [
+        [1, 700],
+        [2, 4000],
+        [1, 6000],
+        [3, 8000]
+      ]
     }
   ],
   "notCatalogs": ["<html>", "{ \"reciter\": [] }", "{ \"reciters\": [] }", "{ \"reciters\": [{ \"id\": \"muaiqly\" }] }"],
@@ -54,6 +138,64 @@
     { "name": "an id a web address can't carry", "patch": [{ "op": "replace", "path": "/id", "value": "Maher Al-Muaiqly" }] },
     { "name": "a name with no English", "patch": [{ "op": "replace", "path": "/name/en", "value": "" }] },
     { "name": "a name with no Arabic", "patch": [{ "op": "replace", "path": "/name/ar", "value": "" }] },
-    { "name": "a style the app doesn't show", "patch": [{ "op": "replace", "path": "/style", "value": "teaching" }] }
+    { "name": "a style the app doesn't show", "patch": [{ "op": "replace", "path": "/style", "value": "teaching" }] },
+    {
+      "name": "a later pass of an ayah the surah doesn't have",
+      "patch": [{ "op": "add", "path": "/surahs/0/again", "value": [[8, 50000]] }]
+    },
+    { "name": "a later pass of the basmala", "patch": [{ "op": "add", "path": "/surahs/1/again", "value": [[0, 7000]] }] },
+    { "name": "a later pass before its ayah's first", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": [[7, 45000]] }] },
+    { "name": "a later pass at its ayah's first start", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": [[7, 45160]] }] },
+    {
+      "name": "a later pass that starts with another ayah",
+      "patch": [{ "op": "add", "path": "/surahs/0/again", "value": [[1, 14002]] }]
+    },
+    {
+      "name": "later passes out of order",
+      "patch": [
+        {
+          "op": "add",
+          "path": "/surahs/0/again",
+          "value": [
+            [2, 50000],
+            [1, 40000]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "two later passes that start together",
+      "patch": [
+        {
+          "op": "add",
+          "path": "/surahs/0/again",
+          "value": [
+            [1, 50000],
+            [2, 50000]
+          ]
+        }
+      ]
+    },
+    { "name": "a later pass at the file's end", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": [[1, 62616]] }] },
+    { "name": "a later pass at a time that isn't whole", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": [[1, 50000.5]] }] },
+    { "name": "a later pass without its time", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": [[1]] }] },
+    { "name": "later passes that aren't a list", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": 50000 }] }
+  ],
+  "valid": [
+    { "name": "a later pass just before the file ends", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": [[1, 62615]] }] },
+    {
+      "name": "two later passes",
+      "patch": [
+        {
+          "op": "add",
+          "path": "/surahs/0/again",
+          "value": [
+            [1, 50000],
+            [5, 55000]
+          ]
+        }
+      ]
+    },
+    { "name": "no later passes, written as an empty list", "patch": [{ "op": "add", "path": "/surahs/0/again", "value": [] }] }
   ]
 }

@@ -31,16 +31,24 @@ The Quran's text and the search spellings are in `packages/quran`: [quran.md](qu
 }
 ```
 
+A surah where the reciter goes back, as an imam does in prayer (Khalid Al-Jalil's Al-Infitar: he begins its last ayah, 19, goes back to 18, then recites 19 in full):
+
+```json
+{ "file": "jalil/082.….mp3", …, "basmala": 769, "ayat": [4841, 9278, …, 104840, 112367], "again": [[18, 119363], [19, 133703]] }
+```
+
 - `id`: lowercase letters, digits and hyphens. It is also the reciter's part of web addresses (`/en/alafasy/al-kahf/10`).
 - `style`: `murattal` or `mujawwad`, shown under the reciter's name.
 - `surahs`: all 114, Al-Fatihah first. A reciter without all 114 isn't in the catalog.
 - `file`: the key under the audio address, `<id>/<surah, 3 digits>.<first 12 hex digits of sha256>.mp3`. A key never takes other bytes; a replaced file gets a new key.
 - `bytes` and `sha256`: the file's size and checksum.
 - Times are whole milliseconds from the start of the file. `duration` is the file's playing time.
-- `ayat`: when each ayah starts, `ayat[0]` being ayah 1. As many as the surah has ayat, in order. An ayah ends where the next one starts, and the last one where the file does.
+- `ayat`: when each ayah is first recited, `ayat[0]` being ayah 1. As many as the surah has ayat, in order.
 - `basmala`: when the basmala starts. It ends where ayah 1 starts. `null` in Al-Fatihah, where the basmala is ayah 1, in At-Tawbah, which has none, and where the reciter doesn't say it.
+- `again`: each later pass, `[ayah, start]`: where the reciter goes back to an ayah he has recited, as an imam does in prayer, or goes on with one he went back from. Absent where he never does. Each is an ayah the surah has (not the basmala), starts after that ayah's first recitation, after the pass before it in the list, before the file ends, and never with an ayah's first recitation; a surah with one that doesn't is broken. The builder writes none right after a pass of its own ayah (an ayah said twice in a row is one pass).
+- The recitation is these passes in time order: the basmala, each ayah's first recitation and each later pass (`passes`). Each lasts until the next one starts, and the last until the file ends.
 
-`ayahAt(timing, ms)` says what is being recited: an ayah's number, 0 for the basmala, or `null` before it, where a reciter may say the isti'adha. A `Timing` is a surah's `basmala` and `ayat`. The players (`packages/player`) run on it too, and `packages/player/src/cases.json` gives its timings in this shape, so the ayah a player reports is the one the ayat page lights.
+`ayahAt(timing, ms)` says what is being recited: the ayah of the pass there, 0 for the basmala, or `null` before it, where a reciter may say the isti'adha. A `Timing` is a surah's `basmala`, `ayat` and `again`. The players (`packages/player`) run on it too, and `packages/player/src/cases.json` gives its timings in this shape, so the ayah a player reports is the one the ayat page lights.
 
 ## catalog/reciters.json
 

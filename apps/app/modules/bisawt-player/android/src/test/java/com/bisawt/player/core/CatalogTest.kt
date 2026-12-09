@@ -27,6 +27,14 @@ class CatalogTest {
   }
 
   @Test
+  fun `passes lists the recitation in time order`() {
+    for (c in cases.getJSONArray("passes").objects()) {
+      val expected = c.getJSONArray("passes").arrays().map { Pass(it.getInt(0), it.getLong(1)) }
+      assertEquals(c.getString("name"), expected, passes(timingFrom(c.getJSONObject("timing"))))
+    }
+  }
+
+  @Test
   fun `keeps every reciter of the catalog the app ships`() {
     assertEquals(ids, parseCatalog(bundled, surahs).reciters.map { it.id })
   }
@@ -34,10 +42,14 @@ class CatalogTest {
   @Test
   fun `leaves out a broken reciter and keeps the rest`() {
     for (c in cases.getJSONArray("broken").objects()) {
-      val catalog = JSONObject(bundled)
-      val reciters = catalog.getJSONArray("reciters")
-      reciters.put(0, patched(reciters.getJSONObject(0), c.getJSONArray("patch")))
-      assertEquals(c.getString("name"), ids.drop(1), parseCatalog(catalog.toString(), surahs).reciters.map { it.id })
+      assertEquals(c.getString("name"), ids.drop(1), parseCatalog(patched(c), surahs).reciters.map { it.id })
+    }
+  }
+
+  @Test
+  fun `keeps a valid reciter`() {
+    for (c in cases.getJSONArray("valid").objects()) {
+      assertEquals(c.getString("name"), ids, parseCatalog(patched(c), surahs).reciters.map { it.id })
     }
   }
 
@@ -47,21 +59,23 @@ class CatalogTest {
     for (text in texts) assertThrows(text, Exception::class.java) { parseCatalog(text, surahs) }
   }
 
-  /** `json` with a JSON Patch's replace and remove operations done. */
-  private fun patched(json: JSONObject, patch: JSONArray): JSONObject {
-    for (operation in patch.objects()) {
+  /** catalog.json with a case's patch done on its first reciter. */
+  private fun patched(case: JSONObject): String {
+    val catalog = JSONObject(bundled)
+    val reciter = catalog.getJSONArray("reciters").getJSONObject(0)
+    for (operation in case.getJSONArray("patch").objects()) {
       val keys = operation.getString("path").split("/").drop(1)
-      val parent = keys.dropLast(1).fold<String, Any>(json) { node, key -> if (node is JSONArray) node.get(key.toInt()) else (node as JSONObject).get(key) }
+      val parent = keys.dropLast(1).fold<String, Any>(reciter) { node, key -> if (node is JSONArray) node.get(key.toInt()) else (node as JSONObject).get(key) }
       val last = keys.last()
-      val replace = operation.getString("op") == "replace"
+      val remove = operation.getString("op") == "remove"
       when {
-        parent is JSONArray && replace -> parent.put(last.toInt(), operation.get("value"))
+        parent is JSONArray && !remove -> parent.put(last.toInt(), operation.get("value"))
         parent is JSONArray -> parent.remove(last.toInt())
-        replace -> (parent as JSONObject).put(last, operation.get("value"))
+        !remove -> (parent as JSONObject).put(last, operation.get("value"))
         else -> (parent as JSONObject).remove(last)
       }
     }
-    return json
+    return catalog.toString()
   }
 
   private fun JSONArray.objects() = List(length()) { getJSONObject(it) }
