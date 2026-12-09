@@ -30,7 +30,7 @@ import { ease, FADE_MS, RETURN_MS, useReduceMotion } from "../ui/motion";
 import { Faded } from "../ui/Faded";
 import { blocksOf } from "./layout";
 import type { Drawing } from "./draw";
-import { useDrawing } from "./useDrawing";
+import { useDrawing, type Drawn } from "./useDrawing";
 
 const web = Platform.OS === "web";
 /** The text size the mocks read at, before the phone's own text size. */
@@ -121,7 +121,10 @@ export function Ayat({
     blocks.findIndex((b) => b.ayah === (ayah ?? blocks[0]!.ayah)),
   );
 
-  const drawing = useDrawing(surah, box.width > 0 ? column : 0, fontSize, palette.ink);
+  const drawn = useDrawing(surah, box.width > 0 ? column : 0, fontSize, palette.ink);
+  /** The drawing on the page, which a drawing of a new size replaces only once the old has faded out. */
+  const [shown, setShown] = useState<Drawn | null>(drawn);
+  const drawing = shown?.surah === surah ? shown.drawing : null;
   const gap = fontSize * 0.8;
   /** Room above the first block and below the last, so either can come to the middle. */
   const pad = box.height * 0.45;
@@ -154,6 +157,8 @@ export function Ayat({
     offset: 0,
     fading: false,
     placed: false,
+    /** The page faded out for the drawing just shown, which is placed without fading again. */
+    out: false,
   }).current;
   const [browsing, setBrowsing] = useState(false);
   const [range, setRange] = useState<[number, number]>([lit - 3, lit + 6]);
@@ -210,10 +215,32 @@ export function Ayat({
     m.placed = false;
     fade.setValue(0);
   }, [surah, fade, m]);
-  // Skia's lines replace the plain text, or a new size sets them again: fade across, placing the lit ayah again.
-  const drawnShape = drawing ? `${surah}|${column}|${fontSize}` : null;
+  // On the phones a drawing of a new size waits for the old one to fade out; one in another ink, or the
+  // first, takes its place at once.
+  useEffect(() => {
+    if (drawn === shown) return;
+    if (!drawn || !shown || !m.placed || drawn.surah !== shown.surah || drawn.size === shown.size) return setShown(drawn);
+    let live = true;
+    // Swapped even if the far return's fade cut this one short, as that one ends shown.
+    Animated.timing(fade, { toValue: 0, duration: reduce ? 0 : 150, useNativeDriver: !web }).start(() => {
+      if (!live) return;
+      m.out = true;
+      setShown(drawn);
+    });
+    return () => {
+      live = false;
+    };
+  }, [drawn, shown, fade, m, reduce]);
+  // Skia's lines replace the web's plain text, or come at a new size: fade across, placing the lit ayah again.
+  // The place is let go once the new lines are on the page, so the old ones are never placed again.
+  const drawnShape = drawing ? `${surah}|${shown!.size}` : null;
   useEffect(() => {
     if (!drawnShape || !m.placed) return;
+    if (m.out) {
+      m.out = false;
+      m.placed = false;
+      return;
+    }
     Animated.timing(fade, { toValue: 0, duration: reduce ? 0 : 150, useNativeDriver: !web }).start(() => (m.placed = false));
   }, [drawnShape, fade, m, reduce]);
 

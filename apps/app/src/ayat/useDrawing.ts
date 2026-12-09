@@ -1,30 +1,40 @@
 import { useEffect, useState } from "react";
+import { Platform } from "react-native";
 import type { Drawing } from "./draw";
 import { loadDraw } from "./loadDraw";
+
+/** A surah's drawing, and the size it was set at. */
+export type Drawn = { drawing: Drawing; surah: number; size: string };
+
+/** The size a drawing is set at: its column's width and its text size. */
+const sizeOf = (width: number, fontSize: number) => `${width}|${fontSize}`;
 
 /**
  * The Skia drawing of `surah` in a column `width` wide at `fontSize`, once it
  * is ready; until then null, and the web shows plain text while the phones
- * wait. A new ink (another theme) keeps the drawing of the same shape until
- * the new one is ready, so it swaps in place. Nothing is drawn while `width`
- * is 0.
+ * wait. A new ink (another theme) keeps the drawing of the same size until the
+ * new one is ready, so it swaps in place. So does a new size on the phones,
+ * whose page fades the old one out before it places the new one; the web shows
+ * its plain text meanwhile, which follows a window being dragged. Nothing is
+ * drawn while `width` is 0.
  */
-export function useDrawing(surah: number, width: number, fontSize: number, ink: string): Drawing | null {
-  const shape = `${surah}|${width}|${fontSize}`;
-  const [drawn, setDrawn] = useState<{ shape: string; drawing: Drawing } | null>(null);
+export function useDrawing(surah: number, width: number, fontSize: number, ink: string): Drawn | null {
+  const size = sizeOf(width, fontSize);
+  const [drawn, setDrawn] = useState<Drawn | null>(null);
   useEffect(() => {
     if (width <= 0) return;
     let live = true;
     loadDraw()
       .then((draw) => draw.prepare(surah, width, fontSize, ink))
       .then(
-        (drawing) => live && setDrawn({ shape, drawing }),
+        (drawing) => live && setDrawn({ drawing, surah, size }),
         // Without Skia the web keeps its plain text.
         (error: unknown) => console.warn("The ayat can't be drawn", error),
       );
     return () => {
       live = false;
     };
-  }, [shape, surah, width, fontSize, ink]);
-  return drawn?.shape === shape ? drawn.drawing : null;
+  }, [surah, size, width, fontSize, ink]);
+  if (drawn?.surah !== surah) return null;
+  return drawn.size === size || Platform.OS !== "web" ? drawn : null;
 }
