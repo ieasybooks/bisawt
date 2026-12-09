@@ -44,3 +44,8 @@ export type Player = {
   /** Null on the web. */
   useDownloads(): Downloads | null;
 };
+
+// Metro takes index.web.ts on the web and index.ts on the phones, but TypeScript reads only index.ts, so this has it
+// check that both give every hook.
+type Gives<T extends Player> = T;
+export type Platforms = [Gives<typeof import("./index")>, Gives<typeof import("./index.web")>];
