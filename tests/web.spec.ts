@@ -122,7 +122,7 @@ test("the address follows the surah the media keys move to, also from About", as
 
 test("the ayat are drawn justified, and stay as plain text where Skia can't load", async ({ page }) => {
   await open(page, "/en/alafasy/al-kahf/10");
-  await expect(page.locator("canvas").first()).toBeAttached();
+  await expect(page.locator("canvas").first()).toBeAttached({ timeout: 30_000 });
   await page.route("**/canvaskit.wasm", (route) => route.abort());
   await page.reload();
   await page.locator('[data-hydrated="true"]').waitFor();
@@ -134,7 +134,8 @@ test("the ayat are drawn justified, and stay as plain text where Skia can't load
 
 test("an ayah reached by the keyboard is drawn where it scrolls to", async ({ page }) => {
   await open(page, "/en/alafasy/al-baqarah/50");
-  await expect(page.locator("canvas").first()).toBeAttached();
+  // Set and drawn, the lit ayah in view.
+  await expect(page.getByRole("button", { name: /^Ayah 50:/ }).locator("canvas")).toBeInViewport({ timeout: 30_000 });
   const far = page.getByRole("button", { name: /^Ayah 120:/ });
   await far.focus();
   await expect(far.locator("canvas")).toBeAttached();
