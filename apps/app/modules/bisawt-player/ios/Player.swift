@@ -151,6 +151,9 @@ final class Player: NSObject {
     itemStatus = item.observe(\.status) { [weak self] item, _ in onMain { self?.statusChanged(item) } }
     pendingStart = ms
     position.wrapped = ["ms": ms, "duration": audio.duration]
+    // A playing AVPlayer would start the new file from its beginning before the seek to the ayah;
+    // it plays once the file is ready, if the state says so.
+    avPlayer.pause()
     avPlayer.replaceCurrentItem(with: item)
   }
 
