@@ -16,6 +16,7 @@
     "check": "bun run typecheck && bun run test",
     "catalog:survey": "bun scripts/catalog/survey.ts",
     "catalog:build": "bun scripts/catalog/build.ts",
+    "quran:extract": "bun scripts/quran/extract.ts",
     "format": "prettier --write .",
     "dev:audio": "bun scripts/dev-audio.ts"
   },

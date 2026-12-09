@@ -1,0 +1,41 @@
+import { hasBasmala } from "@bisawt/catalog";
+import { expect, test } from "vitest";
+import { quranText, readPages } from "./extract.ts";
+
+const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+const heading = (surah: number) => `سُورَةُ ${surah}`;
+
+/** A mushaf as DigitalKhatt's pages give it: Al-Fatihah's lines, then a page
+ *  for each other surah with its heading, its basmala where it has one, and `lines`. */
+function mushaf(fatihah: string[], lines = (surah: number): string[] => [`آية ${surah} ۝١`]): string[][] {
+  const rest = Array.from({ length: 113 }, (_, i) => i + 2);
+  return [[heading(1), ...fatihah], ...rest.map((n) => [heading(n), ...(hasBasmala(n) ? [BASMALA] : []), ...lines(n)])];
+}
+
+test("reads the pages as data", () => {
+  const source = "let quranText = [\n  [\n    'سُورَةُ الفَاتِحَةِ',\n    'بِسْمِ ۝١',\n  ],\n  ['ٱلنَّاسِ ۝٦'],\n]\nexport { quranText };\n";
+  expect(readPages(source)).toEqual([["سُورَةُ الفَاتِحَةِ", "بِسْمِ ۝١"], ["ٱلنَّاسِ ۝٦"]]);
+});
+
+test("turns away anything but lines in pages", () => {
+  expect(() => readPages("let quranText = [['a', b]]")).toThrow("unexpected text");
+  expect(() => readPages("let quranText = [['a\\'b']]")).toThrow("unexpected text");
+  expect(() => readPages("let quranText = ['a']")).toThrow("unexpected text");
+  expect(() => readPages("let quranText = [[['a']]]")).toThrow("unexpected text");
+});
+
+test("splits the lines into ayat at their marks, with each heading as the title", () => {
+  const text = quranText(mushaf([`${BASMALA} ۝١ ٱلْحَمْدُ`, "لِلَّهِ ۝٢ ٱلرَّحْمَٰنِ ۝٣"]));
+  expect(text.basmala).toBe(BASMALA);
+  expect(text.surahs[0]).toEqual({ title: heading(1), ayat: [BASMALA, "ٱلْحَمْدُ لِلَّهِ", "ٱلرَّحْمَٰنِ"] });
+  expect(text.surahs.slice(1).map((s) => s.ayat)).toEqual(Array.from({ length: 113 }, (_, i) => [`آية ${i + 2}`]));
+  expect(text.surahs[113]!.title).toBe(heading(114));
+});
+
+test("an ayah number out of turn, or a surah without its basmala line, is an error", () => {
+  expect(() => quranText(mushaf([`${BASMALA} ۝١ ٱلْحَمْدُ ۝٣`]))).toThrow("1:3 follows ayah 1");
+  const noBasmala = mushaf([`${BASMALA} ۝١`]);
+  noBasmala[2]!.splice(1, 1);
+  expect(() => quranText(noBasmala)).toThrow("3: no basmala under the heading");
+  expect(() => quranText(mushaf([`${BASMALA} ۝١`], () => ["آية بلا علامة"]))).toThrow("ends inside an ayah");
+});

@@ -1,0 +1,92 @@
+// Writes packages/quran/text.json from DigitalKhatt's text for the New Madina
+// font, at the commit the font is pinned to: the mushaf's 604 pages of lines,
+// split into ayat at the ayah marks, with each surah's heading kept as its
+// title and the basmala lines above 112 surahs taken out. DigitalKhatt's file
+// is TypeScript; it is read as data, never run. See docs/quran.md.
+//
+//   bun run quran:extract
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { hasBasmala, SURAHS } from "@bisawt/catalog";
+import { REPO } from "../catalog/paths.ts";
+import { pinnedText, type Pinned } from "./pinned.ts";
+
+export const DIGITALKHATT: Pinned = {
+  url: "https://raw.githubusercontent.com/DigitalKhatt/digitalkhatt-js/be4e771fe0fd664042c11cc48c0b846e0e548a9b/apps/site-angular/src/app/services/quran_text_madina.ts",
+  sha256: "555b4bbb9052e60165988a8c39784871c2235adbe0c83c69f450c85ad1633997",
+};
+
+export const TEXT_FILE = join(REPO, "packages", "quran", "text.json");
+
+export type QuranText = { basmala: string; surahs: { title: string; ayat: string[] }[] };
+
+const HEADING = "سُورَةُ ";
+/** The end of an ayah: the mark and the ayah's number in Arabic-Indic digits. */
+const AYAH_END = /(۝[٠-٩]+)/;
+
+/** Reads `let quranText = [[ '…', … ], …]` as data: pages, each a list of
+ *  single-quoted lines. Anything else in the array, an escape included, is an error. */
+export function readPages(source: string): string[][] {
+  const token = /\s*(?:(\[)|(\])|'([^'\\\n]*)'|,)/y;
+  token.lastIndex = source.indexOf("[");
+  const pages: string[][] = [];
+  let depth = 0;
+  do {
+    const at = token.lastIndex;
+    const unexpected = () => new Error(`unexpected text at ${at}: ${source.slice(at, at + 40)}`);
+    const match = at < 0 ? null : token.exec(source);
+    if (!match) throw unexpected();
+    const [, open, close, line] = match;
+    if (open) {
+      if (depth === 2) throw unexpected();
+      if (++depth === 2) pages.push([]);
+    } else if (close) depth--;
+    else if (line !== undefined) {
+      if (depth !== 2) throw unexpected();
+      pages.at(-1)!.push(line);
+    }
+  } while (depth > 0);
+  return pages;
+}
+
+/** Splits the mushaf's lines into each surah's title and ayat. */
+export function quranText(pages: readonly string[][]): QuranText {
+  const surahs: QuranText["surahs"] = [];
+  let pending = "";
+  let afterHeading = false;
+  for (const line of pages.flat()) {
+    if (line.startsWith(HEADING)) {
+      if (pending) throw new Error(`${surahs.length}: ends inside an ayah`);
+      surahs.push({ title: line, ayat: [] });
+      afterHeading = true;
+      continue;
+    }
+    const surah = surahs.at(-1);
+    if (!surah) throw new Error("a line before the first heading");
+    const underHeading = afterHeading;
+    afterHeading = false;
+    if (underHeading && hasBasmala(surahs.length)) {
+      if (line !== surahs[0]!.ayat[0]) throw new Error(`${surahs.length}: no basmala under the heading`);
+      continue;
+    }
+    // An ayah runs on from line to line, and a line holds the ends of several.
+    const parts = (pending ? `${pending} ${line}` : line).split(AYAH_END);
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+      const ayah = Number([...parts[i + 1]!.slice(1)].map((digit) => digit.charCodeAt(0) - 0x660).join(""));
+      if (ayah !== surah.ayat.length + 1) throw new Error(`${surahs.length}:${ayah} follows ayah ${surah.ayat.length}`);
+      surah.ayat.push(parts[i]!.trim());
+    }
+    pending = parts.at(-1)!.trim();
+  }
+  if (pending) throw new Error("the text ends inside an ayah");
+  const basmala = surahs[0]?.ayat[0];
+  if (surahs.length !== SURAHS.length || !basmala) throw new Error(`${surahs.length} surahs`);
+  return { basmala, surahs };
+}
+
+if (import.meta.main) {
+  const text = quranText(readPages(await pinnedText(DIGITALKHATT)));
+  writeFileSync(TEXT_FILE, JSON.stringify(text));
+  const ayat = text.surahs.reduce((sum, s) => sum + s.ayat.length, 0);
+  console.log(`Wrote ${TEXT_FILE}: ${text.surahs.length} surahs, ${ayat} ayat`);
+}
