@@ -4,7 +4,7 @@
 // stop, it goes back to the ayah being recited, gliding when it is near and
 // fading across when it is far. Tap an ayah to play from its first word.
 import type { Timing } from "@bisawt/catalog";
-import { AYAH_END } from "@bisawt/justify";
+import { keepAyahEnd } from "@bisawt/justify";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -418,8 +418,7 @@ const Block = memo(function Block({
   else
     content = (
       <Text style={[styles.plain, { width, fontSize, lineHeight: fontSize * 1.95, color: ink }]}>
-        {/* The end mark stays with the ayah's last word, as breakLines keeps it. */}
-        {text.replace(` ${AYAH_END}`, `\u00A0${AYAH_END}`)}
+        {keepAyahEnd(text)}
       </Text>
     );
   return (

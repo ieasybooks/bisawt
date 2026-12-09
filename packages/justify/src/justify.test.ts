@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { harfbuzzShaper } from "./harfbuzz.ts";
-import { AYAH_END, breakLines, measureWords, naturalLine, setLines, withAyahEnd, type Line } from "./index.ts";
+import { breakLines, keepAyahEnd, measureWords, naturalLine, setLines, withAyahEnd, type Line } from "./index.ts";
 
 // DigitalKhatt's text of 1:7, 2:6 and 2:255.
 const AYAT = [
@@ -12,6 +12,8 @@ const AYAT = [
   ),
 ];
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+/** DigitalKhatt's end-of-ayah mark, U+06DD, which comes before the ayah's number. */
+const AYAH_END = "\u06DD";
 
 const SIZES = [22, 26, 30];
 const WIDTHS = [280, 345, 400];
@@ -108,4 +110,8 @@ describe("breakLines", () => {
 
 test("withAyahEnd puts the mark after a space, with the number in Arabic-Indic digits", () => {
   expect(withAyahEnd("ٱلْعَظِيمُ", 255)).toBe("ٱلْعَظِيمُ \u06DD\u0662\u0665\u0665");
+});
+
+test("keepAyahEnd holds the mark to the last word, and only it", () => {
+  expect(keepAyahEnd(withAyahEnd("ٱللَّهُ ٱلصَّمَدُ", 2))).toBe("ٱللَّهُ ٱلصَّمَدُ\u00A0\u06DD\u0662");
 });

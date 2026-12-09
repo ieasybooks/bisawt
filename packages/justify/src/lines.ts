@@ -2,12 +2,15 @@ import { justifyLine, naturalLine, type Line } from "./justify.ts";
 import type { Shaper, Words } from "./measure.ts";
 
 /** DigitalKhatt writes an ayah's end as U+06DD followed by its number in Arabic-Indic digits. */
-export const AYAH_END = "\u06DD";
+const AYAH_END = "\u06DD";
 
 /** An ayah's text and the mark that ends it, after a space, so breakLines keeps the mark with the last word. */
 export function withAyahEnd(text: string, number: number): string {
   return `${text} ${AYAH_END}${String(number).replace(/\d/g, (digit) => String.fromCharCode(0x0660 + Number(digit)))}`;
 }
+
+/** Text `withAyahEnd` wrote, for a browser's own line breaking: the mark held to the last word, as breakLines holds it. */
+export const keepAyahEnd = (text: string) => text.replace(` ${AYAH_END}`, `\u00A0${AYAH_END}`);
 
 /** Fills lines with as many words as fit in `width` at natural spacing; the ayah's end stays with its last word. Gives each line's [start, end). */
 export function breakLines(words: Words, width: number): [number, number][] {
