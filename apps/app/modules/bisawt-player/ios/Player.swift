@@ -32,6 +32,7 @@ final class Player: NSObject {
   /// An interruption paused playback, which resumes if iOS says so when it ends.
   private var resumeAfterInterruption = false
   private var itemStatus: NSKeyValueObservation?
+  private var timeControlStatus: NSKeyValueObservation?
   private var timeObserver: Any?
   private let listeners = Locked([UUID: (Change) -> Void]())
 
@@ -72,6 +73,7 @@ final class Player: NSObject {
     guard changed else { return }
     publish()
     save()
+    updateNowPlaying()
     emit(.state)
   }
 
@@ -112,6 +114,7 @@ final class Player: NSObject {
       pendingStart = nil
       if ms > 0 { seek(to: ms) }
       if state.playing { play() }
+      updateNowPlaying()
     case .failed:
       let url = (item.asset as? AVURLAsset)?.url
       log.error("can't play \(String(describing: url), privacy: .public): \(String(describing: item.error), privacy: .public)")
@@ -126,7 +129,10 @@ final class Player: NSObject {
     seeking += 1
     position.update { $0["ms"] = ms }
     avPlayer.seek(to: CMTime(value: CMTimeValue(ms), timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-      onMain { self?.seeking -= 1 }
+      onMain {
+        self?.seeking -= 1
+        self?.updateNowPlaying()
+      }
     }
   }
 
@@ -143,6 +149,8 @@ final class Player: NSObject {
 
   private func setUp() {
     try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+    setUpRemoteCommands()
+    timeControlStatus = avPlayer.observe(\.timeControlStatus) { [weak self] _, _ in onMain { self?.updateNowPlaying() } }
 
     timeObserver = avPlayer.addPeriodicTimeObserver(forInterval: CMTime(value: 250, timescale: 1000), queue: .main) { [weak self] time in
       self?.moved(to: time)
