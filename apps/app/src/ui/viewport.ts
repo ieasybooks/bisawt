@@ -28,18 +28,20 @@ export function useHydrated(): boolean {
 }
 
 /** Where a view sits in the window, the page it is on being the window's height. */
-export type WindowPlace = { top: number; bottom: number; width: number; page: number };
+export type WindowPlace = { left: number; top: number; bottom: number; width: number; page: number };
 
 /** Where the view given `ref` and `onLayout` sits in the window, once laid out. A taller or shorter window moves it without changing its own layout, so that measures it again. */
 export function useWindowPlace() {
   const page = useSyncExternalStore(subscribe, height, () => 0);
   const ref = useRef<ViewInstance>(null);
-  const [box, setBox] = useState<{ top: number; bottom: number; width: number } | null>(null);
+  const [box, setBox] = useState<Omit<WindowPlace, "page"> | null>(null);
   const onLayout = useCallback(
     () =>
-      ref.current?.measureInWindow((_, top, width, height) =>
+      ref.current?.measureInWindow((left, top, width, height) =>
         setBox((old) =>
-          old?.top === top && old.bottom === top + height && old.width === width ? old : { top, bottom: top + height, width },
+          old?.left === left && old.top === top && old.bottom === top + height && old.width === width
+            ? old
+            : { left, top, bottom: top + height, width },
         ),
       ),
     [],

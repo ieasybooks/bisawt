@@ -27,8 +27,16 @@ export function Faded({ fade: [top, bottom], style, children }: FadedProps) {
       {children}
       {place && (
         <>
-          <Band y={place.top} height={top} width={place.width} page={place.page} grain={grain} from="top" />
-          <Band y={place.bottom - bottom} height={bottom} width={place.width} page={place.page} grain={grain} from="bottom" />
+          <Band x={place.left} y={place.top} height={top} width={place.width} page={place.page} grain={grain} from="top" />
+          <Band
+            x={place.left}
+            y={place.bottom - bottom}
+            height={bottom}
+            width={place.width}
+            page={place.page}
+            grain={grain}
+            from="bottom"
+          />
         </>
       )}
     </View>
@@ -36,6 +44,7 @@ export function Faded({ fade: [top, bottom], style, children }: FadedProps) {
 }
 
 function Band({
+  x,
   y,
   height,
   width,
@@ -43,7 +52,8 @@ function Band({
   grain,
   from,
 }: {
-  /** The band's top, from the window's. */
+  /** The band's left and top, from the window's. */
+  x: number;
   y: number;
   height: number;
   width: number;
@@ -77,7 +87,7 @@ function Band({
                 tx="repeat"
                 ty="repeat"
                 fit="none"
-                rect={{ x: 0, y: -y, width: grain.width(), height: grain.height() }}
+                rect={{ x: -x, y: -y, width: grain.width(), height: grain.height() }}
               />
             </Rect>
           )}
