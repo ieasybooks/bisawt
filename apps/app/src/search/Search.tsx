@@ -89,7 +89,7 @@ export function Search({
             <Text style={[styles.cancel, { fontFamily: uiFont(lang), color: ink }]}>{t(lang, "cancel")}</Text>
           </Pressable>
         </View>
-        <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
+        <ScrollView style={styles.list} contentContainerStyle={styles.results} keyboardShouldPersistTaps="handled">
           {matches.map((match, i) => (
             <Result key={i} match={match} top={i === 0} lang={lang} state={state} reciters={reciters} onPress={() => onChoose(match)} />
           ))}
@@ -162,7 +162,9 @@ const styles = StyleSheet.create({
   field: { flex: 1, height: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14 },
   input: { flex: 1, minWidth: 0, fontSize: 16, height: 44, padding: 0 },
   cancel: { fontSize: 15 },
-  list: { flex: 1, marginTop: 14, paddingHorizontal: GUTTER },
+  list: { flex: 1, marginTop: 14 },
+  // On the content, not the scroll view: iOS shifts a right-to-left scroll view's content by its own padding.
+  results: { paddingHorizontal: GUTTER },
   result: { minHeight: 64, justifyContent: "center", paddingVertical: 6, paddingHorizontal: 4, borderBottomWidth: 1 },
   mark: { position: "absolute", start: -10, top: 14, bottom: 14, width: 2, borderRadius: 2 },
   surah: { fontFamily: MADINA, fontSize: 23, lineHeight: 34 },
