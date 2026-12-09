@@ -100,6 +100,16 @@ final class Player: NSObject {
     emit(.state)
   }
 
+  /// A play or pause press from outside the app: the lock screen, Control Center, headphones.
+  func press(_ play: Bool) {
+    if play != state.playing {
+      send(.toggle(now: now()))
+    } else if !play {
+      // Paused already by a call, and now by the listener too, so it stays paused when the call ends.
+      resumeAfterInterruption = false
+    }
+  }
+
   /// The surahs of `reciter` that play with no connection.
   func onPhone(_ reciter: String) -> [Int] {
     guard let reciter = library.reciter(reciter) else { return [] }

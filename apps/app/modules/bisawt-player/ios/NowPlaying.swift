@@ -7,15 +7,15 @@ extension Player {
   func setUpRemoteCommands() {
     let center = MPRemoteCommandCenter.shared()
     center.playCommand.addTarget { [unowned self] _ in
-      if !self.state.playing { self.send(.toggle(now: now())) }
+      self.press(true)
       return .success
     }
     center.pauseCommand.addTarget { [unowned self] _ in
-      if self.state.playing { self.send(.toggle(now: now())) }
+      self.press(false)
       return .success
     }
     center.togglePlayPauseCommand.addTarget { [unowned self] _ in
-      self.send(.toggle(now: now()))
+      self.press(!self.state.playing)
       return .success
     }
     center.nextTrackCommand.addTarget { [unowned self] _ in
