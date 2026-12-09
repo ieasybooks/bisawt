@@ -11,7 +11,6 @@ const FORMER = ReciterInfo.array().parse([
   { id: "sudais", name: { ar: "عبد الرحمن السديس", en: "Abdul Rahman Al-Sudais" }, style: "murattal" },
   { id: "abdulbasit", name: { ar: "عبد الباسط عبد الصمد", en: "Abdul Basit Abdul Samad" }, style: "mujawwad" },
   { id: "abdulbasit-murattal", name: { ar: "عبد الباسط عبد الصمد", en: "Abdul Basit Abdul Samad" }, style: "murattal" },
-  { id: "husary", name: { ar: "محمود خليل الحصري", en: "Mahmoud Khalil Al-Husary" }, style: "murattal" },
   { id: "jaber", name: { ar: "علي جابر", en: "Ali Jaber" }, style: "murattal" },
 ]);
 const RECITERS = [...LIVE, ...FORMER];
@@ -174,7 +173,7 @@ describe("a surah and a reciter together", () => {
 });
 
 test("a style keeps only that style's reciters", () => {
-  expect(search("Husary", RECITERS)).toEqual([reciter("husary-mujawwad"), reciter("husary")]);
+  expect(search("Husary", RECITERS)).toEqual([reciter("husary"), reciter("husary-mujawwad")]);
   expect(search("الحصري مجود", RECITERS)).toEqual([reciter("husary-mujawwad")]);
   finds([
     ["Abdul Basit murattal", reciter("abdulbasit-murattal")],
