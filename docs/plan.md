@@ -7,7 +7,7 @@ A Quran app made for listening. Pick a reciter and a surah on one page, and foll
 - **Launch:** All together, no date set
 - **Price:** Free, nothing asked
 - **Code:** Open source
-- **Recitation:** Hafs, ~30 reciters
+- **Recitation:** Hafs, 8 reciters to start
 
 ![Listen page](plan/listen.jpg) ![Ayat page](plan/ayat.jpg) ![Search](plan/search.jpg)
 
@@ -37,7 +37,7 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 
 - Surahs and reciters only, no passages. By number, by name, any spelling, either language: Yaseen, Ya-Sin, ياسين and يس all find surah 36.
 - A surah and a reciter together put the pair first. Return plays the top result.
-- About 30 curated reciters, murattal and mujawwad, Hafs only, no photos.
+- Eight reciters to start, murattal and mujawwad, Hafs only, no photos: the ones whose timings pass every check. More join as they pass.
 - Favourites are reciters only. Switching reciter keeps the surah and the ayah.
 
 ### Playback
