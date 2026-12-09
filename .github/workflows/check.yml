@@ -75,6 +75,10 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      # The native player's rules against packages/player/src/cases.json, and its catalog reading.
+      - name: Test the player's rules
+        working-directory: apps/app/modules/bisawt-player/ios
+        run: swift test
       - name: Generate the Xcode project
         working-directory: apps/app
         run: bunx expo prebuild --platform ios
