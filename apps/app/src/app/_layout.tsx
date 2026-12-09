@@ -1,6 +1,5 @@
 import { useFonts } from "expo-font";
 import { LocaleProvider, Stack } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useLang, web } from "../lang";
@@ -32,10 +31,16 @@ function Root() {
   }, [lang, dir, palette.h]);
   return (
     <Dir dir={dir} lang={lang} style={{ flex: 1, backgroundColor: palette.h }}>
-      <StatusBar style={palette.dark ? "light" : "dark"} />
-      {/* The stack follows the reading direction: on iOS, Arabic pages slide in from the left. */}
+      {/* The stack follows the reading direction: on iOS, Arabic pages slide in from the left. Its
+          screens set the status bar, light on a dark sky. */}
       <LocaleProvider direction={dir}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "transparent" } }} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: "transparent" },
+            statusBarStyle: palette.dark ? "light" : "dark",
+          }}
+        />
       </LocaleProvider>
     </Dir>
   );

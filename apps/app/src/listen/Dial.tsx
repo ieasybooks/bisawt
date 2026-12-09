@@ -58,10 +58,11 @@ export function Dial({
   const scroll = useRef<{ scrollTo(o: { y: number; animated: boolean }): void } | null>(null);
   const y = useRef(new Animated.Value((surah - 1) * row)).current;
   const offset = useRef((surah - 1) * row);
-  /** The offset this dial last scrolled itself to; scrolling anywhere else is the listener's. */
-  const own = useRef<number | null>(null);
+  /** The glide in progress, if any: scrolling then is the dial's own. */
   const frame = useRef(0);
+  /** A finger on the dial, or the dial still coasting from one. */
   const dragging = useRef(false);
+  const coasting = useRef(false);
   const timers = useRef({ end: 0 as ReturnType<typeof setTimeout> | 0, back: 0 as ReturnType<typeof setTimeout> | 0 });
   const centre = useRef(surah);
   const [height, setHeight] = useState(0);
@@ -71,7 +72,6 @@ export function Dial({
   surahNow.current = surah;
 
   const set = useCallback((to: number) => {
-    own.current = to;
     offset.current = to;
     scroll.current?.scrollTo({ y: to, animated: false });
   }, []);
@@ -136,17 +136,15 @@ export function Dial({
         listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
           const at = e.nativeEvent.contentOffset.y;
           offset.current = at;
-          if (own.current !== null && Math.abs(at - own.current) < 2) return;
-          // Someone is turning the dial.
-          own.current = null;
-          stop();
-          setSnapping(true);
-          clearTimeout(timers.current.back);
           const n = Math.min(SURAHS.length, Math.max(1, Math.round(at / row) + 1));
           if (n !== centre.current) {
             centre.current = n;
-            if (!web) void Haptics.selectionAsync();
+            if (!web && (dragging.current || coasting.current)) void Haptics.selectionAsync();
           }
+          // A glide's own scrolling. (A phone reports it a frame or two late, so it can't be told by its offset.)
+          if (frame.current) return;
+          setSnapping(true);
+          clearTimeout(timers.current.back);
           settle();
         },
       }),
@@ -176,6 +174,11 @@ export function Dial({
     dragging.current = false;
     settle();
   };
+  /** A mouse wheel takes the dial from a glide, as a finger does. */
+  const wheel = () => {
+    stop();
+    setSnapping(true);
+  };
 
   return (
     <View style={styles.dial} onLayout={onLayout} pointerEvents={active ? "auto" : "none"}>
@@ -189,8 +192,14 @@ export function Dial({
           decelerationRate="fast"
           onScrollBeginDrag={grab}
           onScrollEndDrag={letGo}
+          onMomentumScrollBegin={() => (coasting.current = true)}
+          onMomentumScrollEnd={() => {
+            coasting.current = false;
+            settle();
+          }}
           onTouchStart={web ? grab : undefined}
           onTouchEnd={web ? letGo : undefined}
+          {...(web ? { onWheel: wheel } : {})}
           onContentSizeChange={() => {
             if (placed) return;
             set((surah - 1) * row);

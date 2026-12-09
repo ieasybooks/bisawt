@@ -129,7 +129,6 @@ export function Ayat({
     follow: true,
     dragging: false,
     lastUser: 0,
-    own: null as number | null,
     offset: 0,
     fading: false,
     placed: false,
@@ -142,7 +141,6 @@ export function Ayat({
 
   const setScroll = useCallback(
     (y: number) => {
-      m.own = y;
       m.offset = y;
       scroll.current?.scrollTo({ y, animated: false });
     },
@@ -266,13 +264,13 @@ export function Ayat({
     setBrowsing(true);
   }, [m]);
 
+  // While it follows, the page scrolls itself; a finger or a wheel takes it over first (grab, touched).
+  // A phone reports its own scrolling a frame or two late, so the offsets can't tell the two apart.
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (m.follow) return;
     const y = e.nativeEvent.contentOffset.y;
     m.offset = y;
-    if (m.own !== null && Math.abs(y - m.own) < 2) return;
-    m.own = null;
-    if (m.follow) touched();
-    else m.lastUser = performance.now();
+    m.lastUser = performance.now();
     reach(y);
   };
   const grab = () => {
