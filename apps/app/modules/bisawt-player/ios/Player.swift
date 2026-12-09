@@ -249,6 +249,7 @@ final class Player: NSObject {
   }
 
   private func catalogChanged() {
+    send(.refreshed)
     emit(.catalog)
     emit(.onPhone)
     downloads.catalogChanged()

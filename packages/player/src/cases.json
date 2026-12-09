@@ -47,6 +47,21 @@
       }
     },
     {
+      "name": "a refreshed catalog without the reciter hands the surah to its first, at the same ayah",
+      "state": { "reciter": "gone", "playing": true, "ayah": 2, "places": { "2": 2 } },
+      "events": [{ "type": "refreshed" }],
+      "expect": {
+        "state": { "reciter": "a", "surah": 2, "ayah": 2, "playing": true },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 9000, "play": true }]
+      }
+    },
+    {
+      "name": "a refreshed catalog that still has the reciter changes nothing",
+      "state": { "reciter": "b", "playing": true, "ayah": 1 },
+      "events": [{ "type": "refreshed" }],
+      "expect": { "state": { "reciter": "b", "ayah": 1 }, "commands": [] }
+    },
+    {
       "name": "playing a surah starts it from its kept place",
       "state": { "places": { "3": 2 } },
       "events": [{ "type": "playSurah", "surah": 3, "now": 0 }],

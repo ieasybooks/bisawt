@@ -27,6 +27,8 @@ export type State = {
 export type Event =
   /** The app, the car or the media service starts the player: on the last surah, paused, with no sleep set. */
   | { type: "launch" }
+  /** The player took a catalog refreshed from our storage. */
+  | { type: "refreshed" }
   /** Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then. */
   | { type: "playSurah"; surah: number; now: number }
   | { type: "toggle"; now: number }
@@ -93,6 +95,8 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
       const opened = resume(state.surah, false);
       return { state: { ...opened.state, sleep: { kind: "off" } }, commands: opened.commands };
     }
+    case "refreshed":
+      return known(state.reciter) ? { state, commands: [] } : step(state, { type: "switchReciter", reciter: first }, recordings);
     case "playSurah": {
       if (!(event.surah >= 1 && event.surah <= SURAHS.length)) return { state, commands: [] };
       const sleep = awake(event.now);

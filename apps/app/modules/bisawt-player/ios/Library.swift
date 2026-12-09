@@ -13,50 +13,61 @@ final class Library: @unchecked Sendable {
   }()
   private static let kept = Files.support.appendingPathComponent("catalog.json")
 
+  /// A catalog's JSON, which the screens read with parseCatalog, and the reciters read from it.
+  private struct Read {
+    let json: String
+    let reciters: [Reciter]
+    let byId: [String: Reciter]
+  }
+
   /// The 114 surahs, as packages/catalog/src/surahs.json lists them.
   let surahs: [Surah]
-  private let read = Locked<(json: String, reciters: [Reciter], byId: [String: Reciter])>(("", [], [:]))
+  private let current: Locked<Read>
 
   init() {
     surahs = try! JSONDecoder().decode([Surah].self, from: Data(contentsOf: Self.bundled("surahs")))
-    if !((try? Data(contentsOf: Self.kept)).map(use) ?? false) {
-      precondition(use(try! Data(contentsOf: Self.bundled("catalog"))), "the catalog the app ships has no reciters")
+    let kept = (try? Data(contentsOf: Self.kept)).flatMap { [surahs] in Self.read($0, surahs: surahs) }
+    guard let read = kept ?? Self.read(try! Data(contentsOf: Self.bundled("catalog")), surahs: surahs) else {
+      fatalError("the catalog the app ships has no reciters")
     }
+    current = Locked(read)
   }
 
-  /// The JSON the reciters are read from, which the screens read with parseCatalog.
-  var json: String { read.wrapped.json }
+  var json: String { current.wrapped.json }
   /// In the app's order.
-  var reciters: [Reciter] { read.wrapped.reciters }
+  var reciters: [Reciter] { current.wrapped.reciters }
 
   /// A reciter the catalog no longer has falls back to its first, as a saved place may name one.
   func reciter(_ id: String) -> Reciter {
-    let read = read.wrapped
+    let read = current.wrapped
     return read.byId[id] ?? read.reciters[0]
   }
 
-  func has(_ id: String) -> Bool { read.wrapped.byId[id] != nil }
+  func has(_ id: String) -> Bool { current.wrapped.byId[id] != nil }
 
   func audio(_ reciter: String, _ surah: Int) -> SurahAudio { self.reciter(reciter).surahs[surah - 1] }
 
-  /// Fetches the catalog from our storage, so new reciters and timing fixes need no release.
-  /// `changed` runs on the main thread if it did change.
+  /// Fetches the catalog from our storage, so new reciters and timing fixes need no release. A new one is
+  /// taken on the main thread, where the player reads it, and `changed` runs there.
   func refresh(_ changed: @escaping () -> Void) {
     URLSession.shared.dataTask(with: Self.base.appendingPathComponent("catalog.json")) { data, response, error in
       guard let data, (response as? HTTPURLResponse)?.statusCode == 200 else {
         return log.info("catalog not refreshed: \(String(describing: error), privacy: .public)")
       }
-      guard String(decoding: data, as: UTF8.self) != self.json, self.use(data) else { return }
+      guard String(decoding: data, as: UTF8.self) != self.json, let read = Self.read(data, surahs: self.surahs) else { return }
       try? data.write(to: Self.kept, options: .atomic)
-      DispatchQueue.main.async(execute: changed)
+      DispatchQueue.main.async {
+        self.current.wrapped = read
+        changed()
+      }
     }.resume()
   }
 
-  /// Takes a catalog if it has any reciter, as parseCatalog reads it.
-  private func use(_ data: Data) -> Bool {
-    guard let reciters = try? parseCatalog(data, surahs: surahs), !reciters.isEmpty else { return false }
-    read.wrapped = (String(decoding: data, as: UTF8.self), reciters, Dictionary(reciters.map { ($0.id, $0) }) { first, _ in first })
-    return true
+  /// A catalog with any reciter, as parseCatalog reads it.
+  private static func read(_ data: Data, surahs: [Surah]) -> Read? {
+    guard let reciters = try? parseCatalog(data, surahs: surahs), !reciters.isEmpty else { return nil }
+    let byId = Dictionary(reciters.map { ($0.id, $0) }) { first, _ in first }
+    return Read(json: String(decoding: data, as: UTF8.self), reciters: reciters, byId: byId)
   }
 
   /// The app bundles packages/catalog's JSON (plugin/index.ts).

@@ -42,6 +42,7 @@ fun Sleep.toJson(): JSONObject =
 fun eventFrom(json: JSONObject): Event =
   when (val type = json.getString("type")) {
     "launch" -> Event.Launch
+    "refreshed" -> Event.Refreshed
     "playSurah" -> Event.PlaySurah(json.getInt("surah"), json.getLong("now"))
     "toggle" -> Event.Toggle(json.getLong("now"))
     "next" -> Event.Next

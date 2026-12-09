@@ -271,9 +271,8 @@ class Playback private constructor(private val context: Context) {
         } ?: return@thread
       onMain {
         catalog.use(fresh)
+        apply(Event.Refreshed)
         changed(Change.Catalog)
-        // A reciter taken out of the catalog can't play on.
-        if (catalog.reciter(state.reciter) == null) apply(Event.SwitchReciter(catalog.first.id))
       }
     }
 

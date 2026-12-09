@@ -82,6 +82,7 @@ async function refresh() {
     const fresh = parseCatalog(await response.json()).reciters;
     if (fresh.length) {
       reciters = fresh;
+      player!.send({ type: "refreshed" });
       changed();
     }
   } catch {

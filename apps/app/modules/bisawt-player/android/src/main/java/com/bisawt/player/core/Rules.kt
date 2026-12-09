@@ -35,6 +35,9 @@ sealed interface Event {
   /** The app, the car or the media service starts the player: on the last surah, paused, with no sleep set. */
   data object Launch : Event
 
+  /** The player took a catalog refreshed from our storage. */
+  data object Refreshed : Event
+
   // Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
   data class PlaySurah(val surah: Int, val now: Long) : Event
 
@@ -112,6 +115,7 @@ fun step(state: State, event: Event, recordings: Recordings): Step {
     Event.Launch ->
       if (state.reciter in reciters) resume(state.surah, false).with(Sleep.Off)
       else step(state.copy(reciter = first), event, recordings)
+    Event.Refreshed -> if (state.reciter in reciters) stay else step(state, Event.SwitchReciter(first), recordings)
     is Event.PlaySurah -> {
       val sleep = awake(event.now)
       when {

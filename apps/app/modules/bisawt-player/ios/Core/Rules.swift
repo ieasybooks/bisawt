@@ -25,6 +25,8 @@ struct State: Equatable, Sendable {
 enum Event: Equatable, Sendable {
   /// The app, the car or the media service starts the player: on the last surah, paused, with no sleep set.
   case launch
+  /// The player took a catalog refreshed from our storage.
+  case refreshed
   /// Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
   case playSurah(surah: Int, now: Int)
   case toggle(now: Int)
@@ -100,6 +102,8 @@ struct Rules {
       var opened = resume(state.surah, false)
       opened.state.sleep = .off
       return opened
+    case .refreshed:
+      return reciters.contains(state.reciter) ? unchanged : step(state, .switchReciter(first))
     case .playSurah(let surah, let now):
       guard (1...surahs).contains(surah) else { return unchanged }
       if surah == state.surah {
@@ -258,6 +262,7 @@ extension Event: Decodable {
     let int = { (key: Keys) in try json.decode(Int.self, forKey: key) }
     switch try json.decode(String.self, forKey: .type) {
     case "launch": self = .launch
+    case "refreshed": self = .refreshed
     case "playSurah": self = .playSurah(surah: try int(.surah), now: try int(.now))
     case "toggle": self = .toggle(now: try int(.now))
     case "next": self = .next
