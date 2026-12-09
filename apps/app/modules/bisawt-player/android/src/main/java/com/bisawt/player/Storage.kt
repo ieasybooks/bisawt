@@ -13,6 +13,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.PlaceholderDataSource
 import androidx.media3.datasource.cache.Cache
+import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheEvictor
 import androidx.media3.datasource.cache.CacheSpan
@@ -20,6 +21,7 @@ import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import com.bisawt.player.core.PIECE
 import com.bisawt.player.core.SurahAudio
 import java.io.File
 import java.security.MessageDigest
@@ -30,19 +32,36 @@ internal class Storage(context: Context, changed: () -> Unit) {
   private val network = DefaultHttpDataSource.Factory()
 
   /**
-   * Every surah played, as it streams, so yesterday's listening works in a tunnel. Past 2 GB the least recently played
-   * goes first: 2,000,000,000 bytes, as the phone's storage settings count them, and as iOS keeps.
+   * Every surah played, filled in as it plays (Filler.kt), so yesterday's listening works in a tunnel. Past 2 GB the
+   * least recently played goes first: 2,000,000,000 bytes, as the phone's storage settings count them, and as iOS keeps.
    */
-  private val streamed = SimpleCache(File(context.noBackupFilesDir, "streamed"), Watched(LeastRecentlyUsedCacheEvictor(2_000_000_000), changed), database)
+  val streamed = SimpleCache(File(context.noBackupFilesDir, "streamed"), Watched(LeastRecentlyUsedCacheEvictor(2_000_000_000), changed), database)
 
   /** Downloaded reciters, which stay until they're removed. */
   val downloaded = SimpleCache(File(context.noBackupFilesDir, "downloaded"), NoOpCacheEvictor(), database)
 
+  /**
+   * What the player reads. The filler is the one writer of the surahs played: the player waits for the part it's
+   * writing, rather than fetch it too, and streams only where it isn't.
+   */
   val playing: DataSource.Factory =
     CacheDataSource.Factory()
       .setCache(downloaded)
       .setCacheWriteDataSinkFactory(null)
-      .setUpstreamDataSourceFactory(CacheDataSource.Factory().setCache(streamed).setUpstreamDataSourceFactory(network))
+      .setUpstreamDataSourceFactory(
+        CacheDataSource.Factory()
+          .setCache(streamed)
+          .setCacheWriteDataSinkFactory(null)
+          .setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE)
+          .setUpstreamDataSourceFactory(network)
+      )
+
+  /** What fills a surah in, a piece at a time. */
+  val filling: CacheDataSource.Factory =
+    CacheDataSource.Factory()
+      .setCache(streamed)
+      .setCacheWriteDataSinkFactory(CacheDataSink.Factory().setCache(streamed).setFragmentSize(PIECE))
+      .setUpstreamDataSourceFactory(network)
 
   /** What downloads fetch through: a surah already kept from streaming isn't fetched again. */
   val downloading: DataSource.Factory =

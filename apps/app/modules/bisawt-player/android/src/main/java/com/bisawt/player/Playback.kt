@@ -57,10 +57,13 @@ class Playback private constructor(private val context: Context) {
   private val saved = context.getSharedPreferences("bisawt-player", Context.MODE_PRIVATE)
   // Set before the storage, which calls back from its own threads.
   private val onPhonePending = AtomicBoolean()
+  // Main thread: the files the screens last heard were on the phone.
+  private var onPhoneFiles: Set<String>? = null
   // Set while the catalog is fetched, and once a fetch has worked: one at a time, and none after.
   private val catalogFetch = AtomicBoolean()
   internal val catalog = CatalogStore(context)
   private val storage = Storage(context, ::onPhoneChanged)
+  private val filler = Filler(storage, catalog)
   internal val favourites = Favourites(context) { changed(Change.Favourites) }
 
   /** Watched once the player has launched, as it may refresh the catalog. */
@@ -131,16 +134,22 @@ class Playback private constructor(private val context: Context) {
 
   private fun run(command: Command) {
     when (command) {
+      // The fill comes first, so the player reads what it writes rather than fetch the same bytes.
       is Command.Load -> {
+        if (command.play) filler.fill(catalog.recording(command.reciter, command.surah), command.ms) else filler.stop()
         player.setMediaItem(mediaItem(command.reciter, command.surah), command.ms)
         // Opened paused before anything has played, as at launch, a surah isn't fetched
         // or shown on the lock screen until it plays.
         if (command.play || player.playbackState != Player.STATE_IDLE) player.prepare()
         player.playWhenReady = command.play
       }
-      is Command.Seek -> player.seekTo(command.ms)
+      is Command.Seek -> {
+        filler.follow(command.ms)
+        player.seekTo(command.ms)
+      }
       // A surah opened paused at launch, or one that failed to load, is prepared when it plays.
       Command.Play -> {
+        filler.fill(catalog.recording(state.reciter, state.surah), player.currentPosition)
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
         player.play()
       }
@@ -251,13 +260,20 @@ class Playback private constructor(private val context: Context) {
   fun onPhone(reciter: String): List<Int> =
     catalog.reciter(reciter)?.surahs?.withIndex()?.filter { storage.onPhone(it.value) }?.map { it.index + 1 } ?: emptyList()
 
-  // Streaming adds to the phone a few megabytes at a time, so the screens read it again at most twice a second.
+  /**
+   * A surah fills in a piece at a time, and downloads report each second, so the screens, which read a reciter's
+   * surahs again with each change, hear only of surahs that came onto the phone or left it, at most twice a second.
+   */
   private fun onPhoneChanged() {
     if (onPhonePending.compareAndSet(false, true))
       main.postDelayed(
         {
           onPhonePending.set(false)
-          changed(Change.OnPhone)
+          val files = catalog.catalog.reciters.flatMap { it.surahs }.filter(storage::onPhone).mapTo(HashSet()) { it.file }
+          if (files != onPhoneFiles) {
+            onPhoneFiles = files
+            changed(Change.OnPhone)
+          }
         },
         500,
       )
@@ -265,7 +281,10 @@ class Playback private constructor(private val context: Context) {
 
   private fun connectionChanged(kind: String) {
     changed(Change.Connection)
-    onMain { downloads.connectionChanged(kind) }
+    onMain {
+      downloads.connectionChanged(kind)
+      if (kind != "offline") filler.follow(player.currentPosition)
+    }
     if (kind != "offline") refreshCatalog()
   }
 
