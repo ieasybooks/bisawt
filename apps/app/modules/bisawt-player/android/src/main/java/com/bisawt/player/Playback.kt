@@ -1,0 +1,214 @@
+@file:OptIn(UnstableApi::class)
+
+package com.bisawt.player
+
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.bisawt.player.core.Command
+import com.bisawt.player.core.Event
+import com.bisawt.player.core.SURAH_COUNT
+import com.bisawt.player.core.State
+import com.bisawt.player.core.Sleep
+import com.bisawt.player.core.stateFrom
+import com.bisawt.player.core.step
+import com.bisawt.player.core.toJson
+import java.util.concurrent.CopyOnWriteArraySet
+import org.json.JSONObject
+
+/**
+ * The phone's player, one per process: the rules (core/Rules.kt) driving an ExoPlayer.
+ * Whoever needs it first starts it (the app's module, or the media service when the
+ * lock screen, headphones or the car wake the app), and it launches itself on the last
+ * surah, paused. Everything it does happens on the main thread; the state and the
+ * position can be read from any thread.
+ */
+class Playback private constructor(private val context: Context) {
+  /** What the screens read again when it changes. */
+  enum class Change(val event: String) {
+    State("onState"),
+  }
+
+  data class Position(val ms: Long, val duration: Long)
+
+  private val main = Handler(Looper.getMainLooper())
+  private val listeners = CopyOnWriteArraySet<(Change) -> Unit>()
+  private val saved = context.getSharedPreferences("bisawt-player", Context.MODE_PRIVATE)
+  internal val catalog = CatalogStore(context)
+
+  @Volatile
+  var state: State
+    private set
+
+  @Volatile
+  var position: Position
+    private set
+
+  private lateinit var player: ExoPlayer
+  private lateinit var session: SessionPlayer
+  private var started = false
+
+  /** The player the media session shows the lock screen, the notification and headphones. */
+  internal val sessionPlayer: Player
+    get() = started().session
+
+  /** Set while a call or another app holds the audio for a moment; ExoPlayer resumes when it ends. */
+  private var resumeAfterFocus = false
+
+  fun send(event: Event) = onMain { apply(event) }
+
+  /** A play or pause press from outside the app: the lock screen, the notification, headphones. */
+  internal fun press(play: Boolean) =
+    onMain {
+      if (play != state.playing) apply(Event.Toggle(now()))
+      // Paused by a call that would let ExoPlayer resume when it ends.
+      else if (!play) player.pause()
+    }
+
+  fun listen(listener: (Change) -> Unit): () -> Unit {
+    listeners += listener
+    return { listeners -= listener }
+  }
+
+  private fun changed(change: Change) = listeners.forEach { it(change) }
+
+  private fun timing(reciter: String, surah: Int) = catalog.recording(reciter, surah).timing
+
+  private fun apply(event: Event) {
+    if (event is Event.SwitchReciter && catalog.reciter(event.reciter) == null) return
+    if (event is Event.PlaySurah && event.surah !in 1..SURAH_COUNT) return
+    val (next, commands) = step(state, event, ::timing)
+    if (next != state) {
+      state = next
+      saved.edit().putString(STATE, next.toJson().toString()).apply()
+      changed(Change.State)
+    }
+    commands.forEach(::run)
+    position = Position(player.currentPosition, catalog.recording(state.reciter, state.surah).duration)
+  }
+
+  private fun run(command: Command) {
+    when (command) {
+      is Command.Load -> {
+        player.setMediaItem(mediaItem(command.reciter, command.surah), command.ms)
+        // Opened paused before anything has played, as at launch, a surah isn't fetched
+        // or shown on the lock screen until it plays.
+        if (command.play || player.playbackState != Player.STATE_IDLE) player.prepare()
+        player.playWhenReady = command.play
+      }
+      is Command.Seek -> player.seekTo(command.ms)
+      // A surah opened paused at launch, or one that failed to load, is prepared when it plays.
+      Command.Play -> {
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
+        player.play()
+      }
+      Command.Pause -> player.pause()
+    }
+  }
+
+  private fun mediaItem(reciter: String, surah: Int): MediaItem {
+    val file = catalog.recording(reciter, surah).file
+    // Keyed by the file, which never takes other bytes, wherever it's served from.
+    return MediaItem.Builder().setMediaId(file).setUri(Uri.parse("${BuildConfig.AUDIO_BASE}/$file")).setCustomCacheKey(file).build()
+  }
+
+  // The rules follow the playhead: each ayah it reaches, and the sleep timer with them.
+  private val tick =
+    object : Runnable {
+      override fun run() {
+        apply(Event.Position(player.currentPosition, now()))
+        main.postDelayed(this, TICK_MS)
+      }
+    }
+
+  private val listener =
+    object : Player.Listener {
+      override fun onIsPlayingChanged(isPlaying: Boolean) {
+        main.removeCallbacks(tick)
+        if (isPlaying) main.post(tick)
+      }
+
+      override fun onPlaybackStateChanged(playbackState: Int) {
+        if (playbackState == Player.STATE_ENDED) apply(Event.Ended(now()))
+      }
+
+      // Another app took the audio, or the headphones were unplugged.
+      override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST && state.playing) apply(Event.Interrupted)
+      }
+
+      // A call, or another app speaking for a moment: paused until it ends, then playing on.
+      override fun onPlaybackSuppressionReasonChanged(reason: Int) {
+        if (reason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS && state.playing) {
+          resumeAfterFocus = true
+          apply(Event.Interrupted)
+        } else if (reason == Player.PLAYBACK_SUPPRESSION_REASON_NONE && resumeAfterFocus) {
+          resumeAfterFocus = false
+          if (player.playWhenReady && !state.playing) apply(Event.Toggle(now()))
+        }
+      }
+
+      // A surah that can't be fetched stops playback like an interruption; playing again retries it.
+      override fun onPlayerError(error: PlaybackException) {
+        if (state.playing) apply(Event.Interrupted)
+        player.pause()
+      }
+    }
+
+  private fun started(): Playback {
+    check(Looper.myLooper() == Looper.getMainLooper())
+    if (started) return this
+    started = true
+    player =
+      ExoPlayer.Builder(context)
+        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultHttpDataSource.Factory()))
+        // Recitation is speech: rather than talk over it, the player pauses for a moment's sound.
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true)
+        .setHandleAudioBecomingNoisy(true)
+        .setWakeMode(C.WAKE_MODE_NETWORK)
+        .build()
+    player.addListener(listener)
+    session = SessionPlayer(this, player)
+    return this
+  }
+
+  private fun onMain(block: () -> Unit) {
+    val run = {
+      started()
+      block()
+    }
+    if (Looper.myLooper() == Looper.getMainLooper()) run() else main.post(run)
+  }
+
+  private fun now() = System.currentTimeMillis()
+
+  init {
+    val last =
+      saved.getString(STATE, null)?.let { runCatching { stateFrom(JSONObject(it)) }.getOrNull() }
+        ?: State(catalog.first.id, 1, null, false, emptyMap(), Sleep.Off)
+    val launched = step(last.copy(reciter = (catalog.reciter(last.reciter) ?: catalog.first).id), Event.Launch, ::timing)
+    state = launched.state
+    position = Position((launched.commands.single() as Command.Load).ms, catalog.recording(state.reciter, state.surah).duration)
+    onMain { launched.commands.forEach(::run) }
+  }
+
+  companion object {
+    private const val STATE = "state"
+    private const val TICK_MS = 100L
+
+    @Volatile private var instance: Playback? = null
+
+    fun get(context: Context): Playback = instance ?: synchronized(this) { instance ?: Playback(context.applicationContext).also { instance = it } }
+  }
+}

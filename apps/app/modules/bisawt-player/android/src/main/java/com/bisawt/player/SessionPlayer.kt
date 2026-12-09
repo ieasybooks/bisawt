@@ -1,0 +1,54 @@
+@file:OptIn(UnstableApi::class)
+
+package com.bisawt.player
+
+import androidx.annotation.OptIn
+import androidx.media3.common.ForwardingSimpleBasePlayer
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import com.bisawt.player.core.Event
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+
+/**
+ * The player as the lock screen, the notification and headphones see it. Their presses
+ * go through the rules: play and pause, and next and previous, which move by surah. It
+ * offers no seeking, so no buttons skip by seconds.
+ */
+internal class SessionPlayer(private val playback: Playback, player: Player) : ForwardingSimpleBasePlayer(player) {
+  override fun getState(): State = super.getState().buildUpon().setAvailableCommands(COMMANDS).build()
+
+  override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+    playback.press(playWhenReady)
+    return Futures.immediateVoidFuture()
+  }
+
+  override fun handleStop() = handleSetPlayWhenReady(false)
+
+  override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
+    when (seekCommand) {
+      COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> playback.send(Event.Next)
+      COMMAND_SEEK_TO_PREVIOUS, COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> playback.send(Event.Previous)
+    }
+    return Futures.immediateVoidFuture()
+  }
+
+  private companion object {
+    val COMMANDS =
+      Player.Commands.Builder()
+        .addAll(
+          COMMAND_PLAY_PAUSE,
+          COMMAND_PREPARE,
+          COMMAND_STOP,
+          COMMAND_SEEK_TO_NEXT,
+          COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+          COMMAND_SEEK_TO_PREVIOUS,
+          COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+          COMMAND_GET_CURRENT_MEDIA_ITEM,
+          COMMAND_GET_TIMELINE,
+          COMMAND_GET_METADATA,
+          COMMAND_GET_AUDIO_ATTRIBUTES,
+        )
+        .build()
+  }
+}

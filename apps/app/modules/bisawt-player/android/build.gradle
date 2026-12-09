@@ -1,3 +1,5 @@
+import javax.inject.Inject
+
 plugins {
   id 'com.android.library'
   id 'expo-module-gradle-plugin'
@@ -11,12 +13,53 @@ def repo = file('../../../../..')
 
 android {
   namespace 'com.bisawt.player'
+  defaultConfig {
+    // Where the audio and the catalog are served, as in src/player/config.ts.
+    def audioBase = providers.environmentVariable('EXPO_PUBLIC_AUDIO_BASE').getOrElse('https://bisawt-audio.ieasybooks.com')
+    buildConfigField 'String', 'AUDIO_BASE', "\"$audioBase\""
+  }
+  buildFeatures {
+    buildConfig true
+  }
   testOptions {
     unitTests.all { systemProperty 'bisawt.repo', repo.absolutePath }
   }
 }
 
+// The app carries the catalog, so even a first launch from the car has everything.
+abstract class BundleCatalog extends DefaultTask {
+  @InputFiles
+  abstract ConfigurableFileCollection getSources()
+
+  @OutputDirectory
+  abstract DirectoryProperty getOutputDir()
+
+  @Inject
+  abstract FileSystemOperations getFiles()
+
+  @TaskAction
+  void copy() {
+    files.sync {
+      from(sources)
+      into(outputDir)
+    }
+  }
+}
+
+def bundleCatalog = tasks.register('bundleCatalog', BundleCatalog) {
+  sources.from("$repo/packages/catalog/catalog.json", "$repo/packages/catalog/src/surahs.json")
+  outputDir = layout.buildDirectory.dir('generated/catalog')
+}
+
+androidComponents {
+  onVariants(selector().all()) { variant ->
+    variant.sources.assets.addGeneratedSourceDirectory(bundleCatalog) { it.outputDir }
+  }
+}
+
 dependencies {
+  implementation 'androidx.media3:media3-exoplayer:1.11.1'
+  implementation 'androidx.media3:media3-session:1.11.1'
   testImplementation 'junit:junit:4.13.2'
   // Android's own org.json is a stub in unit tests.
   testImplementation 'org.json:json:20250517'
