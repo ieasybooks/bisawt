@@ -2,10 +2,11 @@
 // sky's horizon, as in the mocks. Drag its grip down, tap the page, press
 // Escape or the back button to put it away.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, BackHandler, PanResponder, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
+import { useDismiss } from "./dismiss";
 import { ease, useReduceMotion } from "./motion";
 import { Grain } from "./Grain";
 import { GUTTER } from "./Page";
@@ -44,16 +45,7 @@ export function Sheet({
     return () => animation.stop();
   }, [open, reduce, shown, drag]);
 
-  useEffect(() => {
-    if (!open) return;
-    if (web) {
-      const key = (e: KeyboardEvent) => e.key === "Escape" && close.current();
-      window.addEventListener("keydown", key);
-      return () => window.removeEventListener("keydown", key);
-    }
-    const back = BackHandler.addEventListener("hardwareBackPress", () => (close.current(), true));
-    return () => back.remove();
-  }, [open]);
+  useDismiss(open, onClose);
 
   const pan = useRef(
     PanResponder.create({

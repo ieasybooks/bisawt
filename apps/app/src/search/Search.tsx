@@ -4,23 +4,13 @@
 import { SURAHS, type Reciter } from "@bisawt/catalog";
 import type { State } from "@bisawt/player";
 import { search, type Match } from "@bisawt/quran";
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Animated,
-  BackHandler,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type TextInputInstance,
-} from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { digits, t, type Lang } from "../i18n";
 import { alpha, MUTED, SECONDARY, useTheme } from "../theme";
 import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
+import { useDismiss } from "../ui/dismiss";
 import { SearchIcon } from "../ui/icons";
 import { useFade } from "../ui/motion";
 import { GUTTER, Page } from "../ui/Page";
@@ -47,20 +37,11 @@ export function Search({
   const insets = useSafeAreaInsets();
   const shown = useFade(open, 220);
   const [query, setQuery] = useState("");
-  const input = useRef<TextInputInstance>(null);
   const matches = useMemo(() => (query.trim() ? search(query, reciters).slice(0, SHOWN) : []), [query, reciters]);
-
+  useDismiss(open, onClose);
   useEffect(() => {
-    if (!open) return setQuery("");
-    const focus = setTimeout(() => input.current?.focus(), 50);
-    if (web) {
-      const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-      window.addEventListener("keydown", key);
-      return () => (clearTimeout(focus), window.removeEventListener("keydown", key));
-    }
-    const back = BackHandler.addEventListener("hardwareBackPress", () => (onClose(), true));
-    return () => (clearTimeout(focus), back.remove());
-  }, [open, onClose]);
+    if (!open) setQuery("");
+  }, [open]);
 
   if (!open) return null;
   const rtl = lang === "ar";
@@ -72,7 +53,7 @@ export function Search({
           <View style={[styles.field, { backgroundColor: palette.fill }]}>
             <SearchIcon color={ink} size={18} />
             <TextInput
-              ref={input}
+              autoFocus
               value={query}
               onChangeText={setQuery}
               placeholder={t(lang, "searchHint")}
