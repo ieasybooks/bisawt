@@ -92,6 +92,18 @@ test("the address follows the surah the media keys move to, also from About", as
   await expect(page).toHaveURL(/\/en\/alafasy\/taha$/);
 });
 
+test("the ayat are drawn justified, and stay as plain text where Skia can't load", async ({ page }) => {
+  await open(page, "/en/alafasy/al-kahf/10");
+  await expect(page.locator("canvas").first()).toBeAttached();
+  await page.route("**/canvaskit.wasm", (route) => route.abort());
+  await page.reload();
+  await page.locator('[data-hydrated="true"]').waitFor();
+  await expect(page.getByRole("button", { name: /^Ayah 10:/ })).toBeVisible();
+  await page.waitForTimeout(2000);
+  await expect(page.getByRole("button", { name: /^Ayah 10:/ })).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
+});
+
 test("search finds a surah by any spelling, and Return plays the top one", async ({ page }) => {
   await leftOff(page, "/en/alafasy/al-fatihah", 1);
   await open(page, "/en");

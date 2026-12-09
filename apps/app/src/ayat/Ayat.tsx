@@ -6,7 +6,7 @@
 import type { Timing } from "@bisawt/catalog";
 import { AYAH_END } from "@bisawt/justify";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
   Platform,
@@ -27,8 +27,8 @@ import { MADINA } from "../ui/fonts";
 import { ease, FADE_MS, RETURN_MS, useReduceMotion } from "../ui/motion";
 import { Faded } from "../ui/Faded";
 import { blocksOf } from "./layout";
-import { SkiaLayer } from "./skiaLoader";
-import type { Drawing } from "./SkiaLayer";
+import type { Drawing } from "./draw";
+import { useDrawing } from "./useDrawing";
 
 const web = Platform.OS === "web";
 /** The text size the mocks read at, before the phone's own text size. */
@@ -56,13 +56,13 @@ function useTextSize(column: number): number {
 /** The column the ayat are set in, for a page `width` wide. */
 const columnWidth = (width: number) => Math.min(MAX_COLUMN, width - 2 * MARGIN);
 
-/** Sets the playing surah ahead, on the phones, so its ayat open at once. Skia isn't loaded on the web's listen page. */
+/** Sets the playing surah ahead, on the phones, so its ayat open at once. The web loads Skia's 3 MB only to show the ayat. */
 export function SetAhead({ surah, width }: { surah: number; width: number }) {
-  const fontSize = useTextSize(columnWidth(width));
+  const column = columnWidth(width);
+  const fontSize = useTextSize(column);
   const { palette } = useTheme();
-  const ignore = useCallback(() => {}, []);
-  if (web) return null;
-  return <SkiaLayer surah={surah} width={columnWidth(width)} fontSize={fontSize} ink={palette.ink} onReady={ignore} />;
+  useDrawing(surah, web ? 0 : column, fontSize, palette.ink);
+  return null;
 }
 
 export function Ayat({
@@ -98,12 +98,7 @@ export function Ayat({
     blocks.findIndex((b) => b.ayah === (ayah ?? blocks[0]!.ayah)),
   );
 
-  // The Skia drawing for this surah and size; until it's ready the web shows plain text and the phones wait.
-  // A new colour (another theme) swaps in a new drawing of the same shape, in place.
-  const shape = `${surah}|${column}|${fontSize}`;
-  const [drawn, setDrawn] = useState<{ shape: string; drawing: Drawing } | null>(null);
-  const onReady = useCallback((drawing: Drawing) => setDrawn({ shape, drawing }), [shape]);
-  const drawing = drawn?.shape === shape ? drawn.drawing : null;
+  const drawing = useDrawing(surah, box.width > 0 ? column : 0, fontSize, palette.ink);
   const gap = fontSize * 0.8;
   /** Room above the first block and below the last, so either can come to the middle. */
   const pad = box.height * 0.45;
@@ -191,7 +186,7 @@ export function Ayat({
     fade.setValue(0);
   }, [surah, fade, m]);
   // Skia's lines replace the plain text, or a new size sets them again: fade across, placing the lit ayah again.
-  const drawnShape = drawing ? shape : null;
+  const drawnShape = drawing ? `${surah}|${column}|${fontSize}` : null;
   useEffect(() => {
     if (!drawnShape || !m.placed) return;
     Animated.timing(fade, { toValue: 0, duration: reduce ? 0 : 150, useNativeDriver: !web }).start(() => (m.placed = false));
@@ -303,11 +298,6 @@ export function Ayat({
 
   return (
     <View style={styles.area} onLayout={onLayout}>
-      {box.width > 0 && (
-        <Suspense fallback={null}>
-          <SkiaLayer surah={surah} width={column} fontSize={fontSize} ink={palette.ink} onReady={onReady} />
-        </Suspense>
-      )}
       {/* The column fades outside the clear middle, as in the mocks. */}
       <Faded fade={[CLEAR_TOP * box.height, (1 - CLEAR_BOTTOM) * box.height]} style={styles.area}>
         <Animated.View style={[styles.area, { opacity: fade }]}>
