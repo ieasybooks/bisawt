@@ -69,6 +69,14 @@ test("on a wide screen another surah from a link's page starts at its own place,
   await expect(ring(page)).toHaveText(/^Ayah 1 of 200/);
 });
 
+test("a link to a reciter the catalog lacks opens the surah, and the address follows from there", async ({ page, isMobile }) => {
+  test.skip(isMobile, "phones cover the dial with the ayat");
+  await open(page, "/en/nobody/al-kahf");
+  await expect(ring(page)).toHaveText(/ of 110/);
+  await page.getByRole("button", { name: "Maryam, Surah 19" }).click();
+  await expect(page).toHaveURL(/\/en\/muaiqly\/maryam$/);
+});
+
 test("on a wide screen the lit surah gives its address once, and Back leaves it", async ({ page, isMobile }) => {
   test.skip(isMobile, "phones open the ayat over the dial");
   await open(page, "/en");
