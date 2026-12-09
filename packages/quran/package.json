@@ -6,7 +6,7 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "devDependencies": {
+  "dependencies": {
     "@bisawt/catalog": "workspace:*"
   }
 }

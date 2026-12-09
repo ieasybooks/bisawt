@@ -76,7 +76,7 @@
     "packages/quran": {
       "name": "@bisawt/quran",
       "version": "0.1.0",
-      "devDependencies": {
+      "dependencies": {
         "@bisawt/catalog": "workspace:*",
       },
     },
