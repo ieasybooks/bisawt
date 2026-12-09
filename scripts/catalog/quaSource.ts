@@ -22,12 +22,22 @@ import type { Timed } from "./serve.ts";
 /** What QUA aligned: its sources re-encoded to 192 kbps CBR at 44.1 kHz, keeping their channels. */
 export const QUA_ENCODING: Omit<Encoding, "channels"> = { kbps: 192, sampleRate: 44_100 };
 
-export async function quaRecording(slug: string): Promise<{ recording: QuaRecording; timed: (surah: number) => Promise<Timed> }> {
+/** A QUA recording, each surah's audio and timings, and the passes beyond the canonical ones the catalog doesn't follow yet:
+ *  every row QUA has besides, and those as long as the ayah, a whole repeat. */
+export async function quaRecording(
+  slug: string,
+): Promise<{ recording: QuaRecording; timed: (surah: number) => Promise<Timed>; unfollowed: { rows: number; whole: number } }> {
   const recording = (await quaCatalog()).find((r) => r.slug === slug);
   if (!recording) throw new Error(`QUA ${QUA_RELEASE} has no recording ${slug}`);
   const { rows, specials } = await quaTimings(slug);
+  const length = new Map(rows.filter((r) => r[3]).map(([ref, start, end]) => [ref, end - start]));
+  const extra = rows.filter((r) => !r[3]);
   return {
     recording,
+    unfollowed: {
+      rows: extra.length,
+      whole: extra.filter(([ref, start, end]) => end - start >= 0.8 * (length.get(ref) ?? Infinity)).length,
+    },
     timed: async (surah) => {
       const url = recording.audio.chapter_urls[String(surah)];
       if (!url) throw new Error(`QUA ${QUA_RELEASE} ${slug} has no audio for surah ${surah}`);

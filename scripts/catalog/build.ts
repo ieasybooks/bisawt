@@ -158,8 +158,8 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   let about: string;
   let code: string | null = null;
   if (source.qua) {
-    const { recording, timed } = await quaRecording(source.qua);
-    about = `QUA ${QUA_RELEASE}'s ${recording.slug} (${recording.quality === "verified" ? "verified" : "with known issues"}), from ${new URL(Object.values(recording.audio.chapter_urls)[0]!).host}`;
+    const { recording, timed, unfollowed } = await quaRecording(source.qua);
+    about = `QUA ${QUA_RELEASE}'s ${recording.slug} (${recording.quality === "verified" ? "verified" : "with known issues"}), from ${new URL(Object.values(recording.audio.chapter_urls)[0]!).host}, its canonical take of each ayah; ${unfollowed.rows} other passes not followed, ${unfollowed.whole} of them a whole ayah`;
     // An MP3 that passes is served as it is, one that doesn't is re-encoded at its own rate, and other audio, such as a YouTube video's, as QUA aligned it.
     const encoding = (t: Timed) => {
       if (!t.file.endsWith(".mp3")) return QUA_ENCODING;
