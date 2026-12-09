@@ -10,12 +10,15 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.mp3.Mp3Extractor
 import com.bisawt.player.core.Command
 import com.bisawt.player.core.Event
 import com.bisawt.player.core.SURAH_COUNT
@@ -119,8 +122,17 @@ class Playback private constructor(private val context: Context) {
 
   private fun mediaItem(reciter: String, surah: Int): MediaItem {
     val file = catalog.recording(reciter, surah).file
-    // Keyed by the file, which never takes other bytes, wherever it's served from.
-    return MediaItem.Builder().setMediaId(file).setUri(Uri.parse("${BuildConfig.AUDIO_BASE}/$file")).setCustomCacheKey(file).build()
+    // The lock screen names the surah and the reciter in the phone's language.
+    val arabic = context.resources.configuration.locales[0].language == "ar"
+    val name = (catalog.reciter(reciter) ?: catalog.first).name
+    val title = catalog.surahs[surah - 1].let { if (arabic) it.ar else it.en }
+    return MediaItem.Builder()
+      .setMediaId(file)
+      .setUri(Uri.parse("${BuildConfig.AUDIO_BASE}/$file"))
+      // Keyed by the file, which never takes other bytes, wherever it's served from.
+      .setCustomCacheKey(file)
+      .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(if (arabic) name.ar else name.en).build())
+      .build()
   }
 
   // The rules follow the playhead: each ayah it reaches, and the sleep timer with them.
@@ -172,7 +184,10 @@ class Playback private constructor(private val context: Context) {
     started = true
     player =
       ExoPlayer.Builder(context)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultHttpDataSource.Factory()))
+        // The files' own tags and pictures stay off the lock screen.
+        .setMediaSourceFactory(
+          DefaultMediaSourceFactory(DefaultHttpDataSource.Factory(), DefaultExtractorsFactory().setMp3ExtractorFlags(Mp3Extractor.FLAG_DISABLE_ID3_METADATA))
+        )
         // Recitation is speech: rather than talk over it, the player pauses for a moment's sound.
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true)
         .setHandleAudioBecomingNoisy(true)

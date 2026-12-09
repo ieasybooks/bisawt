@@ -1,5 +1,6 @@
 package com.bisawt.player
 
+import android.app.PendingIntent
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
@@ -13,7 +14,9 @@ class PlaybackService : MediaSessionService() {
 
   override fun onCreate() {
     super.onCreate()
-    session = MediaSession.Builder(this, Playback.get(this).sessionPlayer).build()
+    // Tapping the notification opens the app.
+    val app = PendingIntent.getActivity(this, 0, packageManager.getLaunchIntentForPackage(packageName), PendingIntent.FLAG_IMMUTABLE)
+    session = MediaSession.Builder(this, Playback.get(this).sessionPlayer).setSessionActivity(app).build()
   }
 
   override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
