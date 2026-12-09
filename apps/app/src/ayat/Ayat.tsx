@@ -266,14 +266,15 @@ export function Ayat({
     setBrowsing(true);
   }, [m]);
 
-  // While it follows, the page scrolls itself; a finger or a wheel takes it over first (grab, touched).
-  // A phone reports its own scrolling a frame or two late, so the offsets can't tell the two apart.
+  // While it follows, the page scrolls itself; a finger, a wheel or focus on an ayah takes it over first
+  // (grab, touched). A phone reports its own scrolling a frame or two late, so the offsets can't tell
+  // the two apart. Whoever scrolls, what comes into view is drawn.
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (m.follow) return;
     const y = e.nativeEvent.contentOffset.y;
+    reach(y);
+    if (m.follow) return;
     m.offset = y;
     m.lastUser = performance.now();
-    reach(y);
   };
   const grab = () => {
     m.dragging = true;
@@ -335,6 +336,7 @@ export function Ayat({
                   drawing={drawing}
                   visible={i >= range[0] && i <= range[1]}
                   onPress={tap}
+                  onFocus={touched}
                   onLayout={drawing ? undefined : (top, height) => (laid.current[i] = { top, height })}
                 />
               ))}
@@ -365,6 +367,7 @@ const Block = memo(function Block({
   drawing,
   visible,
   onPress,
+  onFocus,
   onLayout,
 }: {
   i: number;
@@ -378,6 +381,8 @@ const Block = memo(function Block({
   drawing: Drawing | null;
   visible: boolean;
   onPress(i: number): void;
+  /** A keyboard reaching the ayah, which scrolls the page to it. */
+  onFocus(): void;
   onLayout?: (top: number, height: number) => void;
 }) {
   const opacity = useRef(new Animated.Value(state === "lit" ? 1 : DIM)).current;
@@ -422,7 +427,7 @@ const Block = memo(function Block({
       style={{ opacity, marginBottom: gap, width }}
       onLayout={onLayout && ((e) => onLayout(e.nativeEvent.layout.y, e.nativeEvent.layout.height))}
     >
-      <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={label}>
+      <Pressable onPress={press} onFocus={onFocus} accessibilityRole="button" accessibilityLabel={label}>
         {content}
       </Pressable>
     </Animated.View>

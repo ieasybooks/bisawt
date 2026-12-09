@@ -104,6 +104,15 @@ test("the ayat are drawn justified, and stay as plain text where Skia can't load
   await expect(page.locator("canvas")).toHaveCount(0);
 });
 
+test("an ayah reached by the keyboard is drawn where it scrolls to", async ({ page }) => {
+  await open(page, "/en/alafasy/al-baqarah/50");
+  await expect(page.locator("canvas").first()).toBeAttached();
+  const far = page.getByRole("button", { name: /^Ayah 120:/ });
+  await far.focus();
+  await expect(far.locator("canvas")).toBeAttached();
+  await expect(far).toBeInViewport();
+});
+
 test("search finds a surah by any spelling, and Return plays the top one", async ({ page }) => {
   await leftOff(page, "/en/alafasy/al-fatihah", 1);
   await open(page, "/en");
