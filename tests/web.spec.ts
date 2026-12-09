@@ -113,9 +113,17 @@ test("the address follows the surah the media keys move to, also from About", as
   await open(page, "/en/alafasy/al-kahf");
   await next();
   await expect(page).toHaveURL(/\/en\/alafasy\/maryam$/);
-  await page.getByRole("button", { name: "More" }).last().click();
-  await page.getByRole("button", { name: "About Bisawt" }).click();
+  const about = async () => {
+    await page.getByRole("button", { name: "More" }).last().click();
+    await page.getByRole("button", { name: "About Bisawt" }).click();
+    await expect(page).toHaveTitle("About Bisawt · Bisawt");
+  };
+  await about();
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveTitle("Maryam · Mishary Alafasy · Bisawt");
+  await about();
   await next();
+  await expect(page).toHaveTitle("About Bisawt · Bisawt");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(/\/en\/alafasy\/taha$/);
   await expect(page).toHaveTitle("Taha · Mishary Alafasy · Bisawt");
