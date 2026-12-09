@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["BisawtPlayerModule"] },
+  "android": { "modules": ["com.bisawt.player.BisawtPlayerModule"] }
+}

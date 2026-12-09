@@ -5,6 +5,7 @@ import Foundation
 enum Change: String, CaseIterable {
   case state = "onState"
   case catalog = "onCatalog"
+  case favourites = "onFavourites"
   case connection = "onConnection"
   case onPhone = "onOnPhone"
   case downloads = "onDownloads"
@@ -19,6 +20,7 @@ final class Player: NSObject {
   static let shared = Player()
 
   let library = Library()
+  let favourites = Favourites()
   let cache = AudioCache()
   let connection = Connection()
   let downloads: Downloads
