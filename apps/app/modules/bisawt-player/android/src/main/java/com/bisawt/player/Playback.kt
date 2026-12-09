@@ -110,12 +110,10 @@ class Playback private constructor(private val context: Context) {
 
   private fun changed(change: Change) = listeners.forEach { it(change) }
 
-  private fun timing(reciter: String, surah: Int) = catalog.recording(reciter, surah).timing
-
   private fun apply(event: Event) {
     if (event is Event.SwitchReciter && catalog.reciter(event.reciter) == null) return
     if (event is Event.PlaySurah && event.surah !in 1..SURAH_COUNT) return
-    val (next, commands) = step(state, event, ::timing)
+    val (next, commands) = step(state, event, catalog)
     if (next != state) {
       state = next
       saved.edit().putString(STATE, next.toJson().toString()).apply()
@@ -288,7 +286,7 @@ class Playback private constructor(private val context: Context) {
     val last =
       saved.getString(STATE, null)?.let { runCatching { stateFrom(JSONObject(it)) }.getOrNull() }
         ?: State(catalog.first.id, 1, null, false, emptyMap(), Sleep.Off)
-    val launched = step(last.copy(reciter = (catalog.reciter(last.reciter) ?: catalog.first).id), Event.Launch, ::timing)
+    val launched = step(last, Event.Launch, catalog)
     state = launched.state
     position = Position((launched.commands.single() as Command.Load).ms, catalog.recording(state.reciter, state.surah).duration)
     onMain { launched.commands.forEach(::run) }

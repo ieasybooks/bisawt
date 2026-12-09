@@ -100,7 +100,8 @@ export const useDownloads: Player["useDownloads"] = () => ({
  */
 function silent(): NativePlayer {
   const reciters = parseCatalog(bundled).reciters;
-  const timings = (id: string, surah: number) => (reciters.find((r) => r.id === id) ?? reciters[0]!).surahs[surah - 1]!;
+  const audio = (id: string, surah: number) => (reciters.find((r) => r.id === id) ?? reciters[0]!).surahs[surah - 1]!;
+  const recordings = { reciters: reciters.map((r) => r.id), timing: audio };
   let state: State = { reciter: reciters[0]!.id, surah: 1, ayah: null, playing: false, places: {}, sleep: { kind: "off" } };
   let favourites: string[] = [];
   const listeners = new Map<Change, Set<() => void>>();
@@ -108,11 +109,11 @@ function silent(): NativePlayer {
   console.warn("BisawtPlayer isn't built into this app: playing silently");
   return {
     send(event) {
-      state = step(state, JSON.parse(event), timings).state;
+      state = step(state, JSON.parse(event), recordings).state;
       emit("onState");
     },
     getState: () => JSON.stringify(state),
-    getPosition: () => ({ ms: 0, duration: timings(state.reciter, state.surah).duration }),
+    getPosition: () => ({ ms: 0, duration: audio(state.reciter, state.surah).duration }),
     getCatalog: () => JSON.stringify(bundled),
     getFavourites: () => favourites,
     toggleFavourite(id) {

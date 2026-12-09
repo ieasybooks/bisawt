@@ -1,16 +1,22 @@
 {
-  "about": "Every player runs these cases. timings gives each reciter's surahs in the catalog's Timing shape. A case starts from start with its own state laid over it, field by field, and sends its events in order. It expects the last event's commands, and each field that expect.state gives, exactly. The keys of timings' surahs and of places are surah numbers written as strings, as JSON keys are; everywhere else a surah is a number. Times are whole milliseconds.",
-  "timings": {
-    "a": {
-      "1": { "basmala": null, "ayat": [400, 1000, 2000, 3000] },
-      "2": { "basmala": 2000, "ayat": [6000, 9000, 12000] },
-      "3": { "basmala": null, "ayat": [500, 1500] },
-      "114": { "basmala": null, "ayat": [800, 1600, 2400] }
+  "about": "Every player runs these cases. catalog gives the catalog's reciters in its order, each with the timings of the surahs the cases reach, in the catalog's Timing shape. A case starts from start with its own state laid over it, field by field, and sends its events in order. It expects the last event's commands, and each field that expect.state gives, exactly. The keys of timings and of places are surah numbers written as strings, as JSON keys are; everywhere else a surah is a number. Times are whole milliseconds.",
+  "catalog": [
+    {
+      "id": "a",
+      "timings": {
+        "1": { "basmala": null, "ayat": [400, 1000, 2000, 3000] },
+        "2": { "basmala": 2000, "ayat": [6000, 9000, 12000] },
+        "3": { "basmala": null, "ayat": [500, 1500] },
+        "114": { "basmala": null, "ayat": [800, 1600, 2400] }
+      }
     },
-    "b": {
-      "2": { "basmala": 3000, "ayat": [8000, 12500, 17000] }
+    {
+      "id": "b",
+      "timings": {
+        "2": { "basmala": 3000, "ayat": [8000, 12500, 17000] }
+      }
     }
-  },
+  ],
   "start": { "reciter": "a", "surah": 2, "ayah": null, "playing": false, "places": {}, "sleep": { "kind": "off" } },
   "cases": [
     {
@@ -29,6 +35,15 @@
       "expect": {
         "state": { "sleep": { "kind": "off" } },
         "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 0, "play": false }]
+      }
+    },
+    {
+      "name": "launching with a reciter the catalog no longer has opens the surah with its first, at the surah's place",
+      "state": { "reciter": "gone", "places": { "2": 2 } },
+      "events": [{ "type": "launch" }],
+      "expect": {
+        "state": { "reciter": "a", "surah": 2, "ayah": 2, "places": { "2": 2 } },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 9000, "play": false }]
       }
     },
     {

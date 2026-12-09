@@ -50,7 +50,11 @@ struct Cases: Decodable, Sendable {
     let expect: Expect
     var testDescription: String { name }
   }
-  let timings: [String: [String: Timing]]
+  struct Reciter: Decodable, Sendable {
+    let id: String
+    let timings: [String: Timing]
+  }
+  let catalog: [Reciter]
   let start: [String: JSON]
   let cases: [Case]
 
@@ -61,8 +65,10 @@ struct Cases: Decodable, Sendable {
 func playbackRules(_ c: Cases.Case) throws {
   let cases = Cases.shared
   let surahs = try load([Surah].self, "packages/catalog/src/surahs.json")
-  let rules = Rules(surahs: surahs.count) { reciter, surah in
-    guard let timing = cases.timings[reciter]?["\(surah)"] else { fatalError("no timings for \(reciter) \(surah)") }
+  let rules = Rules(surahs: surahs.count, reciters: { cases.catalog.map(\.id) }) { reciter, surah in
+    guard let timing = cases.catalog.first(where: { $0.id == reciter })?.timings["\(surah)"] else {
+      fatalError("no timings for \(reciter) \(surah)")
+    }
     return timing
   }
   let start = cases.start.merging(c.state ?? [:]) { $1 }

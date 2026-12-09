@@ -8,7 +8,12 @@ import { step, type Command, type Event, type State } from "./index.ts";
 export type Recording = Timing & { url: string };
 /** What the lock screen shows. */
 export type Track = { title: string; artist: string; artwork?: string };
-export type Source = { recording: (reciter: string, surah: number) => Recording; track: (state: State) => Track };
+export type Source = {
+  /** The catalog's reciters, in its order. */
+  readonly reciters: readonly string[];
+  recording: (reciter: string, surah: number) => Recording;
+  track: (state: State) => Track;
+};
 
 export type WebPlayer = {
   readonly state: State;
@@ -46,7 +51,7 @@ export function createWebPlayer(source: Source, initial: State, audio: HTMLAudio
   const play = () => void audio.play()?.catch(() => audio.paused && send({ type: "interrupted" }));
 
   const send: WebPlayer["send"] = (event) => {
-    const next = step(state, event, source.recording);
+    const next = step(state, event, { reciters: source.reciters, timing: source.recording });
     const changed = next.state !== state;
     state = next.state;
     next.commands.forEach(run);

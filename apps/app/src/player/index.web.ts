@@ -26,7 +26,7 @@ const first = (): State => ({ reciter: reciters[0]!.id, surah: 1, ayah: null, pl
 function saved(): State {
   try {
     const { reciter, surah, places } = JSON.parse(localStorage.getItem(SAVED) ?? "null") ?? {};
-    if (!reciters.some((r) => r.id === reciter) || !(surah >= 1 && surah <= SURAHS.length)) return first();
+    if (typeof reciter !== "string" || !(surah >= 1 && surah <= SURAHS.length)) return first();
     return { ...first(), reciter, surah, places: places ?? {} };
   } catch {
     return first();
@@ -45,6 +45,9 @@ function start(): WebPlayer {
   audio = new Audio();
   player = createWebPlayer(
     {
+      get reciters() {
+        return reciters.map((r) => r.id);
+      },
       recording: (id, surah) => {
         const audio = reciter(id).surahs[surah - 1]!;
         return { ...audio, url: `${AUDIO_BASE}/${audio.file}` };

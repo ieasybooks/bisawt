@@ -20,10 +20,17 @@ class CasesTest(@Suppress("unused") private val name: String, private val case: 
       cases.getJSONArray("cases").let { all -> List(all.length()) { all.getJSONObject(it) } }.map { arrayOf(it.getString("name"), it) }
   }
 
-  private val timings: Timings = { reciter, surah ->
-    val timing = cases.getJSONObject("timings").optJSONObject(reciter)?.optJSONObject(surah.toString())
-    timingFrom(timing ?: throw AssertionError("no timings for $reciter $surah"))
-  }
+  private val recordings =
+    object : Recordings {
+      private val catalog = cases.getJSONArray("catalog").let { all -> List(all.length()) { all.getJSONObject(it) } }
+
+      override val reciters = catalog.map { it.getString("id") }
+
+      override fun timing(reciter: String, surah: Int): Timing {
+        val timing = catalog.find { it.getString("id") == reciter }?.getJSONObject("timings")?.optJSONObject(surah.toString())
+        return timingFrom(timing ?: throw AssertionError("no timings for $reciter $surah"))
+      }
+    }
 
   @Test
   fun runs() {
@@ -32,7 +39,7 @@ class CasesTest(@Suppress("unused") private val name: String, private val case: 
     for (field in given.keys()) start.put(field, given.get(field))
     var result = Step(stateFrom(start), emptyList())
     val events = case.getJSONArray("events")
-    for (i in 0 until events.length()) result = step(result.state, eventFrom(events.getJSONObject(i)), timings)
+    for (i in 0 until events.length()) result = step(result.state, eventFrom(events.getJSONObject(i)), recordings)
 
     val expect = case.getJSONObject("expect")
     val state = result.state.toJson()

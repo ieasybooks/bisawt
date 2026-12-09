@@ -61,6 +61,7 @@ const timings: Record<number, Timing> = {
   3: { basmala: null, ayat: [1000, 518059] },
 };
 const source = {
+  reciters: ["a", "b"],
   recording: (reciter: string, surah: number) => ({
     url: `https://audio.test/${reciter}/${surah}.mp3`,
     ...(timings[surah] ?? { basmala: null, ayat: [1000] }),

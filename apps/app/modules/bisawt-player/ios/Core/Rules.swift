@@ -52,13 +52,17 @@ struct Step: Equatable, Sendable {
   var commands: [Command]
 }
 
-/// The rules over a catalog: how many surahs there are, and each recording's timing.
+/// The rules over a catalog: how many surahs there are, its reciters in the app's order, and each recording's timing.
 struct Rules {
   let surahs: Int
+  let reciters: () -> [String]
   let timings: (_ reciter: String, _ surah: Int) -> Timing
 
   func step(_ state: State, _ event: Event) -> Step {
     let timing = { (surah: Int) in timings(state.reciter, surah) }
+    // A reciter the catalog no longer has hands his surah to its first.
+    let reciters = self.reciters()
+    let first = reciters[0]
     // A sleep timer ends at the end of an ayah: the first ayah to start after it runs out isn't recited.
     let timerDone = { (now: Int) -> Bool in
       if case .timer(let endsAt) = state.sleep { return now >= endsAt }
@@ -88,6 +92,11 @@ struct Rules {
 
     switch event {
     case .launch:
+      guard reciters.contains(state.reciter) else {
+        var handed = state
+        handed.reciter = first
+        return step(handed, event)
+      }
       var opened = resume(state.surah, false)
       opened.state.sleep = .off
       return opened

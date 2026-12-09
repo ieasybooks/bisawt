@@ -3,6 +3,7 @@ package com.bisawt.player
 import android.content.Context
 import android.content.pm.PackageManager
 import com.bisawt.player.core.Catalog
+import com.bisawt.player.core.Recordings
 import com.bisawt.player.core.Reciter
 import com.bisawt.player.core.SurahAudio
 import com.bisawt.player.core.parseCatalog
@@ -17,7 +18,7 @@ import java.net.URL
  * assets), or the last one refreshed from our storage and kept on the phone, so new
  * reciters and timing fixes need no app update.
  */
-internal class CatalogStore(context: Context) {
+internal class CatalogStore(context: Context) : Recordings {
   /** A catalog's JSON, which the screens read too, and the catalog read from it. */
   class Loaded(val json: String, val catalog: Catalog)
 
@@ -41,6 +42,9 @@ internal class CatalogStore(context: Context) {
   val catalog: Catalog
     get() = loaded.catalog
 
+  override val reciters: List<String>
+    get() = catalog.reciters.map { it.id }
+
   /** The first launch's reciter, and the one played when a reciter is no longer in the catalog. */
   val first: Reciter
     get() = catalog.reciters.first()
@@ -48,6 +52,8 @@ internal class CatalogStore(context: Context) {
   fun reciter(id: String) = catalog.reciters.find { it.id == id }
 
   fun recording(reciter: String, surah: Int): SurahAudio = (reciter(reciter) ?: first).surahs[surah - 1]
+
+  override fun timing(reciter: String, surah: Int) = recording(reciter, surah).timing
 
   /** Our storage's catalog, kept for the next launch, or null when it has nothing new. Blocks, and throws when it can't be fetched. */
   fun fetch(): Loaded? {

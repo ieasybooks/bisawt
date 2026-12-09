@@ -47,7 +47,9 @@ final class Player: NSObject {
   private static let saved = "bisawt.player"
 
   private override init() {
-    rules = Rules(surahs: library.surahs.count) { [library] reciter, surah in library.audio(reciter, surah).timing }
+    rules = Rules(surahs: library.surahs.count, reciters: { [library] in library.reciters.map(\.id) }) { [library] reciter, surah in
+      library.audio(reciter, surah).timing
+    }
     state = Self.load(library)
     downloads = Downloads(library: library, connection: connection, cache: cache)
     super.init()
@@ -275,7 +277,7 @@ final class Player: NSObject {
   private static func load(_ library: Library) -> State {
     let first = State(reciter: library.reciters[0].id, surah: 1, ayah: nil, playing: false, places: [:], sleep: .off)
     guard let data = UserDefaults.standard.data(forKey: saved), let saved = try? JSONDecoder().decode(Saved.self, from: data),
-      library.has(saved.reciter), (1...library.surahs.count).contains(saved.surah)
+      (1...library.surahs.count).contains(saved.surah)
     else { return first }
     let places = Dictionary(saved.places.compactMap { key, ayah in Int(key).map { ($0, ayah) } }) { _, last in last }
     return State(reciter: saved.reciter, surah: saved.surah, ayah: nil, playing: false, places: places, sleep: .off)

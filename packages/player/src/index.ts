@@ -3,8 +3,13 @@
 // src/cases.json, so the rules can't drift apart.
 import { ayahAt, SURAHS, type Timing } from "@bisawt/catalog";
 
-/** A surah's timing in a reciter's recording, as the catalog gives it. */
-export type Timings = (reciter: string, surah: number) => Timing;
+/** The catalog as the rules read it. */
+export type Recordings = {
+  /** Its reciters, in the app's order. */
+  readonly reciters: readonly string[];
+  /** A surah's timing in a reciter's recording. */
+  timing(reciter: string, surah: number): Timing;
+};
 
 export type Sleep = { kind: "off" } | { kind: "surahEnd" } | { kind: "timer"; endsAt: number };
 
@@ -50,26 +55,29 @@ function startOf(timing: Timing, ayah: number | null): number {
 }
 
 /** `state` with the player at `ms` in `surah`: the ayah there, and the surah's place with it. */
-function at(state: State, surah: number, ms: number, timings: Timings): State {
-  const ayah = ayahAt(timings(state.reciter, surah), ms);
+function at(state: State, surah: number, ms: number, recordings: Recordings): State {
+  const ayah = ayahAt(recordings.timing(state.reciter, surah), ms);
   const { [surah]: _, ...places } = state.places;
   return { ...state, surah, ayah, places: ayah !== null && ayah >= 1 ? { ...places, [surah]: ayah } : places };
 }
 
-export function step(state: State, event: Event, timings: Timings): Step {
-  const timing = (surah = state.surah) => timings(state.reciter, surah);
+export function step(state: State, event: Event, recordings: Recordings): Step {
+  const timing = (surah = state.surah) => recordings.timing(state.reciter, surah);
+  // A reciter the catalog no longer has hands his surah to its first.
+  const known = (reciter: string) => recordings.reciters.includes(reciter);
+  const first = recordings.reciters[0]!;
   // A sleep timer ends at the end of an ayah: the first ayah to start after it runs out isn't recited.
   const timerDone = (now: number) => state.sleep.kind === "timer" && now >= state.sleep.endsAt;
   // Starting to play after the timer ran out turns it off, so it never stops playback later.
   const awake = (now: number): Sleep => (timerDone(now) ? { kind: "off" } : state.sleep);
 
   const open = (surah: number, play: boolean, ms: number): Step => ({
-    state: { ...at(state, surah, ms, timings), playing: play },
+    state: { ...at(state, surah, ms, recordings), playing: play },
     commands: [{ type: "load", reciter: state.reciter, surah, ms, play }],
   });
   const resume = (surah: number, play: boolean) => open(surah, play, startOf(timing(surah), state.places[surah] ?? null));
   const seek = (ms: number, play: boolean): Step => ({
-    state: { ...at(state, state.surah, ms, timings), playing: play },
+    state: { ...at(state, state.surah, ms, recordings), playing: play },
     commands: [{ type: "seek", ms }, ...(play && !state.playing ? [{ type: "play" } as const] : [])],
   });
   // The next surah from its beginning, whatever place it had, and the finished one without a place.
@@ -81,6 +89,7 @@ export function step(state: State, event: Event, timings: Timings): Step {
 
   switch (event.type) {
     case "launch": {
+      if (!known(state.reciter)) return step({ ...state, reciter: first }, event, recordings);
       const opened = resume(state.surah, false);
       return { state: { ...opened.state, sleep: { kind: "off" } }, commands: opened.commands };
     }
@@ -111,9 +120,9 @@ export function step(state: State, event: Event, timings: Timings): Step {
     }
     case "switchReciter": {
       const reciter = event.reciter;
-      const ms = startOf(timings(reciter, state.surah), state.ayah);
+      const ms = startOf(recordings.timing(reciter, state.surah), state.ayah);
       return {
-        state: at({ ...state, reciter }, state.surah, ms, timings),
+        state: at({ ...state, reciter }, state.surah, ms, recordings),
         commands: [{ type: "load", reciter, surah: state.surah, ms, play: state.playing }],
       };
     }
@@ -122,7 +131,7 @@ export function step(state: State, event: Event, timings: Timings): Step {
     case "setSleep":
       return { state: { ...state, sleep: event.sleep }, commands: [] };
     case "position": {
-      const moved = at(state, state.surah, event.ms, timings);
+      const moved = at(state, state.surah, event.ms, recordings);
       if (moved.ayah === state.ayah) return { state, commands: [] };
       if (timerDone(event.now) && state.playing) {
         const back = seek(startOf(timing(), moved.ayah), false);
