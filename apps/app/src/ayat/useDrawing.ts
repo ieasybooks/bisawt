@@ -19,8 +19,8 @@ export function useDrawing(surah: number, width: number, fontSize: number, ink: 
       .then((draw) => draw.prepare(surah, width, fontSize, ink))
       .then(
         (drawing) => live && setDrawn({ shape, drawing }),
-        // Without Skia the web keeps its plain text; the next shape tries again.
-        () => {},
+        // Without Skia the web keeps its plain text.
+        (error: unknown) => console.warn("The ayat can't be drawn", error),
       );
     return () => {
       live = false;

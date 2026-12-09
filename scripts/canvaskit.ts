@@ -1,5 +1,5 @@
 // Copies Skia's WebAssembly build into apps/app/public, where the web's ayat
-// page loads it (apps/app/src/ayat/skiaLoader.web.tsx). It comes from the
+// page loads it (apps/app/src/ayat/loadDraw.web.ts). It comes from the
 // installed canvaskit-wasm, so it always matches React Native Skia's version.
 import { copyFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
