@@ -11,7 +11,7 @@ For each reciter and surah, the catalog holds the exact audio file, when each ay
 - `SURAHS` (`packages/catalog/src/surahs.json`): the 114 surahs with their Arabic and English names, one spelling each, and their ayah counts, from quran.com's chapter list, with the counts checked against DigitalKhatt's text.
 - `catalog.json`: the reciters and their timings. The app bundles it, so even a first launch from the car has everything, and refreshes it from our storage, so a new reciter or a timing fix needs no store update. Read it with `parseCatalog`, which leaves out a reciter whose entry is broken rather than failing the rest.
 
-The Quran's text is in `packages/quran` ([quran.md](quran.md)); the search spellings come next.
+The Quran's text and the search spellings are in `packages/quran`: [quran.md](quran.md).
 
 ## Format
 

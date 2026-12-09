@@ -38,3 +38,12 @@ QPC Hafs is the King Fahd Complex's Uthmani text in the Hafs reading. Before wri
 ## Command
 
 - `bun run quran:extract` downloads both files once into `~/.cache/bisawt/quran/` (kept by their checksums), checks the text against QPC Hafs, and writes `packages/quran/text.json`. Run on the pinned files, it writes it byte for byte as committed.
+
+## Search spellings
+
+Search finds each surah by its names in `SURAHS` and each reciter by the names in the catalog, folded so that most other spellings meet them (see Search). The spellings that folding doesn't reach are data, so that adding one needs no code:
+
+- `packages/quran/src/surah-spellings.json`, by surah number: the other Arabic names («براءة», «بني إسرائيل», «المؤمن», «حم السجدة», «الدهر», «تبت», «تبارك», «عم», …), letters spelled out («ياسين», «طاها», «صاد», «قاف», «نون»), and English spellings: tanzil.net's transliterations (`quran-data.js`) and mp3quran's English names where folding doesn't reach them (Ad-Dhuhaa, Az-Zariyat, Al-Mumtahinah), and everyday ones (Kahaf, Rehman, Kausar, Zilzal, Inshirah, Tabarak, Amma, …).
+- `packages/quran/src/reciter-spellings.json`: under `reciters`, by id, fuller Arabic names («مشاري بن راشد العفاسي») and English spellings folding doesn't reach (Maaiqly, Abdel Basset, Dawsari, Ajamy, Huthaify, …); under `styles`, the words for murattal and mujawwad.
+
+Spellings that folding already reaches are left out. The tests check that every spelling finds its surah, or a reciter of that name, first.
