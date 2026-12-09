@@ -1,7 +1,6 @@
 // A page of prose, from About in the ⋯ sheet: its title over a back arrow,
 // a lead and the line under it, its sections, then the other three pages.
 import Constants from "expo-constants";
-import Head from "expo-router/head";
 import { Link, useRouter } from "expo-router";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +11,7 @@ import { useTheme } from "../theme";
 import { uiFont } from "../ui/fonts";
 import { BackIcon } from "../ui/icons";
 import { Page } from "../ui/Page";
+import { useTitle } from "../ui/title";
 import { PAGES, TEXTS, UPDATED, runs, type PageName } from "./texts";
 
 export function TextPage({ page }: { page: PageName }) {
@@ -29,15 +29,12 @@ export function TextPage({ page }: { page: PageName }) {
       : page === "support"
         ? null
         : t(lang, "updated", { date: UPDATED[lang] });
+  useTitle(`${text.title} · ${t(lang, "appName")}`);
   const back = () => (router.canGoBack() ? router.back() : router.replace(paths.listen(lang)));
   const font = (weight: "regular" | "medium" = "regular") => ({ fontFamily: uiFont(lang, weight), color: ink });
 
   return (
     <Page>
-      <Head>
-        <title>{`${text.title} · ${t(lang, "appName")}`}</title>
-        <meta name="description" content={text.description} />
-      </Head>
       <View style={[styles.head, { paddingTop: insets.top + 14 }]}>
         <Pressable onPress={back} hitSlop={14} accessibilityRole="button" accessibilityLabel={t(lang, "back")} style={styles.side}>
           <BackIcon color={ink} rtl={lang === "ar"} />

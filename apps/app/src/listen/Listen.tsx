@@ -17,7 +17,9 @@ import { paths } from "../paths";
 import { useConnection, useDownloads, useOnPhone, usePlayer, usePosition, useReciters } from "../player";
 import type { Position } from "../player/api";
 import { Page } from "../ui/Page";
+import { useTitle } from "../ui/title";
 import { useWindowWidth, WIDE } from "../ui/viewport";
+import { useAddress } from "./address";
 import { Dial } from "./Dial";
 import { useFade } from "./fade";
 import { Header } from "./Header";
@@ -59,11 +61,13 @@ export function Listen() {
   const width = useWindowWidth();
   const wide = width >= WIDE;
   // On a wide screen the ayat are always beside the dial.
-  const reading = !wide && isSurahPath(usePathname());
+  const pathname = usePathname();
+  const reading = !wide && isSurahPath(pathname);
   const { state, send } = usePlayer();
   const position = usePosition();
   const reciters = useReciters();
   const reciter = reciters.find((r) => r.id === state.reciter);
+  useAddress({ lang, state, reciters, send, reading: isSurahPath(pathname) });
   const shown = useFade(reading);
   const ayatShown = useLingering(reading);
   const clockNow = useClock(position, state.playing);
@@ -147,6 +151,12 @@ export function Listen() {
         note={note}
       />
     </View>
+  );
+
+  useTitle(
+    isSurahPath(pathname)
+      ? [SURAHS[state.surah - 1]![lang], reciter?.name[lang] ?? "", t(lang, "appName")].join(" · ")
+      : t(lang, "appName"),
   );
 
   return (

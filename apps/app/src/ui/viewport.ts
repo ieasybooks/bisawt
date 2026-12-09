@@ -14,3 +14,14 @@ export function useWindowWidth(): number {
 
 /** Tablets and wide windows put the dial and the ayat side by side; phones keep them one at a time. */
 export const WIDE = 700;
+
+const nothing = () => () => {};
+
+/** False while the server renders and while the browser hydrates its page; true after. */
+export function useHydrated(): boolean {
+  return useSyncExternalStore(
+    nothing,
+    () => true,
+    () => false,
+  );
+}
