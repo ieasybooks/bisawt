@@ -82,5 +82,8 @@
     "name": { "ar": "عبد الرشيد صوفي", "en": "Abdulrasheed Sufi" },
     "style": "murattal"
   },
-  { "id": "dukhain", "recitation": "haitham-dukhain/r1", "name": { "ar": "هيثم الدخين", "en": "Haitham Al-Dukhain" }, "style": "murattal" }
+  { "id": "dukhain", "recitation": "haitham-dukhain/r1", "name": { "ar": "هيثم الدخين", "en": "Haitham Al-Dukhain" }, "style": "murattal" },
+  { "id": "abkar", "recitation": "idrees-abkar/r1", "name": { "ar": "إدريس أبكر", "en": "Idrees Abkar" }, "style": "murattal" },
+  { "id": "bukhatir", "recitation": "salah-bukhatir/r1", "name": { "ar": "صلاح بو خاطر", "en": "Salah Bukhatir" }, "style": "murattal" },
+  { "id": "jalil", "recitation": "khalid-jalil/r1", "name": { "ar": "خالد الجليل", "en": "Khalid Al-Jalil" }, "style": "murattal" }
 ]

@@ -60,7 +60,7 @@ Where a reciter goes back, the light, the lock screen's ayah and the place a sur
 
 The list's order is the app's order. `recitation` is the mp3quran recording that the audio and timings come from, by its code: one of the recordings listed at `https://api.mp3quran.net/v4/recitations?has=ayah_timings`. `style` is ours to choose, whatever mp3quran's says.
 
-Recordings made in prayer are in, as `murattal`: the catalog carries every pass (`again`), and the players light whatever ayah is being recited. The build's report counts the returns.
+Recordings made in prayer are in, as `murattal`: the catalog carries every pass (`again`), and the players light whatever ayah is being recited. The build's report counts the returns. Idrees Abkar, Salah Bukhatir and Khalid Al-Jalil joined this way on 9 December 2026; Hatem Fareed Al-Waer fails the pause check (88.9% of starts in a pause, 4.4% off), and Saleh Al-Habdan and Sahl Yassin go back twice in a row (below).
 
 ## Commands
 
@@ -89,7 +89,7 @@ The catalog took its timings from mp3quran's v3 API until 9 December 2026, when 
 - It is as close to the ground truth as our own alignment: the same pause as the cut for 661 of Husary's 662 starts and 924 of Minshawi's 928, against 619 and 561 of 799 for v3. It puts 6,234 of Maher's 6,236 starts in the same pause as our alignment, and where they differ, v4 is right: a held «نٓ», surahs recorded without the basmala, repeats.
 - It fixes v3's mistakes. In Maher's recording alone, v3 starts ayah 1 after «ال» of «الم» or «الر» in 11 surahs (13:1 by 9.5 s), and the next ayah inside the held letters of «يس» or «حم» in 11 more.
 - Its basmala is within 150 ms of our alignment's in all 112 of Maher's surahs. The builder used to find the basmala in the pauses before ayah 1, which put it 7 s late in Ar-Ra'd and Hud, after a late ayah 1.
-- 13 of the 21 reciters passed every check on v4, against 8 on v3: Husary's murattal, Minshawi, Abkar, Bukhatir and Jalil joined (the last three since left out as prayer recordings). Most of those still failing have few pauses at the depth the pause check measures (Sudais, Rifai, Budair, Jaber, Banna), and our alignment, built apart, fails them in the same places.
+- 13 of the 21 reciters passed every check on v4, against 8 on v3: Husary's murattal, Minshawi, Abkar, Bukhatir and Jalil joined (the last three left out as prayer recordings until the catalog carried every pass). Most of those still failing have few pauses at the depth the pause check measures (Sudais, Rifai, Budair, Jaber, Banna), and our alignment, built apart, fails them in the same places.
 
 ## Checks
 
