@@ -60,6 +60,16 @@ Where a reciter goes back, the light, the lock screen's ayah and the place a sur
 
 The list's order is the app's order. `recitation` is the mp3quran recording that the audio and timings come from, by its code: one of the recordings listed at `https://api.mp3quran.net/v4/recitations?has=ayah_timings`. `style` is ours to choose, whatever mp3quran's says.
 
+Where mp3quran's file for a surah won't do, two fields put another in its place (see [Files in place of mp3quran's](#files-in-place-of-mp3qurans)):
+
+```json
+{ "id": "abdulbasit", "recitation": "abdulbasit-abdulsamad/r3", …, "replace": { "from": "https://archive.org/download/halalweb-hwqaarabm_202001/hwqaarabm{surah:03d}.mp3", "sha256": { "1": "6fce9a74…", … } } }
+{ "id": "juhany", "recitation": "abdullah-juhani/r1", …, "reencode": true }
+```
+
+- `replace`: a better copy of the same recording for the surahs listed under `sha256`, from the address `from` with the surah's number in it, pinned by its sha256.
+- `reencode`: the surahs whose file is re-encoded, or `true` for all.
+
 Recordings made in prayer are in, as `murattal`: the catalog carries every pass (`again`), and the players light whatever ayah is being recited. The build's report counts the returns. Idrees Abkar, Salah Bukhatir and Khalid Al-Jalil joined this way on 9 December 2026; Hatem Fareed Al-Waer fails the pause check (88.9% of starts in a pause, 4.4% off), and Saleh Al-Habdan and Sahl Yassin go back twice in a row (below).
 
 ## Commands
@@ -71,7 +81,7 @@ The build stops, rather than leave a reciter out, when mp3quran's release didn't
 
 Everything downloaded stays under `~/.cache/bisawt`: mp3quran's answers in `mp3quran/` (delete it to ask again), the second opinions in `qua/` and `voltaro/`, the audio, and each file's loudness in `levels/`, kept by checksum and by how it was measured, so a rebuild decodes only new files and a change to the measuring decodes them all again. ffmpeg must be installed.
 
-Nothing is uploaded yet. Copying the files to R2, under their `file` keys, comes with the storage.
+The build keeps every file the catalog names under its key in `~/.cache/bisawt/files/` (`files/muaiqly/001.82cba81f14ee.mp3`): exactly those bytes, as a hard link to mp3quran's download, a better copy or a re-encode, so nothing is stored twice. For a reciter it keeps from an earlier build, it links mp3quran's download once its sha256 is checked. `bun run dev:audio` serves that folder, and it is what goes to our storage. Nothing is uploaded yet. Copying the folder to R2 comes with the storage.
 
 ## mp3quran
 
@@ -104,6 +114,13 @@ A file is turned away if:
 - **ffmpeg reports damage while decoding it.**
 
 The build reads every frame of every file, so a bitrate change, junk or a missing padding byte anywhere in it is found.
+
+### Files in place of mp3quran's
+
+A timed file that fails these checks can still be in the catalog, by one of two ways. Both start from the file mp3quran timed (its sha256 checked as always), and both must prove that mp3quran's timings carry over to the file that takes its place: `sameRecording.ts` decodes the two whole, to one 8 kHz channel, never by seeking (which is what goes wrong in such files), and finds the new one in mp3quran's by normalised cross-correlation near the start, near the end, and every ten minutes between. The offsets must lie on one line, none more than 15 ms off it, with a correlation of at least 0.5 where the voice is loudest at each place: the same recording matches at 0.86 to 1.0 from mp3quran's 32 kbps 11 kHz files, at 0.7 and up in the hiss of Abdul Basit's mujawwad, and another recording under 0.12. The line may lean by up to 20 parts per million, as the clocks of a file resampled once do; mp3quran's timings move by it. Then the new file goes through every check here, and the pause check runs on its own audio. The report lists each file put in place and how the timings moved.
+
+- **A better copy** (`replace.ts`), for a file below the floor: the same recording, found elsewhere at a better quality. Abdul Basit's murattal is 32 kbps at 11 kHz on mp3quran; archive.org's `halalweb-hwqaarabm_202001` has it at 192 kbps on the same timeline, beginning 100 ms into mp3quran's file and running 9 ppm faster (84 ms more by the end of Al-Baqarah). Its twin item there, `Abdulbasit_Abdulsamad_Mojawwad_MP3_Quran_144`, is another edit: its Al-Baqarah lacks 4.2 s that mp3quran's has, after the 80th minute, which no line carries timings across. Others found none: Yasser Al-Dosari's An-Nisa (16 kHz, variable bitrate on mp3quran) lacks 0.3 s in three places that quranicaudio's and Tarteel's copies both have; mp3quran's six 32 kbps files of Muhammad Jibreel (8 and 22 to 26) are another recording from the rest of his, which quranicaudio has; and Abdullah Al-Matrood's 35 files at 16 kHz are another recording from quranicaudio's.
+- **A re-encode** (`reencode.ts`), for a file whose only fault is its encoding: a variable bitrate, junk between frames, frames without padding. LAME makes a constant-bitrate MP3 at the source's sample rate and channels, and at its bitrate, or the next standard one up from a variable bitrate's average, never under 64 kbps. It is written without a LAME header: with one, players that read it (ffmpeg, so browsers, and ExoPlayer) skip the encoder's 1,105 samples of delay, and others may not, 25 ms apart. Without it every player decodes the same samples, and the delay is part of the offset the timings move by. Without tags or encoder names either, so the same source, settings and encoder give the same bytes; each re-encode is kept under `~/.cache/bisawt/reencoded/`, by the source's sha256 and a hash of the settings and the ffmpeg version.
 
 ### The timings
 

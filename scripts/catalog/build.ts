@@ -13,6 +13,7 @@ import { cpus } from "node:os";
 import { join } from "node:path";
 import { hasBasmala, Reciter, SURAHS, type SurahAudio } from "@bisawt/catalog";
 import { download, inParallel } from "./download.ts";
+import { FILES, keep, keepChecked } from "./files.ts";
 import { levels } from "./envelope.ts";
 import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
 import {
@@ -29,7 +30,9 @@ import {
 import { audioFile, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.ts";
 import { betterShift, findPauses, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict, type Verdict } from "./pauses.ts";
 import { loadReciters, type ReciterSource } from "./reciters.ts";
-import { agreement, confirmedProblems, secondOpinions, voiceStarts } from "./secondOpinion.ts";
+import { agreement, confirmedProblems, secondOpinions, voiceStarts, type FileId } from "./secondOpinion.ts";
+import type { Encoding } from "./reencode.ts";
+import { movedTimings, served, type Served, type Timed } from "./serve.ts";
 import { returns, surahTimings } from "./timings.ts";
 
 export const CATALOG_FILE = join(REPO, "packages", "catalog", "catalog.json");
@@ -67,11 +70,16 @@ export function pauseCheckProblems(
 }
 type Measured = {
   surah: number;
+  /** The file the catalog names: mp3quran's, or one serve.ts put in its place. */
+  path: string;
   bytes: number;
   sha256: string;
   duration: number;
   kbps: number | null;
   sampleRate: number;
+  /** The file mp3quran timed, and how its times map onto the one served, if that is another. */
+  timed: FileId;
+  copy: Served["copy"];
   problems: string[];
   starts: number[] | null;
   basmala: number | null;
@@ -79,29 +87,38 @@ type Measured = {
   again: [number, number][] | undefined;
   /** The ayat the reciter went back to (timings.ts). */
   returns: number[];
-  /** Where mp3quran hears each ayah begin, for the second opinion. */
+  /** Where mp3quran hears each ayah begin in the file it timed, for the second opinion. */
   voices: Map<number, number>;
   levels: Float32Array;
 };
 
-async function measure(code: string, surah: number, timed: TimedSurah | undefined): Promise<Measured> {
+/** A surah's file as mp3quran timed it, checked to be that file, with its timings. */
+function timedByMp3quran(code: string, surah: number, timed: TimedSurah | undefined): Timed {
   const file = audioFile(code, surah);
   const data = readFileSync(file);
   const sha256 = createHash("sha256").update(data).digest("hex");
-  const entries = timingsOn(code, surah, sha256, timed);
+  return { file, data, sha256, entries: timingsOn(code, surah, sha256, timed) };
+}
+
+async function measure(source: ReciterSource, surah: number, timed: Timed, encodeAs?: Partial<Encoding>): Promise<Measured> {
+  const { entries } = timed;
+  const { path, data, sha256, copy, problems: copying } = await served(source, surah, timed, encodeAs);
   const scan = scanMp3(data);
-  const problems = fileProblems(scan);
-  const heard = await levels(file, sha256);
+  const problems = [...copying, ...fileProblems(scan)];
+  const heard = await levels(path, sha256);
   if (heard.errors) problems.push(`ffmpeg: ${heard.errors.split("\n")[0]}`);
-  const timings = surahTimings(entries, surah, scan.ms);
+  const timings = surahTimings(copy ? movedTimings(entries, copy) : entries, surah, scan.ms);
   if ("problems" in timings) problems.push(...timings.problems);
   return {
     surah,
+    path,
     bytes: data.length,
     sha256,
     duration: scan.ms,
     kbps: constantKbps(scan),
     sampleRate: scan.sampleRate,
+    timed: { surah, bytes: timed.data.length, sha256: timed.sha256, path: timed.file },
+    copy,
     problems,
     starts: "ayat" in timings ? timings.ayat : null,
     basmala: "ayat" in timings ? timings.basmala : null,
@@ -120,7 +137,14 @@ function catalogEntry(source: ReciterSource, surahs: unknown) {
   return Reciter.safeParse({ ...reciter, surahs });
 }
 
-export type Built = { reciter: Reciter | null; report: string; summary: string; pauseCheck?: string };
+/** `files`: where each of a passing reciter's files is, by its key (files.ts). */
+export type Built = {
+  reciter: Reciter | null;
+  files?: [key: string, path: string][];
+  report: string;
+  summary: string;
+  pauseCheck?: string;
+};
 
 export async function buildReciter(source: ReciterSource): Promise<Built> {
   const recitation = (await recitations("ar")).find((r) => r.code === source.recitation);
@@ -137,8 +161,9 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   await inParallel(surahs, 3, (surah) => download(audioUrl(recitation, surah), audioFile(code, surah)));
   const measured: Measured[] = [];
   await inParallel(surahs, Math.max(1, cpus().length - 2), async (surah) => {
-    measured[surah - 1] = await measure(code, surah, timed[surah]);
+    measured[surah - 1] = await measure(source, surah, timedByMp3quran(code, surah, timed[surah]));
   });
+  const about = `mp3quran's ${code} (${recitation.reciter.name}, ${recitation.style}), ${recitation.audio.base}, timed in release ${RELEASE}`;
 
   const depth = pauseDepth(measured.map((m) => m.levels));
   const pauses = measured.map((m) => findPauses(m.levels, depth));
@@ -175,7 +200,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
 
   const opinions = await secondOpinions(
     code,
-    measured.map((m) => ({ surah: m.surah, bytes: m.bytes, sha256: m.sha256, path: audioFile(code, m.surah) })),
+    measured.map((m) => m.timed),
   );
   const agrees = agreement(opinions, new Map(measured.map((m) => [m.surah, m.voices])));
   // The opinions time each ayah once, so a later pass is left to the pause check.
@@ -219,10 +244,17 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   const joined = starts.filter((s) => s.verdict === "joined");
   const lowest = perSurah.filter((s) => s.inPause < s.of).sort((a, b) => a.inPause / a.of - b.inPause / b.of);
 
+  const copies = measured.flatMap((m) =>
+    m.copy
+      ? [
+          `${surahName(m.surah)}: ${m.copy.how} (${m.kbps ?? "variable"} kbps, ${m.sampleRate / 1000} kHz); mp3quran's times move ${Math.round(m.copy.offset)} ms${Math.abs(m.copy.drift) >= 1 ? `, and ${Math.round(m.copy.drift * 3.6)} ms more each hour into the file` : ""}`,
+        ]
+      : [],
+  );
   const report = [
     `# ${source.name.en} · ${source.name.ar}`,
     "",
-    `mp3quran's ${code} (${recitation.reciter.name}, ${recitation.style}), ${recitation.audio.base}, timed in release ${RELEASE}. Listed here as ${source.style}.`,
+    `${about}. Listed here as ${source.style}.`,
     "",
     `- Files: ${measured.length}, ${(bytes / 1e9).toFixed(2)} GB, ${hours.toFixed(1)} hours; ${rates.join("; ")}`,
     `- Problems: ${problems.length ? "" : "none"}`,
@@ -235,7 +267,9 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     `- Second opinion: ${opinions.length ? `${opinions.map((o) => o.source).join("; ")}; it agrees on ${starts.filter((s) => s.agreed).length} of the ${starts.filter((s) => s.agreed !== null).length} starts it times, which confirms ${starts.filter(confirmed).length} of ${total} (${percent(starts.filter(confirmed).length / total)}), and leaves ${errors.length} off a pause unconfirmed` : "none"}`,
     `- Basmala: said in ${withBasmala.length - noBasmala.length} of ${withBasmala.length} surahs${noBasmala.length ? `; not in ${noBasmala.join(", ")}` : ""}`,
     `- Goes back to an ayah already recited, as in prayer: ${returned.length ? `${returned.length} time${returned.length === 1 ? "" : "s"}, at ${returned.slice(0, 20).join(", ")}${returned.length > 20 ? " …" : ""}` : "never"}`,
+    `- Files in place of mp3quran's: ${copies.length ? `${copies.length}, below` : "none"}`,
     "",
+    ...(copies.length ? ["## Files in place of mp3quran's", "", ...copies.map((c) => `- ${c}`), ""] : []),
     "## Starts off a pause, the furthest first",
     "",
     ...(worst.length ? worst.map((s) => `- ${describe(s)}`) : ["None."]),
@@ -255,7 +289,8 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   ].join("\n");
   const pauseCheck = `${percent(count("pause") / total)} of ${total} starts in a pause, ${count("joined")} joined, ${count("off")} off (control ${percent(control / total)})${opinions.length ? `; ${percent(starts.filter(confirmed).length / total)} confirmed with the second opinion, ${errors.length} unconfirmed off` : ""}`;
   const summary = `${source.id}: ${measured.length} files, ${(bytes / 1e9).toFixed(2)} GB, ${rates.join("; ")}; ${pauseCheck}; ${problems.length} problems`;
-  return { reciter: parsed?.success ? parsed.data : null, report, summary, pauseCheck };
+  const files = entries.map((e, i): [string, string] => [e.file, measured[i]!.path]);
+  return parsed?.success ? { reciter: parsed.data, files, report, summary, pauseCheck } : { reciter: null, report, summary, pauseCheck };
 }
 
 const percent = (x: number) => (Number.isFinite(x) ? `${(x * 100).toFixed(1)}%` : "n/a");
@@ -300,6 +335,7 @@ if (import.meta.main) {
     if (result.pauseCheck) writeFileSync(pauseCheckFile(source.id, source.recitation), result.pauseCheck);
     console.log(result.summary);
     built.set(source.id, result.reciter);
+    for (const [key, path] of result.files ?? []) keep(key, path);
   }
   const reciters = all.flatMap((source) => {
     if (built.has(source.id)) return built.get(source.id) ?? [];
@@ -307,6 +343,8 @@ if (import.meta.main) {
     if (surahs === undefined) return [];
     const entry = catalogEntry(source, surahs);
     if (!entry.success) console.log(`${source.id}: left out, as its kept entry no longer passes the catalog's checks`);
+    const missing = (entry.data?.surahs ?? []).filter((f, i) => !keepChecked(f.file, audioFile(source.recitation, i + 1), f));
+    if (missing.length) console.log(`${source.id}: ${missing.length} files aren't in ${FILES}; build ${source.id} to put them there`);
     return entry.data ?? [];
   });
   writeFileSync(CATALOG_FILE, catalogJson(reciters));
