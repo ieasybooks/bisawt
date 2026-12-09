@@ -22,7 +22,7 @@ import { glide, RETURN_MS, useReduceMotion } from "../ui/motion";
 
 const web = Platform.OS === "web";
 /** A row's height, and how far one surah is from the next. English rows carry two names. */
-export const rowHeight = (lang: Lang) => (lang === "ar" ? 54 : 64);
+const rowHeight = (lang: Lang) => (lang === "ar" ? 54 : 64);
 /** How far either side of a row the lens reaches, in rows. */
 const REACH = 7;
 

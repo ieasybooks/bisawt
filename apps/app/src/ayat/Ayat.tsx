@@ -48,13 +48,13 @@ const DIM = 0.3;
 const BROWSING = 0.55;
 
 /** The ayat's text size: the mocks' 25 px, a little larger in a wide column, scaled by the phone's text size setting. */
-export function useTextSize(column: number): number {
+function useTextSize(column: number): number {
   const { fontScale } = useWindowDimensions();
   return Math.round(TEXT_SIZE * (column >= MAX_COLUMN ? 1.12 : 1) * (web ? 1 : fontScale));
 }
 
 /** The column the ayat are set in, for a page `width` wide. */
-export const columnWidth = (width: number) => Math.min(MAX_COLUMN, width - 2 * MARGIN);
+const columnWidth = (width: number) => Math.min(MAX_COLUMN, width - 2 * MARGIN);
 
 /** Sets the playing surah ahead, on the phones, so its ayat open at once. Skia isn't loaded on the web's listen page. */
 export function SetAhead({ surah, width }: { surah: number; width: number }) {
@@ -105,15 +105,17 @@ export function Ayat({
   const onReady = useCallback((drawing: Drawing) => setDrawn({ shape, drawing }), [shape]);
   const drawing = drawn?.shape === shape ? drawn.drawing : null;
   const gap = fontSize * 0.8;
+  /** Room above the first block and below the last, so either can come to the middle. */
+  const pad = box.height * 0.45;
 
   const scroll = useRef<ScrollViewInstance>(null);
   const laid = useRef<{ top: number; height: number }[]>([]);
   const tops = useMemo(() => {
     if (!drawing) return null;
-    const tops = [box.height * 0.45];
+    const tops = [pad];
     for (let i = 1; i < blocks.length; i++) tops.push(tops[i - 1]! + drawing.height(i - 1) + gap);
     return tops;
-  }, [drawing, box.height, gap, blocks.length]);
+  }, [drawing, pad, gap, blocks.length]);
   const geometry = useCallback(
     (i: number): { top: number; height: number } | undefined =>
       tops && drawing ? { top: tops[i]!, height: drawing.height(i) } : laid.current[i],
@@ -299,7 +301,6 @@ export function Ayat({
     setBox((old) => (old.width === width && old.height === height ? old : { width, height }));
   };
 
-  const pad = box.height * 0.45;
   return (
     <View style={styles.area} onLayout={onLayout}>
       {box.width > 0 && (

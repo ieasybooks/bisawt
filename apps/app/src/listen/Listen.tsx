@@ -17,7 +17,7 @@ import { goBack, isSurahPath, paths } from "../paths";
 import { useDownloads, usePlayer, usePosition, useReciters } from "../player";
 import type { Position } from "../player/api";
 import { FADE_MS, useFade } from "../ui/motion";
-import { Page } from "../ui/Page";
+import { BAR_TOP, Page } from "../ui/Page";
 import { useTitle } from "../ui/title";
 import { useWindowWidth, WIDE } from "../ui/viewport";
 import { useAddress } from "./address";
@@ -73,7 +73,8 @@ export function Listen() {
   const [sheet, setSheet] = useState<"menu" | "reciters" | "downloads" | "search" | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
 
-  const duration = reciter?.surahs[state.surah - 1]?.duration ?? position.duration;
+  const audio = reciter?.surahs[state.surah - 1];
+  const duration = audio?.duration ?? position.duration;
   const ms = Math.min(position.ms, duration);
   const line: [string, string] = [
     state.ayah === 0 ? t(lang, "basmala") : t(lang, "ayahOf", { n: state.ayah ?? 1, count: SURAHS[state.surah - 1]!.ayat }),
@@ -98,7 +99,6 @@ export function Listen() {
   const open = useCallback(() => router.push(paths.surah(lang, state.reciter, state.surah)), [router, lang, state.reciter, state.surah]);
   const close = useCallback(() => goBack(router, lang), [router, lang]);
   const playAyah = useCallback((ayah: number) => send({ type: "playAyah", ayah, now: Date.now() }), [send]);
-  const timing = reciter?.surahs[state.surah - 1];
   const choose = useCallback(
     (match: Match) => {
       setSheet(null);
@@ -110,7 +110,7 @@ export function Listen() {
   );
 
   const header = (
-    <View style={{ paddingTop: insets.top + 14 }}>
+    <View style={{ paddingTop: insets.top + BAR_TOP }}>
       <Header
         lang={lang}
         reciter={reciter}
@@ -129,7 +129,7 @@ export function Listen() {
       surah={state.surah}
       ayah={state.ayah}
       playing={state.playing}
-      timing={timing}
+      timing={audio}
       clock={clockNow}
       onPlayAyah={playAyah}
       lang={lang}

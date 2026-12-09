@@ -5,7 +5,7 @@ import type { Lang } from "../i18n";
 import { SITE } from "../paths";
 
 /** Where listeners write to us: support, mistakes in a text or a timing, privacy requests. */
-export const CONTACT = "easybooksdev@gmail.com";
+const CONTACT = "easybooksdev@gmail.com";
 
 export type PageName = "about" | "support" | "privacy" | "terms";
 export const PAGES: readonly PageName[] = ["about", "support", "privacy", "terms"];

@@ -23,7 +23,7 @@ const TIMERS = [
 ] as const;
 
 /** What Share sends: the surah, from the ayah being recited, in this reciter's voice, and its address. */
-export function shareOf(state: State, reciter: Reciter | undefined, lang: Lang) {
+function shareOf(state: State, reciter: Reciter | undefined, lang: Lang) {
   const surah = SURAHS[state.surah - 1]![lang];
   const name = reciter?.name[lang] ?? "";
   const ayah = ayahReached(state);

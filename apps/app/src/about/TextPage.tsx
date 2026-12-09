@@ -11,7 +11,7 @@ import { MUTED, useTheme } from "../theme";
 import { captionSize, uiFont } from "../ui/fonts";
 import { Faded } from "../ui/Faded";
 import { BackIcon } from "../ui/icons";
-import { GUTTER, Page } from "../ui/Page";
+import { BAR_TOP, GUTTER, Page } from "../ui/Page";
 import { useTitle } from "../ui/title";
 import { PAGES, TEXTS, UPDATED, runs, type PageName } from "./texts";
 
@@ -40,7 +40,7 @@ export function TextPage({ page }: { page: PageName }) {
 
   return (
     <Page>
-      <View style={[styles.head, { paddingTop: insets.top + 14 }]}>
+      <View style={[styles.head, { paddingTop: insets.top + BAR_TOP }]}>
         <Pressable onPress={back} hitSlop={14} accessibilityRole="button" accessibilityLabel={t(lang, "back")} style={styles.side}>
           <BackIcon color={ink} rtl={lang === "ar"} />
         </Pressable>
