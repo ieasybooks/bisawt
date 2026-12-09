@@ -5,13 +5,7 @@ import reciterSpellings from "./reciter-spellings.json";
 import { search, type Match } from "./search.ts";
 import surahSpellings from "./surah-spellings.json";
 
-const LIVE = ReciterInfo.array().parse(list);
-/** Reciters once on the list, whose names test what the live list's can't: one reciter's two recordings, and more names to tell apart. */
-const FORMER = ReciterInfo.array().parse([
-  { id: "abdulbasit", name: { ar: "عبد الباسط عبد الصمد", en: "Abdul Basit Abdul Samad" }, style: "mujawwad" },
-  { id: "abdulbasit-murattal", name: { ar: "عبد الباسط عبد الصمد", en: "Abdul Basit Abdul Samad" }, style: "murattal" },
-]);
-const RECITERS = [...LIVE, ...FORMER];
+const RECITERS = ReciterInfo.array().parse(list);
 const top = (query: string) => search(query, RECITERS)[0];
 const surah = (n: number): Match => ({ kind: "surah", surah: n });
 const reciter = (id: string): Match => ({ kind: "reciter", reciter: id });
@@ -193,7 +187,8 @@ test("a style keeps only that style's reciters", () => {
   expect(search("Husri", RECITERS)).toEqual([reciter("husary"), reciter("husary-mujawwad")]);
   expect(search("الحصري مجود", RECITERS)).toEqual([reciter("husary-mujawwad")]);
   finds([
-    ["Abdul Basit murattal", reciter("abdulbasit-murattal")],
+    ["Abdul Basit murattal", reciter("abdulbasit")],
+    ["Abdul Basit mujawwad", reciter("abdulbasit-mujawwad")],
     ["kahf husary mujawwad", pair(18, "husary-mujawwad")],
   ]);
   expect(search("mujawwad", RECITERS)).toEqual(RECITERS.filter((r) => r.style === "mujawwad").map((r) => reciter(r.id)));
@@ -217,5 +212,5 @@ test("every spelling in the data finds its surah, or a reciter of that name, fir
 
 test("the spellings are for surahs and reciters that exist", () => {
   expect(Object.keys(surahSpellings).filter((n) => !(Number(n) >= 1 && Number(n) <= SURAHS.length))).toEqual([]);
-  expect(Object.keys(reciterSpellings.reciters).filter((id) => !LIVE.some((r) => r.id === id))).toEqual([]);
+  expect(Object.keys(reciterSpellings.reciters).filter((id) => !RECITERS.some((r) => r.id === id))).toEqual([]);
 });
