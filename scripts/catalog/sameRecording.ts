@@ -10,7 +10,10 @@
 // a file resampled once (Abdul Basit's 11 kHz murattal on mp3quran runs 9 ppm
 // apart from its 44.1 kHz copy, 84 ms over Al-Baqarah); timings move by it. A
 // copy cut otherwise fails: Yasser Al-Dosari's An-Nisa on mp3quran lacks 0.3 s
-// in three places that every other copy has.
+// in three places that every other copy has. And neither file may have voice
+// beyond the stretch the two share: a copy that ends before the last ayah does
+// lacks it, and one with an outro or a dua after it would keep that ayah lit
+// all through.
 import { spawn } from "node:child_process";
 
 const RATE = 8000;
@@ -26,9 +29,14 @@ const EVERY_S = 600;
  * up in the hiss of a 1960s mujawwad recording; another recording under 0.12.
  * The offsets may stray from their line by less than an MP3 frame, and the line
  * lean by as much as a resampled file's clock, unless it moves no time by an
- * MP3 frame.
+ * MP3 frame. Beyond the stretch the two share, each file's loudest 50 ms must
+ * stay `quietDb` below its speech, where that is longer than `edgeMs`, the two
+ * MP3 frames an encoder's delay and padding take: over the 583 files the catalog served in
+ * place of mp3quran's or QUA's on 9 December 2026, it was 31 dB below or more
+ * (Abdul Basit's archive.org copies end 0.2 to 0.9 s before mp3quran's files,
+ * where those are 36 dB below his speech or more).
  */
-export const SAME = { ncc: 0.5, residualMs: 15, driftPpm: 20 };
+export const SAME = { ncc: 0.5, residualMs: 15, driftPpm: 20, quietDb: 20, edgeMs: 50 };
 
 /** Where the copy sits against the original at one place: copy time = original time + offset, in ms. */
 export type Check = { at: number; offset: number; ncc: number };
@@ -67,8 +75,50 @@ export async function compare(original: string, copy: string): Promise<Mapping &
     problems.push(
       `not one timeline: the copy sits ${checks.map((c) => `${Math.round(c.offset)} ms at ${(c.at / 1000).toFixed(0)} s`).join(", ")} from the original`,
     );
+  problems.push(...unshared(ea, eb, line));
   return { ...line, checks, problems };
 }
+
+/** Voice in either file beyond the stretch the two share, on the mapping: what the copy lacks of the original, or
+ *  adds to it, at either end. */
+function unshared(original: Float32Array, copy: Float32Array, line: Mapping): string[] {
+  const scale = 1 + line.drift / 1e6;
+  const [originalMs, copyMs] = [original.length * 10, copy.length * 10];
+  // The original's times that fall before the copy's start and after its end, and the copy's the other way round.
+  const [copyStarts, copyEnds] = [-line.offset / scale, (copyMs - line.offset) / scale];
+  const [originalStarts, originalEnds] = [line.offset, originalMs * scale + line.offset];
+  const problems: string[] = [];
+  const lacks = [
+    ["first", 0, copyStarts],
+    ["last", copyEnds, originalMs],
+  ] as const;
+  for (const [end, from, to] of lacks)
+    if (voiced(original, from, to)) problems.push(`the copy lacks the original's voice: its ${end} ${seconds(to - from)}`);
+  const adds = [
+    ["before it starts", 0, originalStarts],
+    ["after it ends", originalEnds, copyMs],
+  ] as const;
+  for (const [where, from, to] of adds)
+    if (voiced(copy, from, to)) problems.push(`the copy adds voice the original lacks: ${seconds(to - from)} ${where}`);
+  return problems;
+}
+
+/** Whether the loudest 50 ms of `envelope` between two times (ms) is within SAME.quietDb of the file's speech, its
+ *  95th percentile, where they are more than SAME.edgeMs apart. */
+function voiced(envelope: Float32Array, from: number, to: number): boolean {
+  const [first, last] = [Math.max(0, Math.floor(from / 10)), Math.min(envelope.length, Math.ceil(to / 10))];
+  if ((last - first) * 10 <= SAME.edgeMs) return false;
+  const speech = Float64Array.from(envelope).sort()[Math.floor(0.95 * (envelope.length - 1))]!;
+  for (let i = first; i < last; i++) {
+    let power = 0;
+    const n = Math.min(last, i + 5) - i;
+    for (let j = i; j < i + n; j++) power += 10 ** (envelope[j]! / 10);
+    if (10 * Math.log10(power / n) > speech - SAME.quietDb) return true;
+  }
+  return false;
+}
+
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 /** The least-squares line through the offsets. */
 function fit(checks: Check[]): Mapping {

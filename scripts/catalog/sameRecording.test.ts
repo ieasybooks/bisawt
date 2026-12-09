@@ -39,3 +39,38 @@ describe("mapTime", () => {
     expect(mapTime(9_690_000, { offset: -100, drift: -9 })).toBe(9_689_813);
   });
 });
+
+describe("compare, at the ends", () => {
+  /** The same 30 s of noise in bursts, cut or lengthened at its end: `outro` more seconds of bursts, `silence` seconds of silence, or `cut` seconds off. */
+  function edit(name: string, { outro = 0, silence = 0, cut = 0 } = {}): string {
+    const file = join(dir, name);
+    const voice = (seed: number, d: number) =>
+      `anoisesrc=d=${d}:c=pink:r=44100:a=0.5:s=${seed},volume='if(lt(mod(t*2.3,2.1),1.4),1,0.02)':eval=frame`;
+    const parts = [
+      `${voice(1, 30 - cut)}[a]`,
+      ...(outro ? [`${voice(9, outro)}[b]`] : []),
+      ...(silence ? [`anullsrc=r=44100:d=${silence}[c]`] : []),
+    ];
+    const labels = ["[a]", ...(outro ? ["[b]"] : []), ...(silence ? ["[c]"] : [])];
+    const graph = `${parts.join(";")};${labels.join("")}concat=n=${labels.length}:v=0:a=1,aformat=channel_layouts=mono`;
+    const out = spawnSync("ffmpeg", ["-v", "error", "-y", "-filter_complex", graph, "-c:a", "libmp3lame", "-b:a", "128k", file]);
+    if (out.status) throw new Error(out.stderr.toString());
+    return file;
+  }
+
+  it("passes a copy that lacks only silence, or adds only silence", async () => {
+    const original = edit("whole-silent.mp3", { silence: 1 });
+    expect((await compare(original, edit("whole.mp3"))).problems).toEqual([]);
+    expect((await compare(edit("whole-2.mp3"), edit("whole-longer.mp3", { silence: 2 }))).problems).toEqual([]);
+  });
+
+  it("turns away a copy that holds voice the original lacks, as an outro the last ayah would stay lit through", async () => {
+    const match = await compare(edit("plain.mp3"), edit("outro.mp3", { outro: 4 }));
+    expect(match.problems).toEqual([expect.stringMatching(/^the copy adds voice the original lacks: 4\.\d s after it ends/)]);
+  });
+
+  it("turns away a copy that lacks some of the original's voice at its end", async () => {
+    const match = await compare(edit("full.mp3"), edit("short.mp3", { cut: 0.8 }));
+    expect(match.problems).toEqual([expect.stringMatching(/^the copy lacks the original's voice: its last 0\.\d s/)]);
+  });
+});
