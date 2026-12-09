@@ -37,8 +37,8 @@ final class AudioCache: NSObject {
   private var current: String?
   private var listening = false
 
-  override init() {
-    super.init()
+  /// Drops what's past the limit since the last launch, once `onChange` is set.
+  func start() {
     queue.async { self.evict() }
   }
 

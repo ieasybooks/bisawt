@@ -66,6 +66,7 @@ final class Player: NSObject {
     }
     // The first state is ready for the screens before the audio is.
     publish()
+    cache.start()
     connection.start()
     downloads.start()
     onMain {
@@ -194,7 +195,11 @@ final class Player: NSObject {
   // MARK: - What AVPlayer and iOS report
 
   private func setUp() {
-    try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+    do {
+      try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+    } catch {
+      log.error("audio session category: \(error, privacy: .public)")
+    }
     setUpRemoteCommands()
     timeControlStatus = avPlayer.observe(\.timeControlStatus) { [weak self] _, _ in onMain { self?.updateNowPlaying() } }
 
