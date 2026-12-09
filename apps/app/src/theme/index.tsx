@@ -43,8 +43,11 @@ export function palette(theme: ThemeName, sky: Sky): Palette {
   const sheet = theme === "dark" ? "#171e2b" : theme === "light" ? "#ffffff" : sheetOf(colours);
   const scrim = dark ? "rgba(0, 0, 0, 0.5)" : theme === "light" ? "rgba(10, 14, 22, 0.25)" : "rgba(10, 14, 22, 0.3)";
   const ink = colours.ink;
-  return { ...colours, sheet, scrim, line: alpha(ink, 0.19), fill: alpha(ink, 0.08), sep: alpha(ink, 0.11), dark };
+  return { ...colours, sheet, scrim, line: lineOf(ink), fill: alpha(ink, 0.08), sep: alpha(ink, 0.11), dark };
 }
+
+/** The ring's track and quiet outlines in `ink`. */
+export const lineOf = (ink: string) => alpha(ink, 0.19);
 
 const KEY = "bisawt.theme";
 const MINUTE = 60_000;

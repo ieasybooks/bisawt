@@ -124,6 +124,33 @@ export function sheetOf(sky: Sky): string {
   return sky.t;
 }
 
+/** Where a page's colours sit, as fractions of its height: the top (t), the middle (m), low (l), and the horizon (h) at its foot. */
+export const STOPS = [0, 0.5, 0.93, 1] as const;
+
+/** The page's colour `y` of the way down it. */
+export function colourAt(sky: Sky, y: number): string {
+  const colours = [sky.t, sky.m, sky.l, sky.h];
+  const i = STOPS.findIndex((stop) => stop >= y);
+  if (i <= 0) return i === 0 ? sky.t : sky.h;
+  return mix(colours[i - 1]!, colours[i]!, (y - STOPS[i - 1]!) / (STOPS[i]! - STOPS[i - 1]!));
+}
+
+/**
+ * `ink`, or the least shift of it toward black or white that reads on each
+ * ground at that ground's least contrast; null when none does. The theme's ink
+ * is chosen for the top of the page; what sits low on it, over a horizon that
+ * glows at dawn and sunset, takes this.
+ */
+export function inkOn(ink: string, grounds: readonly (readonly [ground: string, min: number])[]): string | null {
+  for (let k = 0; k <= 1; k += 0.1) {
+    for (const to of ["#000000", "#ffffff"]) {
+      const shifted = mix(ink, to, k);
+      if (grounds.every(([ground, min]) => contrast(shifted, ground) >= min)) return shifted;
+    }
+  }
+  return null;
+}
+
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 export function mix(a: string, b: string, k: number): string {

@@ -1,12 +1,18 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { t, type Lang } from "../i18n";
-import { MUTED, SECONDARY, useTheme } from "../theme";
+import { lineOf, MUTED, SECONDARY, useTheme } from "../theme";
+import { colourAt, inkOn } from "../theme/sky";
 import { captionSize, uiFont } from "../ui/fonts";
 import { PauseIcon, PlayIcon } from "../ui/icons";
 
 const R = 34;
 const C = 2 * Math.PI * R;
+/** The ring's button, the gap under it, and the line's box, top to bottom. */
+const BUTTON = 66;
+const GAP = 8;
+const LINE = 24;
 
 /**
  * The ring: it only plays and pauses, and fills as the surah goes, the way the
@@ -30,9 +36,30 @@ export function Ring({
 }) {
   const { palette } = useTheme();
   const rtl = lang === "ar";
-  const font = { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink };
+  // The theme's ink is chosen for the top of the page; at dawn and sunset the horizon behind the ring
+  // glows too bright for it. The ring and its line take an ink that reads on the sky behind them: the
+  // line's text at 4.5:1 in its middle, the ring's stroke at 3:1 from its top to its bottom. When no one
+  // ink reads on both, each takes its own.
+  const page = useWindowDimensions().height;
+  const foot = useRef<ViewInstance>(null);
+  const [top, setTop] = useState<number | null>(null);
+  const measure = () => foot.current?.measureInWindow((_, y) => setTop(y));
+  // A taller or shorter window moves the ring without changing its own layout.
+  useEffect(() => void measure(), [page]);
+  let ink = palette.ink;
+  let ringInk = palette.ink;
+  if (top !== null && page > 0) {
+    const at = (offset: number) => colourAt(palette, (top + offset) / page);
+    const text = [[at(BUTTON + GAP + LINE / 2), 4.5]] as const;
+    // The stroke runs from 2 px above the button to 2 px below it.
+    const stroke = Array.from({ length: 8 }, (_, i) => [at(-2 + (i * (BUTTON + 4)) / 7), 3] as const);
+    const both = inkOn(palette.ink, [...text, ...stroke]);
+    ink = both ?? inkOn(palette.ink, text) ?? ink;
+    ringInk = both ?? inkOn(palette.ink, stroke) ?? ringInk;
+  }
+  const font = { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: ink };
   return (
-    <View style={styles.foot}>
+    <View ref={foot} style={styles.foot} onLayout={measure}>
       <Pressable
         onPress={onToggle}
         accessibilityRole="button"
@@ -46,14 +73,14 @@ export function Ring({
           viewBox="0 0 90 90"
           style={[styles.track, { transform: rtl ? [{ scaleX: -1 }, { rotate: "-90deg" }] : [{ rotate: "-90deg" }] }]}
         >
-          <Circle cx={45} cy={45} r={R} fill="none" stroke={palette.line} strokeWidth={1.5} />
+          <Circle cx={45} cy={45} r={R} fill="none" stroke={lineOf(ringInk)} strokeWidth={1.5} />
           {progress > 0.002 && (
             <Circle
               cx={45}
               cy={45}
               r={R}
               fill="none"
-              stroke={palette.ink}
+              stroke={ringInk}
               strokeWidth={2.2}
               strokeLinecap="round"
               strokeDasharray={`${C} ${C}`}
@@ -61,11 +88,11 @@ export function Ring({
             />
           )}
         </Svg>
-        {playing ? <PauseIcon color={palette.ink} /> : <PlayIcon color={palette.ink} />}
+        {playing ? <PauseIcon color={ringInk} /> : <PlayIcon color={ringInk} />}
       </Pressable>
       <View style={styles.under}>
         {note ? (
-          <View style={[styles.note, { backgroundColor: palette.line }]}>
+          <View style={[styles.note, { backgroundColor: lineOf(ink) }]}>
             <Text style={[font, styles.noteText]} numberOfLines={1}>
               {note}
             </Text>
@@ -85,14 +112,14 @@ export function Ring({
 
 const styles = StyleSheet.create({
   foot: { alignItems: "center" },
-  ring: { width: 66, height: 66, borderRadius: 33, alignItems: "center", justifyContent: "center" },
+  ring: { width: BUTTON, height: BUTTON, borderRadius: BUTTON / 2, alignItems: "center", justifyContent: "center" },
   track: { position: "absolute", left: -12, top: -12 },
   // Tall enough for a line of Noto Kufi at 13: in a shorter box Android scattered the dots of its letters.
-  under: { marginTop: 8, height: 24, justifyContent: "center", alignItems: "center" },
+  under: { marginTop: GAP, height: LINE, justifyContent: "center", alignItems: "center" },
   // The time counts every second: tabular figures keep the centred line from shifting as it does.
   line: { fontVariant: ["tabular-nums"] },
   // The pill is a box of its own with the text set in it: as the text's own background, clipped to its
   // corners, Android cut off the bottom of Noto Kufi's letters, which reach below the line it measures.
-  note: { height: 24, borderRadius: 12, paddingHorizontal: 12, justifyContent: "center" },
-  noteText: { lineHeight: 24, includeFontPadding: false },
+  note: { height: LINE, borderRadius: LINE / 2, paddingHorizontal: 12, justifyContent: "center" },
+  noteText: { lineHeight: LINE, includeFontPadding: false },
 });
