@@ -7,11 +7,12 @@ export const REPORTS = join(CACHE, "reports");
 
 export const surahNumber = (surah: number) => String(surah).padStart(3, "0");
 
-/** Where an mp3quran recording's file for a surah is downloaded to and measured from. Kept
- *  by the recording, so a reciter moved to another one in catalog/reciters.json gets its files. */
-export const audioFile = (read: number, surah: number) => join(CACHE, "audio", String(read), `${surahNumber(surah)}.mp3`);
+/** Where an mp3quran recitation's file for a surah is downloaded to and measured
+ *  from: `audio/maher-muaiqly/r3/001.mp3`. Kept by the recitation, so a reciter
+ *  moved to another one in catalog/reciters.json gets its files. */
+export const audioFile = (recitation: string, surah: number) => join(CACHE, "audio", recitation, `${surahNumber(surah)}.mp3`);
 
-/** A reciter's pause check on a recording in a line, written by the build and shown in the survey's shortlist. */
-export const pauseCheckFile = (id: string, read: number) => join(REPORTS, `${id}.${read}.pause-check.txt`);
+/** A reciter's pause check on a recitation in a line, written by the build and shown in the survey's shortlist. */
+export const pauseCheckFile = (id: string, recitation: string) => join(REPORTS, `${id}.${recitation.replaceAll("/", "-")}.pause-check.txt`);
 
 export const REPO = join(import.meta.dirname, "..", "..");

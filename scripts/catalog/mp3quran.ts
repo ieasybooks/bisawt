@@ -1,33 +1,48 @@
-// mp3quran.net's public API: the recordings it has ayah timings for, their
-// moshaf names, and each surah's timings. Every answer is kept under
+// mp3quran.net's v4 API and its timing release: the recitations, where their
+// audio is, and when each ayah starts in it. Every answer is kept under
 // ~/.cache/bisawt/mp3quran, so a rerun asks again only for what it lacks;
 // delete that folder to fetch everything afresh.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { retry } from "./download.ts";
-import { CACHE } from "./paths.ts";
+import { CACHE, surahNumber } from "./paths.ts";
 
-const API = "https://www.mp3quran.net/api/v3";
-const HAFS = "حفص عن عاصم";
+const API = "https://api.mp3quran.net/v4";
+/** The timings the catalog is built from. A release never changes; mp3quran
+ *  publishes a correction as a new one, so moving to it is a reviewed rebuild. */
+export const RELEASE = "2026.10.8";
+const TIMINGS = `https://cdn.mp3quran.net/timings/${RELEASE}`;
 
-/** A recording with timings (`/ayat_timing/reads`). */
-export type TimedRead = { id: number; name: string; rewaya: string; folder_url: string; soar_count: number };
+/** A recording on mp3quran (`/v4/recitations`), known by its code, such as `maher-muaiqly/r3`. */
+export type Recitation = {
+  id: number;
+  code: string;
+  reciter: { name: string };
+  riwayahs: { code: string }[];
+  style: string;
+  coverage: { surahs: number[] };
+  audio: { base: string; files: { original: string } };
+};
 
-/** One entry of a surah's timings. Ayah 0, when present, covers what comes before ayah 1. */
-export type TimingEntry = { ayah: number; start_time: number; end_time: number };
+/** When an ayah is recited: [ayah, start, end] in milliseconds, at its voice.
+ *  Ayah 0 is the basmala; an ayah recited twice is listed twice. */
+export type AyahTiming = [ayah: number, start: number, end: number];
 
-/** What the reciters listing says about the moshaf a recording belongs to. */
-export type Moshaf = { reciter: { ar: string; en: string }; label: { ar: string; en: string } };
+/** A surah in the release: the file it was timed on and its ayat, in the order recited. */
+export type TimedSurah = {
+  word_timings: { audio: { sha256: string; bytes: number } };
+  ayah_timings: { ayahs: AyahTiming[] };
+};
+
+type Manifest = { files: { recitation_id: number; surah: number; status: string; gate_reason: string | null }[] };
 
 async function cached<T>(name: string, url: string): Promise<T> {
   const file = join(CACHE, "mp3quran", name);
   if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8")) as T;
   return retry(url, async () => {
-    const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+    const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    // Some answers carry PHP warnings, as HTML, ahead of their JSON.
-    const body = await response.text();
-    const text = body.slice(body.search(/[[{]/));
+    const text = await response.text();
     const value = JSON.parse(text) as T;
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
@@ -35,35 +50,43 @@ async function cached<T>(name: string, url: string): Promise<T> {
   });
 }
 
-export const timedReads = () => cached<TimedRead[]>("reads.json", `${API}/ayat_timing/reads`);
+/** The recitations with ayah timings, their names in `locale`. */
+export const recitations = async (locale: "ar" | "en") =>
+  (await cached<{ data: Recitation[] }>(`recitations-${locale}.json`, `${API}/recitations?all=true&has=ayah_timings&locale=${locale}`))
+    .data;
 
-export const isHafs = (read: TimedRead) => read.rewaya.trim() === HAFS;
+export const isHafs = (r: Recitation) => r.riwayahs.length === 1 && r.riwayahs[0]!.code === "hafs_an_asim";
 
-type Listing = { reciters: { name: string; moshaf: { name: string; server: string }[] }[] };
+export const audioUrl = (r: Recitation, surah: number) => r.audio.base + r.audio.files.original.replace("{surah:03d}", surahNumber(surah));
 
-/** The moshaf behind each recording, keyed by its folder URL. */
-export async function moshafs(): Promise<Map<string, Moshaf>> {
-  const [ar, en] = await Promise.all([
-    cached<Listing>("reciters-ar.json", `${API}/reciters?language=ar`),
-    cached<Listing>("reciters-en.json", `${API}/reciters?language=en`),
-  ]);
-  const english = new Map<string, { reciter: string; label: string }>();
-  for (const r of en.reciters) for (const m of r.moshaf) english.set(m.server, { reciter: r.name.trim(), label: m.name.trim() });
-  const byFolder = new Map<string, Moshaf>();
-  for (const r of ar.reciters)
-    for (const m of r.moshaf) {
-      const e = english.get(m.server);
-      byFolder.set(m.server, {
-        reciter: { ar: r.name.trim(), en: e?.reciter ?? "" },
-        label: { ar: m.name.trim(), en: e?.label ?? "" },
-      });
-    }
-  return byFolder;
+/** What the release says of each of a recitation's surahs: "accepted", or why it turned it away. */
+export async function verdicts(id: number): Promise<Map<number, string>> {
+  const { files } = await cached<Manifest>(`${RELEASE}/manifest.json`, `${TIMINGS}/manifest.json`);
+  return new Map(
+    files.filter((f) => f.recitation_id === id).map((f) => [f.surah, f.status === "accepted" ? f.status : `${f.status}: ${f.gate_reason}`]),
+  );
 }
 
-export async function surahTimings(read: number, surah: number): Promise<TimingEntry[]> {
-  const raw = await cached<TimingEntry[]>(`timing/${read}/${surah}.json`, `${API}/ayat_timing?surah=${surah}&read=${read}`);
-  return raw.map(({ ayah, start_time, end_time }) => ({ ayah, start_time, end_time }));
+/** A recitation's timings in the release, by surah: one file of 2 to 3 MB. */
+export const releaseTimings = async (id: number) =>
+  (await cached<{ surahs: Record<string, TimedSurah> }>(`${RELEASE}/${id}.json`, `${TIMINGS}/recitations/${id}.json`)).surahs;
+
+/** Stops the build unless the release accepted the timings of every one of
+ *  these surahs: the ones it turned away may be wrong. */
+export function requireAccepted(code: string, verdicts: Map<number, string>, surahs: number[]): void {
+  const lacking = surahs.filter((s) => verdicts.get(s) !== "accepted").map((s) => `${s} (${verdicts.get(s) ?? "not timed"})`);
+  if (lacking.length) throw new Error(`${code}: release ${RELEASE} doesn't accept the timings of surahs ${lacking.join(", ")}`);
 }
 
-export const audioUrl = (read: TimedRead, surah: number) => `${read.folder_url}${String(surah).padStart(3, "0")}.mp3`;
+/** A surah's timings, only if the release timed this very file. A file
+ *  mp3quran has replaced since would put every start in the wrong place, so
+ *  any other file stops the build. */
+export function timingsOn(code: string, surah: number, sha256: string, timed: TimedSurah | undefined): AyahTiming[] {
+  if (!timed) throw new Error(`${code}: release ${RELEASE} has no timings for surah ${surah}`);
+  const expected = timed.word_timings.audio.sha256;
+  if (sha256 !== expected)
+    throw new Error(
+      `${code}: surah ${surah}'s file has sha256 ${sha256}, but release ${RELEASE} timed ${expected}. Delete the file to download it again; if it still differs, mp3quran has replaced it, and its timings no longer fit.`,
+    );
+  return timed.ayah_timings.ayahs;
+}

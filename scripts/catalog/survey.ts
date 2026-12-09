@@ -1,8 +1,9 @@
 // Checks every reciter in catalog/reciters.json without downloading the audio,
 // and writes the table the owner edits the list from to ~/.cache/bisawt/shortlist.md.
 // For each of the 114 files it reads the size and the first 64 KB (bitrate,
-// sample rate, and whether the bitrate varies there), and checks the shape of
-// the timings and that they end within the file. The pause check needs the
+// sample rate, and whether the bitrate varies there), and checks that
+// mp3quran's release accepted its timings, their shape, and that they end
+// within the file. The pause check needs the
 // whole recording, so only build.ts runs it; the table shows its result for
 // the reciters built so far.
 //
@@ -12,10 +13,10 @@ import { join } from "node:path";
 import { SURAHS } from "@bisawt/catalog";
 import { inParallel, retry } from "./download.ts";
 import { constantKbps, fileProblems, id3Size, scanMp3, type Mp3Scan } from "./mp3.ts";
-import { audioUrl, isHafs, moshafs, surahTimings, timedReads, type Moshaf, type TimedRead } from "./mp3quran.ts";
+import { audioUrl, isHafs, recitations, releaseTimings, verdicts, type Recitation } from "./mp3quran.ts";
 import { CACHE, pauseCheckFile } from "./paths.ts";
 import { loadReciters, type ReciterSource } from "./reciters.ts";
-import { normaliseTimings } from "./timings.ts";
+import { surahTimings } from "./timings.ts";
 
 const HEAD_BYTES = 65_536;
 
@@ -41,8 +42,7 @@ async function fileHead(url: string): Promise<{ bytes: number; scan: Mp3Scan }> 
 
 type Survey = {
   source: ReciterSource;
-  read?: TimedRead;
-  moshaf?: Moshaf;
+  recitation?: Recitation;
   bytes: number;
   kbps: Set<number | "variable">;
   sampleRates: Set<number>;
@@ -51,36 +51,38 @@ type Survey = {
 };
 
 export async function survey(sources: ReciterSource[]): Promise<Survey[]> {
-  const [reads, byFolder] = await Promise.all([timedReads(), moshafs()]);
-  const results: Survey[] = sources.map((source) => {
-    const read = reads.find((r) => r.id === source.read);
-    return {
-      source,
-      read,
-      moshaf: read && byFolder.get(read.folder_url),
-      bytes: 0,
-      kbps: new Set(),
-      sampleRates: new Set(),
-      problems: new Map(),
-    };
-  });
+  const timed = await recitations("ar");
+  const results: Survey[] = sources.map((source) => ({
+    source,
+    recitation: timed.find((r) => r.code === source.recitation),
+    bytes: 0,
+    kbps: new Set(),
+    sampleRates: new Set(),
+    problems: new Map(),
+  }));
   const note = (s: Survey, problem: string, surah = 0) => s.problems.set(problem, [...(s.problems.get(problem) ?? []), surah]);
   const jobs: [Survey, number][] = [];
   for (const s of results) {
-    if (!s.read) note(s, `mp3quran has no timings for read ${s.source.read}`);
-    else if (!isHafs(s.read)) note(s, `not Hafs: ${s.read.rewaya}`);
+    if (!s.recitation) note(s, `mp3quran has no timings for ${s.source.recitation}`);
+    else if (!isHafs(s.recitation)) note(s, `not Hafs: ${s.recitation.riwayahs.map((r) => r.code).join(", ")}`);
     else for (let surah = 1; surah <= SURAHS.length; surah++) jobs.push([s, surah]);
   }
   let done = 0;
   await inParallel(jobs, 4, async ([s, surah]) => {
-    const [head, entries] = await Promise.all([fileHead(audioUrl(s.read!, surah)), surahTimings(s.read!.id, surah)]);
+    const { id } = s.recitation!;
+    const [head, verdict, entries] = await Promise.all([
+      fileHead(audioUrl(s.recitation!, surah)),
+      verdicts(id).then((v) => v.get(surah) ?? "not timed"),
+      releaseTimings(id).then((t) => t[surah]?.ayah_timings.ayahs),
+    ]);
     s.bytes += head.bytes;
     const kbps = constantKbps(head.scan);
     s.kbps.add(kbps ?? "variable");
     s.sampleRates.add(head.scan.sampleRate);
     for (const problem of fileProblems(head.scan)) note(s, problem, surah);
+    if (verdict !== "accepted") note(s, `timings not accepted: ${verdict}`, surah);
     const fileMs = kbps ? ((head.bytes - head.scan.audioStart) * 8) / kbps : Infinity;
-    const timings = normaliseTimings(entries, surah, fileMs);
+    const timings = entries ? surahTimings(entries, surah, fileMs) : { problems: [] };
     if ("problems" in timings) for (const problem of timings.problems) note(s, problem, surah);
     if (++done % 500 === 0) console.log(`${done} of ${jobs.length} files`);
   });
@@ -95,30 +97,30 @@ function surahList(surahs: number[]): string {
   return names.length > 6 ? `${names.slice(0, 6).join(", ")} and ${names.length - 6} more` : names.join(", ");
 }
 
-export function shortlistMarkdown(results: Survey[], reads: TimedRead[], byFolder: Map<string, Moshaf>): string {
+export function shortlistMarkdown(results: Survey[], others: { ar: Recitation[]; en: Recitation[] }): string {
   const rows = results.map((s, i) => {
     const kbps = [...s.kbps].sort().join(", ");
     const khz = [...s.sampleRates].map((r) => `${r / 1000} kHz`).join(", ");
     const problems = [...s.problems].map(([p, surahs]) => (surahs[0] ? `${p} (${surahList(surahs)})` : p)).join("; ") || "pass";
-    const built = pauseCheckFile(s.source.id, s.source.read);
+    const built = pauseCheckFile(s.source.id, s.source.recitation);
     const checks = existsSync(built) ? `${problems}; pause check: ${readFileSync(built, "utf8")}` : problems;
-    return `| ${i + 1} | ${s.source.name.en} · ${s.source.name.ar} | \`${s.source.id}\` | ${s.source.style} | ${s.moshaf?.label.ar ?? "?"} | ${s.source.read} | ${kbps} kbps, ${khz} | ${gb(s.bytes)} | ${checks} |`;
+    return `| ${i + 1} | ${s.source.name.en} · ${s.source.name.ar} | \`${s.source.id}\` | ${s.source.style} | ${s.recitation?.style ?? "?"} | \`${s.source.recitation}\` | ${kbps} kbps, ${khz} | ${gb(s.bytes)} | ${checks} |`;
   });
-  const listed = new Set(results.map((s) => s.source.read));
-  const others = reads
-    .filter((r) => isHafs(r) && !listed.has(r.id))
+  const listed = new Set(results.map((s) => s.source.recitation));
+  const rest = others.ar
+    .filter((r) => isHafs(r) && !listed.has(r.code))
     .map((r) => {
-      const m = byFolder.get(r.folder_url);
-      return `| ${r.id} | ${m?.reciter.en ?? ""} · ${r.name} | ${m?.label.ar ?? "?"} | ${r.soar_count} |`;
+      const en = others.en.find((e) => e.code === r.code)?.reciter.name ?? "";
+      return `| \`${r.code}\` | ${en} · ${r.reciter.name} | ${r.style} | ${r.coverage.surahs.length} |`;
     });
   return [
     "# Bisawt reciter shortlist (draft)",
     "",
-    "Every recording mp3quran.net has ayah timings for, Hafs only. Edit `catalog/reciters.json` to change the list: its order is the app's order, `style` is the label under the reciter's name, and `read` is the mp3quran recording.",
+    "Every recording mp3quran.net has ayah timings for, Hafs only. Edit `catalog/reciters.json` to change the list: its order is the app's order, `style` is the label under the reciter's name, and `recitation` is the mp3quran recording.",
     "",
-    "Checks read each file's size and first 64 KB, and the timings: constant bitrate, at least 64 kbps and 22.05 kHz, timings for every ayah in order, ending within the file. The pause check needs the whole recording: it runs in `bun run catalog:build`, and shows here for the reciters built so far, with their reports in `~/.cache/bisawt/reports`.",
+    "Checks read each file's size and first 64 KB, and the timings: constant bitrate, at least 64 kbps and 22.05 kHz, timings accepted by mp3quran's release, for every ayah in order, ending within the file. The pause check needs the whole recording: it runs in `bun run catalog:build`, and shows here for the reciters built so far, with their reports in `~/.cache/bisawt/reports`.",
     "",
-    "| # | Reciter | id | Style | mp3quran's label | Read | Audio | Size | Checks |",
+    "| # | Reciter | id | Style | mp3quran's style | Recitation | Audio | Size | Checks |",
     "|---|---|---|---|---|---|---|---|---|",
     ...rows,
     "",
@@ -126,18 +128,18 @@ export function shortlistMarkdown(results: Survey[], reads: TimedRead[], byFolde
     "",
     "## Other timed Hafs recordings",
     "",
-    "| Read | Reciter | mp3quran's label | Surahs |",
+    "| Recitation | Reciter | mp3quran's style | Surahs |",
     "|---|---|---|---|",
-    ...others,
+    ...rest,
     "",
   ].join("\n");
 }
 
 if (import.meta.main) {
   const results = await survey(loadReciters());
-  const [reads, byFolder] = await Promise.all([timedReads(), moshafs()]);
+  const [ar, en] = await Promise.all([recitations("ar"), recitations("en")]);
   const file = join(CACHE, "shortlist.md");
-  writeFileSync(file, shortlistMarkdown(results, reads, byFolder));
+  writeFileSync(file, shortlistMarkdown(results, { ar, en }));
   for (const s of results)
     console.log(
       `${s.source.id.padEnd(20)} ${gb(s.bytes).padStart(8)}  ${[...s.kbps].join(",")} kbps  ${s.problems.size ? [...s.problems.keys()].join("; ") : "pass"}`,

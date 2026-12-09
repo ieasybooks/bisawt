@@ -1,6 +1,5 @@
-// Pauses in a recitation, from its levels (envelope.ts), and the
-// checks built on them: every ayah start should fall in a pause, and the
-// basmala is found among the pauses before ayah 1.
+// Pauses in a recitation, from its levels (envelope.ts), and the check
+// built on them: every ayah start should fall in a pause.
 //
 // The numbers were set on three reciters' 6,236 starts each (docs/catalog.md):
 // moving every start 3.7 s, which ought to break it, leaves 2% to 17% of them in
@@ -144,67 +143,4 @@ export function betterShift(starts: number[], pauses: Pause[]): { shift: number;
   if ((most - before) / starts.length < 0.25) return null;
   const best = [...counts].filter(([, count]) => count === most).map(([shift]) => shift);
   return { shift: best[best.length >> 1]!, before: before / starts.length, after: most / starts.length };
-}
-
-/** Voice shorter than this is a click or a breath. */
-const MIN_VOICE_MS = 300;
-/** How far ahead of its voice the basmala starts, as mp3quran's ayah starts sit
- *  inside the pause before their ayah. */
-const LEAD_MS = 200;
-
-/** A stretch of voice, and where the pause before it began (0 at the start). */
-type Voice = { start: number; stop: number; quietFrom: number };
-
-/** The voice between the start of the recording and `end`. */
-function voiceBefore(end: number, pauses: Pause[]): Voice[] {
-  const voices: Voice[] = [];
-  let from = 0;
-  let quietFrom = 0;
-  for (const [start, stop] of pauses) {
-    if (start >= end) break;
-    if (start > from) voices.push({ start: from, stop: start, quietFrom });
-    from = stop;
-    quietFrom = start;
-  }
-  if (from < end) voices.push({ start: from, stop: end, quietFrom });
-  return voices.filter((v) => v.stop - v.start >= MIN_VOICE_MS);
-}
-
-/** How long the voice lasts from each stretch before ayah 1 up to ayah 1:
- *  what the basmala would take if it began there. */
-function lengthsFrom(voices: Voice[]): number[] {
-  const stop = voices.at(-1)?.stop ?? 0;
-  return voices.map((v) => stop - v.start);
-}
-
-const misfit = (length: number, usual: number) => Math.abs(Math.log(length / usual));
-
-/** A reciter's usual basmala, as the length of voice from its start up to ayah
- *  1, from the stretches of voice before ayah 1 in each of his surahs. The
- *  basmala's own length is among every surah's; an isti'adha's, or half a
- *  basmala split by a breath, only among some. So it is the length the most
- *  surahs have one within a quarter of. */
-export function usualBasmala(surahs: { firstAyah: number; pauses: Pause[] }[]): number | null {
-  const offered = surahs.map(({ firstAyah, pauses }) => lengthsFrom(voiceBefore(firstAyah, pauses)));
-  const support = (length: number) => offered.filter((lengths) => lengths.some((l) => misfit(l, length) <= Math.log(1.25))).length;
-  const ranked = offered.flat().map((length) => ({ length, support: support(length) }));
-  const most = Math.max(0, ...ranked.map((r) => r.support));
-  const best = ranked
-    .filter((r) => r.support === most)
-    .map((r) => r.length)
-    .sort((a, b) => a - b);
-  return best.length ? best[best.length >> 1]! : null;
-}
-
-/** Each stretch of voice before ayah 1 could begin the basmala, the ones
- *  before it being the isti'adha. The basmala is the one whose voice up to
- *  ayah 1 lasts closest to `usual`, the reciter's usual basmala. It starts a
- *  little ahead of its voice, inside the pause, as the ayat do. */
-export function findBasmala(firstAyah: number, pauses: Pause[], usual: number): { at: number; lasts: number } | null {
-  const voices = voiceBefore(firstAyah, pauses);
-  if (!voices.length) return null;
-  const lengths = lengthsFrom(voices);
-  const best = lengths.reduce((a, length, i) => (misfit(length, usual) < misfit(lengths[a]!, usual) ? i : a), 0);
-  const voice = voices[best]!;
-  return { at: Math.max(voice.quietFrom, voice.start - LEAD_MS), lasts: lengths[best]! };
 }

@@ -1,45 +1,67 @@
 import { hasBasmala, SURAHS } from "@bisawt/catalog";
-import type { TimingEntry } from "./mp3quran.ts";
+import type { AyahTiming } from "./mp3quran.ts";
 
-/** One surah's timings in the catalog's shape: when each ayah starts, ayah 1
- *  first. mp3quran's lists come in three shapes:
+/** How far ahead of its voice an ayah starts. mp3quran's starts sit at the
+ *  voice, so a tap there could clip the first consonant; this puts the start
+ *  inside the pause before it. */
+export const LEAD_MS = 200;
+
+/** One surah's timings in the catalog's shape, from mp3quran's (mp3quran.ts):
+ *  when the basmala and each ayah start, ayah 1 first.
  *
- *  - ayat 1 to n;
- *  - ayah 0, then ayat 1 to n, where ayah 0 covers what comes before ayah 1
- *    (a basmala, an isti'adha, or silence). It is dropped: the builder finds the
- *    basmala in the recording itself.
- *  - ayat 0 to n − 1, only where a surah has no basmala before ayah 1
- *    (hasBasmala): Al-Fatihah and At-Tawbah. These lists number the
- *    first recited part 0, taking it for a basmala before ayah 1, but in
- *    Al-Fatihah the basmala is ayah 1 and At-Tawbah has none, so each number is
- *    one short. Such lists end where the recording does.
+ *  - Each start is LEAD_MS ahead of its voice, or halfway back to the voice
+ *    before it where the pause is shorter, so it never takes the end of the
+ *    ayah before.
+ *  - Ayah 0 is the basmala. Al-Fatihah's basmala is its ayah 1, and At-Tawbah
+ *    has none; elsewhere the basmala is null where the reciter doesn't say it.
+ *    Whatever comes before, such as the isti'adha, isn't timed.
+ *  - An ayah recited again keeps its first time.
  *
- *  Anything else is a problem, and so are timings that end more than a second
+ *  Anything else is a problem: a missing or unknown ayah, an ayah that starts
+ *  no later than the one before it, or timings that end more than a second
  *  after the file does (`fileMs`, its playing time). */
-export function normaliseTimings(
-  entries: TimingEntry[],
+export function surahTimings(
+  entries: AyahTiming[],
   surah: number,
   fileMs: number,
-): { starts: number[]; renumbered: boolean } | { problems: string[] } {
+): { basmala: number | null; ayat: number[] } | { problems: string[] } {
   const ayat = SURAHS[surah - 1]!.ayat;
-  const renumbered = !hasBasmala(surah) && entries.length === ayat && entries.every((e, i) => e.ayah === i);
-  const listed = renumbered ? entries.map((e) => ({ ...e, ayah: e.ayah + 1 })) : entries.filter((e) => e.ayah !== 0);
+  const starts = new Map<number, number>();
+  // Where the voice before stops: the furthest end so far, as a repeat can be timed inside the ayah it follows.
+  let heard = 0;
+  for (const [ayah, start, end] of entries) {
+    const gap = Math.max(0, start - heard);
+    if (!starts.has(ayah)) starts.set(ayah, start - Math.min(LEAD_MS, Math.floor(gap / 2)));
+    heard = Math.max(heard, end);
+  }
+  const first = hasBasmala(surah) ? 0 : 1;
   const problems: string[] = [];
-  const numbers = listed.map((e) => e.ayah);
-  const missing = Array.from({ length: ayat }, (_, i) => i + 1).filter((n) => !numbers.includes(n));
-  const extra = numbers.filter((n, i) => n < 1 || n > ayat || numbers.indexOf(n) !== i);
+  const missing = Array.from({ length: ayat }, (_, i) => i + 1).filter((n) => !starts.has(n));
+  const extra = [...starts.keys()].filter((n) => !Number.isInteger(n) || n < first || n > ayat);
   // Said the same way in every surah, so a survey can count them together.
   if (missing.length === 1 && missing[0] === ayat) problems.push("no timing for the last ayah");
   else if (missing.length) problems.push(`no timing for ${ayahList(missing)}`);
   if (extra.length) problems.push(`unexpected entries for ${ayahList(extra)}`);
-  if (!missing.length && !extra.length && numbers.some((n, i) => n !== i + 1)) problems.push("ayat listed out of order");
-  const starts = listed.map((e) => e.start_time);
-  const back = listed.find((e, i) => i > 0 && e.start_time <= listed[i - 1]!.start_time);
-  if (back) problems.push(`ayah ${back.ayah} starts no later than the one before it`);
-  if (starts.some((at) => !Number.isInteger(at) || at < 0)) problems.push("a start that isn't a whole number of milliseconds from 0");
   if (problems.length) return { problems };
-  if (listed.at(-1)!.end_time > fileMs + 1000) return { problems: ["timings run past the end of the file"] };
-  return { starts, renumbered };
+  const order = [...starts].filter(([n]) => n >= first).sort(([a], [b]) => a - b);
+  const back = order.find(([, at], i) => i > 0 && at <= order[i - 1]![1]);
+  if (back) problems.push(`ayah ${back[0]} starts no later than the one before it`);
+  if (order.some(([, at]) => !Number.isInteger(at) || at < 0)) problems.push("a start that isn't a whole number of milliseconds from 0");
+  if (Math.max(...entries.map(([, , end]) => end)) > fileMs + 1000) problems.push("timings run past the end of the file");
+  if (problems.length) return { problems };
+  return { basmala: starts.get(0) ?? null, ayat: order.filter(([n]) => n > 0).map(([, at]) => at) };
+}
+
+/** Where the reciter goes back to an ayah before the furthest one he has
+ *  reached, as an imam does in prayer. With one start per ayah, the ayat page
+ *  lights the later ayah all through the repeat. */
+export function returns(entries: AyahTiming[]): number[] {
+  let furthest = 0;
+  return entries.flatMap(([ayah]) => {
+    if (ayah < furthest && ayah > 0) return [ayah];
+    furthest = Math.max(furthest, ayah);
+    return [];
+  });
 }
 
 function ayahList(numbers: number[]): string {

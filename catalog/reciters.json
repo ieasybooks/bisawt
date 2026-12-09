@@ -1,10 +1,25 @@
 [
-  { "id": "muaiqly", "read": 133, "name": { "ar": "ماهر المعيقلي", "en": "Maher Al-Muaiqly" }, "style": "mujawwad" },
-  { "id": "alafasy", "read": 123, "name": { "ar": "مشاري العفاسي", "en": "Mishary Alafasy" }, "style": "murattal" },
-  { "id": "husary-mujawwad", "read": 119, "name": { "ar": "محمود خليل الحصري", "en": "Mahmoud Khalil Al-Husary" }, "style": "mujawwad" },
-  { "id": "ghamdi", "read": 30, "name": { "ar": "سعد الغامدي", "en": "Saad Al-Ghamdi" }, "style": "murattal" },
-  { "id": "shatri", "read": 4, "name": { "ar": "أبو بكر الشاطري", "en": "Abu Bakr Al-Shatri" }, "style": "murattal" },
-  { "id": "ayyub", "read": 109, "name": { "ar": "محمد أيوب", "en": "Muhammad Ayyub" }, "style": "murattal" },
-  { "id": "tablawi", "read": 106, "name": { "ar": "محمد الطبلاوي", "en": "Muhammad Al-Tablawi" }, "style": "murattal" },
-  { "id": "baleela", "read": 217, "name": { "ar": "بندر بليلة", "en": "Bandar Baleela" }, "style": "murattal" }
+  { "id": "muaiqly", "recitation": "maher-muaiqly/r3", "name": { "ar": "ماهر المعيقلي", "en": "Maher Al-Muaiqly" }, "style": "mujawwad" },
+  { "id": "alafasy", "recitation": "mishary-alafasy/r1", "name": { "ar": "مشاري العفاسي", "en": "Mishary Alafasy" }, "style": "murattal" },
+  {
+    "id": "husary-mujawwad",
+    "recitation": "mahmoud-husary/r2",
+    "name": { "ar": "محمود خليل الحصري", "en": "Mahmoud Khalil Al-Husary" },
+    "style": "mujawwad"
+  },
+  { "id": "ghamdi", "recitation": "saad-ghamdi/r1", "name": { "ar": "سعد الغامدي", "en": "Saad Al-Ghamdi" }, "style": "murattal" },
+  {
+    "id": "shatri",
+    "recitation": "abubakr-shatri/r1",
+    "name": { "ar": "أبو بكر الشاطري", "en": "Abu Bakr Al-Shatri" },
+    "style": "murattal"
+  },
+  { "id": "ayyub", "recitation": "muhammad-ayyub/r1", "name": { "ar": "محمد أيوب", "en": "Muhammad Ayyub" }, "style": "murattal" },
+  {
+    "id": "tablawi",
+    "recitation": "muhammad-tablawi/r1",
+    "name": { "ar": "محمد الطبلاوي", "en": "Muhammad Al-Tablawi" },
+    "style": "murattal"
+  },
+  { "id": "baleela", "recitation": "bandar-baleela/r1", "name": { "ar": "بندر بليلة", "en": "Bandar Baleela" }, "style": "murattal" }
 ]

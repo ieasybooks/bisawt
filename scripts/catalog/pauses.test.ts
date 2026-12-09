@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { betterShift, findBasmala, findPauses, offsetToPause, pauseDepth, usualBasmala, verdict, type Pause } from "./pauses.ts";
+import { betterShift, findPauses, offsetToPause, pauseDepth, verdict, type Pause } from "./pauses.ts";
 
 /** Levels every 10 ms: each span is [milliseconds, dB]. */
 const levels = (...spans: [number, number][]) => Float32Array.from(spans.flatMap(([ms, db]) => Array<number>(ms / 10).fill(db)));
@@ -53,80 +53,6 @@ describe("offsetToPause and verdict", () => {
     expect([0, 250, -250].map(verdict)).toEqual(["pause", "pause", "pause"]);
     expect([251, -2500].map(verdict)).toEqual(["off", "off"]);
     expect([2501, Infinity].map(verdict)).toEqual(["joined", "joined"]);
-  });
-});
-
-describe("usualBasmala", () => {
-  it("takes the length every surah has, past isti'adhas and breaths that split the basmala", () => {
-    const surahs: { firstAyah: number; pauses: Pause[] }[] = [
-      // basmala only
-      {
-        firstAyah: 5800,
-        pauses: [
-          [0, 300],
-          [5300, 6500],
-        ],
-      },
-      // isti'adha, then basmala
-      {
-        firstAyah: 10300,
-        pauses: [
-          [0, 500],
-          [4000, 4800],
-          [9800, 11000],
-        ],
-      },
-      // basmala with a breath after «بسم الله», twice
-      {
-        firstAyah: 5800,
-        pauses: [
-          [0, 300],
-          [2500, 2800],
-          [5300, 6500],
-        ],
-      },
-      {
-        firstAyah: 5700,
-        pauses: [
-          [0, 300],
-          [2400, 2700],
-          [5200, 6400],
-        ],
-      },
-    ];
-    expect(usualBasmala(surahs)).toBe(5000);
-    expect(findBasmala(5800, surahs[2]!.pauses, 5000)).toEqual({ at: 100, lasts: 5000 });
-  });
-});
-
-describe("findBasmala", () => {
-  const BASMALA = 5000;
-
-  it("finds the basmala after an isti'adha, a little ahead of its voice", () => {
-    // Isti'adha from 0.5 s, basmala from 4.8 s, ayah 1 starting inside the pause after it.
-    const pauses: Pause[] = [
-      [0, 500],
-      [4000, 4800],
-      [9800, 11000],
-    ];
-    expect(findBasmala(10300, pauses, BASMALA)).toEqual({ at: 4600, lasts: 5000 });
-  });
-
-  it("takes the voice that lasts closest to the reciter's usual basmala", () => {
-    // A long isti'adha, then a basmala a little shorter than usual.
-    const pauses: Pause[] = [
-      [3500, 4300],
-      [8300, 9000],
-    ];
-    expect(findBasmala(8600, pauses, BASMALA)).toMatchObject({ at: 4100, lasts: 4000 });
-  });
-
-  it("finds a basmala joined to ayah 1, with no pause between them", () => {
-    expect(findBasmala(6000, [[0, 300]], BASMALA)).toEqual({ at: 100, lasts: 5700 });
-  });
-
-  it("finds none when nothing is recited before ayah 1", () => {
-    expect(findBasmala(700, [[0, 900]], BASMALA)).toBeNull();
   });
 });
 

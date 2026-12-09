@@ -1,9 +1,10 @@
 // Builds the catalog for the reciters in catalog/reciters.json, or for the ones
 // named. For each surah it downloads the exact file mp3quran's timings were
-// measured on into ~/.cache/bisawt/audio/<read>/, checks the file, puts the
-// timings in the catalog's shape, finds the basmala, and checks every ayah
-// start against the recording's pauses. Writes packages/catalog/catalog.json
-// and a report per reciter, ~/.cache/bisawt/reports/<id>.md; see docs/catalog.md.
+// measured on into ~/.cache/bisawt/audio/<recitation>/, stops unless it is the
+// file mp3quran timed, checks the file, puts the timings in the catalog's
+// shape, and checks every ayah start against the recording's pauses. Writes
+// packages/catalog/catalog.json and a report per reciter,
+// ~/.cache/bisawt/reports/<id>.md; see docs/catalog.md.
 //
 //   bun run catalog:build [id ...]
 import { createHash } from "node:crypto";
@@ -14,22 +15,21 @@ import { hasBasmala, Reciter, SURAHS, type SurahAudio } from "@bisawt/catalog";
 import { download, inParallel } from "./download.ts";
 import { levels } from "./envelope.ts";
 import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
-import { audioUrl, isHafs, moshafs, surahTimings, timedReads } from "./mp3quran.ts";
-import { audioFile, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.ts";
 import {
-  betterShift,
-  findBasmala,
-  findPauses,
-  JOINED_MS,
-  NEAR_MS,
-  offsetToPause,
-  pauseDepth,
-  usualBasmala,
-  verdict,
-  type Verdict,
-} from "./pauses.ts";
+  audioUrl,
+  isHafs,
+  RELEASE,
+  recitations,
+  releaseTimings,
+  requireAccepted,
+  timingsOn,
+  verdicts,
+  type TimedSurah,
+} from "./mp3quran.ts";
+import { audioFile, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.ts";
+import { betterShift, findPauses, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict, type Verdict } from "./pauses.ts";
 import { loadReciters, type ReciterSource } from "./reciters.ts";
-import { normaliseTimings } from "./timings.ts";
+import { returns, surahTimings } from "./timings.ts";
 
 export const CATALOG_FILE = join(REPO, "packages", "catalog", "catalog.json");
 /** Moving every start this far should leave few in a pause: how much the check proves for a recording. */
@@ -63,9 +63,6 @@ export function pauseCheckProblems(
       );
   return problems;
 }
-/** A basmala this many times longer or shorter than the reciter's usual one is reported. */
-const BASMALA_MISFIT = 1.4;
-
 type Measured = {
   surah: number;
   bytes: number;
@@ -75,20 +72,22 @@ type Measured = {
   sampleRate: number;
   problems: string[];
   starts: number[] | null;
-  /** Its timings were numbered from 0 (timings.ts). */
-  renumbered: boolean;
+  basmala: number | null;
+  /** The ayat the reciter went back to (timings.ts). */
+  returns: number[];
   levels: Float32Array;
 };
 
-async function measure(readId: number, surah: number): Promise<Measured> {
-  const file = audioFile(readId, surah);
+async function measure(code: string, surah: number, timed: TimedSurah | undefined): Promise<Measured> {
+  const file = audioFile(code, surah);
   const data = readFileSync(file);
   const sha256 = createHash("sha256").update(data).digest("hex");
+  const entries = timingsOn(code, surah, sha256, timed);
   const scan = scanMp3(data);
   const problems = fileProblems(scan);
   const heard = await levels(file, sha256);
   if (heard.errors) problems.push(`ffmpeg: ${heard.errors.split("\n")[0]}`);
-  const timings = normaliseTimings(await surahTimings(readId, surah), surah, scan.ms);
+  const timings = surahTimings(entries, surah, scan.ms);
   if ("problems" in timings) problems.push(...timings.problems);
   return {
     surah,
@@ -98,8 +97,9 @@ async function measure(readId: number, surah: number): Promise<Measured> {
     kbps: constantKbps(scan),
     sampleRate: scan.sampleRate,
     problems,
-    starts: "starts" in timings ? timings.starts : null,
-    renumbered: "renumbered" in timings && timings.renumbered,
+    starts: "ayat" in timings ? timings.ayat : null,
+    basmala: "ayat" in timings ? timings.basmala : null,
+    returns: returns(entries),
     levels: heard.levels,
   };
 }
@@ -108,24 +108,28 @@ type Start = { surah: number; ayah: number; at: number; offset: number; verdict:
 
 /** A reciter's catalog entry: who he is from the list, with his surahs, checked as the app checks them. */
 function catalogEntry(source: ReciterSource, surahs: unknown) {
-  const { read: _, ...reciter } = source;
+  const { recitation: _, ...reciter } = source;
   return Reciter.safeParse({ ...reciter, surahs });
 }
 
 export type Built = { reciter: Reciter | null; report: string; summary: string; pauseCheck?: string };
 
 export async function buildReciter(source: ReciterSource): Promise<Built> {
-  const [reads, byFolder] = await Promise.all([timedReads(), moshafs()]);
-  const read = reads.find((r) => r.id === source.read);
-  if (!read || !isHafs(read)) {
-    const why = read ? `read ${read.id} is ${read.rewaya}, not Hafs` : `mp3quran has no timings for read ${source.read}`;
+  const recitation = (await recitations("ar")).find((r) => r.code === source.recitation);
+  if (!recitation || !isHafs(recitation)) {
+    const why = recitation
+      ? `${recitation.code} is ${recitation.riwayahs.map((r) => r.code).join(", ") || "of no stated riwayah"}, not Hafs`
+      : `mp3quran has no timings for ${source.recitation}`;
     return { reciter: null, report: `# ${source.name.en}\n\n${why}\n`, summary: `${source.id}: ${why}` };
   }
+  const { code } = recitation;
   const surahs = SURAHS.map((_, i) => i + 1);
-  await inParallel(surahs, 3, (surah) => download(audioUrl(read, surah), audioFile(read.id, surah)));
+  requireAccepted(code, await verdicts(recitation.id), surahs);
+  const timed = await releaseTimings(recitation.id);
+  await inParallel(surahs, 3, (surah) => download(audioUrl(recitation, surah), audioFile(code, surah)));
   const measured: Measured[] = [];
   await inParallel(surahs, Math.max(1, cpus().length - 2), async (surah) => {
-    measured[surah - 1] = await measure(read.id, surah);
+    measured[surah - 1] = await measure(code, surah, timed[surah]);
   });
 
   const depth = pauseDepth(measured.map((m) => m.levels));
@@ -156,22 +160,8 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   }
 
   const withBasmala = measured.filter((m) => hasBasmala(m.surah) && m.starts);
-  const usual = usualBasmala(withBasmala.map((m) => ({ firstAyah: m.starts![0]!, pauses: pauses[m.surah - 1]! }))) ?? 0;
-  const basmala = new Map<number, number>();
-  const basmalaNotes: string[] = [];
-  for (const m of withBasmala) {
-    const found = usual ? findBasmala(m.starts![0]!, pauses[m.surah - 1]!, usual) : null;
-    if (!found) {
-      basmalaNotes.push(`${surahName(m.surah)}: no voice before ayah 1`);
-      continue;
-    }
-    basmala.set(m.surah, found.at);
-    const misfit = found.lasts / usual;
-    if (misfit > BASMALA_MISFIT || misfit < 1 / BASMALA_MISFIT)
-      basmalaNotes.push(`${surahName(m.surah)}: from ${clock(found.at)}, ${seconds(found.lasts)} of voice before ayah 1`);
-  }
-  // In Al-Fatihah the basmala is ayah 1, timed by mp3quran: a check on the length found.
-  const fatiha = measured[0]!.starts;
+  const noBasmala = withBasmala.filter((m) => m.basmala === null).map((m) => surahName(m.surah));
+  const returned = measured.flatMap((m) => m.returns.map((ayah) => `${m.surah}:${ayah}`));
 
   const count = (v: Verdict) => starts.filter((s) => s.verdict === v).length;
   const total = starts.length;
@@ -184,7 +174,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     bytes: m.bytes,
     sha256: m.sha256,
     duration: m.duration,
-    basmala: basmala.get(m.surah) ?? null,
+    basmala: m.basmala,
     ayat: m.starts ?? [],
   }));
   const parsed = problems.length ? null : catalogEntry(source, entries);
@@ -196,12 +186,11 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   const worst = starts.filter((s) => s.verdict === "off").sort((a, b) => Math.abs(b.offset) - Math.abs(a.offset));
   const joined = starts.filter((s) => s.verdict === "joined");
   const lowest = perSurah.filter((s) => s.inPause < s.of).sort((a, b) => a.inPause / a.of - b.inPause / b.of);
-  const moshaf = byFolder.get(read.folder_url);
 
   const report = [
     `# ${source.name.en} · ${source.name.ar}`,
     "",
-    `mp3quran read ${read.id}, ${read.folder_url}, labelled «${moshaf?.label.ar ?? "?"}». Listed here as ${source.style}.`,
+    `mp3quran's ${code} (${recitation.reciter.name}, ${recitation.style}), ${recitation.audio.base}, timed in release ${RELEASE}. Listed here as ${source.style}.`,
     "",
     `- Files: ${measured.length}, ${(bytes / 1e9).toFixed(2)} GB, ${hours.toFixed(1)} hours; ${rates.join("; ")}`,
     `- Problems: ${problems.length ? "" : "none"}`,
@@ -211,13 +200,8 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     `- Off, a pause ${NEAR_MS} ms to ${seconds(JOINED_MS)} away: ${count("off")} (${percent(count("off") / total)})`,
     `- Every start moved ${CONTROL_SHIFT_MS / 1000} s, as a control: ${percent(control / total)} in a pause`,
     `- Pauses are ${depth.toFixed(1)} dB below the voice around them in this recording`,
-    `- Basmala: found in ${basmala.size} of ${withBasmala.length} surahs; usually ${seconds(usual)} of voice up to ayah 1${fatiha ? ` (Al-Fatihah's ayah 1, the basmala there, lasts ${seconds(fatiha[1]! - fatiha[0]!)} with the pause after it)` : ""}`,
-    `- Timings numbered from 0 and renumbered: ${
-      measured
-        .filter((m) => m.renumbered)
-        .map((m) => surahName(m.surah))
-        .join(", ") || "none"
-    }`,
+    `- Basmala: said in ${withBasmala.length - noBasmala.length} of ${withBasmala.length} surahs${noBasmala.length ? `; not in ${noBasmala.join(", ")}` : ""}`,
+    `- Goes back to an ayah already recited, as in prayer: ${returned.length ? `${returned.length} time${returned.length === 1 ? "" : "s"}, at ${returned.slice(0, 20).join(", ")}${returned.length > 20 ? " …" : ""}` : "never"}`,
     "",
     "## Starts off a pause, the furthest first",
     "",
@@ -234,10 +218,6 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     "## Timings that fit better shifted",
     "",
     ...(shifted.length ? shifted.map((s) => `- ${s}`) : ["None."]),
-    "",
-    "## Basmala notes",
-    "",
-    ...(basmalaNotes.length ? basmalaNotes.map((s) => `- ${s}`) : ["None."]),
     "",
   ].join("\n");
   const pauseCheck = `${percent(count("pause") / total)} of ${total} starts in a pause, ${count("joined")} joined, ${count("off")} off (control ${percent(control / total)})`;
@@ -283,7 +263,7 @@ if (import.meta.main) {
   for (const source of all.filter((r) => !named.length || named.includes(r.id))) {
     const result = await buildReciter(source);
     writeFileSync(join(REPORTS, `${source.id}.md`), result.report);
-    if (result.pauseCheck) writeFileSync(pauseCheckFile(source.id, source.read), result.pauseCheck);
+    if (result.pauseCheck) writeFileSync(pauseCheckFile(source.id, source.recitation), result.pauseCheck);
     console.log(result.summary);
     built.set(source.id, result.reciter);
   }

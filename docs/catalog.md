@@ -3,7 +3,7 @@
 For each reciter and surah, the catalog holds the exact audio file, when each ayah starts in it, and the file's checksum. Timings only match the file they were measured on, so the builder downloads those exact files, and they are what goes to our storage.
 
 - `catalog/reciters.json`: the reciters, edited by hand. It is the source of truth.
-- `scripts/catalog/`: the builder, which reads mp3quran.net and the audio.
+- `scripts/catalog/`: the builder, which reads mp3quran.net's timings and the audio.
 - `packages/catalog` (`@bisawt/catalog`): the catalog's types and reading, the surahs, and `catalog.json`, the copy the app ships with.
 
 ## What the app ships
@@ -23,7 +23,7 @@ The Quran's text and the search spellings are in `packages/quran`: [quran.md](qu
       "name": { "ar": "ماهر المعيقلي", "en": "Maher Al-Muaiqly" },
       "style": "mujawwad",
       "surahs": [
-        { "file": "muaiqly/001.82cba81f14ee.mp3", "bytes": 758298, "sha256": "82cba81f14ee…", "duration": 62616, "basmala": null, "ayat": [7820, 13780, …] },
+        { "file": "muaiqly/001.82cba81f14ee.mp3", "bytes": 758298, "sha256": "82cba81f14ee…", "duration": 62616, "basmala": null, "ayat": [7521, 14002, …] },
         …
       ]
     }
@@ -38,22 +38,26 @@ The Quran's text and the search spellings are in `packages/quran`: [quran.md](qu
 - `bytes` and `sha256`: the file's size and checksum.
 - Times are whole milliseconds from the start of the file. `duration` is the file's playing time.
 - `ayat`: when each ayah starts, `ayat[0]` being ayah 1. As many as the surah has ayat, in order. An ayah ends where the next one starts, and the last one where the file does.
-- `basmala`: when the basmala starts. It ends where ayah 1 starts. `null` in Al-Fatihah, where the basmala is ayah 1, in At-Tawbah, which has none, and where the builder finds no voice before ayah 1.
+- `basmala`: when the basmala starts. It ends where ayah 1 starts. `null` in Al-Fatihah, where the basmala is ayah 1, in At-Tawbah, which has none, and where the reciter doesn't say it.
 
 `ayahAt(timing, ms)` says what is being recited: an ayah's number, 0 for the basmala, or `null` before it, where a reciter may say the isti'adha. A `Timing` is a surah's `basmala` and `ayat`. The players (`packages/player`) run on it too, and `packages/player/src/cases.json` gives its timings in this shape, so the ayah a player reports is the one the ayat page lights.
 
 ## catalog/reciters.json
 
 ```json
-{ "id": "muaiqly", "read": 133, "name": { "ar": "ماهر المعيقلي", "en": "Maher Al-Muaiqly" }, "style": "mujawwad" }
+{ "id": "muaiqly", "recitation": "maher-muaiqly/r3", "name": { "ar": "ماهر المعيقلي", "en": "Maher Al-Muaiqly" }, "style": "mujawwad" }
 ```
 
-The list's order is the app's order. `read` is the mp3quran recording that the audio and timings come from: one of the recordings listed at `https://www.mp3quran.net/api/v3/ayat_timing/reads`. `style` is ours to choose, whatever mp3quran's label says.
+The list's order is the app's order. `recitation` is the mp3quran recording that the audio and timings come from, by its code: one of the recordings listed at `https://api.mp3quran.net/v4/recitations?has=ayah_timings`. `style` is ours to choose, whatever mp3quran's says.
+
+Recordings made in prayer are left out of v1. An imam goes back to repeat ayat, and with one start per ayah the ayat page lights the later ayah all through the repeat. The build's report counts these returns.
 
 ## Commands
 
-- `bun run catalog:survey` checks every reciter on the list without downloading the audio. For each file it reads the size and the first 64 KB, and it checks the timings' shape. It writes the table to edit the list from, `~/.cache/bisawt/shortlist.md`, with every other timed Hafs recording under it.
-- `bun run catalog:build [id …]` builds the reciters named, or all of them. It downloads the files into `~/.cache/bisawt/audio/<read>/` (once; three at a time), by the recording rather than the reciter, so a reciter given another `read` gets that recording's files, runs every check below, and writes `packages/catalog/catalog.json` in the list's order. A reciter not built this time keeps his surahs, with his name and style as the list now has them, if they still pass the catalog's checks. One whose files or timings fail is left out. It writes a report per reciter to `~/.cache/bisawt/reports/<id>.md`.
+- `bun run catalog:survey` checks every reciter on the list without downloading the audio. For each file it reads the size and the first 64 KB, and it checks that mp3quran's release accepted the timings, and their shape. It writes the table to edit the list from, `~/.cache/bisawt/shortlist.md`, with every other timed Hafs recording under it.
+- `bun run catalog:build [id …]` builds the reciters named, or all of them. It downloads the files into `~/.cache/bisawt/audio/<recitation>/` (`audio/maher-muaiqly/r3/001.mp3`; once; three at a time), by the recording rather than the reciter, so a reciter given another `recitation` gets that recording's files, runs every check below, and writes `packages/catalog/catalog.json` in the list's order. A reciter not built this time keeps his surahs, with his name and style as the list now has them, if they still pass the catalog's checks. One whose files or timings fail is left out. It writes a report per reciter to `~/.cache/bisawt/reports/<id>.md`.
+
+The build stops, rather than leave a reciter out, when mp3quran's release didn't accept a surah's timings, or when a downloaded file isn't the one it timed (its sha256 differs). Either means the timings can't be trusted for that file: delete the file to download it again, and if it still differs, mp3quran has replaced it since the release.
 
 Everything downloaded stays under `~/.cache/bisawt`: mp3quran's answers in `mp3quran/` (delete it to ask again), the audio, and each file's loudness in `levels/`, kept by checksum and by how it was measured, so a rebuild decodes only new files and a change to the measuring decodes them all again. ffmpeg must be installed.
 
@@ -61,11 +65,21 @@ Nothing is uploaded yet. Copying the files to R2, under their `file` keys, comes
 
 ## mp3quran
 
-- `/api/v3/ayat_timing/reads`: the recordings with timings, each with its `folder_url`. A surah's file is `<folder_url><surah, 3 digits>.mp3`.
-- `/api/v3/ayat_timing?surah=<n>&read=<id>`: a surah's timings, each entry an `ayah` with `start_time` and `end_time` in milliseconds. Some answers start with PHP warnings in HTML; the builder reads from the first `[` or `{`.
-- `/api/v3/reciters?language=ar` (and `en`): names and moshaf labels, joined to a recording by its folder URL. «مرتل» is murattal, «المصحف المجود» mujawwad, «المعلم» teaching.
+The timings are mp3quran's v4 release `2026.10.8`, published on 4 December 2026 and pinned in `RELEASE` (`scripts/catalog/mp3quran.ts`). mp3quran made them by its own forced alignment of the Quran's text to each recording. A release never changes: a correction comes as a new one, so moving to it is a reviewed rebuild, and a diff of `catalog.json` shows what moved.
 
-Use `www.mp3quran.net`: the bare domain redirects.
+- `https://api.mp3quran.net/v4/recitations?all=true&has=ayah_timings&locale=ar` (and `en`): the recordings with timings, each with its `code`, its numeric `id`, its riwayah, and its audio: a surah's file is `audio.base` followed by `audio.files.original`, `{surah:03d}.mp3`.
+- `https://cdn.mp3quran.net/timings/<release>/manifest.json`: whether the release accepted each recording's surahs, or turned them away (a failed alignment, the wrong surah, silence).
+- `https://cdn.mp3quran.net/timings/<release>/recitations/<id>.json`: a recording's timings, 2 to 3 MB. For each surah, the sha256 and size of the file it was timed on (`word_timings.audio`), and its ayat as recited (`ayah_timings.ayahs`), each `[ayah, start, end]` in milliseconds.
+
+### Why v4
+
+The catalog took its timings from mp3quran's v3 API until 9 December 2026, when a test compared it with v4, with our own forced alignment (a Quran-trained wav2vec2 model), and with a ground truth: everyayah.com's per-ayah files for Husary and Minshawi, cut from the same recordings and found in mp3quran's files.
+
+- v4 is timed on the very files we build from: each surah's sha256 matched our downloads, all 114 of each of the 21 reciters then built.
+- It is as close to the ground truth as our own alignment: the same pause as the cut for 661 of Husary's 662 starts and 924 of Minshawi's 928, against 619 and 561 of 799 for v3. It puts 6,234 of Maher's 6,236 starts in the same pause as our alignment, and where they differ, v4 is right: a held «نٓ», surahs recorded without the basmala, repeats.
+- It fixes v3's mistakes. In Maher's recording alone, v3 starts ayah 1 after «ال» of «الم» or «الر» in 11 surahs (13:1 by 9.5 s), and the next ayah inside the held letters of «يس» or «حم» in 11 more.
+- Its basmala is within 150 ms of our alignment's in all 112 of Maher's surahs. The builder used to find the basmala in the pauses before ayah 1, which put it 7 s late in Ar-Ra'd and Hud, after a late ayah 1.
+- 13 of the 21 reciters passed every check on v4, against 8 on v3: Husary's murattal, Minshawi, Abkar, Bukhatir and Jalil joined (the last three since left out as prayer recordings). Most of those still failing have few pauses at the depth the pause check measures (Sudais, Rifai, Budair, Jaber, Banna), and our alignment, built apart, fails them in the same places.
 
 ## Checks
 
@@ -80,13 +94,13 @@ A file is turned away if:
 
 ### The timings
 
-mp3quran's lists come in three shapes, and `normaliseTimings` gives them one:
+`surahTimings` (`scripts/catalog/timings.ts`) puts mp3quran's in the catalog's shape:
 
-- ayat 1 to n, as is;
-- an ayah 0, then ayat 1 to n. Ayah 0 covers what comes before ayah 1, and is dropped. Maher's Al-Baqarah has 286 entries; Abdul Basit's has 287.
-- ayat 0 to n − 1, in Al-Fatihah and At-Tawbah only. These lists number the first recited part 0, taking it for a basmala, so each number is one short: Al-Fatihah's basmala is its ayah 1, and At-Tawbah has no basmala. Such lists end where the file does.
+- **Each start sits 200 ms ahead of its voice.** mp3quran's starts are at the voice (40 ms before it, the median for Maher), so a tap there could clip the first consonant. Where the pause after the ayah before is shorter than 400 ms, the start goes halfway into it, so it never takes that ayah's end; where there is no pause, it stays at the voice.
+- **Ayah 0 is the basmala.** Al-Fatihah's basmala is its ayah 1, and At-Tawbah has none. Elsewhere a surah without an ayah 0 is one the reciter recorded without the basmala, and its `basmala` is `null`. The isti'adha isn't timed: it falls before the basmala, where `ayahAt` gives `null`.
+- **An ayah recited again keeps its first start.** A reciter may say an ayah twice in a row, which the light follows, or go back to an earlier one, which it can't.
 
-Anything else is a problem: a missing or extra ayah, ayat out of order, an ayah that starts no later than the one before it, or timings that end more than a second after the file does.
+Anything else is a problem: a missing or unknown ayah, an ayah that starts no later than the one before it, or timings that end more than a second after the file does.
 
 ### The pause check
 
@@ -105,7 +119,3 @@ Each start is then:
 The report also gives a control: the share still in a pause when every start moves 3.7 s, which ought to break them all. On the first three reciters, 2% to 17% stay in a pause when moved, against 92% to 99% unmoved. A recording with many short breaths, like Sudais's, passes more by chance, so its check proves less. Loudness can't tell a joined ayah from a start that is wrong by more than 2.5 s inside continuous recitation, so the report lists every joined start, to check by ear. The report also lists surahs whose starts fit at least a quarter better when all of them move by the same amount, up to 3 s. That is the sign of timings measured on another cut of the file.
 
 A reciter passes when at least 90% of his starts are in a pause, at most 3% are off one, and no surah fits better with every start moved more than 1.5 s. Below 90% the check proves too little: Hani Al-Rifai's echo fills his pauses, so 93% of his starts read as joined and his timings can't be told right or wrong. Most reciters' short surahs fit better half a second earlier, which a listener hardly sees; Salah Bukhatir's Ash-Sharh fits 2.6 s later, which they would. A reciter who fails is left out of the catalog, with the reasons among his report's problems. The marks were set on 9 December 2026 from the first 21 reciters, where every one who passed had 93% or more in a pause and 2.5% or fewer off.
-
-### The basmala
-
-The basmala is in the stretch before ayah 1, perhaps after an isti'adha. The builder splits that stretch at its pauses. Each piece of voice could be where the basmala begins, and each gives a length: from there up to ayah 1. The true basmala's length is among them in every surah. An isti'adha's, or half a basmala split by a breath, appears only in some. So a reciter's usual basmala is the length that the most surahs come within a quarter of. In each surah, the basmala starts at the piece whose length is closest to it. The basmala starts 200 ms ahead of its voice, inside the pause, as mp3quran's ayah starts do. The report lists surahs whose basmala is far from the usual length (over 1.4 times it, or under 1/1.4 of it), and surahs with no voice before ayah 1.

@@ -1,60 +1,96 @@
 import { describe, expect, it } from "vitest";
-import type { TimingEntry } from "./mp3quran.ts";
-import { normaliseTimings } from "./timings.ts";
+import type { AyahTiming } from "./mp3quran.ts";
+import { returns, surahTimings } from "./timings.ts";
 
-const AL_FATIHAH = 1;
-const AL_BAQARAH = 2;
-const AT_TAWBAH = 9;
+const AL_FATIHAH = 1; // 7 ayat, the basmala the first
+const AT_TAWBAH = 9; // no basmala
 const AL_KAWTHAR = 108; // 3 ayat
 /** Longer than any list here. */
 const FILE_MS = 3_600_000;
 
-/** Entries for these ayah numbers, each lasting a second from `from`. */
-const entries = (ayat: number[], from = 0): TimingEntry[] =>
-  ayat.map((ayah, i) => ({ ayah, start_time: from + i * 1000, end_time: from + (i + 1) * 1000 }));
+/** Entries for these ayah numbers, each recited for 4 s with a 1 s pause after it, from `from`. */
+const entries = (ayat: number[], from = 1000): AyahTiming[] => ayat.map((ayah, i) => [ayah, from + i * 5000, from + i * 5000 + 4000]);
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-describe("normaliseTimings", () => {
-  it("drops ayah 0, so lists with and without it come out the same", () => {
-    // Maher's Al-Baqarah lists ayat 1 to 286; Abdul Basit's puts an ayah 0 before them.
-    const plain = entries(range(1, 286), 6780);
-    const withZero = [{ ayah: 0, start_time: 0, end_time: 6780 }, ...plain];
-    const normal = normaliseTimings(plain, AL_BAQARAH, FILE_MS);
-    expect(normaliseTimings(withZero, AL_BAQARAH, FILE_MS)).toEqual(normal);
-    expect(normal).toEqual({ starts: plain.map((e) => e.start_time), renumbered: false });
+describe("surahTimings", () => {
+  it("takes ayah 0 for the basmala and starts each ayah 200 ms ahead of its voice", () => {
+    // Al-Kawthar: the basmala at 1 s, ayat 1 to 3 at 6, 11 and 16 s.
+    expect(surahTimings(entries([0, 1, 2, 3]), AL_KAWTHAR, FILE_MS)).toEqual({ basmala: 800, ayat: [5800, 10800, 15800] });
   });
 
-  it("renumbers Al-Fatihah and At-Tawbah lists that count from 0", () => {
-    // Husary's Al-Fatihah numbers its basmala, ayah 1, as 0; Minshawi's At-Tawbah numbers ayah 1 as 0.
-    expect(normaliseTimings(entries(range(0, 6)), AL_FATIHAH, FILE_MS)).toMatchObject({
-      starts: range(0, 6).map((i) => i * 1000),
-      renumbered: true,
+  it("keeps Al-Fatihah's basmala as its ayah 1, and At-Tawbah without one", () => {
+    expect(surahTimings(entries(range(1, 7)), AL_FATIHAH, FILE_MS)).toEqual({
+      basmala: null,
+      ayat: range(0, 6).map((i) => 800 + i * 5000),
     });
-    expect(normaliseTimings(entries(range(0, 128)), AT_TAWBAH, FILE_MS)).toMatchObject({ renumbered: true });
+    expect(surahTimings(entries(range(1, 129)), AT_TAWBAH, FILE_MS)).toMatchObject({ basmala: null });
   });
 
-  it("doesn't renumber elsewhere: a list from 0 that stops short is missing its last ayah", () => {
-    // Hudhaifi's lists stop one ayah short in every surah, his Al-Fatihah two as numbered.
-    expect(normaliseTimings(entries(range(0, 2)), AL_KAWTHAR, FILE_MS)).toEqual({ problems: ["no timing for the last ayah"] });
-    expect(normaliseTimings(entries(range(0, 5)), AL_FATIHAH, FILE_MS)).toEqual({ problems: ["no timing for ayat 6, 7"] });
+  it("leaves the basmala out where the reciter doesn't say it", () => {
+    expect(surahTimings(entries([1, 2, 3]), AL_KAWTHAR, FILE_MS)).toEqual({ basmala: null, ayat: [800, 5800, 10800] });
   });
 
-  it("reports duplicate, unknown and reordered ayat", () => {
-    expect(normaliseTimings(entries([1, 2, 2, 3]), AL_KAWTHAR, FILE_MS)).toEqual({ problems: ["unexpected entries for ayah 2"] });
-    expect(normaliseTimings(entries([1, 2, 3, 4]), AL_KAWTHAR, FILE_MS)).toEqual({ problems: ["unexpected entries for ayah 4"] });
-    expect(normaliseTimings(entries([1, 3, 2]), AL_KAWTHAR, FILE_MS)).toEqual({ problems: ["ayat listed out of order"] });
+  it("starts halfway into a pause shorter than twice the lead, and at the voice where there is none", () => {
+    const list: AyahTiming[] = [
+      [0, 3000, 6000],
+      [1, 6300, 9000], // 300 ms after the basmala
+      [2, 9000, 12000], // joined to ayah 1
+      [3, 12000 + 100, 15000], // 100 ms after ayah 2: 50 ms back
+    ];
+    // Also from the start of the file: the basmala at 150 ms has only 150 ms of quiet before it.
+    expect(surahTimings(list, AL_KAWTHAR, FILE_MS)).toEqual({ basmala: 2800, ayat: [6150, 9000, 12050] });
+    expect(surahTimings([[0, 150, 3000], ...list.slice(1)], AL_KAWTHAR, FILE_MS)).toMatchObject({ basmala: 75 });
   });
 
-  it("reports an ayah that starts no later than the one before it", () => {
-    // Ibrahim Al-Akhdar's Ad-Duha gives ayah 10 no length, so ayah 11 starts with it.
-    const list = entries([1, 2, 3]);
-    list[2]!.start_time = list[1]!.start_time;
-    expect(normaliseTimings(list, AL_KAWTHAR, FILE_MS)).toEqual({ problems: ["ayah 3 starts no later than the one before it"] });
+  it("keeps the first time of an ayah recited again", () => {
+    // Husary's mujawwad goes back to 2:235 after 2:236; Shatri says 37:87 twice in a row.
+    const list: AyahTiming[] = [
+      [1, 1000, 5000],
+      [2, 6000, 10000],
+      [1, 11000, 15000],
+      [2, 16000, 20000],
+      [3, 21000, 25000],
+      [3, 26000, 30000],
+    ];
+    expect(surahTimings(list, AL_KAWTHAR, FILE_MS)).toEqual({ basmala: null, ayat: [800, 5800, 20800] });
+  });
+
+  it("measures the pause from the furthest end so far, past a repeat timed inside an ayah", () => {
+    // Husary's mujawwad 2:235, said again inside 2:236 as v4 times it.
+    const list: AyahTiming[] = [
+      [1, 1000, 9000],
+      [2, 5000, 6000],
+      [3, 9000, 12000],
+    ];
+    expect(surahTimings(list, AL_KAWTHAR, FILE_MS)).toEqual({ basmala: null, ayat: [800, 5000, 9000] });
+  });
+
+  it("reports missing, unknown and misplaced ayat", () => {
+    expect(surahTimings(entries([0, 1, 2]), AL_KAWTHAR, FILE_MS)).toEqual({ problems: ["no timing for the last ayah"] });
+    expect(surahTimings(entries([0, 2, 3]), AL_KAWTHAR, FILE_MS)).toEqual({ problems: ["no timing for ayah 1"] });
+    expect(surahTimings(entries([0, 1, 2, 3, 4]), AL_KAWTHAR, FILE_MS)).toEqual({ problems: ["unexpected entries for ayah 4"] });
+    // A basmala in a surah that has none as such.
+    expect(surahTimings(entries([0, ...range(1, 7)]), AL_FATIHAH, FILE_MS)).toEqual({ problems: ["unexpected entries for ayah 0"] });
+    expect(surahTimings(entries([0, 2, 1, 3]), AL_KAWTHAR, FILE_MS)).toEqual({
+      problems: ["ayah 2 starts no later than the one before it"],
+    });
   });
 
   it("reports timings that end more than a second after the file", () => {
-    // Al-Kawthar's three ayat, a second each, end at 3 s.
-    expect(normaliseTimings(entries([1, 2, 3]), AL_KAWTHAR, 2000)).toMatchObject({ starts: [0, 1000, 2000] });
-    expect(normaliseTimings(entries([1, 2, 3]), AL_KAWTHAR, 1999)).toEqual({ problems: ["timings run past the end of the file"] });
+    // Al-Kawthar's three ayat end at 15 s.
+    expect(surahTimings(entries([1, 2, 3]), AL_KAWTHAR, 14_000)).toMatchObject({ ayat: [800, 5800, 10800] });
+    expect(surahTimings(entries([1, 2, 3]), AL_KAWTHAR, 13_999)).toEqual({ problems: ["timings run past the end of the file"] });
+  });
+});
+
+describe("returns", () => {
+  it("finds where the reciter goes back to an ayah before the furthest he reached", () => {
+    // Qatami recites Az-Zalzalah 1 to 5, then starts again from ayah 1.
+    expect(returns(entries([0, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 6]))).toEqual([1, 2, 3, 4]);
+    expect(returns(entries([234, 235, 236, 235, 237]))).toEqual([235]);
+  });
+
+  it("doesn't count an ayah said twice in a row, which the light still follows", () => {
+    expect(returns(entries([0, 1, 2, 2, 3]))).toEqual([]);
   });
 });

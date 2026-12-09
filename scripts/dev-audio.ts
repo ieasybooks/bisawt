@@ -7,7 +7,7 @@ import { loadReciters } from "./catalog/reciters.ts";
 import { audioFile } from "./catalog/paths.ts";
 
 const PORT = Number(process.env.PORT ?? 8790);
-const reads = new Map(loadReciters().map((r) => [r.id, r.read]));
+const recitations = new Map(loadReciters().map((r) => [r.id, r.recitation]));
 
 Bun.serve({
   port: PORT,
@@ -16,11 +16,13 @@ Bun.serve({
     const path = decodeURIComponent(new URL(request.url).pathname);
     const headers = { "access-control-allow-origin": "*" };
     if (path === "/catalog.json") return Response.json(catalog, { headers });
-    // <reciter>/<surah>.<hash>.mp3, which the builder keeps by its recording.
+    // <reciter>/<surah>.<hash>.mp3, which the builder keeps by its recitation.
     const match = /^\/([a-z0-9-]+)\/(\d{3})\.[0-9a-f]{12}\.mp3$/.exec(path);
-    const read = match && reads.get(match[1]!);
-    if (!read) return new Response("not found", { status: 404, headers });
-    return new Response(Bun.file(audioFile(read, Number(match[2]))), { headers: { ...headers, "content-type": "audio/mpeg" } });
+    const recitation = match && recitations.get(match[1]!);
+    if (!recitation) return new Response("not found", { status: 404, headers });
+    return new Response(Bun.file(audioFile(recitation, Number(match[2]))), {
+      headers: { ...headers, "content-type": "audio/mpeg" },
+    });
   },
 });
 console.log(`audio on http://0.0.0.0:${PORT}`);
