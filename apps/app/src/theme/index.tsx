@@ -4,7 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getCalendars } from "expo-localization";
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
-import { SKIES, mix, placeOf, sheetOf, skyAt, type Sky } from "./sky";
+import { SKIES, placeOf, sheetOf, skyAt, type Sky } from "./sky";
 
 export type ThemeName = "sky" | "dark" | "light";
 export const THEMES: readonly ThemeName[] = ["sky", "dark", "light"];
@@ -40,23 +40,6 @@ export function palette(theme: ThemeName, sky: Sky): Palette {
   const scrim = dark ? "rgba(0, 0, 0, 0.5)" : theme === "light" ? "rgba(10, 14, 22, 0.25)" : "rgba(10, 14, 22, 0.3)";
   const ink = colours.ink;
   return { ...colours, sheet, scrim, line: alpha(ink, 0.19), fill: alpha(ink, 0.08), sep: alpha(ink, 0.11), dark };
-}
-
-/** The page's colour `at` (0 at the top, 1 at the bottom) of its gradient: Page's stops. */
-export function colourAt(palette: Palette, at: number): string {
-  const stops: [number, string][] = [
-    [0, palette.t],
-    [0.5, palette.m],
-    [0.93, palette.l],
-    [1, palette.h],
-  ];
-  const i = Math.max(
-    1,
-    stops.findIndex(([f]) => f >= Math.min(1, at)),
-  );
-  const [f0, c0] = stops[i - 1]!;
-  const [f1, c1] = stops[i]!;
-  return mix(c0, c1, Math.min(1, Math.max(0, (at - f0) / (f1 - f0))));
 }
 
 const KEY = "bisawt.theme";

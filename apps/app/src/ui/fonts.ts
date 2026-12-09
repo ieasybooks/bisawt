@@ -21,4 +21,4 @@ export function uiFont(lang: Lang, weight: "regular" | "medium" = "regular"): st
 }
 
 /** A surah's name for New Madina, whose own space is a tenth of an em: a name of two words («آل عمران») gets a quarter-em space. */
-export const madinaName = (name: string) => name.replace(/ /g, " ");
+export const madinaName = (name: string) => name.replace(/ /g, "\u2005");
