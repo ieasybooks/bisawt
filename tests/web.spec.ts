@@ -26,6 +26,29 @@ test("opens on the last surah, and a tap on another surah takes the dial there",
   await expect(ring(page)).toContainText("of 98");
 });
 
+test.describe("with Reduce Motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("the dial goes back to the playing surah at once", async ({ page }) => {
+    await open(page, "/en");
+    const dial = page.getByRole("list");
+    await dial.hover();
+    await page.mouse.wheel(0, 500);
+    // The dial waits four seconds once it stops, then goes back: every offset it shows on the way.
+    const offsets = await dial.evaluate(async (list) => {
+      const seen: number[] = [];
+      const start = performance.now();
+      while (performance.now() - start < 7000) {
+        if (seen.at(-1) !== list.scrollTop) seen.push(list.scrollTop);
+        await new Promise(requestAnimationFrame);
+      }
+      return seen;
+    });
+    expect(offsets.at(-1)).toBe(0);
+    expect(offsets.filter((y) => y > 0 && y < offsets[0]!).length).toBeLessThanOrEqual(1);
+  });
+});
+
 test("the playing surah opens its ayat, which the chevron closes", async ({ page, isMobile }) => {
   test.skip(!isMobile, "wide windows always show the ayat beside the dial");
   await leftOff(page, "/en/alafasy/al-fatihah", 1);

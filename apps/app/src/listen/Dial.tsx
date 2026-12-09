@@ -103,7 +103,7 @@ export function Dial({
       };
       frame.current = requestAnimationFrame(step);
     },
-    [row, reduceMotion, set, stop],
+    [row, reduceMotion, set, stop, setSnapping],
   );
 
   // The playing surah changed (tapped, found, or the next one began): the dial follows it.
@@ -120,14 +120,14 @@ export function Dial({
     [stop],
   );
 
-  const settle = () => {
+  const settle = useCallback(() => {
     clearTimeout(timers.current.end);
     timers.current.end = setTimeout(() => {
       if (dragging.current) return;
       const n = Math.round(offset.current / row) + 1;
       if (n !== surahNow.current) timers.current.back = setTimeout(() => glideTo(surahNow.current), RETURN_MS);
     }, 160);
-  };
+  }, [row, glideTo]);
 
   const onScroll = useMemo(
     () =>
@@ -148,8 +148,7 @@ export function Dial({
           settle();
         },
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [y, row, stop],
+    [y, row, setSnapping, settle],
   );
 
   const onLayout = (e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height);
