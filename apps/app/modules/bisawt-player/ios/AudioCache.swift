@@ -11,6 +11,7 @@ import UniformTypeIdentifiers
 /// checksum matches the catalog's, the whole file is kept. A surah on the phone,
 /// kept or downloaded, plays from its file.
 final class AudioCache: NSObject {
+  /// As the phone's storage settings count 2 GB, and as Android keeps.
   static let limit: Int64 = 2_000_000_000
   private static let scheme = "bisawt-stream"
   /// How far ahead of the bytes being fetched a request may start and still wait for them.

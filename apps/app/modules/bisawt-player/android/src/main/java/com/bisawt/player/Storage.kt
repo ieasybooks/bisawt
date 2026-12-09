@@ -23,8 +23,11 @@ internal class Storage(context: Context, changed: () -> Unit) {
   val database = StandaloneDatabaseProvider(context)
   private val network = DefaultHttpDataSource.Factory()
 
-  /** Every surah played, as it streams, so yesterday's listening works in a tunnel. Past 2 GB the least recently played goes first. */
-  private val streamed = SimpleCache(File(context.noBackupFilesDir, "streamed"), Watched(LeastRecentlyUsedCacheEvictor(2L shl 30), changed), database)
+  /**
+   * Every surah played, as it streams, so yesterday's listening works in a tunnel. Past 2 GB the least recently played
+   * goes first: 2,000,000,000 bytes, as the phone's storage settings count them, and as iOS keeps.
+   */
+  private val streamed = SimpleCache(File(context.noBackupFilesDir, "streamed"), Watched(LeastRecentlyUsedCacheEvictor(2_000_000_000), changed), database)
 
   /** Downloaded reciters, which stay until they're removed. */
   val downloaded = SimpleCache(File(context.noBackupFilesDir, "downloaded"), NoOpCacheEvictor(), database)
