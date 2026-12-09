@@ -12,7 +12,7 @@ import path from "node:path";
 
 /** What the app's iOS and Android projects carry for the player, which runs with no JavaScript (the lock screen, the car). */
 const withPlayer: ConfigPlugin<{ audioBase: string }> = (config, { audioBase }) =>
-  withLinkOnce(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase))));
+  withLateLink(withLinkOnce(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase)))));
 
 /**
  * Where the audio and the catalog are served. Both players read it from their app's own manifest under this
@@ -89,6 +89,32 @@ const withLinkOnce: ConfigPlugin = (config) =>
       `${indent}// The link that started the app opened its surah already (withLinkOnce in bisawt-player's plugin).`,
       `${indent}${line}`,
     );
+    config.modResults.contents = lines.join("\n");
+    return config;
+  });
+
+/**
+ * A link that comes while Android has the app closed in the background reaches an activity it makes again
+ * from the last one, before the screens are up to take it, and was lost. MainActivity keeps it as its
+ * intent, which the screens read once they are.
+ */
+const withLateLink: ConfigPlugin = (config) =>
+  withMainActivity(config, (config) => {
+    const lines = config.modResults.contents.split("\n");
+    if (lines.some((l) => l.includes("override fun onNewIntent("))) return config;
+    const end = lines.findLastIndex((l) => l === "}");
+    const at = lines.findIndex((l) => l.startsWith("import "));
+    if (end < 0 || at < 0) throw new Error("withLateLink: MainActivity isn't the class it expects");
+    lines.splice(
+      end,
+      0,
+      "",
+      "  override fun onNewIntent(intent: Intent) {",
+      "    super.onNewIntent(intent)",
+      "    setIntent(intent)",
+      "  }",
+    );
+    lines.splice(at, 0, "import android.content.Intent");
     config.modResults.contents = lines.join("\n");
     return config;
   });
