@@ -6,17 +6,32 @@ import com.bisawt.player.core.Reciter
 import com.bisawt.player.core.SurahAudio
 import com.bisawt.player.core.parseCatalog
 import com.bisawt.player.core.parseSurahs
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
-/** The catalog the player plays from: the copy the app ships (build.gradle puts it in the assets). */
+/**
+ * The catalog the player plays from: the copy the app ships (build.gradle puts it in the
+ * assets), or the last one refreshed from our storage and kept on the phone, so new
+ * reciters and timing fixes need no app update.
+ */
 internal class CatalogStore(context: Context) {
+  /** A catalog's JSON, which the screens read too, and the catalog read from it. */
+  class Loaded(val json: String, val catalog: Catalog)
+
   private val assets = context.assets
+  private val kept = File(context.filesDir, "catalog.json")
 
   /** The surahs' names and ayah counts, which the catalog is checked against. */
   val surahs = parseSurahs(asset("surahs.json"))
 
-  @Volatile
-  var catalog: Catalog = parseCatalog(asset("catalog.json"), surahs)
-    private set
+  @Volatile private var loaded = kept.takeIf { it.exists() }?.let { read(it.readText()) } ?: read(asset("catalog.json"))!!
+
+  val json: String
+    get() = loaded.json
+
+  val catalog: Catalog
+    get() = loaded.catalog
 
   /** The first launch's reciter, and the one played when a reciter is no longer in the catalog. */
   val first: Reciter
@@ -25,6 +40,34 @@ internal class CatalogStore(context: Context) {
   fun reciter(id: String) = catalog.reciters.find { it.id == id }
 
   fun recording(reciter: String, surah: Int): SurahAudio = (reciter(reciter) ?: first).surahs[surah - 1]
+
+  /** Our storage's catalog, kept for the next launch, or null when it has nothing new. Blocks, and throws when it can't be fetched. */
+  fun fetch(): Loaded? {
+    val connection = URL("${BuildConfig.AUDIO_BASE}/catalog.json").openConnection() as HttpURLConnection
+    connection.connectTimeout = 15_000
+    connection.readTimeout = 15_000
+    val json =
+      try {
+        if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+        connection.inputStream.use { it.readBytes().decodeToString() }
+      } finally {
+        connection.disconnect()
+      }
+    if (json == loaded.json) return null
+    val fresh = read(json) ?: return null
+    val next = File(kept.path + ".new")
+    next.writeText(json)
+    next.renameTo(kept)
+    return fresh
+  }
+
+  fun use(fresh: Loaded) {
+    loaded = fresh
+  }
+
+  /** A catalog with a reciter to play, or null. */
+  private fun read(json: String) =
+    runCatching { parseCatalog(json, surahs) }.getOrNull()?.takeIf { it.reciters.isNotEmpty() }?.let { Loaded(json, it) }
 
   private fun asset(name: String) = assets.open(name).use { it.readBytes().decodeToString() }
 }

@@ -28,6 +28,7 @@ import com.bisawt.player.core.stateFrom
 import com.bisawt.player.core.step
 import com.bisawt.player.core.toJson
 import java.util.concurrent.CopyOnWriteArraySet
+import kotlin.concurrent.thread
 import org.json.JSONObject
 
 /**
@@ -41,6 +42,7 @@ class Playback private constructor(private val context: Context) {
   /** What the screens read again when it changes. */
   enum class Change(val event: String) {
     State("onState"),
+    Catalog("onCatalog"),
   }
 
   data class Position(val ms: Long, val duration: Long)
@@ -206,6 +208,17 @@ class Playback private constructor(private val context: Context) {
     if (Looper.myLooper() == Looper.getMainLooper()) run() else main.post(run)
   }
 
+  private fun refreshCatalog() =
+    thread(name = "catalog") {
+      val fresh = runCatching { catalog.fetch() }.getOrNull() ?: return@thread
+      onMain {
+        catalog.use(fresh)
+        changed(Change.Catalog)
+        // A reciter taken out of the catalog can't play on.
+        if (catalog.reciter(state.reciter) == null) apply(Event.SwitchReciter(catalog.first.id))
+      }
+    }
+
   private fun now() = System.currentTimeMillis()
 
   init {
@@ -216,6 +229,7 @@ class Playback private constructor(private val context: Context) {
     state = launched.state
     position = Position((launched.commands.single() as Command.Load).ms, catalog.recording(state.reciter, state.surah).duration)
     onMain { launched.commands.forEach(::run) }
+    refreshCatalog()
   }
 
   companion object {
