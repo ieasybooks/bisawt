@@ -57,8 +57,7 @@ export function SkiaLayer({
       };
       if (Platform.OS === "web") {
         // A browser gives a page about sixteen WebGL contexts, one per <Canvas>, so the web
-        // paints each block in software into a plain canvas instead. The same element is
-        // returned each time, so React leaves a painted block alone.
+        // paints each block in software into a plain canvas instead.
         const rasters = new Map<number, ReactNode>();
         onReady({
           height,
@@ -73,9 +72,13 @@ export function SkiaLayer({
         });
         return;
       }
+      // The same elements each time, so a block that only dims or lights isn't drawn again.
+      const blocks = new Map<number, ReactNode>();
       onReady({
         height,
         draw(i) {
+          const known = blocks.get(i);
+          if (known) return known;
           const canvases: ReactNode[] = [];
           const all = paragraphs(i);
           for (let first = 0; first < all.length; first += CANVAS_LINES) {
@@ -90,6 +93,7 @@ export function SkiaLayer({
               </Canvas>,
             );
           }
+          blocks.set(i, canvases);
           return canvases;
         },
       });

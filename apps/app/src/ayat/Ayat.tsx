@@ -9,6 +9,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
+  Dimensions,
   Platform,
   Pressable,
   ScrollView,
@@ -22,9 +23,10 @@ import {
   type ScrollViewInstance,
 } from "react-native";
 import { t, type Lang } from "../i18n";
-import { useTheme } from "../theme";
+import { alpha, colourAt, useTheme } from "../theme";
 import { MADINA } from "../ui/fonts";
 import { ease, useReduceMotion } from "../ui/motion";
+import { LinearGradient } from "expo-linear-gradient";
 import { blocksOf } from "./layout";
 import { SkiaLayer } from "./skiaLoader";
 import type { Drawing } from "./SkiaLayer";
@@ -294,14 +296,21 @@ export function Ayat({
     [blocks, onPlayAyah, m],
   );
 
+  const area = useRef<{ measureInWindow(found: (x: number, y: number, width: number, height: number) => void): void }>(null);
+  const [place, setPlace] = useState<{ top: number; bottom: number } | null>(null);
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setBox((old) => (old.width === width && old.height === height ? old : { width, height }));
+    if (!web)
+      area.current?.measureInWindow((_, y, __, h) => {
+        const screen = Dimensions.get("window").height;
+        setPlace({ top: y / screen, bottom: (y + h) / screen });
+      });
   };
 
   const pad = box.height * 0.45;
   return (
-    <View style={styles.area} onLayout={onLayout}>
+    <View ref={area as never} style={styles.area} onLayout={onLayout}>
       {box.width > 0 && (
         <Suspense fallback={null}>
           <SkiaLayer surah={surah} width={column} fontSize={fontSize} ink={palette.ink} onReady={onReady} />
@@ -343,7 +352,30 @@ export function Ayat({
           </ScrollView>
         )}
       </Animated.View>
+      {place && <Edges place={place} height={box.height} />}
     </View>
+  );
+}
+
+/**
+ * The phones' version of the web's mask (EDGES): the page's own colours fade
+ * the column out at its top and bottom, so a line isn't cut off above the ring.
+ */
+function Edges({ place, height }: { place: { top: number; bottom: number }; height: number }) {
+  const { palette } = useTheme();
+  const at = (f: number) => colourAt(palette, place.top + f * (place.bottom - place.top));
+  const band = (from: number, to: number) => [from, to].map((f) => at(f)) as [string, string];
+  const [top0, top1] = band(0, CLEAR_TOP);
+  const [bottom0, bottom1] = band(CLEAR_BOTTOM, 1);
+  return (
+    <>
+      <LinearGradient pointerEvents="none" colors={[top0, alpha(top1, 0)]} style={[styles.edge, { top: 0, height: height * CLEAR_TOP }]} />
+      <LinearGradient
+        pointerEvents="none"
+        colors={[alpha(bottom0, 0), bottom1]}
+        style={[styles.edge, { bottom: 0, height: height * (1 - CLEAR_BOTTOM) }]}
+      />
+    </>
   );
 }
 
@@ -438,5 +470,6 @@ const EDGES = {
 
 const styles = StyleSheet.create({
   area: { flex: 1 },
+  edge: { position: "absolute", left: 0, right: 0 },
   plain: { fontFamily: MADINA, textAlign: "center", writingDirection: "rtl" },
 });
