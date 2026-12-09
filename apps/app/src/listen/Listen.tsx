@@ -7,6 +7,7 @@ import { Animated, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ayat, SetAhead } from "../ayat/Ayat";
 import { Menu } from "../sheets/Menu";
+import { Reciters } from "../sheets/Reciters";
 import { clock, t } from "../i18n";
 import { useLang } from "../lang";
 import { paths } from "../paths";
@@ -84,7 +85,7 @@ export function Listen() {
           surah={state.surah}
           reading={reading}
           onSearch={() => {}}
-          onReciter={() => {}}
+          onReciter={() => setSheet("reciters")}
           onMenu={() => setSheet("menu")}
           onClose={close}
         />
@@ -128,6 +129,17 @@ export function Listen() {
           note={null}
         />
       </View>
+      <Reciters
+        open={sheet === "reciters"}
+        onClose={closeSheet}
+        lang={lang}
+        state={state}
+        reciters={reciters}
+        onPick={(id) => {
+          setSheet(null);
+          if (id !== state.reciter) send({ type: "switchReciter", reciter: id });
+        }}
+      />
       <Menu
         open={sheet === "menu"}
         onClose={closeSheet}
