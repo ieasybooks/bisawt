@@ -65,7 +65,11 @@ export function Ring({
       </Pressable>
       <View style={styles.under}>
         {note ? (
-          <Text style={[styles.note, font, { backgroundColor: palette.line }]}>{note}</Text>
+          <View style={[styles.note, { backgroundColor: palette.line }]}>
+            <Text style={[font, styles.noteText]} numberOfLines={1}>
+              {note}
+            </Text>
+          </View>
         ) : (
           line && (
             <Text style={[styles.line, font]} numberOfLines={1}>
@@ -87,5 +91,8 @@ const styles = StyleSheet.create({
   under: { marginTop: 8, height: 24, justifyContent: "center", alignItems: "center" },
   // The time counts every second: tabular figures keep the centred line from shifting as it does.
   line: { fontVariant: ["tabular-nums"] },
-  note: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 1, overflow: "hidden" },
+  // The pill is a box of its own with the text set in it: as the text's own background, clipped to its
+  // corners, Android cut off the bottom of Noto Kufi's letters, which reach below the line it measures.
+  note: { height: 24, borderRadius: 12, paddingHorizontal: 12, justifyContent: "center" },
+  noteText: { lineHeight: 24, includeFontPadding: false },
 });
