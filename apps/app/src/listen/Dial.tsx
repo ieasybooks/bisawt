@@ -17,7 +17,7 @@ import {
 } from "react-native";
 import { digits, t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
-import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
+import { captionSize, madinaName, madinaText, uiFont } from "../ui/fonts";
 import { glide, RETURN_MS, useReduceMotion } from "../ui/motion";
 
 const web = Platform.OS === "web";
@@ -315,9 +315,9 @@ const styles = StyleSheet.create({
   lit: { flex: 1 },
   names: { flex: 1, alignItems: "center" },
   name: { alignItems: "center" },
-  arabic: { fontFamily: MADINA, fontSize: 24, lineHeight: 40 },
+  arabic: madinaText(24, 40),
   english: { fontFamily: "Inter_400Regular", fontSize: 17, lineHeight: 22 },
-  under: { fontFamily: MADINA, fontSize: 13, lineHeight: 22, opacity: 0.75 },
+  under: { ...madinaText(13, 22), opacity: 0.75 },
   mark: { position: "absolute", left: 0, right: 0, bottom: 1, height: 1 },
   dim: { opacity: 0.3 },
 });

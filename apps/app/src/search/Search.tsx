@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { digits, t, type Lang } from "../i18n";
 import { ayahReached } from "../listen/recitation";
 import { alpha, MUTED, SECONDARY, useTheme } from "../theme";
-import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
+import { captionSize, madinaName, madinaText, uiFont } from "../ui/fonts";
 import { useDismiss } from "../ui/dismiss";
 import { SearchIcon } from "../ui/icons";
 import { useFade } from "../ui/motion";
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
   results: { paddingHorizontal: GUTTER },
   result: { justifyContent: "center", paddingVertical: 6 },
   mark: { position: "absolute", start: -10, top: 14, bottom: 14, width: 2, borderRadius: 2 },
-  surah: { fontFamily: MADINA, fontSize: 23, lineHeight: 34 },
+  surah: madinaText(23, 34),
   english: { fontSize: 17, lineHeight: 26 },
   reciter: { fontSize: 16, lineHeight: 26 },
   none: { fontSize: 14, opacity: SECONDARY, textAlign: "center", marginTop: 24 },

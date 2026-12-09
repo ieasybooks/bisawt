@@ -5,7 +5,7 @@ import { SURAHS, type Reciter } from "@bisawt/catalog";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { t, type Lang } from "../i18n";
 import { SECONDARY, useTheme } from "../theme";
-import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
+import { captionSize, madinaName, madinaText, uiFont } from "../ui/fonts";
 import { BackIcon, ChevronIcon, DotsIcon, SearchIcon } from "../ui/icons";
 import { BAR_BUTTON, GUTTER } from "../ui/Page";
 
@@ -129,5 +129,5 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, textAlign: "center" },
   under: { opacity: SECONDARY, textAlign: "center" },
   title: { alignItems: "center", flexShrink: 1 },
-  surah: { fontFamily: MADINA, fontSize: 22, lineHeight: 30 },
+  surah: madinaText(22, 30),
 });
