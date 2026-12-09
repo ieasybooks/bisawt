@@ -33,7 +33,10 @@ export function Reciters({
   const { palette } = useTheme();
   const { favourites, toggle } = useFavourites();
   const scroll = useRef<ScrollViewInstance>(null);
-  const current = useRef(0);
+  /** Where the reciter reciting now sits in the list, once his row is laid out. */
+  const current = useRef<number | null>(null);
+  /** Opened, and not yet scrolled to him. */
+  const pending = useRef(false);
 
   const sorted = useByName(reciters, lang);
   const favoured = sorted.filter((r) => favourites.includes(r.id));
@@ -41,9 +44,17 @@ export function Reciters({
   const ayah = ayahReached(state);
   const hint = ayah ? t(lang, "pickerCarryOn", { surah, n: ayah }) : t(lang, "pickerStart", { surah });
 
-  // It opens with the reciter reciting now in view.
+  // It opens with the reciter reciting now in view: at once if his row is still laid out from the last
+  // opening, or as soon as it is. Rows laid out again later (a favourite starred) don't move the list.
+  const toCurrent = () => {
+    if (current.current === null || !scroll.current) return;
+    pending.current = false;
+    scroll.current?.scrollTo({ y: Math.max(0, current.current - 160), animated: false });
+  };
   useEffect(() => {
-    if (open) requestAnimationFrame(() => scroll.current?.scrollTo({ y: Math.max(0, current.current - 160), animated: false }));
+    if (!open) return;
+    pending.current = true;
+    toCurrent();
   }, [open]);
 
   const row = (reciter: Reciter, section: "favourites" | "all") => (
@@ -56,7 +67,14 @@ export function Reciters({
       favourite={favourites.includes(reciter.id)}
       onPick={() => onPick(reciter.id)}
       onStar={() => toggle(reciter.id)}
-      onLayout={reciter.id === state.reciter && section === "all" ? (y) => (current.current = y) : undefined}
+      onLayout={
+        reciter.id === state.reciter && section === "all"
+          ? (y) => {
+              current.current = y;
+              if (pending.current) toCurrent();
+            }
+          : undefined
+      }
     />
   );
 
