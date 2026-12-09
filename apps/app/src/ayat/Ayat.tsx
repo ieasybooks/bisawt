@@ -106,7 +106,7 @@ export function Ayat({
   position: Position;
   onPlayAyah(ayah: number): void;
   lang: Lang;
-  /** False while the page is closing. */
+  /** False while the page is closing, or another page covers it. */
   active: boolean;
 }) {
   const { palette } = useTheme();
@@ -134,6 +134,8 @@ export function Ayat({
     for (let i = 1; i < blocks.length; i++) tops.push(tops[i - 1]! + drawing.height(i - 1) + gap);
     return tops;
   }, [drawing, pad, gap, blocks.length]);
+  // One callback for every block, so a block that didn't change isn't drawn again.
+  const placed = useCallback((i: number, top: number, height: number) => (laid.current[i] = { top, height }), []);
   const geometry = useCallback(
     (i: number): { top: number; height: number } | undefined =>
       tops && drawing ? { top: tops[i]!, height: drawing.height(i) } : laid.current[i],
@@ -372,7 +374,7 @@ export function Ayat({
                   visible={i >= range[0] && i <= range[1]}
                   onPress={tap}
                   onFocus={focused}
-                  onLayout={drawing ? undefined : (top, height) => (laid.current[i] = { top, height })}
+                  onLayout={drawing ? undefined : placed}
                 />
               ))}
             </ScrollView>
@@ -418,7 +420,8 @@ const Block = memo(function Block({
   onPress(i: number): void;
   /** A keyboard reaching the ayah, which scrolls the page to it. */
   onFocus(): void;
-  onLayout?: (top: number, height: number) => void;
+  /** Where the block was laid out, while the plain text stands in for Skia. */
+  onLayout?: (i: number, top: number, height: number) => void;
 }) {
   const opacity = useRef(new Animated.Value(state === "lit" ? 1 : DIM)).current;
   const reduce = useReduceMotion();
@@ -454,7 +457,7 @@ const Block = memo(function Block({
   return (
     <Animated.View
       style={{ opacity, marginBottom: gap, width }}
-      onLayout={onLayout && ((e) => onLayout(e.nativeEvent.layout.y, e.nativeEvent.layout.height))}
+      onLayout={onLayout && ((e) => onLayout(i, e.nativeEvent.layout.y, e.nativeEvent.layout.height))}
     >
       <Pressable onPress={press} onFocus={onFocus} accessibilityRole="button" accessibilityLabel={label}>
         {content}
