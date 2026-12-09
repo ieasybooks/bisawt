@@ -60,6 +60,15 @@ test("the playing surah opens its ayat, which the chevron closes", async ({ page
   await expect(page).toHaveURL(/\/ar$/);
 });
 
+test("on a wide screen another surah from a link's page starts at its own place, not the link's ayah", async ({ page, isMobile }) => {
+  test.skip(isMobile, "phones cover the dial with the ayat");
+  await open(page, "/en/alafasy/al-baqarah/200");
+  await page.getByRole("button", { name: "Ali 'Imran, Surah 3" }).click();
+  await expect(page).toHaveURL(/\/en\/alafasy\/ali-imran$/);
+  await page.waitForTimeout(1000);
+  await expect(ring(page)).toHaveText(/^Ayah 1 of 200/);
+});
+
 test("on a wide screen the lit surah gives its address once, and Back leaves it", async ({ page, isMobile }) => {
   test.skip(isMobile, "phones open the ayat over the dial");
   await open(page, "/en");
