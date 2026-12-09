@@ -33,7 +33,7 @@ import { loadReciters, originOf, type ReciterSource } from "./reciters.ts";
 import { entriesLight, lightDifferences, LIGHT_MS, type Difference } from "./light.ts";
 import { LOST_MS, lostPlaces, type Words } from "./lostPlace.ts";
 import type { AyahTiming } from "./mp3quran.ts";
-import { opinionStarts } from "./repairs.ts";
+import { onAlignersReference, opinionStarts } from "./repairs.ts";
 import { mapTime } from "./sameRecording.ts";
 import {
   agreement,
@@ -231,6 +231,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     .map((o) => movedOpinion(o, (surah, ms) => (measured[surah - 1]!.copy ? mapTime(ms, measured[surah - 1]!.copy!) : ms)));
   /** The opinion that times every pass (QUA), which the light is held to. */
   const follower = opinions.find((o) => o.timelines);
+  const followerAt = follower ? opinions.indexOf(follower) : -1;
   const firstVoices = new Map(measured.map((m) => [m.surah, voiceStarts(m.entries)]));
   const opinion = agreement(opinions, firstVoices);
   // A surah taken from the follower is checked by the others: the rest, and the aligner's own timings, which lost
@@ -267,15 +268,23 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     final.set(m.surah, m.entries);
     if (!wordless.length && !astray.length && !shapeless.length) continue;
     const why = [...wordless, ...astray, ...shapeless];
-    const against = timeline ? timelineProblems(timeline, m) : [`no other opinion times every pass of it`];
+    // Its timeline goes on the aligner's reference, by its own difference from it in the other surahs.
+    const by = opinion.offset(followerAt, m.surah);
+    const against = !timeline
+      ? [`no other opinion times every pass of it`]
+      : by === null
+        ? [`${follower!.source.split(" (")[0]}'s way of placing a start can't be measured without it`]
+        : timelineProblems(timeline, m);
     if (against.length) {
       // Timings the aligner can't give are among the problems already, as they stay.
       lost.push(...[...wordless, ...astray].map((w) => `${surahName(m.surah)}: ${w}; ${against.join("; ")}`));
       continue;
     }
-    final.set(m.surah, timeline!.entries);
+    final.set(m.surah, onAlignersReference(timeline!.entries, by!));
     fromFollower.add(m.surah);
-    takenSurahs.push(`${surahName(m.surah)}: ${why.join("; ")}; taken from ${follower!.source}, ${timeline!.entries.length} entries`);
+    takenSurahs.push(
+      `${surahName(m.surah)}: ${why.join("; ")}; taken from ${follower!.source}, ${timeline!.entries.length} entries, each ${Math.abs(by!)} ms ${by! < 0 ? "later" : "earlier"} on ${aligner}'s reference`,
+    );
   }
 
   /** Why an opinion's timeline of a surah won't do: its shape, or its own lost place. Its starts then face the pause

@@ -50,3 +50,10 @@ export function opinionStarts(
   }
   return { entries: mended, taken };
 }
+
+/** A surah's timeline taken whole from another aligner (QUA), on the recording's aligner's reference: less that
+ *  aligner's own difference from it, measured on the other surahs (secondOpinion.ts's `offset`). QUA hears an ayah
+ *  begin 40 to 290 ms before v4 does, so its starts, put 200 ms ahead of its voice, would sit that much earlier than
+ *  the reciter's others. */
+export const onAlignersReference = (entries: AyahTiming[], offset: number): AyahTiming[] =>
+  entries.map(([ayah, start, end]) => [ayah, start - offset, end - offset]);

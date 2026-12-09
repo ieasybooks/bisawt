@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AyahTiming } from "./mp3quran.ts";
-import { agreedStart, opinionStarts } from "./repairs.ts";
+import { agreedStart, onAlignersReference, opinionStarts } from "./repairs.ts";
+import { passesOf } from "./timings.ts";
 
 describe("agreedStart", () => {
   it("takes the mean where every opinion, at least two, hears the ayah begin within 250 ms", () => {
@@ -53,5 +54,21 @@ describe("opinionStarts", () => {
 
   it("leaves a start where what the opinions hear isn't in a pause either", () => {
     expect(opinionStarts(entries, opinions({ 3: [[11_600], [11_650]] })).taken).toEqual([]);
+  });
+});
+
+describe("onAlignersReference", () => {
+  it("puts a surah taken from QUA on v4's reference, so its starts sit ahead of the voice as the reciter's others do", () => {
+    // QUA hears every ayah begin 120 ms before v4 does, which v4's way would put at 4,000 and 9,000 ms.
+    const qua: AyahTiming[] = [
+      [0, 380, 3000],
+      [1, 3880, 8000],
+      [2, 8880, 12_000],
+    ];
+    expect(passesOf(onAlignersReference(qua, -120)).map(({ ayah, at }) => [ayah, at])).toEqual([
+      [0, 300],
+      [1, 3800],
+      [2, 8800],
+    ]);
   });
 });
