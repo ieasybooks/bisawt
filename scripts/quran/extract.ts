@@ -2,7 +2,8 @@
 // font, at the commit the font is pinned to: the mushaf's 604 pages of lines,
 // split into ayat at the ayah marks, with each surah's heading kept as its
 // title and the basmala lines above 112 surahs taken out. DigitalKhatt's file
-// is TypeScript; it is read as data, never run. See docs/quran.md.
+// is TypeScript; it is read as data, never run. Nothing is written unless every
+// ayah's letters match the QPC Hafs text (qpc.ts). See docs/quran.md.
 //
 //   bun run quran:extract
 import { writeFileSync } from "node:fs";
@@ -10,6 +11,7 @@ import { join } from "node:path";
 import { hasBasmala, SURAHS } from "@bisawt/catalog";
 import { REPO } from "../catalog/paths.ts";
 import { pinnedText, type Pinned } from "./pinned.ts";
+import { mismatches, qpcHafs } from "./qpc.ts";
 
 export const DIGITALKHATT: Pinned = {
   url: "https://raw.githubusercontent.com/DigitalKhatt/digitalkhatt-js/be4e771fe0fd664042c11cc48c0b846e0e548a9b/apps/site-angular/src/app/services/quran_text_madina.ts",
@@ -86,7 +88,9 @@ export function quranText(pages: readonly string[][]): QuranText {
 
 if (import.meta.main) {
   const text = quranText(readPages(await pinnedText(DIGITALKHATT)));
+  const differ = mismatches(text.surahs, await qpcHafs());
+  if (differ.length) throw new Error(`the letters differ from QPC Hafs in ${differ.length} ayat: ${differ.slice(0, 20).join(", ")}`);
   writeFileSync(TEXT_FILE, JSON.stringify(text));
   const ayat = text.surahs.reduce((sum, s) => sum + s.ayat.length, 0);
-  console.log(`Wrote ${TEXT_FILE}: ${text.surahs.length} surahs, ${ayat} ayat`);
+  console.log(`Wrote ${TEXT_FILE}: ${text.surahs.length} surahs, ${ayat} ayat, every one's letters as in QPC Hafs`);
 }
