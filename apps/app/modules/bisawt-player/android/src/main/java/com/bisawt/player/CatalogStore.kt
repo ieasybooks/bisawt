@@ -76,9 +76,7 @@ internal class CatalogStore(context: Context) : Recordings {
     loaded = fresh
   }
 
-  /** A catalog with a reciter to play, or null. */
-  private fun read(json: String) =
-    runCatching { parseCatalog(json, surahs) }.getOrNull()?.takeIf { it.reciters.isNotEmpty() }?.let { Loaded(json, it) }
+  private fun read(json: String) = runCatching { parseCatalog(json, surahs) }.getOrNull()?.let { Loaded(json, it) }
 
   private fun asset(name: String) = assets.open(name).use { it.readBytes().decodeToString() }
 }

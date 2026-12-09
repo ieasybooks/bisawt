@@ -58,9 +58,8 @@ final class Library: @unchecked Sendable {
     }.resume()
   }
 
-  /// A catalog with any reciter, as parseCatalog reads it.
   private static func read(_ data: Data, surahs: [Surah]) -> Read? {
-    guard let reciters = try? parseCatalog(data, surahs: surahs), !reciters.isEmpty else { return nil }
+    guard let reciters = try? parseCatalog(data, surahs: surahs) else { return nil }
     let byId = Dictionary(reciters.map { ($0.id, $0) }) { first, _ in first }
     return Read(json: String(decoding: data, as: UTF8.self), reciters: reciters, byId: byId)
   }

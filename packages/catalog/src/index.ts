@@ -67,10 +67,13 @@ function timingProblem(audio: SurahAudio, surah: number): string | null {
 }
 
 /** Reads a catalog as downloaded. A reciter whose entry is broken is left out
- *  rather than failing the rest; a file that isn't a catalog at all throws. */
+ *  rather than failing the rest; a file that isn't a catalog at all, or has no
+ *  reciter left to play, throws. */
 export function parseCatalog(json: unknown): Catalog {
   const { reciters } = z.object({ reciters: z.array(z.unknown()) }).parse(json);
-  return { reciters: reciters.flatMap((r) => Reciter.safeParse(r).data ?? []) };
+  const playable = reciters.flatMap((r) => Reciter.safeParse(r).data ?? []);
+  if (!playable.length) throw new Error("no reciter in the catalog can play");
+  return { reciters: playable };
 }
 
 /** What is being recited at `ms`: an ayah's number, 0 for the basmala, or null

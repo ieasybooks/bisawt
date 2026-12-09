@@ -79,10 +79,12 @@ fun parseSurahs(text: String): List<Surah> {
 }
 
 /** Reads a catalog as downloaded, like parseCatalog in TypeScript. A reciter whose entry is broken is left
- *  out rather than failing the rest; a file that isn't a catalog at all throws. */
+ *  out rather than failing the rest; a file that isn't a catalog at all, or has no reciter left to play, throws. */
 fun parseCatalog(text: String, surahs: List<Surah>): Catalog {
   val reciters = JSONObject(text).getJSONArray("reciters")
-  return Catalog(List(reciters.length()) { reciters.opt(it) }.mapNotNull { runCatching { reciterFrom(it as JSONObject, surahs) }.getOrNull() })
+  val playable = List(reciters.length()) { reciters.opt(it) }.mapNotNull { runCatching { reciterFrom(it as JSONObject, surahs) }.getOrNull() }
+  require(playable.isNotEmpty()) { "no reciter in the catalog can play" }
+  return Catalog(playable)
 }
 
 private val ID = Regex("^[a-z0-9-]+$")

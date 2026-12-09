@@ -1,5 +1,5 @@
 {
-  "about": "Every reader of the catalog runs these: parseCatalog here, and the iOS and Android players' own. ayahAt gives a timing and pairs of a time and what is recited then. Each broken case changes the first reciter of catalog.json by a JSON Patch (RFC 6902, its replace and remove, with paths that need no escapes); the reader must leave that reciter out and keep every other, as it keeps every reciter of catalog.json as it is. Times are whole milliseconds.",
+  "about": "Every reader of the catalog runs these: parseCatalog here, and the iOS and Android players' own. ayahAt gives a timing and pairs of a time and what is recited then. Each broken case changes the first reciter of catalog.json by a JSON Patch (RFC 6902, its replace and remove, with paths that need no escapes); the reader must leave that reciter out and keep every other, as it keeps every reciter of catalog.json as it is. Reading any of notCatalogs fails: each isn't a catalog at all, or has no reciter left to play. Times are whole milliseconds.",
   "ayahAt": [
     {
       "name": "before the basmala, where an isti'adha may be, nothing is recited, then the basmala is 0",
@@ -31,6 +31,7 @@
       ]
     }
   ],
+  "notCatalogs": ["<html>", "{ \"reciter\": [] }", "{ \"reciters\": [] }", "{ \"reciters\": [{ \"id\": \"muaiqly\" }] }"],
   "broken": [
     { "name": "an ayah start missing", "patch": [{ "op": "remove", "path": "/surahs/1/ayat/0" }] },
     { "name": "ayah starts out of order", "patch": [{ "op": "replace", "path": "/surahs/0/ayat/1", "value": 0 }] },

@@ -69,7 +69,7 @@ struct NotACatalog: Error {}
 
 /// Reads a catalog as downloaded, by parseCatalog's rules: a reciter whose entry
 /// is broken is left out rather than failing the rest; a file that isn't a
-/// catalog at all throws.
+/// catalog at all, or has no reciter left to play, throws.
 func parseCatalog(_ data: Data, surahs: [Surah]) throws -> [Reciter] {
   struct Entry: Decodable {
     let reciter: Reciter?
@@ -77,7 +77,9 @@ func parseCatalog(_ data: Data, surahs: [Surah]) throws -> [Reciter] {
   }
   struct File: Decodable { let reciters: [Entry] }
   guard let file = try? JSONDecoder().decode(File.self, from: data) else { throw NotACatalog() }
-  return file.reciters.compactMap(\.reciter).filter { problem($0, surahs: surahs) == nil }
+  let reciters = file.reciters.compactMap(\.reciter).filter { problem($0, surahs: surahs) == nil }
+  guard !reciters.isEmpty else { throw NotACatalog() }
+  return reciters
 }
 
 private func problem(_ reciter: Reciter, surahs: [Surah]) -> String? {

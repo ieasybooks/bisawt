@@ -42,8 +42,7 @@ describe("parseCatalog", () => {
     });
   }
 
-  it("refuses what isn't a catalog", () => {
-    expect(() => parseCatalog({ reciter: [] })).toThrow();
-    expect(() => parseCatalog("<html>")).toThrow();
-  });
+  for (const text of cases.notCatalogs) {
+    it(`refuses ${text}`, () => expect(() => parseCatalog(JSON.parse(text))).toThrow());
+  }
 });

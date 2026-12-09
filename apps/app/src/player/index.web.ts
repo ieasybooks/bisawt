@@ -85,7 +85,7 @@ async function refresh() {
     return;
   }
   // As the phones do, only a catalog that changed is taken, since taking one loads the surah again.
-  if (!fresh.length || JSON.stringify(fresh) === JSON.stringify(reciters)) return;
+  if (JSON.stringify(fresh) === JSON.stringify(reciters)) return;
   reciters = fresh;
   player!.send({ type: "refreshed" });
   changed();

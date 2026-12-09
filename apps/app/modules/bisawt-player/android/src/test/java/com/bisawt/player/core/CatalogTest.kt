@@ -43,8 +43,8 @@ class CatalogTest {
 
   @Test
   fun `refuses what isn't a catalog`() {
-    assertThrows(Exception::class.java) { parseCatalog("""{ "reciter": [] }""", surahs) }
-    assertThrows(Exception::class.java) { parseCatalog("<html>", surahs) }
+    val texts = cases.getJSONArray("notCatalogs").let { all -> List(all.length()) { all.getString(it) } }
+    for (text in texts) assertThrows(text, Exception::class.java) { parseCatalog(text, surahs) }
   }
 
   /** `json` with a JSON Patch's replace and remove operations done. */
