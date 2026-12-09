@@ -20,6 +20,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
+  type ViewInstance,
 } from "react-native";
 import { t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
@@ -43,6 +44,9 @@ const CLEAR_BOTTOM = 0.87;
 const FAR = 1.5;
 /** Two critically damped springs in series, so a glide eases in and out (the mocks'). */
 const SPRING = 4.6;
+
+/** The keys a browser scrolls a page with. */
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
 
 const DIM = 0.3;
 const BROWSING = 0.55;
@@ -266,7 +270,24 @@ export function Ayat({
     setBrowsing(true);
   }, [m]);
 
-  // While it follows, the page scrolls itself; a finger, a wheel or focus on an ayah takes it over first
+  // The keyboard takes the page over as a finger does: its focus on an ayah scrolls the page to it, as
+  // do its arrow and page keys. A click focuses an ayah too, to play it, and doesn't.
+  const focused = useCallback(() => {
+    if (!web || document.querySelector(":focus-visible")) touched();
+  }, [touched]);
+  const root = useRef<ViewInstance>(null);
+  useEffect(() => {
+    if (!web || !active) return;
+    // Before the page sees them: React Native Web's pressables keep their keys from bubbling.
+    const key = (e: KeyboardEvent) => {
+      const column = root.current as unknown as HTMLElement | null;
+      if (SCROLL_KEYS.has(e.key) && column?.contains(document.activeElement)) touched();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [active, touched]);
+
+  // While it follows, the page scrolls itself; a finger, a wheel or the keyboard takes it over first
   // (grab, touched). A phone reports its own scrolling a frame or two late, so the offsets can't tell
   // the two apart. Whoever scrolls, what comes into view is drawn.
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -303,7 +324,7 @@ export function Ayat({
   };
 
   return (
-    <View style={styles.area} onLayout={onLayout}>
+    <View ref={root} style={styles.area} onLayout={onLayout}>
       {/* The column fades outside the clear middle, as in the mocks. */}
       <Faded fade={[CLEAR_TOP * box.height, (1 - CLEAR_BOTTOM) * box.height]} style={styles.area}>
         <Animated.View style={[styles.area, { opacity: fade }]}>
@@ -336,7 +357,7 @@ export function Ayat({
                   drawing={drawing}
                   visible={i >= range[0] && i <= range[1]}
                   onPress={tap}
-                  onFocus={touched}
+                  onFocus={focused}
                   onLayout={drawing ? undefined : (top, height) => (laid.current[i] = { top, height })}
                 />
               ))}
