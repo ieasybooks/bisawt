@@ -136,7 +136,7 @@ Built ahead of time by a script: for each reciter and surah, the audio file, whe
 
 ### Hosting
 
-Like Shawared: bisawt.com on Cloudflare, set up in ieasybooks/infrastructure. Audio and the catalog sit in an R2 bucket at `audio.bisawt.com`; a page for each reciter and surah (about 6,840) is rendered ahead of time, and the Worker serves each ayah's address from its surah's page.
+Like Shawared: bisawt.com on Cloudflare, set up in ieasybooks/infrastructure. Audio and the catalog sit in an R2 bucket at `audio.bisawt.com`; a page for each reciter and surah (2,736 with today's 24 reciters) is rendered ahead of time, each with its own title and description, and the Worker serves each ayah's address from its surah's page.
 
 ### Car, later
 

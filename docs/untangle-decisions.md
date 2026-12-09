@@ -922,3 +922,15 @@ sizes and the smaller surplus. What they raised that stays is below.
   `i18n`; the pages import `ui`, `theme`, `paths` and the player's hooks. The
   sheets and search import `listen/recitation.ts`, a leaf that reads only the
   player, and the ⋯ sheet `about/texts.ts` for About's title.
+
+## The owner's answers, after the round
+
+- A link's ayah leaves the address once the link has opened, so a reload
+  resumes where the listener got to.
+- A dimmed reciter in the picker stays dimmed, and tapping him says why in
+  place of his style, as a dimmed surah does under the ring.
+- Pages rendered ahead of time get their titles and descriptions in the
+  hosting step.
+- A new size while the ayat page is open is fixed on the phones: the old
+  drawing stays until it has faded out, then the new one is placed and fades
+  in. The web keeps its plain text meanwhile, as before.
