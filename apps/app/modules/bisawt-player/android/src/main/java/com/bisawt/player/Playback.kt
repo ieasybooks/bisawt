@@ -57,7 +57,8 @@ class Playback private constructor(private val context: Context) {
   private val saved = context.getSharedPreferences("bisawt-player", Context.MODE_PRIVATE)
   // Set before the storage, which calls back from its own threads.
   private val onPhonePending = AtomicBoolean()
-  @Volatile private var catalogFetched = false
+  // Set while the catalog is fetched, and once a fetch has worked: one at a time, and none after.
+  private val catalogFetch = AtomicBoolean()
   internal val catalog = CatalogStore(context)
   private val storage = Storage(context, ::onPhoneChanged)
   internal val favourites = Favourites(context) { changed(Change.Favourites) }
@@ -264,16 +265,18 @@ class Playback private constructor(private val context: Context) {
 
   private fun connectionChanged(kind: String) {
     changed(Change.Connection)
-    if (!catalogFetched && kind != "offline") refreshCatalog()
+    if (kind != "offline") refreshCatalog()
   }
 
-  private fun refreshCatalog() =
+  private fun refreshCatalog() {
+    if (!catalogFetch.compareAndSet(false, true)) return
     thread(name = "catalog") {
       val fresh =
         try {
-          catalog.fetch().also { catalogFetched = true }
+          catalog.fetch()
         } catch (e: IOException) {
           // Tried again when the connection comes back.
+          catalogFetch.set(false)
           return@thread
         } ?: return@thread
       onMain {
@@ -281,8 +284,10 @@ class Playback private constructor(private val context: Context) {
         apply(Event.Refreshed)
         downloads.catalogChanged()
         changed(Change.Catalog)
+        onPhoneChanged()
       }
     }
+  }
 
   private fun now() = System.currentTimeMillis()
 
