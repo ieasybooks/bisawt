@@ -3,24 +3,8 @@
   "reciters": {
     "muaiqly": ["ماهر بن حمد المعيقلي", "Maher Al-Maaiqly", "Maher Al-Mueaqly"],
     "alafasy": ["مشاري بن راشد العفاسي", "مشاري راشد العفاسي", "Mishary Rashid Alafasy", "Mishary bin Rashid Alafasy", "Al-Efasy"],
-    "sudais": ["عبد الرحمن بن عبد العزيز السديس", "Abdurrahman As-Sudais", "Abdel Rahman Al-Sudais", "Abd al-Rahman al-Sudais"],
-    "abdulbasit": ["عبد الباسط محمد عبد الصمد", "Abdul Basit Abdus Samad", "Abdel Basset Abdel Samad", "Abd al-Basit Abd as-Samad"],
-    "abdulbasit-murattal": [
-      "عبد الباسط محمد عبد الصمد",
-      "Abdul Basit Abdus Samad",
-      "Abdel Basset Abdel Samad",
-      "Abd al-Basit Abd as-Samad"
-    ],
-    "minshawi": ["Mohamed Siddiq El-Minshawi"],
     "ghamdi": ["سعد بن سعيد الغامدي", "Saad Al-Ghamidi"],
-    "shuraim": ["سعود بن إبراهيم الشريم"],
-    "dosari": ["Yasir Ad-Dawsari"],
-    "ajmi": ["أحمد بن علي العجمي", "Ahmed Al-Ajmi", "Ahmed Al-Ajamy"],
-    "hudhaifi": ["علي بن عبد الرحمن الحذيفي", "Ali Al-Huthaify", "Ali Al-Huzaifi"],
     "ayyub": ["محمد أيوب بن محمد يوسف", "Mohammed Ayyoub"],
-    "tablawi": ["محمد محمود الطبلاوي", "Mohamed El-Tablawy"],
-    "basfar": ["عبد الله علي بصفر", "Abdallah Ali Basfar"],
-    "juhani": ["عبد الله عواد الجهني", "Abdullah Awad Al-Juhany"],
-    "budair": ["Salah Al-Budeir"]
+    "tablawi": ["محمد محمود الطبلاوي", "Mohamed El-Tablawy"]
   }
 }

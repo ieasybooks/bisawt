@@ -5,7 +5,16 @@ import reciterSpellings from "./reciter-spellings.json";
 import { search, type Match } from "./search.ts";
 import surahSpellings from "./surah-spellings.json";
 
-const RECITERS = ReciterInfo.array().parse(list);
+const LIVE = ReciterInfo.array().parse(list);
+/** Reciters once on the list, whose names test what the live list's can't: one reciter's two recordings, and more names to tell apart. */
+const FORMER = ReciterInfo.array().parse([
+  { id: "sudais", name: { ar: "عبد الرحمن السديس", en: "Abdul Rahman Al-Sudais" }, style: "murattal" },
+  { id: "abdulbasit", name: { ar: "عبد الباسط عبد الصمد", en: "Abdul Basit Abdul Samad" }, style: "mujawwad" },
+  { id: "abdulbasit-murattal", name: { ar: "عبد الباسط عبد الصمد", en: "Abdul Basit Abdul Samad" }, style: "murattal" },
+  { id: "husary", name: { ar: "محمود خليل الحصري", en: "Mahmoud Khalil Al-Husary" }, style: "murattal" },
+  { id: "jaber", name: { ar: "علي جابر", en: "Ali Jaber" }, style: "murattal" },
+]);
+const RECITERS = [...LIVE, ...FORMER];
 const top = (query: string) => search(query, RECITERS)[0];
 const surah = (n: number): Match => ({ kind: "surah", surah: n });
 const reciter = (id: string): Match => ({ kind: "reciter", reciter: id });
@@ -165,7 +174,7 @@ describe("a surah and a reciter together", () => {
 });
 
 test("a style keeps only that style's reciters", () => {
-  expect(search("Husary", RECITERS)).toEqual([reciter("husary"), reciter("husary-mujawwad")]);
+  expect(search("Husary", RECITERS)).toEqual([reciter("husary-mujawwad"), reciter("husary")]);
   expect(search("الحصري مجود", RECITERS)).toEqual([reciter("husary-mujawwad")]);
   finds([
     ["Abdul Basit murattal", reciter("abdulbasit-murattal")],
@@ -192,5 +201,5 @@ test("every spelling in the data finds its surah, or a reciter of that name, fir
 
 test("the spellings are for surahs and reciters that exist", () => {
   expect(Object.keys(surahSpellings).filter((n) => !(Number(n) >= 1 && Number(n) <= SURAHS.length))).toEqual([]);
-  expect(Object.keys(reciterSpellings.reciters).filter((id) => !RECITERS.some((r) => r.id === id))).toEqual([]);
+  expect(Object.keys(reciterSpellings.reciters).filter((id) => !LIVE.some((r) => r.id === id))).toEqual([]);
 });
