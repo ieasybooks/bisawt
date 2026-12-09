@@ -60,14 +60,15 @@ const send = (event: Event) => native.send(JSON.stringify(event));
 export const usePlayer: Player["usePlayer"] = () => ({ state: usePlayerState(), send });
 
 export const usePosition: Player["usePosition"] = () => {
-  const { playing } = usePlayerState();
+  const state = usePlayerState();
   const [position, setPosition] = useState(native.getPosition);
+  // Read again with every state, as a surah changes from the lock screen or the car while paused too.
   useEffect(() => {
     setPosition(native.getPosition());
-    if (!playing) return;
+    if (!state.playing) return;
     const timer = setInterval(() => setPosition(native.getPosition()), 250);
     return () => clearInterval(timer);
-  }, [playing]);
+  }, [state]);
   return position;
 };
 

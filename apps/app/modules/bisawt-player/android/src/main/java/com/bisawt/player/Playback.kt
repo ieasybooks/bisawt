@@ -112,13 +112,15 @@ class Playback private constructor(private val context: Context) {
 
   private fun apply(event: Event) {
     val (next, commands) = step(state, event, catalog)
-    if (next != state) {
-      state = next
+    val moved = next != state
+    state = next
+    commands.forEach(::run)
+    // Before the screens hear of the state, so they read the position it goes with.
+    position = Position(player.currentPosition, catalog.recording(state.reciter, state.surah).duration)
+    if (moved) {
       saved.edit().putString(KEPT, Kept(next.reciter, next.surah, next.places).toJson().toString()).apply()
       changed(Change.State)
     }
-    commands.forEach(::run)
-    position = Position(player.currentPosition, catalog.recording(state.reciter, state.surah).duration)
   }
 
   private fun run(command: Command) {
