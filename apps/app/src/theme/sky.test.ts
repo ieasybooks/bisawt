@@ -1,0 +1,48 @@
+import { describe, expect, test } from "vitest";
+import { SKIES, contrast, dayAt, placeOf, skyAt } from "./sky";
+
+const RIYADH = placeOf("Asia/Riyadh", 180);
+const LONDON = placeOf("Europe/London", 0);
+
+/** Riyadh's clock time of an epoch ms, as "HH:MM". */
+const riyadh = (ms: number) => new Date(ms + 3 * 3600_000).toISOString().slice(11, 16);
+const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+
+describe("dayAt", () => {
+  test("puts Riyadh's prayers of 9 December 2026 within two minutes of the Muslim World League's", () => {
+    const day = dayAt(Date.UTC(2026, 11, 9), RIYADH);
+    // aladhan.com, method 3, at zones.json's 24.6° N 46.7° E.
+    const published = { fajr: "05:05", sunrise: "06:26", dhuhr: "11:45", asr: "14:45", maghrib: "17:05", isha: "18:21" };
+    for (const [prayer, time] of Object.entries(published)) {
+      expect(Math.abs(minutes(riyadh(day[prayer as keyof typeof day])) - minutes(time)), prayer).toBeLessThanOrEqual(2);
+    }
+  });
+
+  test("gives Fajr and Isha where the sun never sinks to 18° in summer", () => {
+    const day = dayAt(Date.UTC(2026, 5, 21), { lat: 60, lon: 10 });
+    expect(day.fajr).toBeLessThan(day.sunrise);
+    expect(day.isha).toBeGreaterThan(day.maghrib);
+  });
+});
+
+describe("skyAt", () => {
+  const at = (hhmm: string) => Date.UTC(2026, 11, 9) + (minutes(hhmm) - 180) * 60_000;
+
+  test("is night before Fajr and after Isha, the morning sky before noon and the afternoon's after Asr", () => {
+    expect(skyAt(at("02:00"), 180, RIYADH)).toEqual(SKIES.isha);
+    expect(skyAt(at("23:30"), 180, RIYADH)).toEqual(SKIES.isha);
+    expect(skyAt(at("10:00"), 180, RIYADH)).toEqual(SKIES.duha);
+    expect(skyAt(at("15:30"), 180, RIYADH)).toEqual(SKIES.asr);
+  });
+
+  test("blends between them, with ink that reads on the blend", () => {
+    for (let m = 0; m < 24 * 60; m += 5) {
+      const sky = skyAt(Date.UTC(2026, 2, 20) + m * 60_000, 0, LONDON);
+      expect(Math.min(contrast(sky.ink, sky.t), contrast(sky.ink, sky.m)), `${m} minutes`).toBeGreaterThan(3);
+    }
+  });
+
+  test("places a zone it doesn't know on its meridian", () => {
+    expect(placeOf("Nowhere/Else", -300).lon).toBe(-75);
+  });
+});
