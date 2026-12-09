@@ -45,13 +45,10 @@ internal class CatalogStore(context: Context) : Recordings {
   override val reciters: List<String>
     get() = catalog.reciters.map { it.id }
 
-  /** The first launch's reciter, and the one played when a reciter is no longer in the catalog. */
-  val first: Reciter
-    get() = catalog.reciters.first()
-
   fun reciter(id: String) = catalog.reciters.find { it.id == id }
 
-  fun recording(reciter: String, surah: Int): SurahAudio = (reciter(reciter) ?: first).surahs[surah - 1]
+  /** A surah of the player's reciter, whom the rules keep in the catalog. */
+  fun recording(reciter: String, surah: Int): SurahAudio = reciter(reciter)!!.surahs[surah - 1]
 
   override fun timing(reciter: String, surah: Int) = recording(reciter, surah).timing
 

@@ -33,7 +33,8 @@ function saved(): State {
   }
 }
 
-const reciter = (id: string) => reciters.find((r) => r.id === id) ?? reciters[0]!;
+// The rules keep the player's reciter in the catalog.
+const reciter = (id: string) => reciters.find((r) => r.id === id)!;
 const english = () => document.documentElement.lang.startsWith("en");
 
 let player: WebPlayer | null = null;

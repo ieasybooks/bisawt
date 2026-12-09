@@ -35,7 +35,7 @@ extension Player {
   func updateNowPlaying() {
     let english = !(Locale.preferredLanguages.first ?? "ar").hasPrefix("ar")
     let surah = library.surahs[state.surah - 1]
-    let reciter = library.reciter(state.reciter)
+    let reciter = library.reciter(state.reciter)!
     let elapsed = avPlayer.currentTime().seconds
     let info: [String: Any] = [
       MPMediaItemPropertyTitle: english ? surah.en : surah.ar,

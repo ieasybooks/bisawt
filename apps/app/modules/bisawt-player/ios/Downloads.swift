@@ -97,8 +97,8 @@ final class Downloads: NSObject {
   /// The files the downloads asked for, by sha256.
   private func wanted() -> [String: (audio: SurahAudio, when: When)] {
     var files: [String: (audio: SurahAudio, when: When)] = [:]
-    for (reciter, when) in asked where library.has(reciter) {
-      for audio in library.reciter(reciter).surahs { files[audio.sha256] = (audio, when) }
+    for (id, when) in asked {
+      for audio in library.reciter(id)?.surahs ?? [] { files[audio.sha256] = (audio, when) }
     }
     return files
   }
@@ -134,8 +134,8 @@ final class Downloads: NSObject {
   private func publish(onPhone: Bool = false) {
     published = Date()
     var downloads: [String: [String: Any]] = [:]
-    for (reciter, when) in asked where library.has(reciter) {
-      let surahs = library.reciter(reciter).surahs
+    for (reciter, when) in asked {
+      guard let surahs = library.reciter(reciter)?.surahs else { continue }
       let kept = surahs.filter { FileManager.default.fileExists(atPath: Files.downloaded($0.sha256).path) }
       if kept.count == surahs.count {
         downloads[reciter] = ["kind": "kept"]

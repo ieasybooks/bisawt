@@ -143,7 +143,7 @@ class Playback private constructor(private val context: Context) {
     val file = catalog.recording(reciter, surah).file
     // The lock screen names the surah and the reciter in the phone's language.
     val arabic = context.resources.configuration.locales[0].language == "ar"
-    val name = (catalog.reciter(reciter) ?: catalog.first).name
+    val name = catalog.reciter(reciter)!!.name
     val title = catalog.surahs[surah - 1].let { if (arabic) it.ar else it.en }
     return MediaItem.Builder()
       .setMediaId(file)
@@ -281,7 +281,7 @@ class Playback private constructor(private val context: Context) {
   init {
     val last =
       saved.getString(STATE, null)?.let { runCatching { stateFrom(JSONObject(it)) }.getOrNull() }
-        ?: State(catalog.first.id, 1, null, false, emptyMap(), Sleep.Off)
+        ?: State(catalog.reciters.first(), 1, null, false, emptyMap(), Sleep.Off)
     val launched = step(last, Event.Launch, catalog)
     state = launched.state
     position = Position((launched.commands.single() as Command.Load).ms, catalog.recording(state.reciter, state.surah).duration)

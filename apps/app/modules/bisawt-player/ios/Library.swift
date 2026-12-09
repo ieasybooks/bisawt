@@ -37,15 +37,10 @@ final class Library: @unchecked Sendable {
   /// In the app's order.
   var reciters: [Reciter] { current.wrapped.reciters }
 
-  /// A reciter the catalog no longer has falls back to its first, as a saved place may name one.
-  func reciter(_ id: String) -> Reciter {
-    let read = current.wrapped
-    return read.byId[id] ?? read.reciters[0]
-  }
+  func reciter(_ id: String) -> Reciter? { current.wrapped.byId[id] }
 
-  func has(_ id: String) -> Bool { current.wrapped.byId[id] != nil }
-
-  func audio(_ reciter: String, _ surah: Int) -> SurahAudio { self.reciter(reciter).surahs[surah - 1] }
+  /// A surah of the player's reciter, whom the rules keep in the catalog.
+  func audio(_ reciter: String, _ surah: Int) -> SurahAudio { self.reciter(reciter)!.surahs[surah - 1] }
 
   /// Fetches the catalog from our storage, so new reciters and timing fixes need no release. A new one is
   /// taken on the main thread, where the player reads it, and `changed` runs there.

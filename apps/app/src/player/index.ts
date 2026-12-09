@@ -100,7 +100,7 @@ export const useDownloads: Player["useDownloads"] = () => ({
  */
 function silent(): NativePlayer {
   const reciters = parseCatalog(bundled).reciters;
-  const audio = (id: string, surah: number) => (reciters.find((r) => r.id === id) ?? reciters[0]!).surahs[surah - 1]!;
+  const audio = (id: string, surah: number) => reciters.find((r) => r.id === id)!.surahs[surah - 1]!;
   const recordings = { reciters: reciters.map((r) => r.id), timing: audio };
   let state: State = { reciter: reciters[0]!.id, surah: 1, ayah: null, playing: false, places: {}, sleep: { kind: "off" } };
   let favourites: string[] = [];
