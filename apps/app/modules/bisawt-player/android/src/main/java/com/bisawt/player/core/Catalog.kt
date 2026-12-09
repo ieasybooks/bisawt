@@ -2,6 +2,9 @@
 // for each surah, with when each ayah starts in it (docs/catalog.md).
 package com.bisawt.player.core
 
+import org.json.JSONArray
+import org.json.JSONObject
+
 /** The Quran's surahs. surahs.json, which the catalog is checked against, lists each of them. */
 const val SURAH_COUNT = 114
 
@@ -58,4 +61,62 @@ fun ayahAt(timing: Timing, ms: Long): Int? {
     if (ayat[mid] <= ms) low = mid else high = mid - 1
   }
   return low + 1
+}
+
+fun timingFrom(json: JSONObject) =
+  Timing(
+    basmala = if (json.isNull("basmala")) null else json.whole("basmala").also { require(it >= 0) },
+    ayat = json.getJSONArray("ayat").let { ayat -> List(ayat.length()) { ayat.whole(it).also { start -> require(start >= 0) } } },
+  )
+
+/** surahs.json: the 114 surahs in order, with their names and how many ayat each has. */
+fun parseSurahs(text: String): List<Surah> {
+  val surahs = JSONArray(text)
+  require(surahs.length() == SURAH_COUNT) { "${surahs.length()} surahs" }
+  return List(SURAH_COUNT) { i -> surahs.getJSONObject(i).let { Surah(it.text("ar"), it.text("en"), it.getInt("ayat")) } }
+}
+
+/** Reads a catalog as downloaded, like parseCatalog in TypeScript. A reciter whose entry is broken is left
+ *  out rather than failing the rest; a file that isn't a catalog at all, or has no reciter left to play, throws. */
+fun parseCatalog(text: String, surahs: List<Surah>): Catalog {
+  val reciters = JSONObject(text).getJSONArray("reciters")
+  val playable = List(reciters.length()) { reciters.opt(it) }.mapNotNull { runCatching { reciterFrom(it as JSONObject, surahs) }.getOrNull() }
+  require(playable.isNotEmpty()) { "no reciter in the catalog can play" }
+  return Catalog(playable)
+}
+
+private val ID = Regex("^[a-z0-9-]+$")
+private val SHA256 = Regex("^[0-9a-f]{64}$")
+private val STYLES = setOf("murattal", "mujawwad")
+
+private fun reciterFrom(json: JSONObject, surahs: List<Surah>): Reciter {
+  val id = json.text("id").also { require(ID.matches(it)) }
+  val name = json.getJSONObject("name").let { Name(it.text("ar"), it.text("en")) }.also { require(it.ar.isNotEmpty() && it.en.isNotEmpty()) }
+  val style = json.text("style").also { require(it in STYLES) }
+  val entries = json.getJSONArray("surahs").also { require(it.length() == SURAH_COUNT) }
+  val audio =
+    List(SURAH_COUNT) { i ->
+      val entry = entries.getJSONObject(i)
+      require(SHA256.matches(entry.text("sha256")))
+      SurahAudio(
+        file = entry.text("file"),
+        bytes = entry.whole("bytes").also { require(it > 0) },
+        duration = entry.whole("duration").also { require(it > 0) },
+        timing = timingFrom(entry),
+      ).also { require(timingProblem(it, i + 1, surahs) == null) }
+    }
+  return Reciter(id, name, style, audio)
+}
+
+/** A string, not anything org.json would turn into one. */
+private fun JSONObject.text(key: String): String = get(key) as? String ?: throw IllegalArgumentException("$key isn't a string")
+
+/** A whole number, as zod's int() takes it. */
+private fun JSONObject.whole(key: String) = whole(get(key))
+
+private fun JSONArray.whole(index: Int) = whole(get(index))
+
+private fun whole(value: Any): Long {
+  require(value is Number && value.toDouble() % 1.0 == 0.0) { "$value isn't a whole number" }
+  return value.toLong()
 }
