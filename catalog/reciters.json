@@ -58,12 +58,6 @@
     "style": "murattal"
   },
   {
-    "id": "ibrahim-dosari",
-    "recitation": "ibrahim-dosari/r2",
-    "name": { "ar": "إبراهيم الدوسري", "en": "Ibrahim Al-Dosari" },
-    "style": "murattal"
-  },
-  {
     "id": "thubaiti",
     "recitation": "abdulbari-thubaiti/r1",
     "name": { "ar": "عبد البارئ الثبيتي", "en": "Abdulbari Al-Thubaiti" },
@@ -290,5 +284,20 @@
     "name": { "ar": "عبد الله الخلف", "en": "Abdullah Al-Khalaf" },
     "style": "murattal"
   },
-  { "id": "amer", "recitation": "ahmad-amer/r1", "name": { "ar": "أحمد عامر", "en": "Ahmad Amer" }, "style": "murattal" }
+  { "id": "amer", "recitation": "ahmad-amer/r1", "name": { "ar": "أحمد عامر", "en": "Ahmad Amer" }, "style": "murattal" },
+  {
+    "id": "ajmi",
+    "recitation": "ahmad-ajmi/r1",
+    "name": { "ar": "أحمد العجمي", "en": "Ahmad Al-Ajmi" },
+    "style": "murattal",
+    "reencode": [42]
+  },
+  { "id": "qatami", "recitation": "nasser-qatami/r1", "name": { "ar": "ناصر القطامي", "en": "Nasser Al-Qatami" }, "style": "murattal" },
+  { "id": "islam-sobhi", "qua": "islam_sobhi_way2quran", "name": { "ar": "إسلام صبحي", "en": "Islam Sobhi" }, "style": "murattal" },
+  {
+    "id": "khayyat",
+    "recitation": "abdullah-khayyat/r1",
+    "name": { "ar": "عبد الله خياط", "en": "Abdullah Khayyat" },
+    "style": "murattal"
+  }
 ]

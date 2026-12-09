@@ -132,7 +132,6 @@ test("a reciter is found by either name and common spellings", () => {
       ...["Nuaina", "Nauina", "Naina", "Ahmed Naina", "نعينع"].map((q) => [q, "naina"] as const),
       ...["Mustafa Ismail", "Mostafa Ismail", "Moustafa Esmail", "مصطفى اسماعيل"].map((q) => [q, "mustafa-ismail"] as const),
       ...["Banna", "Al-Bana", "Mahmoud Al-Banna", "محمود البنا"].map((q) => [q, "banna"] as const),
-      ...["Ibrahim Al-Dosari", "Ibraheem Al-Dossary", "Ibrahim Al-Dawsari", "الدوسري"].map((q) => [q, "ibrahim-dosari"] as const),
       ...["Thubaiti", "Al-Thubaity", "Abdelbari Al-Toubayti", "عبد الباري الثبيتي"].map((q) => [q, "thubaiti"] as const),
       ...["Tunaiji", "Khalifa Altunaiji", "Tonaiji", "الطنيجي"].map((q) => [q, "tunaiji"] as const),
       ...["Hashim", "Salah Al-Hashem", "الهاشم"].map((q) => [q, "hashim"] as const),
@@ -141,6 +140,9 @@ test("a reciter is found by either name and common spellings", () => {
       ...["Abkar", "Abkr", "Idris Abkar", "Edrees Abkar", "Idrees Abker", "أبكر", "ادريس ابكر"].map((q) => [q, "abkar"] as const),
       ...["Bukhatir", "Bu Khatir", "Salah Bu Khater", "Boukhatir", "بوخاطر", "صلاح بوخاطر"].map((q) => [q, "bukhatir"] as const),
       ...["Jalil", "Jaleel", "Khaled Al-Jalil", "Khalid Al-Jileel", "الجليل", "خالد جليل"].map((q) => [q, "jalil"] as const),
+      ...["Ajmi", "Al-Ajmy", "Ahmed Al-Ajamy", "Ahmad Al-Ajamy", "العجمي", "أحمد العجمي"].map((q) => [q, "ajmi"] as const),
+      ...["Qatami", "Katami", "Nasser Al-Qatamy", "Naser Al Qatami", "القطامي"].map((q) => [q, "qatami"] as const),
+      ...["Islam Sobhi", "Islam Sobhy", "Eslam Sobhi", "إسلام صبحي", "اسلام صبحي"].map((q) => [q, "islam-sobhi"] as const),
     ].map(([q, id]) => [q, reciter(id)]),
   );
 });

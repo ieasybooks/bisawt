@@ -14,7 +14,6 @@
     "luhaidan": ["Mohammed Al-Lohaidan"],
     "naina": ["Ahmad Nauina", "Ahmed Naina"],
     "banna": ["محمود البنا", "Mahmoud Al-Banna"],
-    "ibrahim-dosari": ["Ibrahim Al-Dawsari"],
     "thubaiti": ["Abdelbari Al-Toubayti"],
     "sufi": ["عبد الرشيد بن علي صوفي", "عبد الرشيد علي صوفي"],
     "abkar": ["Idrees Abkr"],
@@ -24,6 +23,7 @@
     "juhany": ["عبد الله بن عواد الجهني", "عبد الله عواد الجهني"],
     "kalbani": ["Adel Al-Khalbany"],
     "zain-ahmad": ["Al-Zain Mohammed Ahmed"],
-    "amer": ["Ahmed Amer"]
+    "amer": ["Ahmed Amer"],
+    "ajmi": ["أحمد بن علي العجمي", "Ahmed Al-Ajmi", "Ahmed Al-Ajamy", "Ahmad Al-Ajamy"]
   }
 }
