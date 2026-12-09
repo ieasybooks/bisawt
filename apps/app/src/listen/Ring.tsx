@@ -2,20 +2,11 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg from "react-native-svg";
 import { t, type Lang } from "../i18n";
 import { lineOf, MUTED, SECONDARY, useTheme } from "../theme";
-import { colourAt, inkOn } from "../theme/sky";
 import { Arc } from "../ui/Arc";
 import { captionSize, uiFont } from "../ui/fonts";
 import { PauseIcon, PlayIcon } from "../ui/icons";
 import { useWindowPlace } from "../ui/viewport";
-
-/** The ring's button, the gap under it, and the line's box, top to bottom. */
-const BUTTON = 66;
-const GAP = 8;
-const LINE = 24;
-/** The circle round the button's middle, and the square it is drawn in. */
-const RADIUS = 34;
-const STROKE = 2.2;
-const BOX = 90;
+import { BOX, BUTTON, GAP, LINE, RADIUS, ringInks, STROKE } from "./ringInks";
 
 /**
  * The ring: it only plays and pauses, and fills as the surah goes, the way the
@@ -38,22 +29,11 @@ export function Ring({
   lang: Lang;
 }) {
   const { palette } = useTheme();
-  // The theme's ink is chosen for the top of the page; at dawn and sunset the horizon behind the ring
-  // glows too bright for it. The ring and its line take an ink that reads on the sky behind them: the
-  // line's text at 4.5:1 in its middle, the ring's stroke at 3:1 from its top to its bottom. When no one
-  // ink reads on both, each takes its own.
+  // The ring and its line take an ink that reads on the sky behind them, once they know where they sit.
   const { ref, onLayout, place } = useWindowPlace();
-  let ink = palette.ink;
-  let ringInk = palette.ink;
-  if (place) {
-    const at = (offset: number) => colourAt(palette, (place.top + offset) / place.page);
-    const text = [[at(BUTTON + GAP + LINE / 2), 4.5]] as const;
-    const reach = RADIUS + STROKE / 2;
-    const stroke = Array.from({ length: 8 }, (_, i) => [at(BUTTON / 2 - reach + (i * 2 * reach) / 7), 3] as const);
-    const both = inkOn(palette.ink, [...text, ...stroke]);
-    ink = both ?? inkOn(palette.ink, text) ?? ink;
-    ringInk = both ?? inkOn(palette.ink, stroke) ?? ringInk;
-  }
+  const inks = place ? ringInks(palette, place.top, place.page) : { ring: palette.ink, line: palette.ink };
+  const ink = inks.line;
+  const ringInk = inks.ring;
   const font = { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: ink };
   return (
     <View ref={ref} style={styles.foot} onLayout={onLayout}>

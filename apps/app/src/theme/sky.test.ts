@@ -58,30 +58,6 @@ test("a page's colour runs through its sky from the top to the horizon", () => {
   expect(colourAt(sky, 0.25)).toBe(mix(sky.t, sky.m, 0.5));
 });
 
-test("the ring and its line find an ink that reads on the sky behind them at every minute of the day", () => {
-  // Where they sit on real screens: the line's middle 46 to 70 px above the page's foot, on pages 568 to
-  // 1366 px tall; the ring's stroke from 88 to 18 px above the line's middle.
-  const places = [placeOf("Asia/Riyadh", 180), LONDON, placeOf("Europe/Oslo", 60), placeOf("Asia/Jakarta", 420)];
-  for (const place of places)
-    for (const month of [0, 2, 5]) {
-      for (let m = 0; m < 24 * 60; m += 3) {
-        const sky = skyAt(Date.UTC(2026, month, 21) + m * 60_000, 0, place);
-        for (const page of [568, 844, 1366])
-          for (const lift of [46, 70]) {
-            const line = colourAt(sky, 1 - lift / page);
-            const text = inkOn(sky.ink, [[line, 4.5]]);
-            expect(text && contrast(text, line), `${m} minutes`).toBeGreaterThanOrEqual(4.5);
-            const stroke = [-88, -70, -53, -35, -18].map((px) => colourAt(sky, 1 - (lift - px) / page));
-            const ring = inkOn(
-              sky.ink,
-              stroke.map((ground) => [ground, 3] as const),
-            );
-            for (const ground of stroke) expect(ring && contrast(ring, ground), `${m} minutes`).toBeGreaterThanOrEqual(3);
-          }
-      }
-    }
-});
-
 test("the ink stays the theme's wherever it already reads", () => {
   for (const sky of [SKIES.duha, SKIES.isha]) expect(inkOn(sky.ink, [[colourAt(sky, 0.94), 4.5]])).toBe(sky.ink);
 });

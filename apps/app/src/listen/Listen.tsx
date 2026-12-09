@@ -25,6 +25,7 @@ import { Dial } from "./Dial";
 import { Header } from "./Header";
 import { usePlayable } from "./recitation";
 import { Ring } from "./Ring";
+import { footPadding } from "./ringInks";
 
 /** How long the note under the ring stays. */
 const NOTE_MS = 3000;
@@ -146,7 +147,7 @@ export function Listen() {
     />
   );
   const ring = (
-    <View style={{ paddingBottom: Math.max(insets.bottom, 24) + 10 }}>
+    <View style={{ paddingBottom: footPadding(insets.bottom) }}>
       <Ring
         lang={lang}
         playing={state.playing}
