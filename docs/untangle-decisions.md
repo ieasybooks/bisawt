@@ -570,3 +570,355 @@ threading came from them. What they raised that stays is below.
   `bun run dev:audio`: Al-Fatihah with Maher Al-Muaiqly on first launch, next and
   previous by surah at their places, the ring following next while paused, and a
   relaunch resuming the surah at its ayah, on both.
+
+# Round 3: the screens
+
+The `untangle-codebase` skill on the screens, with both additions (Comments and
+Tests), from `ac99f87`: `apps/app/src` but the player contract
+(`src/player/**`, finished in round 2), `apps/app/assets`, `packages/justify`,
+`packages/quran`, the scripts the screens added (`canvaskit.ts`,
+`surah-art.ts`, `grain.ts`, `zones.ts`), and the Playwright checks. The native
+module was being changed by another round at the same time and was left alone;
+the player contract is unchanged. The screens' look and behaviour stay as they
+were, apart from the bugs below, each in its own `fix:` commit.
+
+## Two fixes first
+
+- **Offline, the surah in hand and its reciter no longer dim.** The dial dimmed
+  every surah not wholly on the phone, and the picker every reciter without it,
+  including the one playing: a surah streams into the cache as it plays, so it
+  isn't wholly there until it ends. Dimming is for what a tap can't play.
+- **The ring and its line read on the sky at dawn and sunset.** The Sky
+  theme's one ink is chosen for the top of the page; with the horizon glowing
+  under a still dark (or already dark) top, the ring and its line fell to
+  1.8–2.8:1 from about Fajr's end to an hour after sunrise and around Maghrib.
+  Choosing the one ink against the whole page lowers the top bar instead (the
+  unslop round's finding). The ring now measures where it sits on the page and
+  takes the theme's ink where that reads, or the least shift of it toward black
+  or white (`inkOn`) that gives the line's text 4.5:1 in its middle and the
+  ring's stroke 3:1 from top to bottom. Walking every minute of the day in
+  seven places, five seasons, ten page heights and three bottom margins, one ink
+  always did for the line alone and for the ring alone; only on 1366 px iPad
+  pages around dawn could no one ink do both, and then each takes its own. The
+  contrast is the ink's, as the sheet's and the top's are measured: the quieter
+  steps of text (`SECONDARY`, `MUTED`) stay below 4.5:1 at those times, as
+  `MUTED` is in Light all day.
+
+## Baseline
+
+- `bun run check`: typecheck and 147 tests pass; the web export passes;
+  Playwright: 11 checks pass, one is skipped (closing the ayat page, phones
+  only).
+- Screenshots of the listen page, two ayat pages and two text pages, in both
+  languages at 390 and 1280 px, in Sky and Dark at a fixed hour, as the
+  reference the refactors are compared with pixel for pixel.
+
+## The problems
+
+### Hidden links
+
+- The page's sky, its four colours at `[0, 0.5, 0.93, 1]`, was written in
+  `ui/Page.tsx:15`, `ui/Edges.tsx:59` (which must match it exactly, as it draws
+  the page over the ayat's edges) and `scripts/surah-art.ts:67`. The ring's new
+  ink reads the same gradient.
+- The grain's tile, 160 px, was `GRAIN_TILE` in `ui/Grain.tsx:7` and
+  `Grain.web.tsx:5`, a copy of `scripts/grain.ts`'s `SIZE`; three components
+  required `grain.png`.
+- A faded column took two calls that had to agree: `edgeMask(fade)` (a stub on
+  the phones) and `<Edges fade>` (a stub on the web), given the same fractions
+  (`ayat/Ayat.tsx:49,356`, `about/TextPage.tsx:65,92`). Each caller measured its
+  place in the window with a hand-typed ref (`Ayat.tsx:301-310`,
+  `TextPage.tsx:42-49`), and the ring needed the same.
+- The web address was read in four more places than `paths.ts`, which writes
+  it: `lang.ts:19` and `app/[lang]/_layout.tsx` checked for "ar" and "en", and
+  the layout listed both again; `listen/Listen.tsx:32` counted segments;
+  `listen/address.ts:79` recorded the address it wrote by splitting it and
+  taking its fourth part. `address.ts` read the surah from the router's params,
+  which can hold one the address has left (a bug, below).
+- "Back where you came from, or to the listen page" was written in
+  `Listen.tsx:103` and `TextPage.tsx:39`.
+- `sheets/Menu.tsx:146,155` spelled out Sky's, Dark's and Light's colours for
+  the Theme row's swatches; `app/+html.tsx:9` and `theme/index.tsx:62` each
+  picked the morning sky for pages rendered before a browser knows its clock.
+  Dark's and Light's grounds, sheets and scrims were spread over three
+  ternaries (`theme/index.tsx:40-44`), and colours' channels were read by hand
+  beside `sky.ts`'s reader.
+- Both stacks spelled out the same screen options (`app/_layout.tsx:45-50`,
+  `app/[lang]/_layout.tsx:14-20`).
+- The dial and the ayat page each waited their own 4000 ms before going back to
+  the recitation (`Dial.tsx:27`, `Ayat.tsx:42`). `Listen.tsx:47` kept the ayat
+  mounted 400 ms after closing, which only worked while that outlasted
+  `useFade`'s 350.
+- The sheet and search each listened for Escape and Android's back button
+  (`ui/Sheet.tsx:47-56`, `search/Search.tsx:53-63`).
+- What dims offline was worked out in `Listen.tsx:86-88` and again in
+  `sheets/Reciters.tsx:103-104`; "the ayah reached, once past the basmala" in
+  `Menu.tsx:27`, `Reciters.tsx:42` and `Search.tsx:132`.
+- The picker and Downloads defined the same list (`Reciters.tsx:134-146`,
+  `Downloads.tsx:270-293`) and the same A-to-Z sort (`:38`, `:48`); search's
+  rows shared the row and the caption.
+- Downloads' circle says it fills "the way the ring does", and drew it again
+  (`Downloads.tsx:221-242`, `Ring.tsx:43-63`): its own turn to the top, mirror
+  for Arabic and threshold for the round cap's dot (0.005 against 0.002).
+- The ayat page cut the end mark off an ayah's text for its label, with its own
+  pattern for the mark (`Ayat.tsx:341`), and kept the mark with the last word in
+  the plain text by another (`:429`): `withAyahEnd`'s format, known twice
+  outside justify.
+- The four text pages' titles were in their texts and again as interface
+  strings (`i18n.ts:42,70-72`), and a paragraph's link to a page was turned into
+  an address by hand (`TextPage.tsx:109`).
+- `SetAhead` set the playing surah at the window's width while the ayat page
+  sets it at its own (`Listen.tsx:192`, `Ayat.tsx:64`): the head start held only
+  while the two were equal.
+- Every Skia layer loaded the font as it mounted (`skia.ts:26`,
+  `SkiaLayer.tsx:39`), while the texts kept by size held the first copy;
+  `setSurah`'s `key` named its shaper's size, which only the layer kept in step
+  (`layout.ts:38`); the layer took a setting's blocks only to count lines.
+- The ring's sampled span and its drawing were worked out by hand from the same
+  literals (90, −12, 34, 2.2). The top bars sat 14 px under the safe area in two
+  places (`Listen.tsx:117`, `TextPage.tsx:55`), so they line up; the ayat
+  column's padding, 0.45 of its height, was written twice (`Ayat.tsx:117,312`);
+  `Listen.tsx:78,105` looked up the surah's recording twice.
+
+### Needless links
+
+- `search/Search.tsx:22` imported `useFade` from `listen/`. `Listen.tsx` read
+  the connection only to hand it to Downloads.
+- `SkiaLayer` was a component only so `React.lazy` could load it: it rendered
+  null and reported through `onReady`, which made the page tag each drawing with
+  its shape and the head start pass a do-nothing callback.
+
+### Surplus
+
+- `GRAIN_TILE` in `Grain.web.tsx`; `Edges.web`'s and `edgeMask`'s stubs.
+- `layoutAyah` (`packages/justify/src/lines.ts:32`), used by justify's tests
+  only, which measured every ayah twice through it; `justifyLine` exported for
+  `lines.ts` alone; `title(surah)` in `@bisawt/quran`, read by its test only.
+- Exported for nobody: `rowHeight`, `useTextSize`, `columnWidth`, `shareOf`,
+  `CONTACT`, `palette`. Props nothing varies: icon sizes, Chip's empty label
+  style, the ⋯ sheet's `downloads` beside `onDownloads`, the ring's `line` as
+  possibly missing, `useTextSize`'s web branch (React Native Web's `fontScale` is
+  always 1), a block's fade checking "browsing" twice.
+
+### Special cases
+
+- Goes: search focused its field from a 50 ms timer (`Search.tsx:55`); it mounts
+  with `autoFocus`. The two round caps' thresholds become one (half a pixel of
+  arc).
+- Kept, the platforms': the dial's 160 ms wait for a scroll to settle (no end of
+  momentum on the web); the flag that tells a glide's own scrolling from a
+  finger's, on the dial and the ayat page; snapping by `snapToInterval` on the
+  phones and CSS on the web; the picker's scroll to the current reciter a frame
+  after opening (its row has to be laid out, and scrolling on every layout would
+  jump when a favourite is starred); Share's fallback to copying the link;
+  Android's `includeFontPadding`; iOS's padding on a right-to-left scroll view;
+  the web's software-painted blocks (WebGL contexts) and plain text until Skia
+  loads; Skia's 0.01 px space.
+- Kept, the plan's: the ring's line says ayah 1 before the player reaches it;
+  the ayat page lights the first block (the basmala where there is one);
+  tapping the basmala plays ayah 1.
+
+### Comments
+
+- `ui/title.ts:4` said pages rendered ahead of time carry their own titles from
+  `generateMetadata`; they carry none. `SetAhead`'s said Skia isn't loaded on
+  the web's listen page, which is false on wide windows. `theme/index.tsx:34`
+  restated `alpha`'s signature; `harfbuzzShaper` named script callers it has
+  none of; the dial documented two refs under one comment.
+
+### Tests
+
+- `tests/web.spec.ts` wrote the web player's saved state into `localStorage`
+  under its own key and shape to stand for a returning listener, and checked
+  the theme by reading its storage key.
+- "each text page links to the other three" checked one link.
+- `packages/quran/src/index.test.ts` tested `title`, which goes.
+
+## The fixes
+
+- **The page's sky is one definition** (`gradientOf`, `STOPS`, `colourAt` in
+  `sky.ts`) for the page, its faded edges, the ring's ink and the surah
+  pictures, which come out byte for byte as before.
+  - The gradient in three places.
+- **One faded column** (`ui/Faded`): the web masks it in px, the phones measure
+  it and draw the page's sky and grain over its edges. Measuring a view's place
+  in the window is one hook (`useWindowPlace`), which measures again when the
+  window's height changes. The grain's tile is the image's own size.
+  - `edgeMask` and `<Edges>`; the hand-typed refs; `GRAIN_TILE`.
+- **`paths.ts` reads the addresses it writes**: an address's language, whether
+  it is a surah's and its parts (`surahPathOf`); `LANGS` names the languages;
+  `goBack` is the one way back. `useAddress` reads the path, not the router's
+  params.
+  - The four readers; the split address; the two ways back.
+- **The themes' colours are named once** (`FLAT`, `STATIC_SKY`), the stacks'
+  look too (`useScreenOptions`), and colours are read by `sky.ts`'s `rgb`.
+- **Motion is timed in one place** (`ui/motion.ts`: `useFade`, `FADE_MS`,
+  `RETURN_MS`), and one hook puts sheets and search away (`useDismiss`).
+- **What plays offline is one rule** (`usePlayable`), and so is the ayah
+  reached (`ayahReached`), in `listen/recitation.ts`. Downloads reads the
+  connection itself.
+- **The lists share one look** (`ui/List.tsx`, `useByName`), and **one `Arc`**
+  draws the ring and a download's circle.
+- **The ayat's text comes ready from its packages**: blocks carry the words a
+  screen reader says (`spoken`), and justify gives the plain-text form
+  (`keepAyahEnd`) beside `withAyahEnd`.
+- **Skia's side of the ayat is a hook** (`useDrawing`) over a loader
+  (`loadDraw`, retried on the web after a failure) and `draw.prepare`; the font
+  loads once and each size's text is made once (`textAt`); settings are kept by
+  their shaper and give their line counts; `SetAhead` takes the ayat's place
+  and measures it.
+- **The text pages are named by their own titles**, and a paragraph names the
+  page it links to.
+- **The ring's inks are worked out where its shape is named** (`ringInks.ts`:
+  its sizes, the padding under it and the choice of inks), which the ring, Listen
+  and the test that walks the day all use.
+- **Small ones**: `BAR_TOP` and `BAR_BUTTON`, one `pad`, one look-up of the recording, the ring's
+  span from its own sizes, the surplus above, `@bisawt/quran` depending on the
+  catalog at run time rather than only to build.
+- **Comments and tests** as listed: the false and restating comments go; a
+  returning listener follows a surah's link first, the theme check sees Dark's
+  ground on the page and again after the page opens anew, and the text pages'
+  check checks all three links and one in a paragraph.
+
+## Bugs the checks found
+
+Each in its own commit, with a Playwright check that fails without it where
+the web can show it:
+
+- **Escape didn't put search away from its field** on the web: React Native
+  Web's text field stops key events from bubbling to the window.
+- **Share on the web** put the link in both the text and the url, and a share
+  sheet put away rejects with `AbortError`, which the fallback took for a
+  browser that can't share: it overwrote the clipboard and said the link was
+  copied. On a phone where sharing failed it said so without copying.
+- **The address and the player parted**: the router's params could hold an
+  address the page had left. Once the address had followed the player to the
+  next surah, opening About played the first surah again; on a wide screen,
+  after a link with an ayah (`/en/alafasy/al-baqarah/200`), tapping another
+  surah on the dial played that ayah of it; and back from About the address
+  stayed on the surah it showed before, whatever the player had moved to.
+- **With Reduce Motion the dial still glided back**: its scroll listener was
+  made once, under a disabled lint rule, and kept the first render's way back,
+  from before the phone said it wants less motion.
+- **The phones flashed the morning sky, or Sky over Dark, as they opened**:
+  only the web needs that start.
+- **The web went blank when Skia couldn't load** (a tab left open across a
+  release, a lost connection): `React.lazy` threw into React, which no error
+  boundary catches.
+- **An ayah reached by the keyboard landed in an empty column** and snapped
+  back: the page ignored scrolling that wasn't a finger's or a wheel's while it
+  followed the recitation.
+- **On a wide screen each tap on the lit surah stacked its address in
+  history**, so Back seemed to do nothing as many times.
+
+- **Under About the listen screen took itself for the listen page**: on a phone
+  it faded the ayat to the dial and dropped them, so coming back rebuilt them;
+  on a wide screen it kept the ayat following the recitation and the screen
+  awake behind About. It now keeps the page it showed while another covers it,
+  and its ayat rest.
+- **The browser's title stayed on the page left**: titles were set when they
+  changed, and the pages under another stay mounted. (Keeping the listen
+  screen's page under About made a surah's page do it too, until this.) They
+  are set when a page comes back into view.
+- **A link to a reciter the catalog lacks** kept the address waiting for good
+  (a dropped or mistyped reciter), and one the refreshed catalog brought
+  overrode a reciter picked meanwhile.
+- **A surah's address was ignored after the listen page**: going forward to a
+  surah's ayat, or following its link, after another surah had played, was
+  taken for the address last handled.
+- **A sleep timer showed 15:30 for its first second** when set half a minute
+  after opening the ⋯ sheet.
+- **The faded edges' grain was off by the column's left edge** on a wide
+  screen (not checked on an iPad).
+- **Screen readers and the keyboard reached hidden controls**: the top bar's
+  faded face and, on a phone, the 114 dial rows under the ayat.
+- **The keyboard's arrow and page keys were taken for the page's own
+  scrolling**, and a click on an ayah briefly brightened the others (from the
+  keyboard fix above, in this round).
+- **The reciter picker opened at the top of the list the first time** in a
+  session: it scrolled a frame after opening, before the current reciter's row
+  existed. Found on the Android emulator, with the refreshed catalog's longer
+  list.
+
+## Check: three rounds of independent reviews
+
+Two subagents after the first fixes (one on the listen screen and its parts,
+one on the ayat page, the packages, the scripts and the tests), two fresh ones
+after the second, and one on the whole scope after the third, read the code
+without this log. Most of the bugs above came from them, each reproduced on
+the web (or argued from the code where the web can't show it) before it was
+fixed, and each has a Playwright check that fails without its fix where the web
+can show it. Also from them: the font loaded once, `useDrawing`, `SetAhead`'s
+width, `ringInks.ts`, the text pages' titles, `keepAyahEnd`, `FLAT`, the ring's
+sizes and the smaller surplus. What they raised that stays is below.
+
+## Left as they are, or for the owner
+
+- **Search's reciter-and-surah results skip the offline check.** A surah result
+  goes through the dial's check and its note; a pair with another reciter can't,
+  as the player's contract only tells which surahs a reciter has on the phone
+  through a hook bound to one reciter. The fix is a plain query in the contract
+  (can this reciter's surah play now?), which this round doesn't change. The
+  reciter picker likewise dims a reciter who can't play the surah offline but
+  still switches to him when tapped: whether it should say why instead, as the
+  dial does, is the owner's call.
+- **Pages rendered ahead of time carry no title or description.** The browser's
+  title is set once a page runs, and the text pages' `description`s, written
+  and approved, are read by nothing yet. Rendering them belongs with the
+  hosting step, which renders a page for each surah and reciter: a surah page's
+  title there should come from its address, not the first launch's state, and
+  expo-router's `Head` brings an iOS module that has caused trouble in another
+  of the owner's apps.
+- **A new size while the ayat page is open** (Android's split screen, a text
+  size changed in Settings) drops the drawing in place: on the phones the column
+  shows the surah's opening for a moment before it fades and is placed again.
+  Resetting on every new size, as for a new surah, would hide the web's column
+  for as long as a desktop window is being dragged.
+- **The web keeps old drawings' paragraphs** in Skia's memory when the theme or
+  the surah changes; freeing them safely needs to know when the page has let go
+  of a drawing whose blocks may not all be painted yet.
+- `spanOf` in the ayat page is the inverse of the catalog's `ayahAt` (when a
+  block is recited); its home is beside `ayahAt`, outside this round.
+- **A link's ayah stays in the address**: reloading a page opened from
+  `/…/al-kahf/10` after listening on goes back to ayah 10. Whether the address
+  should drop a link's ayah once it is applied (so a reload resumes) or keep the
+  link as given is the owner's call.
+- **Fading in and out is written three ways**: the sheet unmounts when its
+  animation ends, the ayat after `FADE_MS` and a margin, and the top bar runs
+  its own fade of the same change; search fades in but vanishes at once. One
+  hook giving the value and whether to stay mounted would serve them; kept, as
+  each is now tied to `FADE_MS` and the look is as it was.
+- Sending `switchReciter` only when the reciter differs is written in three
+  callers; the plain text's line spacing (1.95 em) differs from Skia's pitch
+  (2 em), which may be deliberate.
+- Privacy and Terms share one "last updated" date, written in both languages.
+- `naturalLine` is exported for justify's test, which measures lines with it.
+- The top bar runs its own fade of the same change as the page's middle; both
+  take `FADE_MS`, so they stay in step.
+- Search disappears at once when closed, though its fade would fade it out:
+  kept as it looks.
+- The surah pictures keep their own quarter-em space and 2.2 em line box:
+  CanvasKit draws them with New Madina alone, with no fallback for the space
+  `madinaName` uses. The native players don't bundle the pictures yet.
+
+## Result
+
+- `bun run check`: typecheck and 153 tests pass (147 at the start); the web
+  export passes. Playwright: 18 checks on a phone and a desktop window, 29 runs
+  pass and 7 are skipped where a check belongs to one of the two (11 and 1 at
+  the start).
+- The reference screenshots (listen page, two ayat pages, two text pages; both
+  languages; 390 and 1280 px; Sky and Dark) come out pixel for pixel as at the
+  start, but for the ring's arc in Al-Baqarah at 1x, a few pixels of
+  anti-aliasing apart now that the arc turns inside its drawing rather than
+  turning the drawing. The surah pictures come out byte for byte.
+- On the iOS Simulator and the Android emulator, Release builds playing from
+  `bun run dev:audio`: the listen page, play and the next surah, the ayat page
+  drawn and following, ⋯, About and back, search focused as it opens, the
+  picker and Downloads, Dark kept across a relaunch, Arabic and English;
+  VoiceOver's tree on the ayat page holds only what shows; on Android, offline,
+  the playing surah stays lit while the rest dim and say why.
+- The import graph: `theme` imports nothing of the app; `ui` only `theme` and
+  `i18n`; the pages import `ui`, `theme`, `paths` and the player's hooks. The
+  sheets and search import `listen/recitation.ts`, a leaf that reads only the
+  player, and the ⋯ sheet `about/texts.ts` for About's title.
