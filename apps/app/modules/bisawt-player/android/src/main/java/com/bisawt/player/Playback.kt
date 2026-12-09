@@ -47,6 +47,7 @@ class Playback private constructor(private val context: Context) {
     Connection("onConnection"),
     OnPhone("onOnPhone"),
     Downloads("onDownloads"),
+    Favourites("onFavourites"),
   }
 
   data class Position(val ms: Long, val duration: Long)
@@ -59,6 +60,7 @@ class Playback private constructor(private val context: Context) {
   @Volatile private var catalogFetched = false
   internal val catalog = CatalogStore(context)
   private val storage = Storage(context, ::onPhoneChanged)
+  internal val favourites = Favourites(context) { changed(Change.Favourites) }
 
   /** Watched once the player has launched, as it may refresh the catalog. */
   internal val connection: Connection
