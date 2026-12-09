@@ -20,7 +20,6 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.mp3.Mp3Extractor
 import com.bisawt.player.core.Command
 import com.bisawt.player.core.Event
-import com.bisawt.player.core.SURAH_COUNT
 import com.bisawt.player.core.State
 import com.bisawt.player.core.Sleep
 import com.bisawt.player.core.stateFrom
@@ -111,8 +110,6 @@ class Playback private constructor(private val context: Context) {
   private fun changed(change: Change) = listeners.forEach { it(change) }
 
   private fun apply(event: Event) {
-    if (event is Event.SwitchReciter && catalog.reciter(event.reciter) == null) return
-    if (event is Event.PlaySurah && event.surah !in 1..SURAH_COUNT) return
     val (next, commands) = step(state, event, catalog)
     if (next != state) {
       state = next

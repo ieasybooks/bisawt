@@ -62,6 +62,11 @@
       "expect": { "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": true }] }
     },
     {
+      "name": "playing a surah the Quran doesn't have does nothing",
+      "events": [{ "type": "playSurah", "surah": 115, "now": 0 }],
+      "expect": { "state": { "surah": 2, "playing": false }, "commands": [] }
+    },
+    {
       "name": "playing the current surah while paused just plays",
       "events": [{ "type": "playSurah", "surah": 2, "now": 0 }],
       "expect": { "state": { "playing": true }, "commands": [{ "type": "play" }] }
@@ -198,6 +203,12 @@
         "state": { "reciter": "b", "surah": 2, "ayah": 2 },
         "commands": [{ "type": "load", "reciter": "b", "surah": 2, "ms": 12500, "play": true }]
       }
+    },
+    {
+      "name": "switching to a reciter the catalog doesn't have does nothing",
+      "state": { "playing": true, "ayah": 2 },
+      "events": [{ "type": "switchReciter", "reciter": "gone" }],
+      "expect": { "state": { "reciter": "a", "ayah": 2 }, "commands": [] }
     },
     {
       "name": "a sleep timer lets the ayah finish, then pauses at the next one's start",

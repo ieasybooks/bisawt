@@ -94,6 +94,7 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
       return { state: { ...opened.state, sleep: { kind: "off" } }, commands: opened.commands };
     }
     case "playSurah": {
+      if (!(event.surah >= 1 && event.surah <= SURAHS.length)) return { state, commands: [] };
       const sleep = awake(event.now);
       if (event.surah === state.surah)
         return state.playing ? { state, commands: [] } : { state: { ...state, playing: true, sleep }, commands: [{ type: "play" }] };
@@ -120,6 +121,7 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
     }
     case "switchReciter": {
       const reciter = event.reciter;
+      if (!known(reciter)) return { state, commands: [] };
       const ms = startOf(recordings.timing(reciter, state.surah), state.ayah);
       return {
         state: at({ ...state, reciter }, state.surah, ms, recordings),

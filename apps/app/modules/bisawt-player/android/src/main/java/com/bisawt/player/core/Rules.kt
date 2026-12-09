@@ -115,6 +115,7 @@ fun step(state: State, event: Event, recordings: Recordings): Step {
     is Event.PlaySurah -> {
       val sleep = awake(event.now)
       when {
+        event.surah !in 1..SURAH_COUNT -> stay
         event.surah != state.surah -> resume(event.surah, true).with(sleep)
         state.playing -> stay
         else -> Step(state.copy(playing = true, sleep = sleep), listOf(Command.Play))
@@ -135,13 +136,15 @@ fun step(state: State, event: Event, recordings: Recordings): Step {
       }
     }
     is Event.PlayAyah -> seek(startOf(timing(), event.ayah), true).with(awake(event.now))
-    is Event.SwitchReciter -> {
-      val ms = startOf(recordings.timing(event.reciter, state.surah), state.ayah)
-      Step(
-        at(state.copy(reciter = event.reciter), state.surah, ms, recordings),
-        listOf(Command.Load(event.reciter, state.surah, ms, state.playing)),
-      )
-    }
+    is Event.SwitchReciter ->
+      if (event.reciter !in reciters) stay
+      else {
+        val ms = startOf(recordings.timing(event.reciter, state.surah), state.ayah)
+        Step(
+          at(state.copy(reciter = event.reciter), state.surah, ms, recordings),
+          listOf(Command.Load(event.reciter, state.surah, ms, state.playing)),
+        )
+      }
     Event.Interrupted -> Step(state.copy(playing = false), emptyList())
     is Event.SetSleep -> Step(state.copy(sleep = event.sleep), emptyList())
     is Event.Position -> {

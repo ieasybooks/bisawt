@@ -101,6 +101,7 @@ struct Rules {
       opened.state.sleep = .off
       return opened
     case .playSurah(let surah, let now):
+      guard (1...surahs).contains(surah) else { return unchanged }
       if surah == state.surah {
         if state.playing { return unchanged }
         var next = state
@@ -132,6 +133,7 @@ struct Rules {
       played.state.sleep = awake(now)
       return played
     case .switchReciter(let reciter):
+      guard reciters.contains(reciter) else { return unchanged }
       let ms = startOf(timings(reciter, state.surah), state.ayah)
       var switched = state
       switched.reciter = reciter
