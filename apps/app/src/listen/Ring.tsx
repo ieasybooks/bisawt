@@ -12,6 +12,10 @@ import { useWindowPlace } from "../ui/viewport";
 const BUTTON = 66;
 const GAP = 8;
 const LINE = 24;
+/** The circle round the button's middle, and the square it is drawn in. */
+const RADIUS = 34;
+const STROKE = 2.2;
+const BOX = 90;
 
 /**
  * The ring: it only plays and pauses, and fills as the surah goes, the way the
@@ -29,7 +33,7 @@ export function Ring({
   playing: boolean;
   progress: number;
   onToggle(): void;
-  line: [string, string] | null;
+  line: [string, string];
   note: string | null;
   lang: Lang;
 }) {
@@ -44,8 +48,8 @@ export function Ring({
   if (place) {
     const at = (offset: number) => colourAt(palette, (place.top + offset) / place.page);
     const text = [[at(BUTTON + GAP + LINE / 2), 4.5]] as const;
-    // The stroke runs from 2 px above the button to 2 px below it.
-    const stroke = Array.from({ length: 8 }, (_, i) => [at(-2 + (i * (BUTTON + 4)) / 7), 3] as const);
+    const reach = RADIUS + STROKE / 2;
+    const stroke = Array.from({ length: 8 }, (_, i) => [at(BUTTON / 2 - reach + (i * 2 * reach) / 7), 3] as const);
     const both = inkOn(palette.ink, [...text, ...stroke]);
     ink = both ?? inkOn(palette.ink, text) ?? ink;
     ringInk = both ?? inkOn(palette.ink, stroke) ?? ringInk;
@@ -60,8 +64,18 @@ export function Ring({
         style={styles.ring}
         hitSlop={12}
       >
-        <Svg width={90} height={90} viewBox="0 0 90 90" style={styles.track}>
-          <Arc cx={45} cy={45} r={34} p={progress} rtl={lang === "ar"} ink={ringInk} track={lineOf(ringInk)} width={2.2} trackWidth={1.5} />
+        <Svg width={BOX} height={BOX} viewBox={`0 0 ${BOX} ${BOX}`} style={styles.track}>
+          <Arc
+            cx={BOX / 2}
+            cy={BOX / 2}
+            r={RADIUS}
+            p={progress}
+            rtl={lang === "ar"}
+            ink={ringInk}
+            track={lineOf(ringInk)}
+            width={STROKE}
+            trackWidth={1.5}
+          />
         </Svg>
         {playing ? <PauseIcon color={ringInk} /> : <PlayIcon color={ringInk} />}
       </Pressable>
@@ -73,12 +87,10 @@ export function Ring({
             </Text>
           </View>
         ) : (
-          line && (
-            <Text style={[styles.line, font]} numberOfLines={1}>
-              <Text style={{ opacity: SECONDARY }}>{line[0]}</Text>
-              <Text style={{ opacity: MUTED }}>{`  ·  ${line[1]}`}</Text>
-            </Text>
-          )
+          <Text style={[styles.line, font]} numberOfLines={1}>
+            <Text style={{ opacity: SECONDARY }}>{line[0]}</Text>
+            <Text style={{ opacity: MUTED }}>{`  ·  ${line[1]}`}</Text>
+          </Text>
         )}
       </View>
     </View>
@@ -88,7 +100,7 @@ export function Ring({
 const styles = StyleSheet.create({
   foot: { alignItems: "center" },
   ring: { width: BUTTON, height: BUTTON, borderRadius: BUTTON / 2, alignItems: "center", justifyContent: "center" },
-  track: { position: "absolute", left: -12, top: -12 },
+  track: { position: "absolute", left: (BUTTON - BOX) / 2, top: (BUTTON - BOX) / 2 },
   // Tall enough for a line of Noto Kufi at 13: in a shorter box Android scattered the dots of its letters.
   under: { marginTop: GAP, height: LINE, justifyContent: "center", alignItems: "center" },
   // The time counts every second: tabular figures keep the centred line from shifting as it does.
