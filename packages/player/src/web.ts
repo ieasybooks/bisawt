@@ -63,7 +63,11 @@ export function createWebPlayer(source: Source, initial: State, audio: HTMLAudio
     const track = source.track(state);
     if (JSON.stringify(track) === shown) return;
     shown = JSON.stringify(track);
-    session.metadata = new MediaMetadata({ title: track.title, artist: track.artist, artwork: track.artwork ? [{ src: track.artwork }] : [] });
+    session.metadata = new MediaMetadata({
+      title: track.title,
+      artist: track.artist,
+      artwork: track.artwork ? [{ src: track.artwork }] : [],
+    });
   };
 
   audio.addEventListener("ended", () => send({ type: "ended", now: Date.now() }));
@@ -81,7 +85,7 @@ export function createWebPlayer(source: Source, initial: State, audio: HTMLAudio
 
   const session = globalThis.navigator?.mediaSession;
   if (session) {
-    const toggleTo = (playing: boolean) => () => state.playing !== playing && send({ type: "toggle" });
+    const toggleTo = (playing: boolean) => () => state.playing !== playing && send({ type: "toggle", now: Date.now() });
     session.setActionHandler("play", toggleTo(true));
     session.setActionHandler("pause", toggleTo(false));
     session.setActionHandler("nexttrack", () => send({ type: "next" }));

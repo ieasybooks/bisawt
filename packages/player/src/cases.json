@@ -17,29 +17,38 @@
       "name": "the player launches on the last surah, paused, at its ayah",
       "state": { "playing": true, "ayah": 2, "places": { "2": 2 } },
       "events": [{ "type": "launch" }],
-      "expect": { "state": { "surah": 2, "ayah": 2, "playing": false }, "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 9000, "play": false }] }
+      "expect": {
+        "state": { "surah": 2, "ayah": 2, "playing": false },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 9000, "play": false }]
+      }
     },
     {
       "name": "launching leaves the last session's sleep behind",
       "state": { "sleep": { "kind": "timer", "endsAt": 1000 } },
       "events": [{ "type": "launch" }],
-      "expect": { "state": { "sleep": { "kind": "off" } }, "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 0, "play": false }] }
+      "expect": {
+        "state": { "sleep": { "kind": "off" } },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 0, "play": false }]
+      }
     },
     {
       "name": "playing a surah starts it from its kept place",
       "state": { "places": { "3": 2 } },
-      "events": [{ "type": "playSurah", "surah": 3 }],
-      "expect": { "state": { "surah": 3, "ayah": 2, "playing": true }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 1500, "play": true }] }
+      "events": [{ "type": "playSurah", "surah": 3, "now": 0 }],
+      "expect": {
+        "state": { "surah": 3, "ayah": 2, "playing": true },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 1500, "play": true }]
+      }
     },
     {
       "name": "a kept place at ayah 1 starts with the file, so the basmala plays",
       "state": { "places": { "3": 1 } },
-      "events": [{ "type": "playSurah", "surah": 3 }],
+      "events": [{ "type": "playSurah", "surah": 3, "now": 0 }],
       "expect": { "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": true }] }
     },
     {
       "name": "playing the current surah while paused just plays",
-      "events": [{ "type": "playSurah", "surah": 2 }],
+      "events": [{ "type": "playSurah", "surah": 2, "now": 0 }],
       "expect": { "state": { "playing": true }, "commands": [{ "type": "play" }] }
     },
     {
@@ -64,25 +73,37 @@
       "name": "at the end of a surah the next plays from its beginning, and neither keeps a place",
       "state": { "playing": true, "ayah": 3, "places": { "2": 3, "3": 2 } },
       "events": [{ "type": "ended", "now": 0 }],
-      "expect": { "state": { "surah": 3, "ayah": null, "playing": true, "places": {} }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": true }] }
+      "expect": {
+        "state": { "surah": 3, "ayah": null, "playing": true, "places": {} },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": true }]
+      }
     },
     {
       "name": "the end of An-Nas stops at its start",
       "state": { "surah": 114, "ayah": 3, "playing": true, "places": { "114": 3 } },
       "events": [{ "type": "ended", "now": 0 }],
-      "expect": { "state": { "surah": 114, "ayah": null, "playing": false, "places": {} }, "commands": [{ "type": "pause" }, { "type": "seek", "ms": 0 }] }
+      "expect": {
+        "state": { "surah": 114, "ayah": null, "playing": false, "places": {} },
+        "commands": [{ "type": "pause" }, { "type": "seek", "ms": 0 }]
+      }
     },
     {
       "name": "next moves by surah, to the next surah's place",
       "state": { "playing": true, "ayah": 2, "places": { "2": 2, "3": 2 } },
       "events": [{ "type": "next" }],
-      "expect": { "state": { "surah": 3, "ayah": 2, "playing": true }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 1500, "play": true }] }
+      "expect": {
+        "state": { "surah": 3, "ayah": 2, "playing": true },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 1500, "play": true }]
+      }
     },
     {
       "name": "previous never restarts the current surah",
       "state": { "playing": true, "ayah": 2, "places": { "2": 2 } },
       "events": [{ "type": "previous" }],
-      "expect": { "state": { "surah": 1, "ayah": null }, "commands": [{ "type": "load", "reciter": "a", "surah": 1, "ms": 0, "play": true }] }
+      "expect": {
+        "state": { "surah": 1, "ayah": null },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 1, "ms": 0, "play": true }]
+      }
     },
     {
       "name": "previous on Al-Fatiha does nothing",
@@ -99,7 +120,10 @@
     {
       "name": "next and previous keep a paused player paused",
       "events": [{ "type": "next" }, { "type": "previous" }],
-      "expect": { "state": { "surah": 2, "playing": false }, "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 0, "play": false }] }
+      "expect": {
+        "state": { "surah": 2, "playing": false },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 0, "play": false }]
+      }
     },
     {
       "name": "the car's ayah buttons step within the surah",
@@ -129,54 +153,108 @@
       "name": "stepping past the last ayah starts the next surah",
       "state": { "playing": true, "ayah": 3, "places": { "2": 3 } },
       "events": [{ "type": "stepAyah", "by": 1 }],
-      "expect": { "state": { "surah": 3, "ayah": null, "places": {} }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": true }] }
+      "expect": {
+        "state": { "surah": 3, "ayah": null, "places": {} },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": true }]
+      }
     },
     {
       "name": "tapping an ayah plays from its first word",
-      "events": [{ "type": "playAyah", "ayah": 3 }],
+      "events": [{ "type": "playAyah", "ayah": 3, "now": 0 }],
       "expect": { "state": { "ayah": 3, "playing": true }, "commands": [{ "type": "seek", "ms": 12000 }, { "type": "play" }] }
     },
     {
       "name": "tapping ayah 1 plays from the surah's start, and nothing is lit until the basmala",
       "state": { "ayah": 3, "places": { "2": 3 } },
-      "events": [{ "type": "playAyah", "ayah": 1 }],
+      "events": [{ "type": "playAyah", "ayah": 1, "now": 0 }],
       "expect": { "state": { "ayah": null, "playing": true, "places": {} }, "commands": [{ "type": "seek", "ms": 0 }, { "type": "play" }] }
     },
     {
       "name": "tapping the lit ayah hears it again",
       "state": { "playing": true, "ayah": 2 },
-      "events": [{ "type": "playAyah", "ayah": 2 }],
+      "events": [{ "type": "playAyah", "ayah": 2, "now": 0 }],
       "expect": { "state": { "ayah": 2 }, "commands": [{ "type": "seek", "ms": 9000 }] }
     },
     {
       "name": "switching reciter keeps the surah and the ayah",
       "state": { "playing": true, "ayah": 2 },
       "events": [{ "type": "switchReciter", "reciter": "b" }],
-      "expect": { "state": { "reciter": "b", "surah": 2, "ayah": 2 }, "commands": [{ "type": "load", "reciter": "b", "surah": 2, "ms": 12500, "play": true }] }
+      "expect": {
+        "state": { "reciter": "b", "surah": 2, "ayah": 2 },
+        "commands": [{ "type": "load", "reciter": "b", "surah": 2, "ms": 12500, "play": true }]
+      }
     },
     {
       "name": "a sleep timer lets the ayah finish, then pauses at the next one's start",
       "state": { "playing": true, "ayah": 1, "sleep": { "kind": "timer", "endsAt": 1000 } },
-      "events": [{ "type": "position", "ms": 7000, "now": 1500 }, { "type": "position", "ms": 9100, "now": 2000 }],
-      "expect": { "state": { "ayah": 2, "playing": false, "sleep": { "kind": "off" }, "places": { "2": 2 } }, "commands": [{ "type": "pause" }, { "type": "seek", "ms": 9000 }] }
+      "events": [
+        { "type": "position", "ms": 7000, "now": 1500 },
+        { "type": "position", "ms": 9100, "now": 2000 }
+      ],
+      "expect": {
+        "state": { "ayah": 2, "playing": false, "sleep": { "kind": "off" }, "places": { "2": 2 } },
+        "commands": [{ "type": "pause" }, { "type": "seek", "ms": 9000 }]
+      }
     },
     {
       "name": "a sleep timer that runs out in a surah's last ayah stops at the surah's end",
       "state": { "playing": true, "ayah": 3, "sleep": { "kind": "timer", "endsAt": 1000 } },
       "events": [{ "type": "ended", "now": 2000 }],
-      "expect": { "state": { "surah": 3, "ayah": null, "playing": false, "sleep": { "kind": "off" } }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": false }] }
+      "expect": {
+        "state": { "surah": 3, "ayah": null, "playing": false, "sleep": { "kind": "off" } },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": false }]
+      }
     },
     {
       "name": "stop after this surah moves to the next surah, paused, and turns sleep off",
       "state": { "playing": true, "ayah": 3, "sleep": { "kind": "surahEnd" } },
       "events": [{ "type": "ended", "now": 0 }],
-      "expect": { "state": { "surah": 3, "ayah": null, "playing": false, "sleep": { "kind": "off" } }, "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": false }] }
+      "expect": {
+        "state": { "surah": 3, "ayah": null, "playing": false, "sleep": { "kind": "off" } },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": false }]
+      }
     },
     {
       "name": "stop after this surah turns sleep off at the end of An-Nas too",
       "state": { "surah": 114, "ayah": 3, "playing": true, "places": { "114": 3 }, "sleep": { "kind": "surahEnd" } },
       "events": [{ "type": "ended", "now": 0 }],
-      "expect": { "state": { "surah": 114, "ayah": null, "playing": false, "sleep": { "kind": "off" } }, "commands": [{ "type": "pause" }, { "type": "seek", "ms": 0 }] }
+      "expect": {
+        "state": { "surah": 114, "ayah": null, "playing": false, "sleep": { "kind": "off" } },
+        "commands": [{ "type": "pause" }, { "type": "seek", "ms": 0 }]
+      }
+    },
+    {
+      "name": "resuming after a sleep timer ran out while paused turns it off",
+      "state": { "ayah": 1, "places": { "2": 1 }, "sleep": { "kind": "timer", "endsAt": 1000 } },
+      "events": [
+        { "type": "toggle", "now": 5000 },
+        { "type": "position", "ms": 9100, "now": 6000 }
+      ],
+      "expect": { "state": { "ayah": 2, "playing": true, "sleep": { "kind": "off" } }, "commands": [] }
+    },
+    {
+      "name": "resuming before a sleep timer runs out keeps it",
+      "state": { "ayah": 1, "places": { "2": 1 }, "sleep": { "kind": "timer", "endsAt": 10000 } },
+      "events": [{ "type": "toggle", "now": 5000 }],
+      "expect": { "state": { "playing": true, "sleep": { "kind": "timer", "endsAt": 10000 } }, "commands": [{ "type": "play" }] }
+    },
+    {
+      "name": "playing another surah after a sleep timer ran out turns it off",
+      "state": { "sleep": { "kind": "timer", "endsAt": 1000 } },
+      "events": [{ "type": "playSurah", "surah": 3, "now": 5000 }],
+      "expect": {
+        "state": { "surah": 3, "playing": true, "sleep": { "kind": "off" } },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": true }]
+      }
+    },
+    {
+      "name": "playing an ayah after a sleep timer ran out turns it off",
+      "state": { "ayah": 1, "sleep": { "kind": "timer", "endsAt": 1000 } },
+      "events": [{ "type": "playAyah", "ayah": 3, "now": 5000 }],
+      "expect": {
+        "state": { "ayah": 3, "playing": true, "sleep": { "kind": "off" } },
+        "commands": [{ "type": "seek", "ms": 12000 }, { "type": "play" }]
+      }
     },
     {
       "name": "an interruption pauses without a command",
@@ -187,12 +265,15 @@
     {
       "name": "after an interruption the ring plays again",
       "state": { "playing": true },
-      "events": [{ "type": "interrupted" }, { "type": "toggle" }],
+      "events": [{ "type": "interrupted" }, { "type": "toggle", "now": 0 }],
       "expect": { "state": { "playing": true }, "commands": [{ "type": "play" }] }
     },
     {
       "name": "the ring plays and pauses",
-      "events": [{ "type": "toggle" }, { "type": "toggle" }],
+      "events": [
+        { "type": "toggle", "now": 0 },
+        { "type": "toggle", "now": 0 }
+      ],
       "expect": { "state": { "playing": false }, "commands": [{ "type": "pause" }] }
     }
   ]

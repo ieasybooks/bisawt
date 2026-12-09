@@ -88,7 +88,7 @@ describe("web player", () => {
 
   it("follows the recording's ayat and keeps the place", () => {
     const { audio, player, saved } = setup();
-    player.send({ type: "toggle" });
+    player.send({ type: "toggle", now: 0 });
     audio.at(12.5);
     expect(player.state.ayah).toBe(3);
     expect(saved.at(-1)?.places).toEqual({ 2: 3 });
@@ -96,7 +96,7 @@ describe("web player", () => {
 
   it("a reciter switch keeps the ayah and its place while the new file loads", () => {
     const { audio, player, saved } = setup();
-    player.send({ type: "toggle" });
+    player.send({ type: "toggle", now: 0 });
     audio.at(9.5);
     player.send({ type: "switchReciter", reciter: "b" });
     expect(player.state).toMatchObject({ reciter: "b", ayah: 2, places: { 2: 2 } });
@@ -112,7 +112,7 @@ describe("web player", () => {
 
   it("plays on into the next surah; the pause before a file ends isn't an interruption", () => {
     const { audio, player } = setup();
-    player.send({ type: "toggle" });
+    player.send({ type: "toggle", now: 0 });
     audio.finish();
     expect(player.state).toMatchObject({ surah: 3, ayah: null, playing: true });
     expect(audio.src).toBe("https://audio.test/a/3.mp3");
@@ -121,7 +121,7 @@ describe("web player", () => {
 
   it("a pause from outside, such as a call, shows as paused", () => {
     const { audio, player } = setup();
-    player.send({ type: "toggle" });
+    player.send({ type: "toggle", now: 0 });
     audio.pause();
     expect(player.state.playing).toBe(false);
   });
@@ -145,7 +145,7 @@ describe("web player", () => {
 
   it("two quick surah changes keep it playing", async () => {
     const { audio, player } = setup();
-    player.send({ type: "toggle" });
+    player.send({ type: "toggle", now: 0 });
     audio.loading = true;
     player.send({ type: "next" });
     player.send({ type: "next" });
@@ -157,7 +157,7 @@ describe("web player", () => {
   it("a browser that refuses to play leaves the player paused", async () => {
     const { audio, player } = setup();
     audio.refuse = true;
-    player.send({ type: "toggle" });
+    player.send({ type: "toggle", now: 0 });
     await new Promise((done) => setTimeout(done));
     expect(player.state.playing).toBe(false);
   });

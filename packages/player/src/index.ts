@@ -22,12 +22,13 @@ export type State = {
 export type Event =
   /** The app, the car or the media service starts the player: on the last surah, paused, with no sleep set. */
   | { type: "launch" }
-  | { type: "playSurah"; surah: number }
-  | { type: "toggle" }
+  /** Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then. */
+  | { type: "playSurah"; surah: number; now: number }
+  | { type: "toggle"; now: number }
   | { type: "next" }
   | { type: "previous" }
   | { type: "stepAyah"; by: 1 | -1 }
-  | { type: "playAyah"; ayah: number }
+  | { type: "playAyah"; ayah: number; now: number }
   | { type: "switchReciter"; reciter: string }
   | { type: "setSleep"; sleep: Sleep }
   | { type: "position"; ms: number; now: number }
@@ -59,6 +60,8 @@ export function step(state: State, event: Event, timings: Timings): Step {
   const timing = (surah = state.surah) => timings(state.reciter, surah);
   // A sleep timer ends at the end of an ayah: the first ayah to start after it runs out isn't recited.
   const timerDone = (now: number) => state.sleep.kind === "timer" && now >= state.sleep.endsAt;
+  // Starting to play after the timer ran out turns it off, so it never stops playback later.
+  const awake = (now: number): Sleep => (timerDone(now) ? { kind: "off" } : state.sleep);
 
   const open = (surah: number, play: boolean, ms: number): Step => ({
     state: { ...at(state, surah, ms, timings), playing: play },
@@ -81,13 +84,17 @@ export function step(state: State, event: Event, timings: Timings): Step {
       const opened = resume(state.surah, false);
       return { state: { ...opened.state, sleep: { kind: "off" } }, commands: opened.commands };
     }
-    case "playSurah":
-      if (event.surah === state.surah) return state.playing ? { state, commands: [] } : { state: { ...state, playing: true }, commands: [{ type: "play" }] };
-      return resume(event.surah, true);
+    case "playSurah": {
+      const sleep = awake(event.now);
+      if (event.surah === state.surah)
+        return state.playing ? { state, commands: [] } : { state: { ...state, playing: true, sleep }, commands: [{ type: "play" }] };
+      const opened = resume(event.surah, true);
+      return { state: { ...opened.state, sleep }, commands: opened.commands };
+    }
     case "toggle":
       return state.playing
         ? { state: { ...state, playing: false }, commands: [{ type: "pause" }] }
-        : { state: { ...state, playing: true }, commands: [{ type: "play" }] };
+        : { state: { ...state, playing: true, sleep: awake(event.now) }, commands: [{ type: "play" }] };
     case "next":
       return state.surah < SURAHS.length ? resume(state.surah + 1, state.playing) : { state, commands: [] };
     case "previous":
@@ -98,8 +105,10 @@ export function step(state: State, event: Event, timings: Timings): Step {
       if (ayah <= timing().ayat.length) return seek(ayah >= 1 ? timing().ayat[ayah - 1]! : 0, state.playing);
       return state.surah < SURAHS.length ? finish(state.playing) : { state, commands: [] };
     }
-    case "playAyah":
-      return seek(startOf(timing(), event.ayah), true);
+    case "playAyah": {
+      const played = seek(startOf(timing(), event.ayah), true);
+      return { state: { ...played.state, sleep: awake(event.now) }, commands: played.commands };
+    }
     case "switchReciter": {
       const reciter = event.reciter;
       const ms = startOf(timings(reciter, state.surah), state.ayah);
