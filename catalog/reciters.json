@@ -299,5 +299,12 @@
     "recitation": "abdullah-khayyat/r1",
     "name": { "ar": "عبد الله خياط", "en": "Abdullah Khayyat" },
     "style": "murattal"
-  }
+  },
+  {
+    "id": "yasser-dosari",
+    "qua": "yasser_al_dosari_yt",
+    "name": { "ar": "ياسر الدوسري", "en": "Yasser Al-Dosari" },
+    "style": "murattal"
+  },
+  { "id": "raad-kurdi", "qua": "raad_al_kurdi_yt", "name": { "ar": "رعد محمد الكردي", "en": "Raad Al-Kurdi" }, "style": "murattal" }
 ]
