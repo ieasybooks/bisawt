@@ -1,6 +1,7 @@
 package com.bisawt.player
 
 import android.content.Context
+import android.content.pm.PackageManager
 import com.bisawt.player.core.Catalog
 import com.bisawt.player.core.Reciter
 import com.bisawt.player.core.SurahAudio
@@ -23,6 +24,12 @@ internal class CatalogStore(context: Context) {
   private val assets = context.assets
   private val kept = File(context.filesDir, "catalog.json")
 
+  /** Where the audio and the catalog are served, as the app's manifest says (plugin/index.ts). */
+  @Suppress("DEPRECATION")
+  val base: String =
+    context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA).metaData?.getString("BisawtAudioBase")
+      ?: error("BisawtAudioBase is missing from the app's manifest")
+
   /** The surahs' names and ayah counts, which the catalog is checked against. */
   val surahs = parseSurahs(asset("surahs.json"))
 
@@ -44,7 +51,7 @@ internal class CatalogStore(context: Context) {
 
   /** Our storage's catalog, kept for the next launch, or null when it has nothing new. Blocks, and throws when it can't be fetched. */
   fun fetch(): Loaded? {
-    val connection = URL("${BuildConfig.AUDIO_BASE}/catalog.json").openConnection() as HttpURLConnection
+    val connection = URL("$base/catalog.json").openConnection() as HttpURLConnection
     connection.connectTimeout = 15_000
     connection.readTimeout = 15_000
     val json =

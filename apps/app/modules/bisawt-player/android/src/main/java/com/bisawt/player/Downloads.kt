@@ -56,7 +56,7 @@ internal class Downloads(private val context: Context, storage: Storage, private
     manager.requirements = requirements(wifi)
     for (audio in reciter.surahs) {
       if (manager.downloadIndex.getDownload(audio.file)?.state == Download.STATE_COMPLETED) continue
-      val uri = Uri.parse("${BuildConfig.AUDIO_BASE}/${audio.file}")
+      val uri = Uri.parse("${catalog.base}/${audio.file}")
       manager.addDownload(DownloadRequest.Builder(audio.file, uri).setCustomCacheKey(audio.file).build())
     }
     // The service downloads on with the app closed, and shows the progress.

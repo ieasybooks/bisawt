@@ -1,17 +1,40 @@
-import { IOSConfig, withInfoPlist, withXcodeProject, type ConfigPlugin } from "expo/config-plugins";
+import { AndroidConfig, IOSConfig, withAndroidManifest, withInfoPlist, withXcodeProject, type ConfigPlugin } from "expo/config-plugins";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-/** The native player's settings that the app's iOS project carries. */
-const withPlayer: ConfigPlugin<{ audioBase: string }> = (config, { audioBase }) => withCatalog(withAudioBase(config, audioBase));
+/** What the app's iOS and Android projects carry for the player, which runs with no JavaScript (the lock screen, the car). */
+const withPlayer: ConfigPlugin<{ audioBase: string }> = (config, { audioBase }) =>
+  withCatalog(withBackgroundAudio(withAudioBase(config, audioBase)));
 
-/** Where the audio and the catalog are served, which the player reads from Info.plist. */
-const withAudioBase: ConfigPlugin<string> = (config, audioBase) =>
-  withInfoPlist(config, (config) => {
-    config.modResults.BisawtAudioBase = audioBase;
+/**
+ * Where the audio and the catalog are served. Both players read it from their app's own manifest under this
+ * name: iOS from Info.plist, Android from the manifest's meta-data.
+ */
+const AUDIO_BASE = "BisawtAudioBase";
+
+const withAudioBase: ConfigPlugin<string> = (config, audioBase) => {
+  config = withInfoPlist(config, (config) => {
+    config.modResults[AUDIO_BASE] = audioBase;
     // Only the dev server (bun run dev:audio) is plain HTTP, at a tailnet address that ATS takes no exception
     // for. iOS ignores NSAllowsArbitraryLoads beside NSAllowsLocalNetworking, which it covers anyway.
     if (audioBase.startsWith("http:")) config.modResults.NSAppTransportSecurity = { NSAllowsArbitraryLoads: true };
+    return config;
+  });
+  return withAndroidManifest(config, (config) => {
+    AndroidConfig.Manifest.addMetaDataItemToMainApplication(
+      AndroidConfig.Manifest.getMainApplicationOrThrow(config.modResults),
+      AUDIO_BASE,
+      audioBase,
+    );
+    return config;
+  });
+};
+
+/** iOS plays on with the screen locked only in this mode. Android's module asks for the same in its own manifest. */
+const withBackgroundAudio: ConfigPlugin = (config) =>
+  withInfoPlist(config, (config) => {
+    const modes: string[] = config.modResults.UIBackgroundModes ?? [];
+    if (!modes.includes("audio")) config.modResults.UIBackgroundModes = [...modes, "audio"];
     return config;
   });
 
@@ -19,7 +42,7 @@ const withAudioBase: ConfigPlugin<string> = (config, audioBase) =>
  * The player reads the catalog the app ships, and the surahs' names, with no
  * JavaScript running (ios/Library.swift), so the app bundles packages/catalog's
  * own files. The project refers to them where they are, so a build always has
- * the current ones.
+ * the current ones. Android's module bundles them itself (android/build.gradle).
  */
 const withCatalog: ConfigPlugin = (config) =>
   withXcodeProject(config, (config) => {

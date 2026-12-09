@@ -152,7 +152,7 @@ class Playback private constructor(private val context: Context) {
     val title = catalog.surahs[surah - 1].let { if (arabic) it.ar else it.en }
     return MediaItem.Builder()
       .setMediaId(file)
-      .setUri(Uri.parse("${BuildConfig.AUDIO_BASE}/$file"))
+      .setUri(Uri.parse("${catalog.base}/$file"))
       // Keyed by the file, which never takes other bytes, wherever it's served from.
       .setCustomCacheKey(file)
       .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(if (arabic) name.ar else name.en).build())

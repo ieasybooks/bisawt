@@ -10,8 +10,7 @@
       "appleTeamId": "KJ597HLVMB",
       "bundleIdentifier": "com.bisawt.app",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false,
-        "UIBackgroundModes": ["audio"]
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {

@@ -13,14 +13,6 @@ def repo = file('../../../../..')
 
 android {
   namespace 'com.bisawt.player'
-  defaultConfig {
-    // Where the audio and the catalog are served, as in src/player/config.ts.
-    def audioBase = providers.environmentVariable('EXPO_PUBLIC_AUDIO_BASE').getOrElse('https://bisawt-audio.ieasybooks.com')
-    buildConfigField 'String', 'AUDIO_BASE', "\"$audioBase\""
-  }
-  buildFeatures {
-    buildConfig true
-  }
   testOptions {
     unitTests.all { systemProperty 'bisawt.repo', repo.absolutePath }
   }

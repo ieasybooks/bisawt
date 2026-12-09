@@ -4,7 +4,7 @@ import Foundation
 /// refreshed from our storage, which is kept for the next launch, so the car has
 /// everything even with no connection. Read from any thread.
 final class Library: @unchecked Sendable {
-  /// Where the audio and the catalog are served: EXPO_PUBLIC_AUDIO_BASE when the app was built (app.config.ts).
+  /// Where the audio and the catalog are served, as Info.plist says (plugin/index.ts).
   static let base: URL = {
     guard let base = Bundle.main.object(forInfoDictionaryKey: "BisawtAudioBase") as? String, let url = URL(string: base) else {
       fatalError("BisawtAudioBase is missing from Info.plist")
@@ -59,7 +59,7 @@ final class Library: @unchecked Sendable {
     return true
   }
 
-  /// The app bundles packages/catalog's JSON (plugin/ios.ts).
+  /// The app bundles packages/catalog's JSON (plugin/index.ts).
   private static func bundled(_ name: String) -> URL {
     guard let url = Bundle.main.url(forResource: name, withExtension: "json") else { fatalError("\(name).json isn't in the app") }
     return url
