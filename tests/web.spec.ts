@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 // What a listener does on the web, in both languages. Nothing here waits for
 // sound: a page nobody has touched may not play, and the checks don't need it.
@@ -165,6 +166,76 @@ test("the address follows the surah the media keys move to, also from About", as
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(/\/en\/alafasy\/taha$/);
   await expect(page).toHaveTitle("Taha · Mishary Alafasy · Bisawt");
+});
+
+test("where the reciter goes back, the light goes back with him, and a tap plays an ayah's first recitation", async ({ page }) => {
+  // The catalog from our storage brings an imam, Maher's recording as it is but for one return: in Al-Mulk, a second
+  // into ayah 25, he goes back to ayah 10, until 26.
+  const { reciters } = JSON.parse(readFileSync(new URL("../packages/catalog/catalog.json", import.meta.url), "utf8"));
+  const surahs = structuredClone(reciters[0].surahs);
+  const mulk = surahs[66];
+  mulk.again = [[10, mulk.ayat[24] + 1000]];
+  const imam = { ...reciters[0], id: "imam", name: { ar: "إمام", en: "An Imam" }, surahs };
+  await page.route("**/catalog.json", (route) => route.fulfill({ json: { reciters: [...reciters, imam] } }));
+  // Silence as long as the file, which the browser seeks in by ranges as in the real one.
+  const rate = 8000;
+  const bytes = Math.ceil((mulk.duration / 1000) * rate);
+  const wav = Buffer.alloc(44 + bytes, 0x80);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + bytes, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(bytes, 40);
+  await page.route(`**/${mulk.file}`, (route) => {
+    const [, from = "0", to = String(wav.length - 1)] = /bytes=(\d+)-(\d*)/.exec(route.request().headers()["range"] ?? "") ?? [];
+    const end = Number(to || wav.length - 1);
+    return route.fulfill({
+      status: 206,
+      contentType: "audio/wav",
+      headers: { "accept-ranges": "bytes", "content-range": `bytes ${from}-${end}/${wav.length}` },
+      body: wav.subarray(Number(from), end + 1),
+    });
+  });
+  // The player's <audio> isn't on the page; the check moves its playhead as playing would, without waiting for sound.
+  await page.addInitScript(() => {
+    const Audio = window.Audio;
+    window.Audio = function (src?: string) {
+      return Object.assign(window, { player: new Audio(src) }).player;
+    } as unknown as typeof Audio;
+  });
+  const playhead = () => page.evaluate(() => (window as unknown as { player: HTMLAudioElement }).player.currentTime);
+  const seek = async (ms: number) => {
+    await page.waitForFunction(() => (window as unknown as { player?: HTMLAudioElement }).player?.readyState! >= 1);
+    await page.evaluate((s) => ((window as unknown as { player: HTMLAudioElement }).player.currentTime = s), ms / 1000);
+  };
+  const ayah = (n: number) => page.getByRole("button", { name: new RegExp(`^Ayah ${n}:`) });
+  const lit = (n: number) => expect(ayah(n).locator("..")).toHaveCSS("opacity", "1");
+
+  await open(page, "/en/imam/al-mulk/25");
+  await expect(page).toHaveTitle("Al-Mulk · An Imam · Bisawt");
+  await expect(ring(page)).toHaveText("Ayah 25 of 30");
+  await lit(25);
+
+  await seek(mulk.ayat[24] + 1500);
+  await expect(ring(page)).toHaveText("Ayah 10 of 30");
+  await lit(10);
+  await expect(ayah(10)).toBeInViewport();
+  await expect(ayah(25).locator("..")).not.toHaveCSS("opacity", "1");
+
+  await seek(mulk.ayat[25] + 500);
+  await expect(ring(page)).toHaveText("Ayah 26 of 30");
+  await lit(26);
+
+  await ayah(10).click();
+  await expect(ring(page)).toHaveText("Ayah 10 of 30");
+  expect(Math.abs((await playhead()) * 1000 - mulk.ayat[9])).toBeLessThan(3000);
 });
 
 test("the ayat are drawn justified, and stay as plain text where Skia can't load", async ({ page }) => {
