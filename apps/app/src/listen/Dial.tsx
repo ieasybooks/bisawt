@@ -181,7 +181,8 @@ export function Dial({
   };
 
   return (
-    <View style={styles.dial} onLayout={onLayout} pointerEvents={active ? "auto" : "none"}>
+    // Under the ayat the dial is hidden from screen readers and the keyboard too.
+    <View style={styles.dial} onLayout={onLayout} pointerEvents={active ? "auto" : "none"} aria-hidden={!active}>
       {height > 0 && (
         <Animated.ScrollView
           ref={scroll as never}
@@ -208,9 +209,20 @@ export function Dial({
           contentContainerStyle={{ paddingTop: pad, paddingBottom: pad }}
           style={web ? ({ scrollSnapType: snapping ? "y mandatory" : "none", scrollbarWidth: "none" } as object) : undefined}
           accessibilityRole="list"
+          tabIndex={active ? 0 : -1}
         >
           {SURAHS.map((_, i) => (
-            <Row key={i} n={i + 1} y={y} row={row} lang={lang} playing={i + 1 === surah} dim={!playable(i + 1)} onPress={press} />
+            <Row
+              key={i}
+              n={i + 1}
+              y={y}
+              row={row}
+              lang={lang}
+              playing={i + 1 === surah}
+              dim={!playable(i + 1)}
+              reachable={active}
+              onPress={press}
+            />
           ))}
         </Animated.ScrollView>
       )}
@@ -225,6 +237,7 @@ const Row = memo(function Row({
   lang,
   playing,
   dim,
+  reachable,
   onPress,
 }: {
   n: number;
@@ -233,6 +246,7 @@ const Row = memo(function Row({
   lang: Lang;
   playing: boolean;
   dim: boolean;
+  reachable: boolean;
   onPress(n: number): void;
 }) {
   const { palette } = useTheme();
@@ -255,6 +269,7 @@ const Row = memo(function Row({
       <Animated.View style={[styles.lit, { opacity: lens.opacity }]}>
         <Pressable
           onPress={() => onPress(n)}
+          tabIndex={reachable ? 0 : -1}
           style={styles.row}
           accessibilityRole="button"
           accessibilityLabel={`${name}${lang === "ar" ? "، " : ", "}${t(lang, "surahNumber", { n })}`}

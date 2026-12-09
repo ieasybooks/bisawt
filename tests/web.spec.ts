@@ -109,7 +109,7 @@ test("a shared link opens the surah, in that voice, at that ayah, paused", async
   await open(page, "/en/alafasy/al-kahf/10");
   await expect(ring(page)).toHaveText("Ayah 10 of 110");
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Mishary Alafasy/ }).first()).toBeVisible();
+  await expect(page.getByText("Mishary Alafasy", { exact: true }).first()).toBeVisible();
   await expect(page).toHaveTitle("Al-Kahf · Mishary Alafasy · Bisawt");
 });
 
@@ -186,6 +186,16 @@ test("a sleep timer counts from when it is set", async ({ page }) => {
   await page.clock.runFor(30_000);
   await page.getByRole("button", { name: "15 min" }).click();
   await expect(page.getByText(/^Stops in/)).toHaveText("Stops in 15:00");
+});
+
+test("only the top bar in view can be reached, and the dial only when it shows", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "wide windows show the dial and the ayat together");
+  await open(page, "/en/alafasy/al-kahf");
+  await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Search" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Maryam, Surah 19" })).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Back" })).toBeFocused();
 });
 
 test("Escape puts search away, even from its field", async ({ page }) => {

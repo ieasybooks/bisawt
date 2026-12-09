@@ -34,17 +34,20 @@ export function Header({
   const ink = palette.ink;
   const name = reciter?.name[lang] ?? "";
   const under = [styles.under, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: ink }];
+  // Only the bar in view can be reached: the faded one is hidden from screen readers and the keyboard.
   return (
     <View style={styles.bar}>
       <Animated.View
         style={[styles.head, { opacity: shown.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
         pointerEvents={reading ? "none" : "box-none"}
+        aria-hidden={reading}
       >
-        <Button label={t(lang, "search")} onPress={onSearch}>
+        <Button label={t(lang, "search")} onPress={onSearch} reachable={!reading}>
           <SearchIcon color={ink} />
         </Button>
         <Pressable
           onPress={onReciter}
+          tabIndex={reading ? -1 : 0}
           style={styles.who}
           accessibilityRole="button"
           accessibilityLabel={`${t(lang, "chooseReciter")}: ${name}`}
@@ -57,12 +60,12 @@ export function Header({
           </View>
           <ChevronIcon color={ink} />
         </Pressable>
-        <Button label={t(lang, "more")} onPress={onMenu}>
+        <Button label={t(lang, "more")} onPress={onMenu} reachable={!reading}>
           <DotsIcon color={ink} />
         </Button>
       </Animated.View>
-      <Animated.View style={[styles.head, { opacity: shown }]} pointerEvents={reading ? "box-none" : "none"}>
-        <Button label={t(lang, "back")} onPress={onClose}>
+      <Animated.View style={[styles.head, { opacity: shown }]} pointerEvents={reading ? "box-none" : "none"} aria-hidden={!reading}>
+        <Button label={t(lang, "back")} onPress={onClose} reachable={reading}>
           <DownIcon color={ink} />
         </Button>
         <View style={styles.title}>
@@ -79,7 +82,7 @@ export function Header({
             {name}
           </Text>
         </View>
-        <Button label={t(lang, "more")} onPress={onMenu}>
+        <Button label={t(lang, "more")} onPress={onMenu} reachable={reading}>
           <DotsIcon color={ink} />
         </Button>
       </Animated.View>
@@ -87,9 +90,26 @@ export function Header({
   );
 }
 
-function Button({ label, onPress, children }: { label: string; onPress(): void; children: React.ReactNode }) {
+function Button({
+  label,
+  onPress,
+  reachable,
+  children,
+}: {
+  label: string;
+  onPress(): void;
+  reachable: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={14} style={BAR_BUTTON}>
+    <Pressable
+      onPress={onPress}
+      tabIndex={reachable ? 0 : -1}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={14}
+      style={BAR_BUTTON}
+    >
       {children}
     </Pressable>
   );
