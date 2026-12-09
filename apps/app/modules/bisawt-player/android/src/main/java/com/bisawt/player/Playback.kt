@@ -46,6 +46,7 @@ class Playback private constructor(private val context: Context) {
     Catalog("onCatalog"),
     Connection("onConnection"),
     OnPhone("onOnPhone"),
+    Downloads("onDownloads"),
   }
 
   data class Position(val ms: Long, val duration: Long)
@@ -70,9 +71,18 @@ class Playback private constructor(private val context: Context) {
   var position: Position
     private set
 
+  /** JSON Record<reciter, Download>, as the screens take it. */
+  @Volatile
+  var downloadStatus = "{}"
+    private set
+
   private lateinit var player: ExoPlayer
   private lateinit var session: SessionPlayer
+  private lateinit var reciterDownloads: Downloads
   private var started = false
+
+  internal val downloads: Downloads
+    get() = started().reciterDownloads
 
   /** The player the media session shows the lock screen, the notification and headphones. */
   internal val sessionPlayer: Player
@@ -207,6 +217,15 @@ class Playback private constructor(private val context: Context) {
         .build()
     player.addListener(listener)
     session = SessionPlayer(this, player)
+    reciterDownloads =
+      Downloads(context, storage, catalog) { status ->
+        if (status != downloadStatus) {
+          downloadStatus = status
+          changed(Change.Downloads)
+        }
+        // A surah downloaded or removed changes what plays with no connection.
+        onPhoneChanged()
+      }
     return this
   }
 
@@ -217,6 +236,11 @@ class Playback private constructor(private val context: Context) {
     }
     if (Looper.myLooper() == Looper.getMainLooper()) run() else main.post(run)
   }
+
+  fun startDownload(reciter: String, wifi: Boolean) = onMain { catalog.reciter(reciter)?.let { downloads.start(it, wifi) } }
+
+  /** Stops a reciter's download, or removes a kept one. */
+  fun removeDownload(reciter: String) = onMain { catalog.reciter(reciter)?.let { downloads.remove(it) } }
 
   /** The surahs of `reciter` that play with no connection. */
   fun onPhone(reciter: String): List<Int> =
