@@ -46,7 +46,7 @@ export function Ring({
         <Svg width={BOX} height={BOX} viewBox={`0 0 ${BOX} ${BOX}`} style={styles.track}>
           <Arc cx={BOX / 2} cy={BOX / 2} r={RADIUS} p={progress} ink={ringInk} track={lineOf(ringInk)} width={STROKE} trackWidth={1.5} />
         </Svg>
-        {playing ? <PauseIcon color={ringInk} /> : <PlayIcon color={ringInk} />}
+        {playing ? <PauseIcon color={ringInk} /> : <PlayIcon color={ringInk} rtl={lang === "ar"} />}
       </Pressable>
       <View style={styles.under}>
         {note ? (
