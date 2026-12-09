@@ -87,8 +87,12 @@ final class Player: NSObject {
     onMain { self.listeners.wrapped.values.forEach { $0(change) } }
   }
 
-  /// Runs an event through the rules and carries out their commands. Main thread only.
+  /// Runs an event through the rules and carries out their commands, on the main thread, from any thread.
   func send(_ event: Event) {
+    onMain { self.apply(event) }
+  }
+
+  private func apply(_ event: Event) {
     let next = rules.step(state, event)
     let changed = next.state != state
     state = next.state

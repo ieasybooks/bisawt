@@ -1,8 +1,8 @@
 import ExpoModulesCore
 
 /// The thin module between the screens and the player (NativePlayer in
-/// apps/app/src/player/index.ts). It runs on the JavaScript thread: events go to
-/// the player on the main thread, and reads come from the player's locked copies.
+/// apps/app/src/player/index.ts). It runs on the JavaScript thread: the player
+/// takes events on its own thread, and reads come from its locked copies.
 public class BisawtPlayerModule: Module {
   private var stopListening: (() -> Void)?
 
@@ -21,7 +21,7 @@ public class BisawtPlayerModule: Module {
 
     Function("send") { (json: String) in
       let event = try JSONDecoder().decode(Event.self, from: Data(json.utf8))
-      DispatchQueue.main.async { Player.shared.send(event) }
+      Player.shared.send(event)
     }
 
     Function("getState") { Player.shared.stateJSON.wrapped }
