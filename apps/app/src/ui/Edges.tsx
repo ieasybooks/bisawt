@@ -1,11 +1,12 @@
-// The phones' version of the web's mask over the ayat (Ayat's EDGES): at the
-// column's top and bottom the page itself, its sky and its grain lined up with
-// the page's own, fades in over the text, so a line isn't cut off straight
-// above the ring. Skia draws it, as it can fade grain and colour together.
+// The phones' version of the web's mask over a scrolling column (Edges.web):
+// at the column's top and bottom the page itself, its sky and its grain lined
+// up with the page's own, fades in over the text, so a line isn't cut off
+// straight under the top bar or above the ring. Skia draws it, as it can fade
+// grain and colour together.
 import { Canvas, Group, ImageShader, LinearGradient, Mask, Rect, useImage, vec } from "@shopify/react-native-skia";
 import { Dimensions, StyleSheet } from "react-native";
 import { useTheme } from "../theme";
-import { GRAIN_TILE as TILE } from "../ui/Grain";
+import { GRAIN_TILE as TILE } from "./Grain";
 
 export function Edges({ top, bottom, width, fade }: { top: number; bottom: number; width: number; fade: [number, number] }) {
   const grain = useImage(require("../../assets/grain.png"));
@@ -68,6 +69,11 @@ function Band({
       </Mask>
     </Canvas>
   );
+}
+
+/** The phones draw the edges over the column instead (Edges). */
+export function edgeMask(_: [number, number]): object | undefined {
+  return undefined;
 }
 
 const styles = StyleSheet.create({

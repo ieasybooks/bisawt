@@ -25,7 +25,7 @@ import { t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
 import { MADINA } from "../ui/fonts";
 import { ease, useReduceMotion } from "../ui/motion";
-import { Edges } from "./Edges";
+import { edgeMask, Edges } from "../ui/Edges";
 import { blocksOf } from "./layout";
 import { SkiaLayer } from "./skiaLoader";
 import type { Drawing } from "./SkiaLayer";
@@ -44,6 +44,9 @@ const RETURN_MS = 4000;
 const FAR = 1.5;
 /** Two critically damped springs in series, so a glide eases in and out (the mocks'). */
 const SPRING = 4.6;
+
+/** The web fades the column's edges outside the clear middle, as in the mocks; the phones draw <Edges>. */
+const MASK = edgeMask([CLEAR_TOP, 1 - CLEAR_BOTTOM]);
 
 const DIM = 0.3;
 const BROWSING = 0.55;
@@ -314,7 +317,7 @@ export function Ayat({
           <SkiaLayer surah={surah} width={column} fontSize={fontSize} ink={palette.ink} onReady={onReady} />
         </Suspense>
       )}
-      <Animated.View style={[styles.area, { opacity: fade }, web && EDGES]}>
+      <Animated.View style={[styles.area, { opacity: fade }, MASK]}>
         {box.width > 0 && (web || drawing) && (
           <ScrollView
             ref={scroll}
@@ -437,12 +440,6 @@ const Block = memo(function Block({
     </Animated.View>
   );
 });
-
-/** On the web the page's edges fade, as in the mocks. */
-const EDGES = {
-  maskImage: `linear-gradient(to bottom, transparent, #000 ${CLEAR_TOP * 100}%, #000 ${CLEAR_BOTTOM * 100}%, transparent)`,
-  WebkitMaskImage: `linear-gradient(to bottom, transparent, #000 ${CLEAR_TOP * 100}%, #000 ${CLEAR_BOTTOM * 100}%, transparent)`,
-} as object;
 
 const styles = StyleSheet.create({
   area: { flex: 1, overflow: "hidden" },
