@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
+import { constantKbps, fileProblems, floorProblems, scanMp3 } from "./mp3.ts";
 
 // Second header byte: MPEG-1 or MPEG-2.5, Layer III, no CRC. Third: bitrate and sample-rate indexes.
 const MPEG1 = 0xfb;
@@ -7,7 +7,7 @@ const MPEG25 = 0xe3;
 /** Each bitrate's index in the header, and its frame's length in bytes as the
  *  MPEG spec gives it: at 44.1 kHz for MPEG-1, at 11.025 kHz for MPEG-2.5. */
 const FRAMES: Record<number, Record<number, [index: number, length: number]>> = {
-  [MPEG1]: { 64: [5, 208], 128: [9, 417], 160: [10, 522] },
+  [MPEG1]: { 48: [3, 156], 56: [4, 182], 64: [5, 208], 128: [9, 417], 160: [10, 522] },
   [MPEG25]: { 32: [4, 208] },
 };
 
@@ -80,6 +80,14 @@ describe("scanMp3", () => {
     // Abdul Basit's murattal on mp3quran: 32 kbps at 11.025 kHz.
     expect(fileProblems(scanMp3(repeat(50, () => frame(32, { version: MPEG25 }))))).toEqual(["32 kbps, under 64", "11025 Hz, under 22050"]);
     expect(fileProblems(scanMp3(repeat(50, () => frame(64))))).toEqual([]);
+  });
+
+  it("holds a variable bitrate to the floor on average, which a re-encode can't raise", () => {
+    expect(fileProblems(scanMp3(repeat(50, (i) => frame(i % 2 ? 56 : 48))))).toEqual([
+      "variable bitrate (48 to 56 kbps)",
+      "52 kbps on average, under 64",
+    ]);
+    expect(floorProblems(scanMp3(repeat(50, (i) => frame(i % 2 ? 64 : 128))))).toEqual([]);
   });
 
   it("counts junk between frames, which throws off seeking", () => {

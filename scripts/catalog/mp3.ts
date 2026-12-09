@@ -124,6 +124,20 @@ export function constantKbps(scan: Mp3Scan): number | null {
   return [...scan.bitrates.keys()][0]!;
 }
 
+/** The average bitrate of the frames read, in kbps. */
+export const averageKbps = (scan: Mp3Scan) => (scan.audioBytes * 8) / scan.ms;
+
+/** Why a file sounds too poor to serve, which no re-encode can mend: under the floor, as it is or, where its bitrate
+ *  varies, on average. A re-encode at 64 kbps of a 48 kbps file has no more treble than it. */
+export function floorProblems(scan: Mp3Scan): string[] {
+  const problems: string[] = [];
+  const kbps = constantKbps(scan);
+  if (kbps !== null && kbps < MIN_KBPS) problems.push(`${kbps} kbps, under ${MIN_KBPS}`);
+  if (kbps === null && averageKbps(scan) < MIN_KBPS) problems.push(`${Math.round(averageKbps(scan))} kbps on average, under ${MIN_KBPS}`);
+  if (scan.sampleRate < MIN_SAMPLE_RATE) problems.push(`${scan.sampleRate} Hz, under ${MIN_SAMPLE_RATE}`);
+  return problems;
+}
+
 /** Why the app can't use this file, or nothing. */
 export function fileProblems(scan: Mp3Scan): string[] {
   if (!scan.frames) return ["no MP3 audio frames"];
@@ -132,8 +146,8 @@ export function fileProblems(scan: Mp3Scan): string[] {
   if (kbps === null) {
     const seen = [...scan.bitrates.keys()];
     problems.push(`variable bitrate (${scan.tag ? `${scan.tag} tag` : `${Math.min(...seen)} to ${Math.max(...seen)} kbps`})`);
-  } else if (kbps < MIN_KBPS) problems.push(`${kbps} kbps, under ${MIN_KBPS}`);
-  if (scan.sampleRate < MIN_SAMPLE_RATE) problems.push(`${scan.sampleRate} Hz, under ${MIN_SAMPLE_RATE}`);
+  }
+  problems.push(...floorProblems(scan));
   // A player seeking by arithmetic counts junk as audio and lands late by its playing time.
   if (kbps && (scan.junk * 8) / kbps > MAX_SEEK_ERROR_MS)
     problems.push(`${scan.junk} bytes of junk between frames (${Math.round((scan.junk * 8) / kbps)} ms)`);

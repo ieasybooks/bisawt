@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { CACHE } from "./paths.ts";
-import { scanMp3 } from "./mp3.ts";
+import { floorProblems, scanMp3 } from "./mp3.ts";
 import type { ReciterSource } from "./reciters.ts";
 import { reencoded, reencoding, type Encoding } from "./reencode.ts";
 import { replacement } from "./replace.ts";
@@ -27,10 +27,15 @@ export type Served = {
   problems: string[];
 };
 
-/** The bytes for a surah, from the file its timings were made on. `encodeAs` re-encodes it whatever it is, as QUA's sources are (quaSource.ts). */
+/** The bytes for a surah, from the file its timings were made on. `encodeAs` re-encodes it whatever it is, as QUA's
+ *  sources are (quaSource.ts), but an MP3 below the floor: a re-encode mends an encoding, never what a file lacks, so
+ *  that one is served as it is, and its own checks turn it away. */
 export async function served(source: ReciterSource, surah: number, timed: Timed, encodeAs?: Partial<Encoding>): Promise<Served> {
   const { file, data, sha256 } = timed;
-  const reencode = encodeAs ?? (source.reencode === true || source.reencode?.includes(surah) ? reencoding(scanMp3(data)) : null);
+  const listed = source.reencode === true || source.reencode?.includes(surah);
+  const scan = file.endsWith(".mp3") ? scanMp3(data) : null;
+  const belowFloor = scan !== null && floorProblems(scan).length > 0;
+  const reencode = belowFloor ? null : (encodeAs ?? (listed && scan ? reencoding(scan) : null));
   const replaced = await replacement(source, surah);
   const path = replaced ?? (reencode ? await reencoded(file, sha256, { channels: channelsOf(file), ...reencode } as Encoding) : null);
   if (!path) return { path: file, data, sha256, copy: null, problems: [] };

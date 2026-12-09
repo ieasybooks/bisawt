@@ -2,7 +2,8 @@
 // variable bitrate, frames without padding, junk between frames. LAME makes a
 // constant-bitrate MP3 that players seek in by arithmetic, at the source's
 // sample rate and channels, and at its bitrate (the next standard one up from
-// a variable bitrate's average), never under the floor of 64 kbps.
+// a variable bitrate's average). A source below the floor of 64 kbps or
+// 22.05 kHz is never re-encoded (serve.ts): the treble it lacks stays lost.
 //
 // It is written without a LAME header. With one, players that read it (ffmpeg,
 // browsers, ExoPlayer) skip the encoder's 1,105 samples of delay and others may
@@ -15,7 +16,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { constantKbps, type Mp3Scan } from "./mp3.ts";
+import { averageKbps, constantKbps, type Mp3Scan } from "./mp3.ts";
 import { CACHE } from "./paths.ts";
 
 const KBPS = [64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
@@ -24,7 +25,7 @@ export type Encoding = { kbps: number; sampleRate: number; channels: 1 | 2 };
 
 /** How to re-encode an MP3: at its own bitrate, or the next standard one up from its average, sample rate and channels. */
 export function reencoding(scan: Mp3Scan): Encoding {
-  const kbps = constantKbps(scan) ?? (scan.audioBytes * 8) / scan.ms;
+  const kbps = constantKbps(scan) ?? averageKbps(scan);
   return { kbps: KBPS.find((k) => k >= kbps) ?? 320, sampleRate: scan.sampleRate, channels: scan.channels };
 }
 
