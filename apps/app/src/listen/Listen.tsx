@@ -2,13 +2,15 @@
 // the dial (or the ayat) and the ring, which never moves.
 import { SURAHS } from "@bisawt/catalog";
 import { usePathname, useRouter } from "expo-router";
-import { useCallback } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Animated, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ayat, SetAhead } from "../ayat/Ayat";
 import { clock, t } from "../i18n";
 import { useLang } from "../lang";
 import { paths } from "../paths";
 import { usePlayer, usePosition, useReciters } from "../player";
+import type { Position } from "../player/api";
 import { Page } from "../ui/Page";
 import { Dial } from "./Dial";
 import { useFade } from "./fade";
@@ -17,6 +19,29 @@ import { Ring } from "./Ring";
 
 /** Whether an address is a surah's: /<lang>/<reciter>/<surah>[/<ayah>]. */
 export const isSurahPath = (pathname: string) => pathname.split("/").filter(Boolean).length >= 3;
+
+/** Where the recitation is, between the player's few updates a second: the ayat page scrolls by it. */
+function useClock(position: Position, playing: boolean): () => number {
+  const at = useRef({ ms: position.ms, time: performance.now(), playing });
+  useEffect(() => {
+    at.current = { ms: position.ms, time: performance.now(), playing };
+  }, [position.ms, playing]);
+  return useCallback(() => {
+    const { ms, time, playing } = at.current;
+    return playing ? ms + Math.min(1000, performance.now() - time) : ms;
+  }, []);
+}
+
+/** True while `on`, and for the fade after it turns off. */
+function useLingering(on: boolean, ms = 400): boolean {
+  const [shown, setShown] = useState(on);
+  useEffect(() => {
+    if (on) return setShown(true);
+    const timer = setTimeout(() => setShown(false), ms);
+    return () => clearTimeout(timer);
+  }, [on, ms]);
+  return on || shown;
+}
 
 export function Listen() {
   const lang = useLang();
@@ -28,6 +53,9 @@ export function Listen() {
   const reciters = useReciters();
   const reciter = reciters.find((r) => r.id === state.reciter);
   const shown = useFade(reading);
+  const ayatShown = useLingering(reading);
+  const clockNow = useClock(position, state.playing);
+  const { width } = useWindowDimensions();
 
   const duration = reciter?.surahs[state.surah - 1]?.duration ?? position.duration;
   const ms = Math.min(position.ms, duration);
@@ -40,6 +68,8 @@ export function Listen() {
   const open = useCallback(() => router.push(paths.surah(lang, state.reciter, state.surah)), [router, lang, state.reciter, state.surah]);
   const close = useCallback(() => (router.canGoBack() ? router.back() : router.replace(paths.listen(lang))), [router, lang]);
   const dimmed = useCallback(() => false, []);
+  const playAyah = useCallback((ayah: number) => send({ type: "playAyah", ayah, now: Date.now() }), [send]);
+  const timing = reciter?.surahs[state.surah - 1];
 
   return (
     <Page>
@@ -67,6 +97,22 @@ export function Listen() {
         >
           <Dial surah={state.surah} lang={lang} onPlay={play} onOpen={open} dimmed={dimmed} active={!reading} />
         </Animated.View>
+        {ayatShown ? (
+          <Animated.View style={[StyleSheet.absoluteFill, styles.read, { opacity: shown }]} pointerEvents={reading ? "auto" : "none"}>
+            <Ayat
+              surah={state.surah}
+              ayah={state.ayah}
+              playing={state.playing}
+              timing={timing}
+              clock={clockNow}
+              onPlayAyah={playAyah}
+              lang={lang}
+              active={reading}
+            />
+          </Animated.View>
+        ) : (
+          <SetAhead surah={state.surah} width={width} />
+        )}
       </View>
       <View style={{ paddingBottom: Math.max(insets.bottom, 24) + 10 }}>
         <Ring
@@ -85,4 +131,5 @@ export function Listen() {
 const styles = StyleSheet.create({
   middle: { flex: 1, marginTop: 10, marginBottom: 10 },
   fill: { flex: 1 },
+  read: { top: 6 },
 });

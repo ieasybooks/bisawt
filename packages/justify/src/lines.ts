@@ -31,7 +31,11 @@ export function breakLines(words: Words, width: number): [number, number][] {
 /** An ayah set in `width`: every line justified but the last, which keeps its natural width. */
 export function layoutAyah(text: string, width: number, shaper: Shaper): Line[] {
   const words = measureWords(text, shaper);
-  const lines = breakLines(words, width);
+  return setLines(words, breakLines(words, width), width, shaper);
+}
+
+/** The lines `breakLines` gave, set in `width` as `layoutAyah` sets them, for callers that keep the measured words. */
+export function setLines(words: Words, lines: [number, number][], width: number, shaper: Shaper): Line[] {
   return lines.map(([start, end], i) =>
     i < lines.length - 1 ? justifyLine(words, start, end, width, shaper) : naturalLine(words, start, end),
   );
