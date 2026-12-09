@@ -117,6 +117,13 @@ Quranic Universal Audio (`github.com/QUD-Technologies/quranic-universal-audio`) 
 - **The survey** lists such a reciter without checking him: there is nothing to read ahead of the build.
 - **What can't be checked.** QUA publishes no checksum or playing time of the audio it aligned. Its release cut checked that each file was still the one it aligned, to 2 s, but its figures aren't in the release. So the pause check, run on our file, is the gate, and the timings must end within the file, as always.
 
+Tried on 9 December 2026:
+
+- Raad Al-Kurdi's 2026 studio set (`raad_al_kurdi_yt`, verified, no repeats): 95.2% of his starts in a pause and 2.8% off, but Az-Zalzalah fits better with every start 3 s later, so he is out. QUA is likely right there: the surah's first voice, the basmala, begins where QUA puts it, ayah 1 starts in the pause after it, and four more starts sit in pauses; QUA joins ayat 2, 3 and 5 to the ones before, and the pauses of this short surah come every 3 s or so, which a 3 s shift lands on by chance, as in Fares Abbad's An-Nas. With no second opinion to say so, the check stands.
+- Hassan Saleh (`hassan_mohammed_saleh_way2quran`, verified). mp3quran's timings for him stop at ayah 26 of Ash-Shura, and way2quran's recording, which QUA times, is another one; 95 of its files lack frame padding and were re-encoded at their 112 kbps. 99.6% of his starts are in a pause and 0.2% off, but Al-Ikhlas fits better with every start 2.6 s earlier, the same way: its basmala begins at the file's first voice, ayat 1 to 3 start in pauses, and only ayah 4, joined to 3, doesn't. He is out too.
+- Yasser Al-Dosari's Tarteel set (`yasser_al_dosari_tarteel`) and Muhammad Jibreel's on quranicaudio (`mohammed_jibreel_qdc`) repeat 29 and 23 whole ayat, as in prayer: they wait for the catalog to follow repeats.
+- YouTube turned about one request in five away as a bot's, asking to sign in; asked again minutes later, it answered (Al-Fatihah took several tries). The builder tries each three times, and a rerun fetches only what is missing.
+
 ## Checks
 
 ### The files
@@ -137,6 +144,14 @@ A timed file that fails these checks can still be in the catalog, by one of two 
 
 - **A better copy** (`replace.ts`), for a file below the floor: the same recording, found elsewhere at a better quality. Abdul Basit's murattal is 32 kbps at 11 kHz on mp3quran; archive.org's `halalweb-hwqaarabm_202001` has it at 192 kbps on the same timeline, beginning 100 ms into mp3quran's file and running 9 ppm faster (84 ms more by the end of Al-Baqarah). Its twin item there, `Abdulbasit_Abdulsamad_Mojawwad_MP3_Quran_144`, is another edit: its Al-Baqarah lacks 4.2 s that mp3quran's has, after the 80th minute, which no line carries timings across. Others found none: Yasser Al-Dosari's An-Nisa (16 kHz, variable bitrate on mp3quran) lacks 0.3 s in three places that quranicaudio's and Tarteel's copies both have; mp3quran's six 32 kbps files of Muhammad Jibreel (8 and 22 to 26) are another recording from the rest of his, which quranicaudio has; and Abdullah Al-Matrood's 35 files at 16 kHz are another recording from quranicaudio's.
 - **A re-encode** (`reencode.ts`), for a file whose only fault is its encoding: a variable bitrate, junk between frames, frames without padding. LAME makes a constant-bitrate MP3 at the source's sample rate and channels, and at its bitrate, or the next standard one up from a variable bitrate's average, never under 64 kbps. It is written without a LAME header: with one, players that read it (ffmpeg, so browsers, and ExoPlayer) skip the encoder's 1,105 samples of delay, and others may not, 25 ms apart. Without it every player decodes the same samples, and the delay is part of the offset the timings move by. Without tags or encoder names either, so the same source, settings and encoder give the same bytes; each re-encode is kept under `~/.cache/bisawt/reencoded/`, by the source's sha256 and a hash of the settings and the ffmpeg version.
+
+Built this way on 9 December 2026:
+
+- Abdul Basit's murattal: all 114 files from the archive.org copy, each 100 ms earlier and 9 ppm faster than mp3quran's; 6,234 of 6,236 starts in a pause.
+- Abdul Basit's mujawwad: Al-An'am and Al-A'raf re-encoded. Each has 14 or 15 runs of 558 bytes of junk, one every 9 MB of the file (every 561 and 584 s), that ffmpeg skips as "Header missing", about 35 ms each. The re-encodes sit 25 ms later, on one line.
+- Abdullah Al-Juhany: all 114 files, variable bitrate at 48 kHz, re-encoded at 128 kbps (160 kbps for the 14 whose average is over 128), 23 ms later.
+- Adel Al-Kalbani: 15 files re-encoded: 2 to 12, 18 and 29 have 1 to 19 runs of 1,707 bytes of junk each (107 ms), and Al-Insan and Al-Mursalat (64 kbps) no frame padding.
+- Yasser Al-Qurashi: Ya-Sin and As-Saffat, without frame padding, re-encoded, 25 ms later.
 
 ### The timings
 
