@@ -38,7 +38,7 @@ export function Dial({
   lang,
   onPlay,
   onOpen,
-  dimmed,
+  playable,
   active,
 }: {
   /** The playing surah. */
@@ -46,8 +46,8 @@ export function Dial({
   lang: Lang;
   onPlay(surah: number): void;
   onOpen(): void;
-  /** Surahs that can't play now, which dim in place. */
-  dimmed: (surah: number) => boolean;
+  /** Whether a surah can play now; those that can't dim in place. */
+  playable: (surah: number) => boolean;
   /** False while the ayat page covers the dial. */
   active: boolean;
 }) {
@@ -210,7 +210,7 @@ export function Dial({
           accessibilityRole="list"
         >
           {SURAHS.map((_, i) => (
-            <Row key={i} n={i + 1} y={y} row={row} lang={lang} playing={i + 1 === surah} dim={dimmed(i + 1)} onPress={press} />
+            <Row key={i} n={i + 1} y={y} row={row} lang={lang} playing={i + 1 === surah} dim={!playable(i + 1)} onPress={press} />
           ))}
         </Animated.ScrollView>
       )}

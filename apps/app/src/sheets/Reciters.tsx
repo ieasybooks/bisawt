@@ -1,13 +1,13 @@
 // The reciter picker, from the reciter's name at the top: favourites first,
 // then everyone A to Z. A faint star on every row makes a favourite; the bar
-// marks who is reciting. With no connection, the other reciters who can't
-// recite this surah from the phone dim.
+// marks who is reciting. Reciters who can't recite this surah now dim.
 import { SURAHS, type Reciter } from "@bisawt/catalog";
 import type { State } from "@bisawt/player";
 import { useEffect, useMemo, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { t, type Lang } from "../i18n";
-import { useConnection, useFavourites, useOnPhone } from "../player";
+import { ayahReached, usePlayable } from "../listen/recitation";
+import { useFavourites } from "../player";
 import { MUTED, SECONDARY, useTheme } from "../theme";
 import { captionSize, uiFont } from "../ui/fonts";
 import { StarIcon } from "../ui/icons";
@@ -31,15 +31,14 @@ export function Reciters({
 }) {
   const { palette } = useTheme();
   const { favourites, toggle } = useFavourites();
-  const offline = useConnection() === "offline";
   const scroll = useRef<ScrollViewInstance>(null);
   const current = useRef(0);
 
   const sorted = useMemo(() => [...reciters].sort((a, b) => a.name[lang].localeCompare(b.name[lang], lang)), [reciters, lang]);
   const favoured = sorted.filter((r) => favourites.includes(r.id));
   const surah = SURAHS[state.surah - 1]![lang];
-  const hint =
-    state.ayah !== null && state.ayah >= 1 ? t(lang, "pickerCarryOn", { surah, n: state.ayah }) : t(lang, "pickerStart", { surah });
+  const ayah = ayahReached(state);
+  const hint = ayah ? t(lang, "pickerCarryOn", { surah, n: ayah }) : t(lang, "pickerStart", { surah });
 
   // It opens with the reciter reciting now in view.
   useEffect(() => {
@@ -54,7 +53,6 @@ export function Reciters({
       surah={state.surah}
       current={reciter.id === state.reciter}
       favourite={favourites.includes(reciter.id)}
-      offline={offline}
       onPick={() => onPick(reciter.id)}
       onStar={() => toggle(reciter.id)}
       onLayout={reciter.id === state.reciter && list === "all" ? (y) => (current.current = y) : undefined}
@@ -84,7 +82,6 @@ function Row({
   surah,
   current,
   favourite,
-  offline,
   onPick,
   onStar,
   onLayout,
@@ -94,15 +91,12 @@ function Row({
   surah: number;
   current: boolean;
   favourite: boolean;
-  offline: boolean;
   onPick(): void;
   onStar(): void;
   onLayout?: (y: number) => void;
 }) {
   const { palette } = useTheme();
-  const here = useOnPhone(reciter.id).has(surah);
-  // Dimming is for what a tap can't play: the reciter reciting now is the player's already.
-  const dim = offline && !current && !here;
+  const dim = !usePlayable(reciter.id)(surah);
   const name = reciter.name[lang];
   return (
     <View style={[styles.row, { borderBottomColor: palette.sep }]} onLayout={onLayout && ((e) => onLayout(e.nativeEvent.layout.y))}>

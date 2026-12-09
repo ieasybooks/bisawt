@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { digits, t, type Lang } from "../i18n";
+import { ayahReached } from "../listen/recitation";
 import { alpha, MUTED, SECONDARY, useTheme } from "../theme";
 import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
 import { useDismiss } from "../ui/dismiss";
@@ -110,7 +111,7 @@ function Result({
   if (match.kind === "reciter") {
     title = name(match.reciter);
     const surah = SURAHS[state.surah - 1]![lang];
-    const ayah = state.ayah !== null && state.ayah >= 1 ? state.ayah : undefined;
+    const ayah = ayahReached(state);
     line = ayah ? t(lang, "carriesOn", { surah, n: ayah }) : t(lang, "startsSurah", { surah });
   } else {
     surahTitle = true;

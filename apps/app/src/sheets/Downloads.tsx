@@ -8,7 +8,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { size, t, type Lang } from "../i18n";
-import type { Connection, Download, Downloads as Store } from "../player/api";
+import { useConnection } from "../player";
+import type { Download, Downloads as Store } from "../player/api";
 import { MUTED, SECONDARY, useTheme } from "../theme";
 import { Chip } from "../ui/Chip";
 import { captionSize, uiFont } from "../ui/fonts";
@@ -26,16 +27,15 @@ export function Downloads({
   lang,
   reciters,
   downloads,
-  connection,
 }: {
   open: boolean;
   onClose(): void;
   lang: Lang;
   reciters: readonly Reciter[];
   downloads: Store;
-  connection: Connection;
 }) {
   const { palette } = useTheme();
+  const connection = useConnection();
   const [asking, setAsking] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [draining, setDraining] = useState<ReadonlySet<string>>(new Set());

@@ -7,6 +7,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState, type ReactNode } from "react";
 import { Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { clock, t, type Lang } from "../i18n";
+import { ayahReached } from "../listen/recitation";
 import { paths, SITE } from "../paths";
 import { DARK, LIGHT, SECONDARY, THEMES, useTheme, type ThemeName } from "../theme";
 import { SKIES } from "../theme/sky";
@@ -25,7 +26,7 @@ const TIMERS = [
 export function shareOf(state: State, reciter: Reciter | undefined, lang: Lang) {
   const surah = SURAHS[state.surah - 1]![lang];
   const name = reciter?.name[lang] ?? "";
-  const ayah = state.ayah !== null && state.ayah >= 1 ? state.ayah : undefined;
+  const ayah = ayahReached(state);
   return {
     text: ayah ? t(lang, "shareWhat", { surah, n: ayah, reciter: name }) : t(lang, "shareSurah", { surah, reciter: name }),
     url: SITE + paths.surah(lang, state.reciter, state.surah, ayah),

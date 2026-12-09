@@ -14,7 +14,7 @@ import { Search } from "../search/Search";
 import { clock, t } from "../i18n";
 import { useLang } from "../lang";
 import { goBack, isSurahPath, paths } from "../paths";
-import { useConnection, useDownloads, useOnPhone, usePlayer, usePosition, useReciters } from "../player";
+import { useDownloads, usePlayer, usePosition, useReciters } from "../player";
 import type { Position } from "../player/api";
 import { FADE_MS, useFade } from "../ui/motion";
 import { Page } from "../ui/Page";
@@ -23,6 +23,7 @@ import { useWindowWidth, WIDE } from "../ui/viewport";
 import { useAddress } from "./address";
 import { Dial } from "./Dial";
 import { Header } from "./Header";
+import { usePlayable } from "./recitation";
 import { Ring } from "./Ring";
 
 /** How long the note under the ring stays. */
@@ -79,14 +80,8 @@ export function Listen() {
     t(lang, "timeOf", { t: clock(ms, lang), d: clock(duration, lang) }),
   ];
 
-  // With no connection, surahs that aren't on the phone dim in place, and tapping one says why for a few seconds.
-  // Dimming is for what a tap can't play: the surah in hand is the player's already, so it never dims.
-  const connection = useConnection();
-  const here = useOnPhone(state.reciter);
-  const dimmed = useCallback(
-    (surah: number) => connection === "offline" && surah !== state.surah && !here.has(surah),
-    [connection, here, state.surah],
-  );
+  // A surah that can't play now dims in place, and tapping one says why for a few seconds.
+  const playable = usePlayable(state.reciter);
   const [note, setNote] = useState<string | null>(null);
   useEffect(() => {
     if (!note) return;
@@ -95,10 +90,10 @@ export function Listen() {
   }, [note]);
   const play = useCallback(
     (surah: number) => {
-      if (dimmed(surah)) return setNote(t(lang, "needsConnection", { surah: SURAHS[surah - 1]![lang] }));
+      if (!playable(surah)) return setNote(t(lang, "needsConnection", { surah: SURAHS[surah - 1]![lang] }));
       send({ type: "playSurah", surah, now: Date.now() });
     },
-    [send, dimmed, lang],
+    [send, playable, lang],
   );
   const open = useCallback(() => router.push(paths.surah(lang, state.reciter, state.surah)), [router, lang, state.reciter, state.surah]);
   const close = useCallback(() => goBack(router, lang), [router, lang]);
@@ -128,7 +123,7 @@ export function Listen() {
       />
     </View>
   );
-  const dial = <Dial surah={state.surah} lang={lang} onPlay={play} onOpen={open} dimmed={dimmed} active={!reading} />;
+  const dial = <Dial surah={state.surah} lang={lang} onPlay={play} onOpen={open} playable={playable} active={!reading} />;
   const ayat = (
     <Ayat
       surah={state.surah}
@@ -196,16 +191,7 @@ export function Listen() {
           {ring}
         </>
       )}
-      {downloads && (
-        <Downloads
-          open={sheet === "downloads"}
-          onClose={closeSheet}
-          lang={lang}
-          reciters={reciters}
-          downloads={downloads}
-          connection={connection}
-        />
-      )}
+      {downloads && <Downloads open={sheet === "downloads"} onClose={closeSheet} lang={lang} reciters={reciters} downloads={downloads} />}
       <Search open={sheet === "search"} onClose={closeSheet} lang={lang} state={state} reciters={reciters} onChoose={choose} />
       <Reciters
         open={sheet === "reciters"}
