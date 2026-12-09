@@ -4,7 +4,6 @@
 // running. It launches itself from what it kept when it starts, from the app,
 // the car or the media service. Events carry nothing: the screens read again.
 import { SURAHS, parseCatalog, type Reciter } from "@bisawt/catalog";
-import bundled from "@bisawt/catalog/catalog.json";
 import { launch, step, type Event, type State } from "@bisawt/player";
 import { requireOptionalNativeModule, type EventSubscription } from "expo";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -110,6 +109,9 @@ export const useDownloads: Player["useDownloads"] = () => ({
  * so the screens can be worked on there.
  */
 function silent(): NativePlayer {
+  // Read here rather than imported: a phone's player hands over its own catalog, so the app needn't build this 3 MB
+  // object as it opens.
+  const bundled: unknown = require("@bisawt/catalog/catalog.json");
   const reciters = parseCatalog(bundled).reciters;
   const audio = (id: string, surah: number) => reciters.find((r) => r.id === id)!.surahs[surah - 1]!;
   const recordings = { reciters: reciters.map((r) => r.id), timing: audio };
