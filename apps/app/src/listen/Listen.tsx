@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ayat, SetAhead } from "../ayat/Ayat";
+import { Downloads } from "../sheets/Downloads";
 import { Menu } from "../sheets/Menu";
 import { Reciters } from "../sheets/Reciters";
 import { Search } from "../search/Search";
@@ -13,13 +14,16 @@ import type { Match } from "@bisawt/quran";
 import { clock, t } from "../i18n";
 import { useLang } from "../lang";
 import { paths } from "../paths";
-import { useDownloads, usePlayer, usePosition, useReciters } from "../player";
+import { useConnection, useDownloads, useOnPhone, usePlayer, usePosition, useReciters } from "../player";
 import type { Position } from "../player/api";
 import { Page } from "../ui/Page";
 import { Dial } from "./Dial";
 import { useFade } from "./fade";
 import { Header } from "./Header";
 import { Ring } from "./Ring";
+
+/** How long the note under the ring stays. */
+const NOTE_MS = 3000;
 
 /** Whether an address is a surah's: /<lang>/<reciter>/<surah>[/<ayah>]. */
 export const isSurahPath = (pathname: string) => pathname.split("/").filter(Boolean).length >= 3;
@@ -71,19 +75,35 @@ export function Listen() {
     t(lang, "timeOf", { t: clock(ms, lang), d: clock(duration, lang) }),
   ];
 
-  const play = useCallback((surah: number) => send({ type: "playSurah", surah, now: Date.now() }), [send]);
+  // With no connection, surahs that aren't on the phone dim in place, and tapping one says why for a few seconds.
+  const connection = useConnection();
+  const here = useOnPhone(state.reciter);
+  const dimmed = useCallback((surah: number) => connection === "offline" && !here.has(surah), [connection, here]);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const timer = setTimeout(() => setNote(null), NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [note]);
+  const play = useCallback(
+    (surah: number) => {
+      if (dimmed(surah)) return setNote(t(lang, "needsConnection", { surah: SURAHS[surah - 1]![lang] }));
+      send({ type: "playSurah", surah, now: Date.now() });
+    },
+    [send, dimmed, lang],
+  );
   const open = useCallback(() => router.push(paths.surah(lang, state.reciter, state.surah)), [router, lang, state.reciter, state.surah]);
   const close = useCallback(() => (router.canGoBack() ? router.back() : router.replace(paths.listen(lang))), [router, lang]);
-  const dimmed = useCallback(() => false, []);
   const playAyah = useCallback((ayah: number) => send({ type: "playAyah", ayah, now: Date.now() }), [send]);
   const timing = reciter?.surahs[state.surah - 1];
   const choose = useCallback(
     (match: Match) => {
       setSheet(null);
       if (match.kind !== "surah" && match.reciter !== state.reciter) send({ type: "switchReciter", reciter: match.reciter });
-      if (match.kind !== "reciter") send({ type: "playSurah", surah: match.surah, now: Date.now() });
+      if (match.kind === "pair") send({ type: "playSurah", surah: match.surah, now: Date.now() });
+      if (match.kind === "surah") play(match.surah);
     },
-    [send, state.reciter],
+    [send, play, state.reciter],
   );
 
   return (
@@ -136,9 +156,19 @@ export function Listen() {
           progress={duration ? ms / duration : 0}
           onToggle={() => send({ type: "toggle", now: Date.now() })}
           line={line}
-          note={null}
+          note={note}
         />
       </View>
+      {downloads && (
+        <Downloads
+          open={sheet === "downloads"}
+          onClose={closeSheet}
+          lang={lang}
+          reciters={reciters}
+          downloads={downloads}
+          connection={connection}
+        />
+      )}
       <Search open={sheet === "search"} onClose={closeSheet} lang={lang} state={state} reciters={reciters} onChoose={choose} />
       <Reciters
         open={sheet === "reciters"}

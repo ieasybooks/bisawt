@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import type { Lang } from "../i18n";
 import { useTheme } from "../theme";
 import { uiFont } from "./fonts";
@@ -18,16 +18,18 @@ export function Chip({
   lang: Lang;
   on?: boolean;
   quiet?: boolean;
-  onPress(): void;
+  /** Without it the chip is only shown, inside something pressable. */
+  onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }) {
   const { palette } = useTheme();
+  const Box = onPress ? Pressable : View;
   return (
-    <Pressable
+    <Box
       onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={on === undefined ? undefined : { selected: on }}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityState={on === undefined || !onPress ? undefined : { selected: on }}
       style={[
         styles.chip,
         {
@@ -41,7 +43,7 @@ export function Chip({
       <Text style={[styles.label, { fontFamily: uiFont(lang), color: palette.ink, fontSize: lang === "ar" ? 13.5 : 13 }]} numberOfLines={1}>
         {label}
       </Text>
-    </Pressable>
+    </Box>
   );
 }
 
