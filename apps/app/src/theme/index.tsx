@@ -4,7 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getCalendars } from "expo-localization";
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
-import { SKIES, placeOf, skyAt, type Sky } from "./sky";
+import { SKIES, placeOf, sheetOf, skyAt, type Sky } from "./sky";
 
 export type ThemeName = "sky" | "dark" | "light";
 export const THEMES: readonly ThemeName[] = ["sky", "dark", "light"];
@@ -36,7 +36,7 @@ export function alpha(hex: string, a: number): string {
 export function palette(theme: ThemeName, sky: Sky): Palette {
   const colours = theme === "dark" ? DARK : theme === "light" ? LIGHT : sky;
   const dark = parseInt(colours.ink.slice(1, 3), 16) > 128;
-  const sheet = theme === "dark" ? "#171e2b" : theme === "light" ? "#ffffff" : colours.h;
+  const sheet = theme === "dark" ? "#171e2b" : theme === "light" ? "#ffffff" : sheetOf(colours);
   const scrim = dark ? "rgba(0, 0, 0, 0.5)" : theme === "light" ? "rgba(10, 14, 22, 0.25)" : "rgba(10, 14, 22, 0.3)";
   const ink = colours.ink;
   return { ...colours, sheet, scrim, line: alpha(ink, 0.19), fill: alpha(ink, 0.08), sep: alpha(ink, 0.11), dark };

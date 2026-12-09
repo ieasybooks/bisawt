@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SKIES, contrast, dayAt, placeOf, skyAt } from "./sky";
+import { SKIES, contrast, dayAt, placeOf, sheetOf, skyAt } from "./sky";
 
 const RIYADH = placeOf("Asia/Riyadh", 180);
 const LONDON = placeOf("Europe/London", 0);
@@ -45,4 +45,9 @@ describe("skyAt", () => {
   test("places a zone it doesn't know on its meridian", () => {
     expect(placeOf("Nowhere/Else", -300).lon).toBe(-75);
   });
+});
+
+test("every sky has a sheet its ink reads on, in the horizon's colour where it can", () => {
+  for (const sky of Object.values(SKIES)) expect(contrast(sky.ink, sheetOf(sky)), sky.h).toBeGreaterThanOrEqual(4.5);
+  expect(sheetOf(SKIES.duha)).toBe(SKIES.duha.h);
 });

@@ -111,6 +111,19 @@ export function blend(a: Sky, b: Sky, k: number): Sky {
   return { ...sky, ink: reads(a.ink) >= reads(b.ink) ? a.ink : b.ink };
 }
 
+/**
+ * A sheet rises in the horizon's colour, as in the mocks; at dawn and sunset the
+ * horizon glows too bright for the light ink, so the sheet takes on the sky's
+ * top until the ink reads on it.
+ */
+export function sheetOf(sky: Sky): string {
+  for (let k = 0; k <= 1; k += 0.1) {
+    const sheet = mix(sky.h, sky.t, k);
+    if (contrast(sky.ink, sheet) >= 4.5) return sheet;
+  }
+  return sky.t;
+}
+
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 export function mix(a: string, b: string, k: number): string {
