@@ -82,6 +82,25 @@ test("the ⋯ sheet sets the theme and the sleep timer, and shows what Share sen
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(17, 23, 35)");
 });
 
+test("Share hands the browser the link once, and a share put away copies nothing", async ({ page }) => {
+  await page.addInitScript(() => {
+    const shared: ShareData[] = [];
+    Object.assign(window, { shared });
+    navigator.share = async (data) => {
+      shared.push(data!);
+      throw new DOMException("put away", "AbortError");
+    };
+  });
+  await leftOff(page, "/en/alafasy/al-kahf/10", 10);
+  await open(page, "/en");
+  await page.getByRole("button", { name: "More" }).first().click();
+  await page.getByRole("button", { name: /^Share/ }).click();
+  expect(await page.evaluate(() => (window as unknown as { shared: ShareData[] }).shared)).toEqual([
+    { text: "Al-Kahf · from ayah 10 · Mishary Alafasy", url: "https://bisawt.ieasybooks.com/en/alafasy/al-kahf/10" },
+  ]);
+  await expect(page.getByText("Link copied")).toHaveCount(0);
+});
+
 test("each text page links to the other three", async ({ page }) => {
   await open(page, "/en/about");
   await expect(page.getByRole("heading", { name: "About Bisawt" })).toBeVisible();

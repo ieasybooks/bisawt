@@ -61,12 +61,12 @@ export function Menu({
 
   const send = async () => {
     try {
-      await Share.share(
-        Platform.OS === "ios" ? { message: share.text, url: share.url } : { message: `${share.text}\n${share.url}`, url: share.url },
-      );
-    } catch {
-      // A browser that can't share copies the link instead.
-      await navigator.clipboard?.writeText(share.url);
+      // Android shares only a message, so the link goes in it.
+      await Share.share(Platform.OS === "android" ? { message: `${share.text}\n${share.url}` } : { message: share.text, url: share.url });
+    } catch (error) {
+      // A share sheet put away has done what was asked. A browser that can't share copies the link instead.
+      if ((error as Error).name === "AbortError" || !navigator.clipboard) return;
+      await navigator.clipboard.writeText(share.url);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
