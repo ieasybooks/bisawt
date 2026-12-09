@@ -1,7 +1,7 @@
 // Bisawt's playback rules as pure functions, launch and step, which the web player
 // runs. The native players (Swift, Kotlin) implement the same rules, and they all
 // run src/cases.json, so the rules can't drift apart.
-import { ayahAt, SURAHS, type Timing } from "@bisawt/catalog";
+import { ayahAt, passes, SURAHS, type Timing } from "@bisawt/catalog";
 
 /** The catalog as the rules read it. */
 export type Recordings = {
@@ -37,7 +37,8 @@ export type Event =
   | { type: "toggle"; now: number }
   | { type: "next" }
   | { type: "previous" }
-  | { type: "stepAyah"; by: 1 | -1 }
+  /** Steps carry where the player is, `ms` in the surah's file, as a reciter may recite an ayah more than once. */
+  | { type: "stepAyah"; by: 1 | -1; ms: number }
   | { type: "playAyah"; ayah: number; now: number }
   | { type: "switchReciter"; reciter: string }
   | { type: "setSleep"; sleep: Sleep }
@@ -54,9 +55,17 @@ export type Command =
 
 export type Step = { state: State; commands: Command[] };
 
-/** Where playing from an ayah, or resuming at it, starts. Ayah 1 starts with the file, so its basmala plays too. */
+/** Where playing from an ayah, or resuming at it, starts: its first recitation. Ayah 1 starts with the file, so its
+ *  basmala plays too. */
 function startOf(timing: Timing, ayah: number | null): number {
   return ayah !== null && ayah > 1 ? (timing.ayat[ayah - 1] ?? 0) : 0;
+}
+
+/** Where playing the pass recited at `ms` starts: as startOf for an ayah's first recitation, and at its own start for
+ *  a later one. */
+function passStartAt(timing: Timing, ms: number): number {
+  const pass = passes(timing).findLast((p) => p.start <= ms);
+  return pass && pass.start > timing.ayat[0]! ? pass.start : 0;
 }
 
 /** `state` with the player at `ms` in `surah`: the ayah there, and the surah's place with it. */
@@ -141,10 +150,17 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
     case "previous":
       return state.surah > 1 ? resume(state.surah - 1, state.playing) : { state, commands: [] };
     case "stepAyah": {
-      // A step goes to the ayah's own first word, so stepping on from the basmala goes forward.
-      const ayah = (state.ayah ?? 0) + event.by;
-      if (ayah <= timing().ayat.length) return seek(ayah >= 1 ? timing().ayat[ayah - 1]! : 0, state.playing);
-      return state.surah < SURAHS.length ? finish(state.playing) : { state, commands: [] };
+      // A step moves by ayah, to the ayah's own first word, so stepping on from the basmala goes forward. Of an ayah
+      // recited more than once it takes the pass nearest in the step's direction: on, the first to start after the
+      // player; back, the last to start before it. On from a repeat with no later pass of the next ayah, its last.
+      const t = timing();
+      const ayah = (ayahAt(t, event.ms) ?? 0) + event.by;
+      if (ayah > t.ayat.length) return state.surah < SURAHS.length ? finish(state.playing) : { state, commands: [] };
+      if (ayah < 1) return seek(0, state.playing);
+      const starts = passes(t).flatMap((p) => (p.ayah === ayah ? [p.start] : []));
+      const to =
+        event.by > 0 ? (starts.find((at) => at > event.ms) ?? starts.at(-1)!) : (starts.findLast((at) => at < event.ms) ?? starts[0]!);
+      return seek(to, state.playing);
     }
     case "playAyah": {
       const played = seek(startOf(timing(), event.ayah), true);
@@ -167,7 +183,7 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
       const moved = at(state, state.surah, event.ms, recordings);
       if (moved.ayah === state.ayah) return { state, commands: [] };
       if (timerDone(event.now) && state.playing) {
-        const back = seek(startOf(timing(), moved.ayah), false);
+        const back = seek(passStartAt(timing(), event.ms), false);
         return { state: { ...back.state, sleep: { kind: "off" } }, commands: [{ type: "pause" }, ...back.commands] };
       }
       return { state: moved, commands: [] };

@@ -55,7 +55,7 @@ fun eventFrom(json: JSONObject): Event =
     "toggle" -> Event.Toggle(json.getLong("now"))
     "next" -> Event.Next
     "previous" -> Event.Previous
-    "stepAyah" -> Event.StepAyah(json.getInt("by"))
+    "stepAyah" -> Event.StepAyah(json.getInt("by"), json.getLong("ms"))
     "playAyah" -> Event.PlayAyah(json.getInt("ayah"), json.getLong("now"))
     "switchReciter" -> Event.SwitchReciter(json.getString("reciter"))
     "setSleep" -> Event.SetSleep(sleepFrom(json.getJSONObject("sleep")))

@@ -15,6 +15,21 @@
       "timings": {
         "2": { "basmala": 3000, "ayat": [8000, 12500, 17000] }
       }
+    },
+    {
+      "id": "imam",
+      "timings": {
+        "2": {
+          "basmala": 2000,
+          "ayat": [6000, 9000, 12000, 15000, 30000],
+          "again": [
+            [2, 18000],
+            [3, 21000],
+            [4, 24000]
+          ]
+        },
+        "3": { "basmala": null, "ayat": [500, 1500, 2500], "again": [[1, 3500]] }
+      }
     }
   ],
   "launches": [
@@ -173,34 +188,97 @@
     {
       "name": "the car's ayah buttons step within the surah",
       "state": { "playing": true, "ayah": 1 },
-      "events": [{ "type": "stepAyah", "by": 1 }],
+      "events": [{ "type": "stepAyah", "by": 1, "ms": 6500 }],
       "expect": { "state": { "ayah": 2, "places": { "2": 2 } }, "commands": [{ "type": "seek", "ms": 9000 }] }
     },
     {
       "name": "stepping back from ayah 1 restarts the surah",
       "state": { "playing": true, "ayah": 1 },
-      "events": [{ "type": "stepAyah", "by": -1 }],
+      "events": [{ "type": "stepAyah", "by": -1, "ms": 6500 }],
       "expect": { "state": { "surah": 2, "ayah": null }, "commands": [{ "type": "seek", "ms": 0 }] }
     },
     {
       "name": "stepping back at a surah's start stays there",
       "state": { "playing": true, "ayah": null },
-      "events": [{ "type": "stepAyah", "by": -1 }],
+      "events": [{ "type": "stepAyah", "by": -1, "ms": 500 }],
       "expect": { "state": { "surah": 2, "ayah": null }, "commands": [{ "type": "seek", "ms": 0 }] }
     },
     {
       "name": "stepping on from the basmala goes forward, to ayah 1's first word",
       "state": { "playing": true, "ayah": 0 },
-      "events": [{ "type": "stepAyah", "by": 1 }],
+      "events": [{ "type": "stepAyah", "by": 1, "ms": 2500 }],
       "expect": { "state": { "ayah": 1, "places": { "2": 1 } }, "commands": [{ "type": "seek", "ms": 6000 }] }
     },
     {
       "name": "stepping past the last ayah starts the next surah",
       "state": { "playing": true, "ayah": 3, "places": { "2": 3 } },
-      "events": [{ "type": "stepAyah", "by": 1 }],
+      "events": [{ "type": "stepAyah", "by": 1, "ms": 12500 }],
       "expect": {
         "state": { "surah": 3, "ayah": null, "places": {} },
         "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": true }]
+      }
+    },
+    {
+      "name": "where the reciter goes back, the ayah he goes back to is lit and kept as the place",
+      "state": { "reciter": "imam", "playing": true, "ayah": 4, "places": { "2": 4 } },
+      "events": [{ "type": "position", "ms": 18000, "now": 0 }],
+      "expect": { "state": { "ayah": 2, "places": { "2": 2 } }, "commands": [] }
+    },
+    {
+      "name": "after going back the reciter goes on, and the ayah after the repeat is lit",
+      "state": { "reciter": "imam", "playing": true, "ayah": 4, "places": { "2": 4 } },
+      "events": [
+        { "type": "position", "ms": 24000, "now": 0 },
+        { "type": "position", "ms": 30000, "now": 0 }
+      ],
+      "expect": { "state": { "ayah": 5, "places": { "2": 5 } }, "commands": [] }
+    },
+    {
+      "name": "a step on from an ayah's first recitation goes to the next ayah's first, before the reciter goes back",
+      "state": { "reciter": "imam", "playing": true, "ayah": 4, "places": { "2": 4 } },
+      "events": [{ "type": "stepAyah", "by": 1, "ms": 16000 }],
+      "expect": { "state": { "ayah": 5, "places": { "2": 5 } }, "commands": [{ "type": "seek", "ms": 30000 }] }
+    },
+    {
+      "name": "a step on while the reciter goes back goes to the next ayah he says again",
+      "state": { "reciter": "imam", "playing": true, "ayah": 2, "places": { "2": 2 } },
+      "events": [{ "type": "stepAyah", "by": 1, "ms": 19000 }],
+      "expect": { "state": { "ayah": 3, "places": { "2": 3 } }, "commands": [{ "type": "seek", "ms": 21000 }] }
+    },
+    {
+      "name": "a step back while the reciter goes back goes to the ayah before, as he said it last",
+      "state": { "reciter": "imam", "playing": true, "ayah": 3, "places": { "2": 3 } },
+      "events": [{ "type": "stepAyah", "by": -1, "ms": 22000 }],
+      "expect": { "state": { "ayah": 2, "places": { "2": 2 } }, "commands": [{ "type": "seek", "ms": 18000 }] }
+    },
+    {
+      "name": "a step back from the ayah after a repeat goes to the ayah before, as he said it last",
+      "state": { "reciter": "imam", "playing": true, "ayah": 5, "places": { "2": 5 } },
+      "events": [{ "type": "stepAyah", "by": -1, "ms": 31000 }],
+      "expect": { "state": { "ayah": 4, "places": { "2": 4 } }, "commands": [{ "type": "seek", "ms": 24000 }] }
+    },
+    {
+      "name": "a step on from a repeat goes back to the next ayah's last saying when he doesn't say it again",
+      "state": { "reciter": "imam", "surah": 3, "playing": true, "ayah": 1, "places": { "3": 1 } },
+      "events": [{ "type": "stepAyah", "by": 1, "ms": 3600 }],
+      "expect": { "state": { "ayah": 2, "places": { "3": 2 } }, "commands": [{ "type": "seek", "ms": 1500 }] }
+    },
+    {
+      "name": "tapping an ayah the reciter goes back to plays its first recitation",
+      "state": { "reciter": "imam", "ayah": 3, "places": { "2": 3 } },
+      "events": [{ "type": "playAyah", "ayah": 2, "now": 0 }],
+      "expect": { "state": { "ayah": 2, "playing": true }, "commands": [{ "type": "seek", "ms": 9000 }, { "type": "play" }] }
+    },
+    {
+      "name": "a sleep timer that runs out before the reciter goes back pauses at the start of the ayah he goes back to",
+      "state": { "reciter": "imam", "playing": true, "ayah": 4, "places": { "2": 4 }, "sleep": { "kind": "timer", "endsAt": 1000 } },
+      "events": [
+        { "type": "position", "ms": 17000, "now": 1500 },
+        { "type": "position", "ms": 18100, "now": 2000 }
+      ],
+      "expect": {
+        "state": { "ayah": 2, "playing": false, "sleep": { "kind": "off" }, "places": { "2": 2 } },
+        "commands": [{ "type": "pause" }, { "type": "seek", "ms": 18000 }]
       }
     },
     {

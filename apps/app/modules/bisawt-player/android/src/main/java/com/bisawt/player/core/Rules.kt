@@ -50,7 +50,8 @@ sealed interface Event {
 
   data object Previous : Event
 
-  data class StepAyah(val by: Int) : Event
+  /** Steps carry where the player is, `ms` in the surah's file, as a reciter may recite an ayah more than once. */
+  data class StepAyah(val by: Int, val ms: Long) : Event
 
   data class PlayAyah(val ayah: Int, val now: Long) : Event
 
@@ -78,8 +79,11 @@ sealed interface Command {
 
 data class Step(val state: State, val commands: List<Command>)
 
-/** Where playing from an ayah, or resuming at it, starts. Ayah 1 starts with the file, so its basmala plays too. */
+/** Where playing from an ayah, or resuming at it, starts: its first recitation. Ayah 1 starts with the file, so its basmala plays too. */
 private fun startOf(timing: Timing, ayah: Int?): Long = if (ayah != null && ayah > 1) timing.ayat.getOrNull(ayah - 1) ?: 0 else 0
+
+/** Where playing the pass recited at `ms` starts: as startOf for an ayah's first recitation, and at its own start for a later one. */
+private fun passStart(timing: Timing, ms: Long): Long = passes(timing).lastOrNull { it.start <= ms }?.start?.takeIf { it > timing.ayat[0] } ?: 0
 
 /** `state` with the player at `ms` in `surah`: the ayah there, and the surah's place with it. */
 private fun at(state: State, surah: Int, ms: Long, recordings: Recordings): State {
@@ -161,12 +165,16 @@ fun step(state: State, event: Event, recordings: Recordings): Step {
     Event.Next -> if (state.surah < SURAH_COUNT) resume(state.surah + 1, state.playing) else stay
     Event.Previous -> if (state.surah > 1) resume(state.surah - 1, state.playing) else stay
     is Event.StepAyah -> {
-      // A step goes to the ayah's own first word, so stepping on from the basmala goes forward.
-      val ayah = (state.ayah ?: 0) + event.by
+      // A step moves by ayah, to the ayah's own first word, so stepping on from the basmala goes forward. Of an ayah
+      // recited more than once it takes the pass nearest in the step's direction: on, the first to start after the
+      // player; back, the last to start before it. On from a repeat with no later pass of the next ayah, its last.
+      val ayah = (ayahAt(timing(), event.ms) ?: 0) + event.by
+      val starts = passes(timing()).filter { it.ayah == ayah }.map { it.start }
       when {
-        ayah <= timing().ayat.size -> seek(if (ayah >= 1) timing().ayat[ayah - 1] else 0, state.playing)
-        state.surah < SURAH_COUNT -> finish(state.playing)
-        else -> stay
+        ayah > timing().ayat.size -> if (state.surah < SURAH_COUNT) finish(state.playing) else stay
+        ayah < 1 -> seek(0, state.playing)
+        event.by > 0 -> seek(starts.firstOrNull { it > event.ms } ?: starts.last(), state.playing)
+        else -> seek(starts.lastOrNull { it < event.ms } ?: starts.first(), state.playing)
       }
     }
     is Event.PlayAyah -> seek(startOf(timing(), event.ayah), true).with(awake(event.now))
@@ -186,7 +194,7 @@ fun step(state: State, event: Event, recordings: Recordings): Step {
       when {
         moved.ayah == state.ayah -> stay
         timerDone(event.now) && state.playing -> {
-          val back = seek(startOf(timing(), moved.ayah), false)
+          val back = seek(passStart(timing(), event.ms), false)
           Step(back.state.copy(sleep = Sleep.Off), listOf(Command.Pause) + back.commands)
         }
         else -> Step(moved, emptyList())

@@ -3,7 +3,7 @@
 // scrolls, slowly, while it is recited. Scroll anywhere: four seconds after you
 // stop, it goes back to the ayah being recited, gliding when it is near and
 // fading across when it is far. Tap an ayah to play from its first word.
-import type { Timing } from "@bisawt/catalog";
+import { passes, type Pass, type Timing } from "@bisawt/catalog";
 import { keepAyahEnd } from "@bisawt/justify";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -116,6 +116,7 @@ export function Ayat({
   const column = columnWidth(box.width);
   const fontSize = useTextSize(column);
   const blocks = useMemo(() => blocksOf(surah), [surah]);
+  const recited = useMemo(() => timing && passes(timing), [timing]);
   const lit = Math.max(
     0,
     blocks.findIndex((b) => b.ayah === litBlock(surah, ayah, timing)),
@@ -205,11 +206,11 @@ export function Ayat({
       const clear = (CLEAR_BOTTOM - CLEAR_TOP) * h;
       if (g.height <= clear) return g.top + g.height / 2 - (h * (CLEAR_TOP + CLEAR_BOTTOM)) / 2;
       // Taller than the clear middle: its first line at the top as it starts, its last at the bottom as it ends.
-      const span = spanOf(blocks[i]!.ayah, timing);
+      const span = timing && recited ? spanOf(blocks[i]!.ayah, recited, ms, timing.duration) : null;
       const p = span ? Math.min(1, Math.max(0, (ms - span[0]) / (span[1] - span[0]))) : 0;
       return g.top - h * CLEAR_TOP + p * (g.height - clear);
     },
-    [geometry, box.height, blocks, timing],
+    [geometry, box.height, blocks, recited, timing],
   );
 
   // A new surah: place its lit ayah at once, then show the column.
@@ -414,11 +415,12 @@ export function Ayat({
   );
 }
 
-/** When block `ayah` (0: the basmala) is recited in `timing`, if known. */
-function spanOf(ayah: number, timing: (Timing & { duration: number }) | undefined): [number, number] | null {
-  if (!timing) return null;
-  if (ayah === 0) return timing.basmala === null ? null : [timing.basmala, timing.ayat[0]!];
-  return [timing.ayat[ayah - 1]!, timing.ayat[ayah] ?? timing.duration];
+/** When block `ayah` (0: the basmala) is recited around `ms`, among a recording's passes: the pass of it that started
+ *  last by then, or its first, until the next pass starts or the file ends. Null if the reciter doesn't say it. */
+function spanOf(ayah: number, recited: Pass[], ms: number, duration: number): [number, number] | null {
+  const last = recited.findLastIndex((p) => p.ayah === ayah && p.start <= ms);
+  const i = last >= 0 ? last : recited.findIndex((p) => p.ayah === ayah);
+  return i < 0 ? null : [recited[i]!.start, recited[i + 1]?.start ?? duration];
 }
 
 const Block = memo(function Block({

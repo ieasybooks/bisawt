@@ -39,7 +39,8 @@ enum Event: Equatable, Sendable {
   case toggle(now: Int)
   case next
   case previous
-  case stepAyah(by: Int)
+  /// Steps carry where the player is, `ms` in the surah's file, as a reciter may recite an ayah more than once.
+  case stepAyah(by: Int, ms: Int)
   case playAyah(ayah: Int, now: Int)
   case switchReciter(String)
   case setSleep(Sleep)
@@ -146,12 +147,17 @@ struct Rules {
       return state.surah < surahCount ? resume(state.surah + 1, state.playing) : unchanged
     case .previous:
       return state.surah > 1 ? resume(state.surah - 1, state.playing) : unchanged
-    case .stepAyah(let by):
-      // A step goes to the ayah's own first word, so stepping on from the basmala goes forward.
-      let ayah = (state.ayah ?? 0) + by
-      let ayat = timing(state.surah).ayat
-      if ayah <= ayat.count { return seek(ayah >= 1 ? ayat[ayah - 1] : 0, state.playing) }
-      return state.surah < surahCount ? finish(state.playing) : unchanged
+    case .stepAyah(let by, let ms):
+      // A step moves by ayah, to the ayah's own first word, so stepping on from the basmala goes forward. Of an ayah
+      // recited more than once it takes the pass nearest in the step's direction: on, the first to start after the
+      // player; back, the last to start before it. On from a repeat with no later pass of the next ayah, its last.
+      let t = timing(state.surah)
+      let ayah = (ayahAt(t, ms) ?? 0) + by
+      if ayah > t.ayat.count { return state.surah < surahCount ? finish(state.playing) : unchanged }
+      if ayah < 1 { return seek(0, state.playing) }
+      let starts = passes(t).filter { $0.ayah == ayah }.map(\.start)
+      let to = by > 0 ? starts.first(where: { $0 > ms }) ?? starts[starts.count - 1] : starts.last(where: { $0 < ms }) ?? starts[0]
+      return seek(to, state.playing)
     case .playAyah(let ayah, let now):
       var played = seek(startOf(timing(state.surah), ayah), true)
       played.state.sleep = awake(now)
@@ -175,7 +181,7 @@ struct Rules {
       let moved = at(state, state.surah, ms)
       if moved.ayah == state.ayah { return unchanged }
       if timerDone(now) && state.playing {
-        var back = seek(startOf(timing(state.surah), moved.ayah), false)
+        var back = seek(passStart(timing(state.surah), ms), false)
         back.state.sleep = .off
         back.commands.insert(.pause, at: 0)
         return back
@@ -208,10 +214,18 @@ struct Rules {
   }
 }
 
-/// Where playing from an ayah, or resuming at it, starts. Ayah 1 starts with the file, so its basmala plays too.
+/// Where playing from an ayah, or resuming at it, starts: its first recitation. Ayah 1 starts with the file, so its
+/// basmala plays too.
 private func startOf(_ timing: Timing, _ ayah: Int?) -> Int {
   guard let ayah, ayah > 1, ayah <= timing.ayat.count else { return 0 }
   return timing.ayat[ayah - 1]
+}
+
+/// Where playing the pass recited at `ms` starts: as startOf for an ayah's first recitation, and at its own start for
+/// a later one.
+private func passStart(_ timing: Timing, _ ms: Int) -> Int {
+  guard let pass = passes(timing).last(where: { $0.start <= ms }), pass.start > timing.ayat[0] else { return 0 }
+  return pass.start
 }
 
 // MARK: - JSON, as packages/player's types write it
@@ -316,7 +330,7 @@ extension Event: Decodable {
     case "toggle": self = .toggle(now: try int(.now))
     case "next": self = .next
     case "previous": self = .previous
-    case "stepAyah": self = .stepAyah(by: try int(.by))
+    case "stepAyah": self = .stepAyah(by: try int(.by), ms: try int(.ms))
     case "playAyah": self = .playAyah(ayah: try int(.ayah), now: try int(.now))
     case "switchReciter": self = .switchReciter(try json.decode(String.self, forKey: .reciter))
     case "setSleep": self = .setSleep(try json.decode(Sleep.self, forKey: .sleep))
