@@ -48,7 +48,8 @@ type Word = { text: string; typed: string; article: boolean };
 /** The keys a name is found by, each with how well an exact and a prefix match count. */
 type Keys = Map<string, { exact: number; prefix: number }>;
 type Scored<T> = T & { quality: number };
-type Ranked = Scored<{ match: Match }>;
+/** `words`: how many of the query's words the match was found by, where it was found by a part of the query. */
+type Ranked = Scored<{ match: Match; words?: number }>;
 
 /** Lower case, without marks, apostrophes, tatweel or hamza, with each letter's
  *  other forms as one (ا for أ إ آ ٱ, ي for ى, ه for ة) and Latin digits. */
@@ -181,13 +182,16 @@ export function search(query: string, reciters: readonly ReciterInfo[]): Match[]
   // Equally good matches: surahs in order, each with its reciters in the list's order, then the reciters.
   const place = (m: Match): [number, number] =>
     m.kind === "reciter" ? [SURAHS.length + 1, listed.get(m.reciter)!] : [m.surah, m.kind === "pair" ? listed.get(m.reciter)! : -1];
+  // Of two names that parts of a query fit as well, the one the longer part fits comes first: "Abdul Rashid" of "Abdul
+  // Rashid Ali Sufi" names Sufi, where "Abdul" alone is a word of Abdul Basit's name too.
+  const longer = (a: Ranked, b: Ranked) => (a.match.kind === b.match.kind ? (b.words ?? 0) - (a.words ?? 0) : 0);
   const best = (a: Ranked, b: Ranked) => {
     const [pa, pb] = [place(a.match), place(b.match)];
-    return b.quality - a.quality || pa[0] - pb[0] || pa[1] - pb[1];
+    return b.quality - a.quality || longer(a, b) || pa[0] - pb[0] || pa[1] - pb[1];
   };
-  const singles = ({ surahs, reciters }: ReturnType<typeof find>): Ranked[] => [
-    ...surahs.map(({ surah, quality }) => ({ match: { kind: "surah", surah } as const, quality })),
-    ...reciters.map(({ reciter, quality }) => ({ match: { kind: "reciter", reciter } as const, quality })),
+  const singles = ({ surahs, reciters }: ReturnType<typeof find>, words?: number): Ranked[] => [
+    ...surahs.map(({ surah, quality }) => ({ match: { kind: "surah", surah } as const, quality, words })),
+    ...reciters.map(({ reciter, quality }) => ({ match: { kind: "reciter", reciter } as const, quality, words })),
   ];
 
   const pair = (s: Scored<{ surah: number }>, r: Scored<{ reciter: string }>): Ranked => ({
@@ -205,7 +209,7 @@ export function search(query: string, reciters: readonly ReciterInfo[]): Match[]
     if (all[k - 1]!.article || all.slice(k).every((w) => w.article)) continue;
     const first = find(all.slice(0, k), reciters);
     const last = find(all.slice(k), reciters);
-    parts.push(...singles(first), ...singles(last));
+    parts.push(...singles(first, k), ...singles(last, all.length - k));
     for (const s of first.surahs) if (s.quality >= WORDS) pairs.push(...last.reciters.map((r) => pair(s, r)));
     for (const r of first.reciters) if (r.quality >= WORDS) pairs.push(...last.surahs.map((s) => pair(s, r)));
   }
