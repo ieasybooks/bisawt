@@ -24,6 +24,8 @@ final class Downloads: NSObject {
   private var tasks: [String: (task: URLSessionDownloadTask, when: When)] = [:]
   private var written: [String: Int64] = [:]
   private var failures: [String: Int] = [:]
+  /// What iOS waits on after waking the app for a session's events, by the session's identifier.
+  private var finishing: [String: () -> Void] = [:]
   private var published = Date.distantPast
   /// Whether the tasks from before a relaunch are known, so none is started twice.
   private var restored = false
@@ -42,8 +44,7 @@ final class Downloads: NSObject {
       delegateQueue.underlyingQueue = queue
       delegateQueue.maxConcurrentOperationCount = 1
       for when in [When.now, .wifi] {
-        let id = "\(Bundle.main.bundleIdentifier ?? "bisawt").downloads.\(when.rawValue)"
-        let config = URLSessionConfiguration.background(withIdentifier: id)
+        let config = URLSessionConfiguration.background(withIdentifier: Self.session(when))
         config.allowsExpensiveNetworkAccess = when == .now
         config.isDiscretionary = false
         config.sessionSendsLaunchEvents = true
@@ -89,6 +90,16 @@ final class Downloads: NSObject {
   }
 
   func connectionChanged() { queue.async { self.publish() } }
+
+  /// Whether a background session's identifier is one of the downloads'.
+  static func owns(_ session: String) -> Bool { [When.now, .wifi].contains { Self.session($0) == session } }
+
+  /// Takes the events of a session iOS woke the app for, then calls `done`, which tells iOS they're handled.
+  func handleEvents(of session: String, then done: @escaping () -> Void) {
+    queue.async { self.finishing[session] = done }
+  }
+
+  private static func session(_ when: When) -> String { "\(Bundle.main.bundleIdentifier ?? "bisawt").downloads.\(when.rawValue)" }
 
   func catalogChanged() { queue.async { self.sync() } }
 
@@ -160,6 +171,12 @@ final class Downloads: NSObject {
 }
 
 extension Downloads: URLSessionDownloadDelegate {
+  func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
+    guard let done = session.configuration.identifier.flatMap({ finishing.removeValue(forKey: $0) }) else { return }
+    // As Apple asks: on the main thread, once the events are handled.
+    DispatchQueue.main.async(execute: done)
+  }
+
   func urlSession(
     _ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData _: Int64, totalBytesWritten: Int64,
     totalBytesExpectedToWrite _: Int64
