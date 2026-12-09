@@ -2,22 +2,27 @@
 // sky's horizon, as in the mocks. Drag its grip down, tap the page, press
 // Escape or the back button to put it away.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
 import { useDismiss } from "./dismiss";
-import { ease, useReduceMotion } from "./motion";
+import { useReduceMotion } from "./motion";
 import { Grain } from "./Grain";
 import { GUTTER } from "./Page";
 
 const web = Platform.OS === "web";
+/** The pace of iOS's own sheets: a quick start, then a long, soft landing. */
+const PACE = Easing.bezier(0.32, 0.72, 0, 1);
+const RISE_MS = 460;
+const FALL_MS = 320;
 
 export function Sheet({
   open,
   onClose,
   lang,
   tall,
+  ready = true,
   children,
 }: {
   open: boolean;
@@ -25,25 +30,42 @@ export function Sheet({
   lang: Lang;
   /** A list that takes the page down to just under the top. */
   tall?: boolean;
+  /** False while its contents still settle, such as a list scrolling to a row. It rises once they have. */
+  ready?: boolean;
   children: ReactNode;
 }) {
   const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useReduceMotion();
+  const { height: screen } = useWindowDimensions();
   const shown = useRef(new Animated.Value(0)).current;
   const drag = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = useState(open);
-  const [height, setHeight] = useState(800);
+  if (open && !mounted) setMounted(true);
+  /** Its height once laid out. Until then it waits below the screen. */
+  const [height, setHeight] = useState<number | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
 
+  // It rises only once it is laid out with its contents in place, so no part of the rise happens
+  // before there is anything to see. It falls from wherever a finger let it go.
+  const waiting = open && (height === null || !ready);
   useEffect(() => {
-    if (open) setMounted(true);
-    drag.setValue(0);
-    const animation = Animated.timing(shown, { toValue: open ? 1 : 0, duration: reduce ? 0 : 340, easing: ease, useNativeDriver: !web });
-    animation.start(({ finished }) => finished && !open && setMounted(false));
+    if (waiting) return;
+    if (open) drag.setValue(0);
+    const animation = Animated.timing(shown, {
+      toValue: open ? 1 : 0,
+      duration: reduce ? 0 : open ? RISE_MS : FALL_MS,
+      easing: PACE,
+      useNativeDriver: !web,
+    });
+    animation.start(({ finished }) => {
+      if (!finished || open) return;
+      setMounted(false);
+      setHeight(null);
+    });
     return () => animation.stop();
-  }, [open, reduce, shown, drag]);
+  }, [open, waiting, reduce, shown, drag]);
 
   useDismiss(open, onClose);
 
@@ -59,7 +81,8 @@ export function Sheet({
   ).current;
 
   if (!mounted) return null;
-  const translateY = Animated.add(shown.interpolate({ inputRange: [0, 1], outputRange: [height + 40, 0] }), drag);
+  const below = (height ?? screen) + 40;
+  const translateY = Animated.add(shown.interpolate({ inputRange: [0, 1], outputRange: [below, 0] }), drag);
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={open ? "auto" : "none"}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim, opacity: shown }]}>

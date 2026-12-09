@@ -4,7 +4,7 @@
 // tapping one says why in place of his style, as the dial does for a surah.
 import { SURAHS, type Reciter } from "@bisawt/catalog";
 import type { State } from "@bisawt/player";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { t, type Lang } from "../i18n";
 import { ayahReached, useNote, usePlayable } from "../listen/recitation";
@@ -38,6 +38,13 @@ export function Reciters({
   const current = useRef<number | null>(null);
   /** Opened, and not yet scrolled to him. */
   const pending = useRef(false);
+  /** The list is at him, so the sheet can rise with it in place. */
+  const [placed, setPlaced] = useState(false);
+  // While the sheet is put away its list is gone, and with it where his row was.
+  const setScroll = useCallback((view: ScrollViewInstance | null) => {
+    scroll.current = view;
+    if (!view) current.current = null;
+  }, []);
 
   /** The dimmed reciter last tapped, whose row says why for a few seconds. */
   const [said, say] = useNote<string>();
@@ -48,15 +55,17 @@ export function Reciters({
   const ayah = ayahReached(state);
   const hint = ayah ? t(lang, "pickerCarryOn", { surah, n: ayah }) : t(lang, "pickerStart", { surah });
 
-  // It opens with the reciter reciting now in view: at once if his row is still laid out from the last
-  // opening, or as soon as it is. Rows laid out again later (a favourite starred) don't move the list.
+  // It opens with the reciter reciting now in view, before it rises: at once if his row is still laid
+  // out from the last opening, or as soon as it is. Rows laid out again later (a favourite starred)
+  // don't move the list.
   const toCurrent = () => {
     if (current.current === null || !scroll.current) return;
     pending.current = false;
-    scroll.current?.scrollTo({ y: Math.max(0, current.current - 160), animated: false });
+    scroll.current.scrollTo({ y: Math.max(0, current.current - 160), animated: false });
+    setPlaced(true);
   };
   useEffect(() => {
-    if (!open) return;
+    if (!open) return setPlaced(false);
     pending.current = true;
     toCurrent();
   }, [open]);
@@ -85,9 +94,9 @@ export function Reciters({
   );
 
   return (
-    <Sheet open={open} onClose={onClose} lang={lang} tall>
+    <Sheet open={open} onClose={onClose} lang={lang} tall ready={placed || !reciters.some((r) => r.id === state.reciter)}>
       <Text style={[styles.hint, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink }]}>{hint}</Text>
-      <ScrollView ref={scroll} style={list.scroll} contentContainerStyle={list.content} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={setScroll} style={list.scroll} contentContainerStyle={list.content} showsVerticalScrollIndicator={false}>
         {favoured.length > 0 && <ListHeading label={t(lang, "favourites")} lang={lang} />}
         {favoured.map((r) => row(r, "favourites"))}
         {favoured.length > 0 && <ListHeading label={t(lang, "allReciters")} lang={lang} />}
