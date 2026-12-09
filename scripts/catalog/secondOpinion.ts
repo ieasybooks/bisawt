@@ -16,7 +16,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { download, inParallel, retry } from "./download.ts";
 import type { AyahTiming } from "./mp3quran.ts";
-import { CACHE, surahNumber } from "./paths.ts";
+import { CACHE, REPO, surahNumber } from "./paths.ts";
 import { NEAR_MS } from "./pauses.ts";
 import type { Words } from "./lostPlace.ts";
 import { QUA_CUT, QUA_RELEASE, quaCatalog, quaStarts, quaTimings } from "./qua.ts";
@@ -112,6 +112,22 @@ async function unchangedSinceCut(url: string, file: FileId): Promise<boolean> {
     head.get("etag")?.replaceAll('"', "") === md5 &&
     modified.getTime() < QUA_CUT.getTime()
   );
+}
+
+/** Our own alignment of single surahs, kept in catalog/aligned.json by recording (`originOf`) and surah: where each
+ *  ayah's voice begins in the file whose sha256 it names, which nothing else times. Made where the pause check can't
+ *  settle a surah of a recording no other aligner times; see docs/catalog.md. */
+export const ALIGNED_FILE = join(REPO, "catalog", "aligned.json");
+type Aligned = Record<string, Record<string, { sha256: string; ayat: number[] }>>;
+
+export function ourAlignment(origin: string, files: FileId[]): Opinion | null {
+  const aligned = (JSON.parse(readFileSync(ALIGNED_FILE, "utf8")) as Aligned)[origin] ?? {};
+  const starts: Starts = new Map();
+  for (const file of files) {
+    const surah = aligned[String(file.surah)];
+    if (surah?.sha256 === file.sha256) starts.set(file.surah, new Map(surah.ayat.map((at, i) => [i + 1, at])));
+  }
+  return starts.size ? { source: `our alignment (${[...starts.keys()].join(", ")})`, starts } : null;
 }
 
 /** Every second opinion on a recording: QUA where it times these files, and voltarostudio. */

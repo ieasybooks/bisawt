@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreement, confirmedProblems, movedOpinion, voiceStarts, type Opinion, type Starts } from "./secondOpinion.ts";
+import { agreement, confirmedProblems, movedOpinion, ourAlignment, voiceStarts, type Opinion, type Starts } from "./secondOpinion.ts";
 
 /** One surah's starts, ayah 1 first. */
 const surah = (...ms: number[]): Starts => new Map([[1, new Map(ms.map((at, i) => [i + 1, at]))]]);
@@ -78,6 +78,15 @@ describe("movedOpinion", () => {
     );
     expect(moved.starts.get(1)!.get(1)).toBe(1025);
     expect(moved.timelines!.get(1)).toEqual({ entries: [[1, 1025, 4025]], words: [[[1125, 1925]]] });
+  });
+});
+
+describe("ourAlignment", () => {
+  it("times only the very file it heard", () => {
+    const zalzalah = { surah: 99, bytes: 0, path: "", sha256: "7cfc265a12e1e6a902b27a1f0078cf075c6a6cb9fd7107e9783bdcc5c6fa6e6b" };
+    expect(ourAlignment("qua/raad_al_kurdi_yt", [zalzalah])?.starts.get(99)?.size).toBe(8);
+    expect(ourAlignment("qua/raad_al_kurdi_yt", [{ ...zalzalah, sha256: "0".repeat(64) }])).toBeNull();
+    expect(ourAlignment("maher-muaiqly/r3", [zalzalah])).toBeNull();
   });
 });
 

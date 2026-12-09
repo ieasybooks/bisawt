@@ -14,6 +14,14 @@ it("passes timings mostly in a pause, with few off one and no surah shifted thro
   expect(pauseCheckProblems({ total: 1000, inPause: 930, off: 25 }, [{ surah: 112, shift: -700 }])).toEqual([]);
 });
 
+it("passes a shifted surah where an opinion that times it agrees with nearly all its starts as they are", () => {
+  // Raad Al-Kurdi's Az-Zalzalah fits 3 s later, but our own alignment agrees with all nine of its starts.
+  expect(pauseCheckProblems({ total: 6236, inPause: 5936, off: 177 }, [{ surah: 99, shift: 3000, agreed: 8, of: 8 }])).toEqual([]);
+  expect(pauseCheckProblems({ total: 6236, inPause: 5936, off: 177 }, [{ surah: 99, shift: 3000, agreed: 7, of: 8 }])).toEqual([
+    "pause check: 99 Az-Zalzalah fits better with every start 3.0 s later",
+  ]);
+});
+
 it("turns away timings it can't check, timings off a pause, and a surah shifted throughout", () => {
   expect(pauseCheckProblems({ total: 1000, inPause: 42, off: 26 }, [])).toEqual(["pause check: 4.2% of starts in a pause, under 90.0%"]);
   expect(pauseCheckProblems({ total: 1000, inPause: 920, off: 37 }, [])).toEqual(["pause check: 3.7% of starts off a pause, over 3.0%"]);

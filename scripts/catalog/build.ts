@@ -39,6 +39,7 @@ import {
   agreement,
   confirmedProblems,
   movedOpinion,
+  ourAlignment,
   secondOpinions,
   voiceStarts,
   type FileId,
@@ -62,28 +63,35 @@ const CONTROL_SHIFT_MS = 3700;
  * moving early or late; joined ayat are allowed, but too few starts in a
  * pause leave the timings unchecked; and a surah whose starts all fit
  * better moved by over 1.5 s is wrong throughout, as Al-Ikhlas half a
- * second late is not. Set on 9 December 2026 from the first 21 reciters,
- * where the passing ones had 93% or more in a pause and 2.5% or fewer off.
+ * second late is not, unless an opinion that times that surah agrees with
+ * nearly all its starts as they are (our own alignment of a surah, where
+ * nothing else times the recording). Set on 9 December 2026 from the first
+ * 21 reciters, where the passing ones had 93% or more in a pause and 2.5% or
+ * fewer off.
  */
-const PASS = { inPause: 0.9, off: 0.03, shiftMs: 1500 };
+const PASS = { inPause: 0.9, off: 0.03, shiftMs: 1500, shiftAgreed: 0.98 };
 
 /** What keeps a recording's timings out of the catalog, by the pause check. */
 export function pauseCheckProblems(
   tally: { total: number; inPause: number; off: number },
-  shifts: { surah: number; shift: number }[],
+  shifts: { surah: number; shift: number; agreed?: number; of?: number }[],
 ): string[] {
   const problems: string[] = [];
   if (tally.inPause < PASS.inPause * tally.total)
     problems.push(`pause check: ${percent(tally.inPause / tally.total)} of starts in a pause, under ${percent(PASS.inPause)}`);
   if (tally.off > PASS.off * tally.total)
     problems.push(`pause check: ${percent(tally.off / tally.total)} of starts off a pause, over ${percent(PASS.off)}`);
-  for (const { surah, shift } of shifts)
-    if (Math.abs(shift) > PASS.shiftMs)
+  for (const { surah, shift, agreed = 0, of = Infinity } of shifts)
+    if (Math.abs(shift) > PASS.shiftMs && agreed < PASS.shiftAgreed * of)
       problems.push(
         `pause check: ${surahName(surah)} fits better with every start ${seconds(Math.abs(shift))} ${shift > 0 ? "later" : "earlier"}`,
       );
   return problems;
 }
+
+/** The second opinions' check holds a recording they time most of; one they time in a few surahs is held to the pause check. */
+const OPINIONS_TIME = 0.5;
+
 type Measured = {
   surah: number;
   /** The file the catalog names: mp3quran's, or one serve.ts put in its place. */
@@ -217,9 +225,9 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   const verdictIn = (surah: number) => (at: number) => verdict(offsetToPause(at, pauses[surah - 1]!));
   // The opinions are on the files the aligner timed; moved onto the files served, as the timings are.
   const timedFiles = measured.map((m) => m.timed);
-  const opinions = (code ? await secondOpinions(code, timedFiles) : []).map((o) =>
-    movedOpinion(o, (surah, ms) => (measured[surah - 1]!.copy ? mapTime(ms, measured[surah - 1]!.copy!) : ms)),
-  );
+  const opinions = [...(code ? await secondOpinions(code, timedFiles) : []), ourAlignment(originOf(source), timedFiles)]
+    .filter((o) => o !== null)
+    .map((o) => movedOpinion(o, (surah, ms) => (measured[surah - 1]!.copy ? mapTime(ms, measured[surah - 1]!.copy!) : ms)));
   /** The opinion that times every pass (QUA), which the light is held to. */
   const follower = opinions.find((o) => o.timelines);
   const firstVoices = new Map(measured.map((m) => [m.surah, voiceStarts(m.entries)]));
@@ -362,9 +370,9 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   const shiftsAgreed = shifts.map(({ surah, shift }) => ({ surah, shift, agreed: surahAgreed(surah), of: surahStarts(surah) }));
   const pauseProblems = !total
     ? []
-    : opinions.length
+    : timedByOpinion >= OPINIONS_TIME * total
       ? confirmedProblems({ total, confirmed: starts.filter(confirmed).length, errors: errors.length }, shiftsAgreed)
-      : pauseCheckProblems({ total, inPause: count("pause"), off: count("off") }, shifts);
+      : pauseCheckProblems({ total, inPause: count("pause"), off: count("off") }, shiftsAgreed);
   const problems = [
     ...measured.flatMap((m) => m.problems.map((p) => `${surahName(m.surah)}: ${p}`)),
     ...timingProblems,
