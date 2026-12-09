@@ -130,7 +130,7 @@ function Row({
   let icon = <GetIcon />;
   if (draining) {
     line = `${style} · ${t(lang, "removing")}`;
-    icon = <Drain rtl={lang === "ar"} />;
+    icon = <Drain />;
   } else if (download.kind === "kept") {
     label = t(lang, "removeDownload", { reciter: name });
     icon = confirming ? <Chip label={t(lang, "remove")} lang={lang} on style={styles.remove} /> : <KeptIcon />;
@@ -138,7 +138,7 @@ function Row({
     const p = Math.min(1, download.bytes / total);
     line = `${style} · ${t(lang, "downloadedOf", { p: Math.round(p * 100), size: size(total, lang) })}`;
     label = t(lang, "stopDownload", { reciter: name });
-    icon = <Progress p={p} rtl={lang === "ar"} />;
+    icon = <Progress p={p} />;
   } else if (download.kind === "waiting") {
     line = `${style} · ${t(lang, "waitingWifi")}`;
     label = t(lang, "stopDownload", { reciter: name });
@@ -206,24 +206,24 @@ function KeptIcon() {
   );
 }
 
-function Progress({ p, rtl }: { p: number; rtl: boolean }) {
+function Progress({ p }: { p: number }) {
   const { palette } = useTheme();
   return (
     <Svg width={26} height={26} viewBox="0 0 26 26">
-      <Fill p={p} rtl={rtl} />
+      <Fill p={p} />
       <Rect x={10} y={10} width={6} height={6} rx={1.2} fill={palette.ink} />
     </Svg>
   );
 }
 
 /** The circle a download fills. */
-function Fill({ p, rtl }: { p: number; rtl: boolean }) {
+function Fill({ p }: { p: number }) {
   const { palette } = useTheme();
-  return <Arc cx={13} cy={13} r={R} p={p} rtl={rtl} ink={palette.ink} track={palette.line} width={2} trackWidth={1.6} />;
+  return <Arc cx={13} cy={13} r={R} p={p} ink={palette.ink} track={palette.line} width={2} trackWidth={1.6} />;
 }
 
 /** A removed reciter's circle empties while the files go. */
-function Drain({ rtl }: { rtl: boolean }) {
+function Drain() {
   const value = useRef(new Animated.Value(1)).current;
   const [p, setP] = useState(1);
   useEffect(() => {
@@ -233,7 +233,7 @@ function Drain({ rtl }: { rtl: boolean }) {
   }, [value]);
   return (
     <Svg width={26} height={26} viewBox="0 0 26 26">
-      <Fill p={p} rtl={rtl} />
+      <Fill p={p} />
     </Svg>
   );
 }

@@ -9,9 +9,8 @@ import { useWindowPlace } from "../ui/viewport";
 import { BOX, BUTTON, GAP, LINE, RADIUS, ringInks, STROKE } from "./ringInks";
 
 /**
- * The ring: it only plays and pauses, and fills as the surah goes, the way the
- * page reads (right to left from the top in Arabic). Under it, where the
- * recitation is, or a note in its place.
+ * The ring: it only plays and pauses, and fills clockwise as the surah goes.
+ * Under it, where the recitation is, or a note in its place.
  */
 export function Ring({
   playing,
@@ -45,17 +44,7 @@ export function Ring({
         hitSlop={12}
       >
         <Svg width={BOX} height={BOX} viewBox={`0 0 ${BOX} ${BOX}`} style={styles.track}>
-          <Arc
-            cx={BOX / 2}
-            cy={BOX / 2}
-            r={RADIUS}
-            p={progress}
-            rtl={lang === "ar"}
-            ink={ringInk}
-            track={lineOf(ringInk)}
-            width={STROKE}
-            trackWidth={1.5}
-          />
+          <Arc cx={BOX / 2} cy={BOX / 2} r={RADIUS} p={progress} ink={ringInk} track={lineOf(ringInk)} width={STROKE} trackWidth={1.5} />
         </Svg>
         {playing ? <PauseIcon color={ringInk} /> : <PlayIcon color={ringInk} />}
       </Pressable>

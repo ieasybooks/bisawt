@@ -1,17 +1,15 @@
 import { Circle } from "react-native-svg";
 
 /**
- * A circle's track and the arc that fills it as `p` goes from 0 to 1, from the
- * top and the way the page reads: clockwise, or counter-clockwise in Arabic.
- * The ring fills with the surah, a download's circle with the reciter. Drawn
- * inside an <Svg>.
+ * A circle's track and the arc that fills it as `p` goes from 0 to 1, clockwise
+ * from the top as a clock's hand goes, in Arabic too. The ring fills with the
+ * surah, a download's circle with the reciter. Drawn inside an <Svg>.
  */
 export function Arc({
   cx,
   cy,
   r,
   p,
-  rtl,
   ink,
   track,
   width,
@@ -21,7 +19,6 @@ export function Arc({
   cy: number;
   r: number;
   p: number;
-  rtl: boolean;
   ink: string;
   track: string;
   width: number;
@@ -45,7 +42,7 @@ export function Arc({
           strokeLinecap="round"
           strokeDasharray={`${length} ${length}`}
           strokeDashoffset={length - filled}
-          transform={rtl ? `matrix(-1 0 0 1 ${2 * cx} 0) ${turn}` : turn}
+          transform={turn}
         />
       )}
     </>
