@@ -103,12 +103,17 @@ class Playback private constructor(private val context: Context) {
       else if (!play) player.pause()
     }
 
+  /** Calls `listener` on the main thread with each change, until the returned function is called. */
   fun listen(listener: (Change) -> Unit): () -> Unit {
     listeners += listener
     return { listeners -= listener }
   }
 
-  private fun changed(change: Change) = listeners.forEach { it(change) }
+  // The favourites change on the JavaScript thread and the connection on the system's own.
+  private fun changed(change: Change) {
+    val tell = { listeners.forEach { it(change) } }
+    if (Looper.myLooper() == Looper.getMainLooper()) tell() else main.post(tell)
+  }
 
   private fun apply(event: Event) {
     val (next, commands) = step(state, event, catalog)
