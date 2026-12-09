@@ -3,16 +3,17 @@
 // marks who is reciting. Reciters who can't recite this surah now dim.
 import { SURAHS, type Reciter } from "@bisawt/catalog";
 import type { State } from "@bisawt/player";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { t, type Lang } from "../i18n";
 import { ayahReached, usePlayable } from "../listen/recitation";
 import { useFavourites } from "../player";
-import { MUTED, SECONDARY, useTheme } from "../theme";
+import { SECONDARY, useTheme } from "../theme";
 import { captionSize, uiFont } from "../ui/fonts";
 import { StarIcon } from "../ui/icons";
-import { GUTTER } from "../ui/Page";
+import { list, ListHeading } from "../ui/List";
 import { Sheet } from "../ui/Sheet";
+import { useByName } from "./byName";
 
 export function Reciters({
   open,
@@ -34,7 +35,7 @@ export function Reciters({
   const scroll = useRef<ScrollViewInstance>(null);
   const current = useRef(0);
 
-  const sorted = useMemo(() => [...reciters].sort((a, b) => a.name[lang].localeCompare(b.name[lang], lang)), [reciters, lang]);
+  const sorted = useByName(reciters, lang);
   const favoured = sorted.filter((r) => favourites.includes(r.id));
   const surah = SURAHS[state.surah - 1]![lang];
   const ayah = ayahReached(state);
@@ -59,17 +60,13 @@ export function Reciters({
     />
   );
 
-  const heading = (label: string) => (
-    <Text style={[styles.heading, { fontFamily: uiFont(lang, "medium"), fontSize: captionSize(lang), color: palette.ink }]}>{label}</Text>
-  );
-
   return (
     <Sheet open={open} onClose={onClose} lang={lang} tall>
       <Text style={[styles.hint, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink }]}>{hint}</Text>
-      <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {favoured.length > 0 && heading(t(lang, "favourites"))}
+      <ScrollView ref={scroll} style={list.scroll} contentContainerStyle={list.content} showsVerticalScrollIndicator={false}>
+        {favoured.length > 0 && <ListHeading label={t(lang, "favourites")} lang={lang} />}
         {favoured.map((r) => row(r, "favourites"))}
-        {favoured.length > 0 && heading(t(lang, "allReciters"))}
+        {favoured.length > 0 && <ListHeading label={t(lang, "allReciters")} lang={lang} />}
         {sorted.map((r) => row(r, "all"))}
       </ScrollView>
     </Sheet>
@@ -99,7 +96,10 @@ function Row({
   const dim = !usePlayable(reciter.id)(surah);
   const name = reciter.name[lang];
   return (
-    <View style={[styles.row, { borderBottomColor: palette.sep }]} onLayout={onLayout && ((e) => onLayout(e.nativeEvent.layout.y))}>
+    <View
+      style={[list.row, styles.row, { borderBottomColor: palette.sep }]}
+      onLayout={onLayout && ((e) => onLayout(e.nativeEvent.layout.y))}
+    >
       {current && <View style={[styles.bar, { backgroundColor: palette.ink }]} />}
       <Pressable
         onPress={onPick}
@@ -108,8 +108,8 @@ function Row({
         accessibilityState={{ selected: current }}
         accessibilityLabel={`${name}${lang === "ar" ? "، " : ", "}${t(lang, reciter.style)}`}
       >
-        <Text style={[styles.name, { fontFamily: uiFont(lang, "medium"), color: palette.ink }]}>{name}</Text>
-        <Text style={[styles.style, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink }]}>
+        <Text style={[list.name, { fontFamily: uiFont(lang, "medium"), color: palette.ink }]}>{name}</Text>
+        <Text style={[list.caption, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink }]}>
           {t(lang, reciter.style)}
         </Text>
       </Pressable>
@@ -128,14 +128,9 @@ function Row({
 
 const styles = StyleSheet.create({
   hint: { opacity: SECONDARY, textAlign: "center", paddingBottom: 10 },
-  list: { flex: 1, marginHorizontal: -GUTTER },
-  content: { paddingHorizontal: GUTTER, paddingBottom: 40 },
-  heading: { opacity: MUTED, paddingTop: 16, paddingBottom: 4, paddingHorizontal: 4 },
-  row: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4, borderBottomWidth: 1 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
   bar: { position: "absolute", start: -10, top: 16, bottom: 16, width: 2, borderRadius: 2 },
   who: { flex: 1, paddingVertical: 6 },
-  name: { fontSize: 16, lineHeight: 25 },
-  style: { opacity: SECONDARY, marginTop: 1 },
   star: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
   faint: { opacity: 0.32 },
   dim: { opacity: 0.5 },

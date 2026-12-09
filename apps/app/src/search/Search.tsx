@@ -14,6 +14,7 @@ import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
 import { useDismiss } from "../ui/dismiss";
 import { SearchIcon } from "../ui/icons";
 import { useFade } from "../ui/motion";
+import { list } from "../ui/List";
 import { GUTTER, Page } from "../ui/Page";
 
 const web = Platform.OS === "web";
@@ -122,7 +123,7 @@ function Result({
   }
   const arabicTitle = surahTitle && lang === "ar";
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.result, { borderBottomColor: palette.sep }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={[list.row, styles.result, { borderBottomColor: palette.sep }]}>
       {top && <View style={[styles.mark, { backgroundColor: palette.ink }]} />}
       <Text
         style={[
@@ -132,7 +133,7 @@ function Result({
       >
         {title}
       </Text>
-      <Text style={[styles.line, font, { fontSize: captionSize(lang) }]}>{line}</Text>
+      <Text style={[list.caption, font, { fontSize: captionSize(lang) }]}>{line}</Text>
     </Pressable>
   );
 }
@@ -147,11 +148,10 @@ const styles = StyleSheet.create({
   list: { flex: 1, marginTop: 14 },
   // On the content, not the scroll view: iOS shifts a right-to-left scroll view's content by its own padding.
   results: { paddingHorizontal: GUTTER },
-  result: { minHeight: 64, justifyContent: "center", paddingVertical: 6, paddingHorizontal: 4, borderBottomWidth: 1 },
+  result: { justifyContent: "center", paddingVertical: 6 },
   mark: { position: "absolute", start: -10, top: 14, bottom: 14, width: 2, borderRadius: 2 },
   surah: { fontFamily: MADINA, fontSize: 23, lineHeight: 34 },
   english: { fontSize: 17, lineHeight: 26 },
   reciter: { fontSize: 16, lineHeight: 26 },
-  line: { opacity: SECONDARY, marginTop: 1 },
   none: { fontSize: 14, opacity: SECONDARY, textAlign: "center", marginTop: 24 },
 });
