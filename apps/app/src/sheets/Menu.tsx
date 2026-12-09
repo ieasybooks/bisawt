@@ -7,6 +7,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState, type ReactNode } from "react";
 import { Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { clock, t, type Lang } from "../i18n";
+import { TEXTS } from "../about/texts";
 import { ayahReached } from "../listen/recitation";
 import { paths, SITE } from "../paths";
 import { DARK, LIGHT, SECONDARY, THEMES, useTheme, type ThemeName } from "../theme";
@@ -88,7 +89,7 @@ export function Menu({
           ))}
         </View>
       </Group>
-      <Item label={t(lang, "about")} lang={lang} onPress={onAbout} />
+      <Item label={TEXTS.about[lang].title} lang={lang} onPress={onAbout} />
     </Sheet>
   );
 }

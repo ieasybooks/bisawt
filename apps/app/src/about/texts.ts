@@ -14,13 +14,14 @@ export const PAGES: readonly PageName[] = ["about", "support", "privacy", "terms
 export type Section = { title: string; body: string[] };
 export type PageText = { title: string; description: string; lead: string; sections: Section[] };
 
-/** A paragraph's runs of text, each a link when it has an address. */
-export function runs(paragraph: string): { text: string; href?: string }[] {
-  const out: { text: string; href?: string }[] = [];
+/** A paragraph's runs of text, each a link when it has an address or names one of these pages. */
+export function runs(paragraph: string): { text: string; href?: string; page?: PageName }[] {
+  const out: { text: string; href?: string; page?: PageName }[] = [];
   let at = 0;
   for (const m of paragraph.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)) {
     if (m.index > at) out.push({ text: paragraph.slice(at, m.index) });
-    out.push({ text: m[1]!, href: m[2]! });
+    const page = PAGES.find((name) => m[2] === `/${name}`);
+    out.push(page ? { text: m[1]!, page } : { text: m[1]!, href: m[2]! });
     at = m.index + m[0].length;
   }
   if (at < paragraph.length) out.push({ text: paragraph.slice(at) });

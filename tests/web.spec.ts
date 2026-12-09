@@ -179,10 +179,18 @@ test("Share hands the browser the link once, and a share put away copies nothing
   await expect(page.getByText("Link copied")).toHaveCount(0);
 });
 
-test("each text page links to the other three", async ({ page }) => {
+test("each text page links to the other three, and to them from its text", async ({ page }) => {
   await open(page, "/en/about");
   await expect(page.getByRole("heading", { name: "About Bisawt" })).toBeVisible();
-  await page.getByRole("link", { name: "Privacy policy" }).click();
-  await expect(page).toHaveURL(/\/en\/privacy$/);
+  for (const [name, path] of [
+    ["Contact & support", "/en/support"],
+    ["Privacy policy", "/en/privacy"],
+    ["Terms of use", "/en/terms"],
+  ])
+    await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute("href", path!);
+  await page.getByRole("link", { name: "Contact & support" }).click();
+  await expect(page).toHaveURL(/\/en\/support$/);
   await expect(page.getByText("easybooksdev@gmail.com").first()).toBeVisible();
+  await page.getByRole("link", { name: "the privacy policy" }).click();
+  await expect(page).toHaveURL(/\/en\/privacy$/);
 });

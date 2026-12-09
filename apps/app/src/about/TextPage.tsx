@@ -71,7 +71,7 @@ export function TextPage({ page }: { page: PageName }) {
                   href={paths[other](lang)}
                   style={[styles.link, styles.pageLink, font("medium"), { textDecorationColor: palette.line }]}
                 >
-                  {t(lang, other)}
+                  {TEXTS[other][lang].title}
                 </Link>
               ))}
             </View>
@@ -88,13 +88,13 @@ function Paragraph({ text, lang, style }: { text: string; lang: Lang; style: Sty
   return (
     <Text style={style}>
       {runs(text).map((run, i) =>
-        run.href === undefined ? (
+        run.page === undefined && run.href === undefined ? (
           run.text
         ) : (
           <Link
             key={i}
-            href={run.href.startsWith("/") ? `/${lang}${run.href}` : run.href}
-            {...(run.href.startsWith("https:") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+            href={run.page ? paths[run.page](lang) : run.href!}
+            {...(run.href?.startsWith("https:") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
             style={[styles.link, { textDecorationColor: palette.line }]}
           >
             {run.text}
