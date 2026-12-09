@@ -8,6 +8,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ayat, SetAhead } from "../ayat/Ayat";
 import { Menu } from "../sheets/Menu";
 import { Reciters } from "../sheets/Reciters";
+import { Search } from "../search/Search";
+import type { Match } from "@bisawt/quran";
 import { clock, t } from "../i18n";
 import { useLang } from "../lang";
 import { paths } from "../paths";
@@ -75,6 +77,14 @@ export function Listen() {
   const dimmed = useCallback(() => false, []);
   const playAyah = useCallback((ayah: number) => send({ type: "playAyah", ayah, now: Date.now() }), [send]);
   const timing = reciter?.surahs[state.surah - 1];
+  const choose = useCallback(
+    (match: Match) => {
+      setSheet(null);
+      if (match.kind !== "surah" && match.reciter !== state.reciter) send({ type: "switchReciter", reciter: match.reciter });
+      if (match.kind !== "reciter") send({ type: "playSurah", surah: match.surah, now: Date.now() });
+    },
+    [send, state.reciter],
+  );
 
   return (
     <Page>
@@ -84,7 +94,7 @@ export function Listen() {
           reciter={reciter}
           surah={state.surah}
           reading={reading}
-          onSearch={() => {}}
+          onSearch={() => setSheet("search")}
           onReciter={() => setSheet("reciters")}
           onMenu={() => setSheet("menu")}
           onClose={close}
@@ -129,6 +139,7 @@ export function Listen() {
           note={null}
         />
       </View>
+      <Search open={sheet === "search"} onClose={closeSheet} lang={lang} state={state} reciters={reciters} onChoose={choose} />
       <Reciters
         open={sheet === "reciters"}
         onClose={closeSheet}
