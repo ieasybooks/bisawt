@@ -13,7 +13,7 @@ import { Reciters } from "../sheets/Reciters";
 import { Search } from "../search/Search";
 import { clock, t } from "../i18n";
 import { useLang } from "../lang";
-import { paths } from "../paths";
+import { goBack, isSurahPath, paths } from "../paths";
 import { useConnection, useDownloads, useOnPhone, usePlayer, usePosition, useReciters } from "../player";
 import type { Position } from "../player/api";
 import { Page } from "../ui/Page";
@@ -27,9 +27,6 @@ import { Ring } from "./Ring";
 
 /** How long the note under the ring stays. */
 const NOTE_MS = 3000;
-
-/** Whether an address is a surah's: /<lang>/<reciter>/<surah>[/<ayah>]. */
-export const isSurahPath = (pathname: string) => pathname.split("/").filter(Boolean).length >= 3;
 
 /** Where the recitation is, between the player's few updates a second: the ayat page scrolls by it. */
 function useClock(position: Position, playing: boolean): () => number {
@@ -104,7 +101,7 @@ export function Listen() {
     [send, dimmed, lang],
   );
   const open = useCallback(() => router.push(paths.surah(lang, state.reciter, state.surah)), [router, lang, state.reciter, state.surah]);
-  const close = useCallback(() => (router.canGoBack() ? router.back() : router.replace(paths.listen(lang))), [router, lang]);
+  const close = useCallback(() => goBack(router, lang), [router, lang]);
   const playAyah = useCallback((ayah: number) => send({ type: "playAyah", ayah, now: Date.now() }), [send]);
   const timing = reciter?.surahs[state.surah - 1];
   const choose = useCallback(

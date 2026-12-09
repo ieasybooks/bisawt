@@ -1,6 +1,8 @@
 // The interface's words in Arabic and English. The ayat and surah names come
 // from @bisawt/quran and @bisawt/catalog; reciters' names from the catalog.
-export type Lang = "ar" | "en";
+export const LANGS = ["ar", "en"] as const;
+export type Lang = (typeof LANGS)[number];
+export const isLang = (value: unknown): value is Lang => LANGS.includes(value as Lang);
 
 const ar = {
   appName: "بصوت",

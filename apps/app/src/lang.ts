@@ -5,18 +5,13 @@ import { getLocales } from "expo-localization";
 import { usePathname } from "expo-router";
 import { Platform } from "react-native";
 import type { Lang } from "./i18n";
+import { langOfPath } from "./paths";
 
 export const web = Platform.OS === "web";
 
 /** Arabic on a phone or browser set to Arabic, English otherwise. */
 export function preferredLang(): Lang {
   return getLocales()[0]?.languageCode === "ar" ? "ar" : "en";
-}
-
-/** The language a web address names, if it names one. */
-export function langOfPath(pathname: string): Lang | null {
-  const first = pathname.split("/")[1];
-  return first === "ar" || first === "en" ? first : null;
 }
 
 export function useLang(): Lang {

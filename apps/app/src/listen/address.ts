@@ -6,10 +6,13 @@ import type { Event, State } from "@bisawt/player";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import type { Lang } from "../i18n";
-import { paths, surahOfSlug } from "../paths";
+import { paths, surahOfSlug, surahSlug } from "../paths";
 import { useHydrated } from "../ui/viewport";
 
 type Params = { reciter?: string; surah?: string; ayah?: string };
+
+/** A surah address's own parts, to tell whether it is still the one last handled. */
+const keyOf = (reciter: string | undefined, slug: string, ayah = "") => `${reciter}/${slug}/${ayah}`;
 
 export function useAddress({
   lang,
@@ -38,7 +41,7 @@ export function useAddress({
 
   useEffect(() => {
     if (!live || !params.surah) return;
-    const address = `${params.reciter}/${params.surah}/${params.ayah ?? ""}`;
+    const address = keyOf(params.reciter, params.surah, params.ayah);
     if (settled.current === address) return;
     settled.current = address;
     const surah = surahOfSlug(params.surah);
@@ -74,9 +77,8 @@ export function useAddress({
     const shown = params.surah && surahOfSlug(params.surah);
     if (!reading || !shown || waiting.current) return;
     if (shown === state.surah && params.reciter === state.reciter) return;
-    const path = paths.surah(lang, state.reciter, state.surah);
-    settled.current = `${state.reciter}/${path.split("/")[3]}/`;
-    router.replace(path);
+    settled.current = keyOf(state.reciter, surahSlug(state.surah));
+    router.replace(paths.surah(lang, state.reciter, state.surah));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.surah, state.reciter]);
 }

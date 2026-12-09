@@ -1,7 +1,7 @@
 // The web's addresses, which the apps open too: /<lang> is the listen page,
 // /<lang>/<reciter>/<surah>/<ayah> a surah's ayat in a reciter's voice.
 import { SURAHS } from "@bisawt/catalog";
-import type { Lang } from "./i18n";
+import { isLang, type Lang } from "./i18n";
 
 /** Where Share's links point. */
 export const SITE = "https://bisawt.ieasybooks.com";
@@ -28,3 +28,18 @@ export const paths = {
   privacy: (lang: Lang) => `/${lang}/privacy`,
   terms: (lang: Lang) => `/${lang}/terms`,
 };
+
+/** The language an address names, if it names one. */
+export function langOfPath(pathname: string): Lang | null {
+  const first = pathname.split("/")[1];
+  return isLang(first) ? first : null;
+}
+
+/** Whether an address is a surah's: /<lang>/<reciter>/<surah>[/<ayah>]. */
+export const isSurahPath = (pathname: string) => pathname.split("/").filter(Boolean).length >= 3;
+
+/** Back where the listener came from, or to the listen page when a link opened this one. */
+export function goBack(router: { canGoBack(): boolean; back(): void; replace(href: string): void }, lang: Lang) {
+  if (router.canGoBack()) router.back();
+  else router.replace(paths.listen(lang));
+}
