@@ -48,3 +48,23 @@ func playbackRules(_ c: Cases.Case) throws {
   for (field, value) in c.expect.state ?? [:] { #expect(fields[field] == value, "\(field)") }
   #expect(commands == c.expect.commands)
 }
+
+/// The commands a case expects, as packages/player's types write them.
+extension Command: Decodable {
+  private enum Keys: String, CodingKey { case type, reciter, surah, ms, play }
+
+  // Public, as @testable import shows Command to the tests as public.
+  public init(from decoder: Decoder) throws {
+    let json = try decoder.container(keyedBy: Keys.self)
+    switch try json.decode(String.self, forKey: .type) {
+    case "load":
+      self = .load(
+        reciter: try json.decode(String.self, forKey: .reciter), surah: try json.decode(Int.self, forKey: .surah),
+        ms: try json.decode(Int.self, forKey: .ms), play: try json.decode(Bool.self, forKey: .play))
+    case "seek": self = .seek(ms: try json.decode(Int.self, forKey: .ms))
+    case "play": self = .play
+    case "pause": self = .pause
+    case let type: throw DecodingError.dataCorruptedError(forKey: .type, in: json, debugDescription: "no command \(type)")
+    }
+  }
+}

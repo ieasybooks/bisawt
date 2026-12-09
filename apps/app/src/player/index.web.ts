@@ -3,7 +3,7 @@
 // with no browser, so nothing here starts until a page runs in one.
 import { SURAHS, parseCatalog, type Reciter } from "@bisawt/catalog";
 import bundled from "@bisawt/catalog/catalog.json";
-import type { State } from "@bisawt/player";
+import type { Event, State } from "@bisawt/player";
 import { createWebPlayer, type WebPlayer } from "@bisawt/player/web";
 import { useSyncExternalStore } from "react";
 import type { Player, Position } from "./api";
@@ -101,7 +101,7 @@ if (browser) {
 }
 
 const firstState = first();
-const send = (event: Parameters<WebPlayer["send"]>[0]) => start().send(event);
+const send = (event: Event) => start().send(event);
 const noop = () => {};
 
 export const usePlayer: Player["usePlayer"] = () => {

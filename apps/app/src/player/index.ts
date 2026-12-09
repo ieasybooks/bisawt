@@ -95,8 +95,8 @@ export const useDownloads: Player["useDownloads"] = () => ({
 });
 
 /**
- * Until the native players are built in, and in Expo Go: the rules with no
- * sound, so the screens can be worked on in the simulators.
+ * In Expo Go, which can't carry our native module: the rules with no sound,
+ * so the screens can be worked on there.
  */
 function silent(): NativePlayer {
   const reciters = parseCatalog(bundled).reciters;
