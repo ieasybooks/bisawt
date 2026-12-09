@@ -1,6 +1,7 @@
 // The listen page, and the ayat page that swaps in for its middle: the top bar,
 // the dial (or the ayat) and the ring, which never moves.
 import { SURAHS } from "@bisawt/catalog";
+import type { Match } from "@bisawt/quran";
 import { usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
@@ -10,7 +11,6 @@ import { Downloads } from "../sheets/Downloads";
 import { Menu } from "../sheets/Menu";
 import { Reciters } from "../sheets/Reciters";
 import { Search } from "../search/Search";
-import type { Match } from "@bisawt/quran";
 import { clock, t } from "../i18n";
 import { useLang } from "../lang";
 import { paths } from "../paths";

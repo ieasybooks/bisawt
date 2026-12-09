@@ -98,23 +98,26 @@ export function Ayat({
     blocks.findIndex((b) => b.ayah === (ayah ?? blocks[0]!.ayah)),
   );
 
-  // The Skia drawing for this surah, size and colour; until it's ready the web shows plain text and the phones wait.
-  const [drawn, setDrawn] = useState<{ key: string; drawing: Drawing } | null>(null);
-  const key = `${surah}|${column}|${fontSize}|${palette.ink}`;
-  const onReady = useCallback((drawing: Drawing) => setDrawn({ key, drawing }), [key]);
-  const drawing = drawn?.key === key ? drawn.drawing : null;
+  // The Skia drawing for this surah and size; until it's ready the web shows plain text and the phones wait.
+  // A new colour (another theme) swaps in a new drawing of the same shape, in place.
+  const shape = `${surah}|${column}|${fontSize}`;
+  const [drawn, setDrawn] = useState<{ shape: string; drawing: Drawing } | null>(null);
+  const onReady = useCallback((drawing: Drawing) => setDrawn({ shape, drawing }), [shape]);
+  const drawing = drawn?.shape === shape ? drawn.drawing : null;
   const gap = fontSize * 0.8;
 
   const scroll = useRef<ScrollViewInstance>(null);
   const laid = useRef<{ top: number; height: number }[]>([]);
+  const tops = useMemo(() => {
+    if (!drawing) return null;
+    const tops = [box.height * 0.45];
+    for (let i = 1; i < blocks.length; i++) tops.push(tops[i - 1]! + drawing.height(i - 1) + gap);
+    return tops;
+  }, [drawing, box.height, gap, blocks.length]);
   const geometry = useCallback(
-    (i: number): { top: number; height: number } | undefined => {
-      if (!drawing) return laid.current[i];
-      let top = box.height * 0.45;
-      for (let j = 0; j < i; j++) top += drawing.height(j) + gap;
-      return { top, height: drawing.height(i) };
-    },
-    [drawing, box.height, gap],
+    (i: number): { top: number; height: number } | undefined =>
+      tops && drawing ? { top: tops[i]!, height: drawing.height(i) } : laid.current[i],
+    [tops, drawing],
   );
 
   // The motion's state lives in refs: the frame loop reads it sixty times a second.
@@ -187,14 +190,12 @@ export function Ayat({
     m.placed = false;
     fade.setValue(0);
   }, [surah, fade, m]);
-  // Skia's lines replace the plain text (or a new size or colour replaces them): fade across, placing the lit ayah again.
-  const hadDrawing = useRef(false);
+  // Skia's lines replace the plain text, or a new size sets them again: fade across, placing the lit ayah again.
+  const drawnShape = drawing ? shape : null;
   useEffect(() => {
-    if (!drawing && !hadDrawing.current) return;
-    hadDrawing.current = !!drawing;
-    if (!m.placed) return;
+    if (!drawnShape || !m.placed) return;
     Animated.timing(fade, { toValue: 0, duration: reduce ? 0 : 150, useNativeDriver: !web }).start(() => (m.placed = false));
-  }, [drawing, fade, m, reduce]);
+  }, [drawnShape, fade, m, reduce]);
 
   useEffect(() => {
     if (!active || box.height === 0) return;
@@ -204,7 +205,7 @@ export function Ayat({
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const target = goal(clock());
-      if (target !== null && !(web ? false : !drawing)) {
+      if (target !== null && (web || drawing)) {
         if (!m.placed) {
           m.placed = true;
           m.y = m.g = target;
