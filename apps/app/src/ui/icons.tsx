@@ -33,25 +33,6 @@ export function ChevronIcon({ color }: Props) {
   );
 }
 
-/** Closes the ayat page: the page goes back down. */
-export function DownIcon({ color }: Props) {
-  const size = 22;
-  return (
-    <Svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <Path d="M6 9l6 6 6-6" />
-    </Svg>
-  );
-}
-
 /** Back, pointing the way the reading direction came from. */
 export function BackIcon({ color, rtl }: Props & { rtl: boolean }) {
   const size = 22;

@@ -59,7 +59,7 @@ test.describe("with Reduce Motion", () => {
   });
 });
 
-test("the playing surah opens its ayat, which the chevron closes", async ({ page, isMobile }) => {
+test("the playing surah opens its ayat, which the back arrow closes", async ({ page, isMobile }) => {
   test.skip(!isMobile, "wide windows always show the ayat beside the dial");
   await leftOff(page, "/en/alafasy/al-fatihah", 1);
   await open(page, "/ar");

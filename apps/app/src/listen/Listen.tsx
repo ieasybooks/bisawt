@@ -85,8 +85,8 @@ export function Listen() {
   const open = useCallback(() => {
     if (!isSurahPath(pathname)) router.push(paths.surah(lang, state.reciter, state.surah));
   }, [router, pathname, lang, state.reciter, state.surah]);
-  // On the phones the ayat lie over the dial rather than in a history, so closing them, by the chevron or
-  // Android's back, shows the dial. Going back would land on whatever page a link opened them over, and
+  // On the phones the ayat lie over the dial rather than in a history, so closing them, by the back arrow
+  // or Android's back, shows the dial. Going back would land on whatever page a link opened them over, and
   // that surah's address would open it again. The web keeps its history, where each address is a page.
   const close = useCallback(() => (web ? goBack(router, lang) : router.dismissTo(paths.listen(lang))), [router, lang]);
   useEffect(() => {

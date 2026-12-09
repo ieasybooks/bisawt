@@ -1,12 +1,12 @@
 // The top bar. On the listen page: search, the reciter with his style, and ⋯.
 // On the ayat page it turns into the surah's name over the reciter's, with a
-// chevron that closes the page, and keeps ⋯ in its corner.
+// back arrow that closes the page, and keeps ⋯ in its corner.
 import { SURAHS, type Reciter } from "@bisawt/catalog";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { t, type Lang } from "../i18n";
 import { SECONDARY, useTheme } from "../theme";
 import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
-import { ChevronIcon, DotsIcon, DownIcon, SearchIcon } from "../ui/icons";
+import { BackIcon, ChevronIcon, DotsIcon, SearchIcon } from "../ui/icons";
 import { useFade } from "../ui/motion";
 import { BAR_BUTTON, GUTTER } from "../ui/Page";
 
@@ -66,7 +66,7 @@ export function Header({
       </Animated.View>
       <Animated.View style={[styles.head, { opacity: shown }]} pointerEvents={reading ? "box-none" : "none"} aria-hidden={!reading}>
         <Button label={t(lang, "back")} onPress={onClose} reachable={reading}>
-          <DownIcon color={ink} />
+          <BackIcon color={ink} rtl={lang === "ar"} />
         </Button>
         <View style={styles.title}>
           {lang === "ar" ? (
