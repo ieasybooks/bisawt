@@ -4,7 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getCalendars } from "expo-localization";
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppState, Platform } from "react-native";
-import { placeOf, sheetOf, skyAt, STATIC_SKY, type Sky } from "./sky";
+import { placeOf, rgb, sheetOf, skyAt, STATIC_SKY, type Sky } from "./sky";
 
 export type ThemeName = "sky" | "dark" | "light";
 export const THEMES: readonly ThemeName[] = ["sky", "dark", "light"];
@@ -28,20 +28,32 @@ export type Palette = Sky & {
 export const SECONDARY = 0.7;
 export const MUTED = 0.55;
 
-export const DARK: Sky = { t: "#0b0f17", m: "#0c111a", l: "#0f141f", h: "#111723", ink: "#eceae6" };
-export const LIGHT: Sky = { t: "#f5f6f7", m: "#f5f6f7", l: "#f5f6f7", h: "#f5f6f7", ink: "#10151f" };
+/** Dark and Light: flat grounds, each with its own sheet and scrim. */
+export const FLAT: Record<Exclude<ThemeName, "sky">, { ground: Sky; sheet: string; scrim: string }> = {
+  dark: {
+    ground: { t: "#0b0f17", m: "#0c111a", l: "#0f141f", h: "#111723", ink: "#eceae6" },
+    sheet: "#171e2b",
+    scrim: "rgba(0, 0, 0, 0.5)",
+  },
+  light: {
+    ground: { t: "#f5f6f7", m: "#f5f6f7", l: "#f5f6f7", h: "#f5f6f7", ink: "#10151f" },
+    sheet: "#ffffff",
+    scrim: "rgba(10, 14, 22, 0.25)",
+  },
+};
 
 export function alpha(hex: string, a: number): string {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [r, g, b] = rgb(hex);
   return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
-export function palette(theme: ThemeName, sky: Sky): Palette {
-  const colours = theme === "dark" ? DARK : theme === "light" ? LIGHT : sky;
-  const dark = parseInt(colours.ink.slice(1, 3), 16) > 128;
-  const sheet = theme === "dark" ? "#171e2b" : theme === "light" ? "#ffffff" : sheetOf(colours);
-  const scrim = dark ? "rgba(0, 0, 0, 0.5)" : theme === "light" ? "rgba(10, 14, 22, 0.25)" : "rgba(10, 14, 22, 0.3)";
+function palette(theme: ThemeName, sky: Sky): Palette {
+  const flat = theme === "sky" ? undefined : FLAT[theme];
+  const colours = flat?.ground ?? sky;
   const ink = colours.ink;
+  const dark = rgb(ink)[0] > 128;
+  const sheet = flat?.sheet ?? sheetOf(colours);
+  const scrim = flat?.scrim ?? (dark ? "rgba(0, 0, 0, 0.5)" : "rgba(10, 14, 22, 0.3)");
   return { ...colours, sheet, scrim, line: lineOf(ink), fill: alpha(ink, 0.08), sep: alpha(ink, 0.11), dark };
 }
 

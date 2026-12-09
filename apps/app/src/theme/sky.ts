@@ -157,7 +157,8 @@ export function inkOn(ink: string, grounds: readonly (readonly [ground: string, 
   return null;
 }
 
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** A colour's red, green and blue, 0 to 255. */
+export const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
 
 export function mix(a: string, b: string, k: number): string {
   const [x, y] = [rgb(a), rgb(b)];

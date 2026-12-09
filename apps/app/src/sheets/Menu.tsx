@@ -10,7 +10,7 @@ import { clock, t, type Lang } from "../i18n";
 import { TEXTS } from "../about/texts";
 import { ayahReached } from "../listen/recitation";
 import { paths, SITE } from "../paths";
-import { DARK, LIGHT, SECONDARY, THEMES, useTheme, type ThemeName } from "../theme";
+import { FLAT, SECONDARY, THEMES, useTheme, type ThemeName } from "../theme";
 import { SKIES } from "../theme/sky";
 import { Chip } from "../ui/Chip";
 import { captionSize, uiFont } from "../ui/fonts";
@@ -153,9 +153,7 @@ function Swatch({ theme }: { theme: ThemeName }) {
         style={styles.swatch}
       />
     );
-  return (
-    <View style={[styles.swatch, { backgroundColor: (theme === "dark" ? DARK : LIGHT).t, borderColor: palette.line, borderWidth: 1 }]} />
-  );
+  return <View style={[styles.swatch, { backgroundColor: FLAT[theme].ground.t, borderColor: palette.line, borderWidth: 1 }]} />;
 }
 
 function Group({ label, lang, first, children }: { label: string; lang: Lang; first?: boolean; children: ReactNode }) {
