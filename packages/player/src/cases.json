@@ -236,6 +236,11 @@
       "expect": { "state": { "reciter": "a", "ayah": 2 }, "commands": [] }
     },
     {
+      "name": "sleep is set as the sheet asks",
+      "events": [{ "type": "setSleep", "sleep": { "kind": "timer", "endsAt": 900000 } }],
+      "expect": { "state": { "sleep": { "kind": "timer", "endsAt": 900000 } }, "commands": [] }
+    },
+    {
       "name": "a sleep timer lets the ayah finish, then pauses at the next one's start",
       "state": { "playing": true, "ayah": 1, "sleep": { "kind": "timer", "endsAt": 1000 } },
       "events": [

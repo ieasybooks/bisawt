@@ -37,15 +37,22 @@
     { "name": "ayah starts out of order", "patch": [{ "op": "replace", "path": "/surahs/0/ayat/1", "value": 0 }] },
     { "name": "a basmala after ayah 1", "patch": [{ "op": "replace", "path": "/surahs/1/basmala", "value": 100000000 }] },
     { "name": "a basmala in At-Tawbah, which has none", "patch": [{ "op": "replace", "path": "/surahs/8/basmala", "value": 0 }] },
+    {
+      "name": "a basmala before Al-Fatihah, whose basmala is ayah 1",
+      "patch": [{ "op": "replace", "path": "/surahs/0/basmala", "value": 0 }]
+    },
+    { "name": "a basmala before the file starts", "patch": [{ "op": "replace", "path": "/surahs/1/basmala", "value": -1 }] },
     { "name": "an ayah that starts after the file ends", "patch": [{ "op": "replace", "path": "/surahs/2/duration", "value": 1 }] },
     { "name": "a time before the file starts", "patch": [{ "op": "replace", "path": "/surahs/1/ayat/0", "value": -1 }] },
     { "name": "a time that isn't whole", "patch": [{ "op": "replace", "path": "/surahs/1/ayat/0", "value": 0.5 }] },
     { "name": "an empty file", "patch": [{ "op": "replace", "path": "/surahs/0/bytes", "value": 0 }] },
+    { "name": "a length that isn't whole", "patch": [{ "op": "replace", "path": "/surahs/2/duration", "value": 4715833.5 }] },
     { "name": "a checksum that isn't one", "patch": [{ "op": "replace", "path": "/surahs/0/sha256", "value": "82cba81f14ee" }] },
     { "name": "a file key that isn't text", "patch": [{ "op": "replace", "path": "/surahs/0/file", "value": 1 }] },
     { "name": "113 surahs", "patch": [{ "op": "remove", "path": "/surahs/113" }] },
     { "name": "an id a web address can't carry", "patch": [{ "op": "replace", "path": "/id", "value": "Maher Al-Muaiqly" }] },
     { "name": "a name with no English", "patch": [{ "op": "replace", "path": "/name/en", "value": "" }] },
+    { "name": "a name with no Arabic", "patch": [{ "op": "replace", "path": "/name/ar", "value": "" }] },
     { "name": "a style the app doesn't show", "patch": [{ "op": "replace", "path": "/style", "value": "teaching" }] }
   ]
 }
