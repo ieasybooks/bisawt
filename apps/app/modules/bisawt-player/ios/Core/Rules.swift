@@ -150,14 +150,21 @@ struct Rules {
     case .stepAyah(let by, let ms):
       // A step moves by ayah, to the ayah's own first word, so stepping on from the basmala goes forward. Of an ayah
       // recited more than once it takes the pass nearest in the step's direction: on, the first to start after the
-      // player; back, the last to start before it. On from a repeat with no later pass of the next ayah, its last.
+      // player; back, the last to start before it. A step on never goes back in time: past an ayah the reciter
+      // doesn't say again, it goes to the next he does say, or to the next surah.
       let t = timing(state.surah)
       let ayah = (ayahAt(t, ms) ?? 0) + by
-      if ayah > t.ayat.count { return state.surah < surahCount ? finish(state.playing) : unchanged }
       if ayah < 1 { return seek(0, state.playing) }
-      let starts = passes(t).filter { $0.ayah == ayah }.map(\.start)
-      let to = by > 0 ? starts.first(where: { $0 > ms }) ?? starts[starts.count - 1] : starts.last(where: { $0 < ms }) ?? starts[0]
-      return seek(to, state.playing)
+      let recited = passes(t)
+      if by < 0 {
+        let back = recited.last(where: { $0.ayah == ayah && $0.start < ms }) ?? recited.first(where: { $0.ayah == ayah })!
+        return seek(back.start, state.playing)
+      }
+      let ahead = recited.filter { $0.start > ms }
+      if let on = ahead.first(where: { $0.ayah == ayah }) ?? ahead.first(where: { $0.ayah > ayah }) {
+        return seek(on.start, state.playing)
+      }
+      return state.surah < surahCount ? finish(state.playing) : unchanged
     case .playAyah(let ayah, let now):
       var played = seek(startOf(timing(state.surah), ayah), true)
       played.state.sleep = awake(now)

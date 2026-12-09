@@ -28,7 +28,14 @@
             [4, 24000]
           ]
         },
-        "3": { "basmala": null, "ayat": [500, 1500, 2500], "again": [[1, 3500]] }
+        "3": {
+          "basmala": null,
+          "ayat": [500, 1500, 2500],
+          "again": [
+            [1, 3500],
+            [3, 4500]
+          ]
+        }
       }
     }
   ],
@@ -258,10 +265,10 @@
       "expect": { "state": { "ayah": 4, "places": { "2": 4 } }, "commands": [{ "type": "seek", "ms": 24000 }] }
     },
     {
-      "name": "a step on from a repeat goes back to the next ayah's last saying when he doesn't say it again",
+      "name": "a step on never goes back in time: from a repeat, past an ayah he doesn't say again, to the next he does",
       "state": { "reciter": "imam", "surah": 3, "playing": true, "ayah": 1, "places": { "3": 1 } },
       "events": [{ "type": "stepAyah", "by": 1, "ms": 3600 }],
-      "expect": { "state": { "ayah": 2, "places": { "3": 2 } }, "commands": [{ "type": "seek", "ms": 1500 }] }
+      "expect": { "state": { "ayah": 3, "places": { "3": 3 } }, "commands": [{ "type": "seek", "ms": 4500 }] }
     },
     {
       "name": "tapping an ayah the reciter goes back to plays its first recitation",

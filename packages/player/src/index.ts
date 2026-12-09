@@ -152,15 +152,20 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
     case "stepAyah": {
       // A step moves by ayah, to the ayah's own first word, so stepping on from the basmala goes forward. Of an ayah
       // recited more than once it takes the pass nearest in the step's direction: on, the first to start after the
-      // player; back, the last to start before it. On from a repeat with no later pass of the next ayah, its last.
+      // player; back, the last to start before it. A step on never goes back in time: past an ayah the reciter
+      // doesn't say again, it goes to the next he does say, or to the next surah.
       const t = timing();
       const ayah = (ayahAt(t, event.ms) ?? 0) + event.by;
-      if (ayah > t.ayat.length) return state.surah < SURAHS.length ? finish(state.playing) : { state, commands: [] };
       if (ayah < 1) return seek(0, state.playing);
-      const starts = passes(t).flatMap((p) => (p.ayah === ayah ? [p.start] : []));
-      const to =
-        event.by > 0 ? (starts.find((at) => at > event.ms) ?? starts.at(-1)!) : (starts.findLast((at) => at < event.ms) ?? starts[0]!);
-      return seek(to, state.playing);
+      const recited = passes(t);
+      if (event.by < 0) {
+        const back = recited.findLast((p) => p.ayah === ayah && p.start < event.ms) ?? recited.find((p) => p.ayah === ayah)!;
+        return seek(back.start, state.playing);
+      }
+      const ahead = recited.filter((p) => p.start > event.ms);
+      const on = ahead.find((p) => p.ayah === ayah) ?? ahead.find((p) => p.ayah > ayah);
+      if (on) return seek(on.start, state.playing);
+      return state.surah < SURAHS.length ? finish(state.playing) : { state, commands: [] };
     }
     case "playAyah": {
       const played = seek(startOf(timing(), event.ayah), true);
