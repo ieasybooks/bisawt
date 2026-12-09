@@ -1,12 +1,13 @@
 // The reciter picker, from the reciter's name at the top: favourites first,
 // then everyone A to Z. A faint star on every row makes a favourite; the bar
-// marks who is reciting. Reciters who can't recite this surah now dim.
+// marks who is reciting. Reciters who can't recite this surah now dim, and
+// tapping one says why in place of his style, as the dial does for a surah.
 import { SURAHS, type Reciter } from "@bisawt/catalog";
 import type { State } from "@bisawt/player";
 import { useEffect, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { t, type Lang } from "../i18n";
-import { ayahReached, usePlayable } from "../listen/recitation";
+import { ayahReached, useNote, usePlayable } from "../listen/recitation";
 import { useFavourites } from "../player";
 import { SECONDARY, useTheme } from "../theme";
 import { captionSize, uiFont } from "../ui/fonts";
@@ -38,6 +39,9 @@ export function Reciters({
   /** Opened, and not yet scrolled to him. */
   const pending = useRef(false);
 
+  /** The dimmed reciter last tapped, whose row says why for a few seconds. */
+  const [said, say] = useNote<string>();
+
   const sorted = useByName(reciters, lang);
   const favoured = sorted.filter((r) => favourites.includes(r.id));
   const surah = SURAHS[state.surah - 1]![lang];
@@ -65,7 +69,9 @@ export function Reciters({
       surah={state.surah}
       current={reciter.id === state.reciter}
       favourite={favourites.includes(reciter.id)}
+      why={said === reciter.id}
       onPick={() => onPick(reciter.id)}
+      onDimmed={() => say(reciter.id)}
       onStar={() => toggle(reciter.id)}
       onLayout={
         reciter.id === state.reciter && section === "all"
@@ -97,7 +103,9 @@ function Row({
   surah,
   current,
   favourite,
+  why,
   onPick,
+  onDimmed,
   onStar,
   onLayout,
 }: {
@@ -106,13 +114,18 @@ function Row({
   surah: number;
   current: boolean;
   favourite: boolean;
+  /** Says why he can't recite the surah now, in place of his style. */
+  why: boolean;
   onPick(): void;
+  onDimmed(): void;
   onStar(): void;
   onLayout?: (y: number) => void;
 }) {
   const { palette } = useTheme();
   const dim = !usePlayable(reciter.id)(surah);
   const name = reciter.name[lang];
+  const reason = t(lang, "needsConnection", { surah: SURAHS[surah - 1]![lang] });
+  const comma = lang === "ar" ? "، " : ", ";
   return (
     <View
       style={[list.row, styles.row, { borderBottomColor: palette.sep }]}
@@ -120,15 +133,24 @@ function Row({
     >
       {current && <View style={[styles.bar, { backgroundColor: palette.ink }]} />}
       <Pressable
-        onPress={onPick}
-        style={[styles.who, dim && styles.dim]}
+        onPress={dim ? onDimmed : onPick}
+        style={styles.who}
         accessibilityRole="button"
         accessibilityState={{ selected: current }}
-        accessibilityLabel={`${name}${lang === "ar" ? "، " : ", "}${t(lang, reciter.style)}`}
+        // A screen reader hears why at once, as it can't see the row dim.
+        accessibilityLabel={[name, t(lang, reciter.style), ...(dim ? [reason] : [])].join(comma)}
       >
-        <Text style={[list.name, { fontFamily: uiFont(lang, "medium"), color: palette.ink }]}>{name}</Text>
-        <Text style={[list.caption, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink }]}>
-          {t(lang, reciter.style)}
+        <Text style={[list.name, { fontFamily: uiFont(lang, "medium"), color: palette.ink }, dim && styles.dim]}>{name}</Text>
+        {/* The reason isn't dimmed with the row, so it reads as said. */}
+        <Text
+          style={[
+            list.caption,
+            { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink },
+            dim && !why && styles.dimCaption,
+          ]}
+          numberOfLines={1}
+        >
+          {dim && why ? reason : t(lang, reciter.style)}
         </Text>
       </Pressable>
       <Pressable
@@ -152,4 +174,6 @@ const styles = StyleSheet.create({
   star: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
   faint: { opacity: 0.32 },
   dim: { opacity: 0.5 },
+  // A caption is SECONDARY already: dimmed as the row's name is.
+  dimCaption: { opacity: 0.5 * SECONDARY },
 });

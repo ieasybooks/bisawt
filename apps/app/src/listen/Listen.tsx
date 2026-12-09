@@ -22,12 +22,9 @@ import { useWindowWidth, WIDE } from "../ui/viewport";
 import { useAddress } from "./address";
 import { Dial } from "./Dial";
 import { Header } from "./Header";
-import { usePlayable } from "./recitation";
+import { useNote, usePlayable } from "./recitation";
 import { Ring } from "./Ring";
 import { footPadding } from "./ringInks";
-
-/** How long the note under the ring stays. */
-const NOTE_MS = 3000;
 
 /** True while `on`, and until its fade has run after it turns off. */
 function useLingering(on: boolean, ms = FADE_MS + 50): boolean {
@@ -76,18 +73,13 @@ export function Listen() {
 
   // A surah that can't play now dims in place, and tapping one says why for a few seconds.
   const playable = usePlayable(state.reciter);
-  const [note, setNote] = useState<string | null>(null);
-  useEffect(() => {
-    if (!note) return;
-    const timer = setTimeout(() => setNote(null), NOTE_MS);
-    return () => clearTimeout(timer);
-  }, [note]);
+  const [note, setNote] = useNote<string>();
   const play = useCallback(
     (surah: number) => {
       if (!playable(surah)) return setNote(t(lang, "needsConnection", { surah: SURAHS[surah - 1]![lang] }));
       send({ type: "playSurah", surah, now: Date.now() });
     },
-    [send, playable, lang],
+    [send, playable, lang, setNote],
   );
   // On a wide screen the ayat are open already, and the address follows them once it is a surah's.
   const open = useCallback(() => {
