@@ -22,6 +22,7 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 - At the top: search, the reciter (with murattal or mujawwad under the name) and **⋯**, which opens a sheet from the bottom.
 - The ring under the dial only plays and pauses, and fills right to left as the surah goes. No buttons for next or previous.
 - Opens on your last surah, paused. The first time, that's Al-Fatiha with Maher Al-Muaiqly.
+- In English, the dial shows each surah's English name large, with its Arabic name in DigitalKhatt smaller under it.
 
 ### Ayat page
 
@@ -29,7 +30,7 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 - Tap an ayah to play from its first word. Tap the lit one to hear it again.
 - Scroll anywhere. Four seconds after you stop, it returns to the ayah being recited: a glide when close, a fade when far.
 - The ring stays in the same place as on the listen page. Arabic only, in DigitalKhatt's New Madina font, which also sets the surah names on the dial. Text size follows the phone's setting.
-- Lines are justified like a printed mushaf: letters stretch to fill each line, and an ayah's last line is centred.
+- Lines are justified like a printed mushaf: the gaps between words widen a little first, then letters stretch to fill the line, as DigitalKhatt does. An ayah's last line is centred.
 - The basmala sits above every surah except At-Tawbah, unnumbered (in Al-Fatiha it is ayah 1), and lights up while it's recited.
 
 ### Search and reciters
@@ -228,6 +229,7 @@ We didn't discuss these. Say if you want any of them otherwise.
 - I sketch icon and wordmark directions before launch.
 - The repo, tooling and hosting follow Shawared's, and so do the accounts: the same Apple team, Google Play and Expo accounts, with the ID com.bisawt.app.
 - With Reduce Motion on, the glide and fade become instant.
+- A sleep timer that runs out while paused turns off, so it never stops playback later.
 - English names use one spelling each, such as Al-Baqarah and Maher Al-Muaiqly.
 
 ## Risks
@@ -253,6 +255,6 @@ We didn't discuss these. Say if you want any of them otherwise.
 
 ## Status
 
-Three blind reviews approved the scope and the approach on 8 December 2026, after a first round whose findings are folded in above. Development has started.
+Three blind reviews approved the scope and the approach on 8 December 2026, after a first round whose findings are folded in above. Development has started. On 9 December you approved the mocks, Maher Al-Muaiqly's mujawwad for the first launch and the reciters that pass the checks. In two blind comparisons, widening the gaps first looked better than stretching letters first, which made words touch, so DigitalKhatt's order stays.
 
 _Agreed in conversation, 6–8 December 2026. Screens are from the working mocks, with Mishary Alafasy's recitation of Al-Baqarah. The mocks still centre the ayat; v1 justifies them._
