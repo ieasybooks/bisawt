@@ -67,7 +67,9 @@ export function Dial({
   const centre = useRef(surah);
   const [height, setHeight] = useState(0);
   const [placed, setPlaced] = useState(false);
-  const [snapping, setSnapping] = useState(true);
+  // The web snaps with CSS, which a glide has to turn off; the phones' snapToInterval only acts on a finger.
+  const [snapping, setSnappingState] = useState(true);
+  const setSnapping = useCallback((on: boolean) => web && setSnappingState(on), []);
   const surahNow = useRef(surah);
   surahNow.current = surah;
 

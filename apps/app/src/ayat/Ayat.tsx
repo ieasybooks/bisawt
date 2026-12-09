@@ -445,6 +445,6 @@ const EDGES = {
 } as object;
 
 const styles = StyleSheet.create({
-  area: { flex: 1 },
+  area: { flex: 1, overflow: "hidden" },
   plain: { fontFamily: MADINA, textAlign: "center", writingDirection: "rtl" },
 });

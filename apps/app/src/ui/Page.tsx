@@ -1,6 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
-import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Image, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useTheme } from "../theme";
 
 /** A page's ground: the theme's sky from top to horizon, with the mocks' paper grain over it. */
@@ -21,5 +21,6 @@ export function Grain() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, overflow: "hidden" },
-  grain: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" },
+  // React Native Web's Image needs a size; the phones' fills the padding too only by its edges.
+  grain: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, ...(Platform.OS === "web" && { width: "100%", height: "100%" }) },
 });
