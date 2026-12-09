@@ -15,36 +15,49 @@ const AT_TAWBAH = 9;
 /** Whether a surah has a basmala before ayah 1: all but Al-Fatihah, where the basmala is ayah 1, and At-Tawbah, which has none. */
 export const hasBasmala = (surah: number) => surah !== AL_FATIHAH && surah !== AT_TAWBAH;
 
-/** Times are whole milliseconds from the start of the file. */
-const isTime = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
-
-// A catalog holds some 400,000 times, and the app reads it as it opens, so each list is checked in one pass: zod
-// checking every number on its own took 0.6 s for 46 reciters on a phone-like engine (Node without its JIT).
-const times = z.custom<number[]>((value) => Array.isArray(value) && value.every(isTime), "a list of times");
-const passesAgain = z.custom<[number, number][]>(
-  (value) =>
-    Array.isArray(value) &&
-    value.every((pass) => Array.isArray(pass) && pass.length === 2 && Number.isSafeInteger(pass[0]) && isTime(pass[1])),
-  "a list of [ayah, start] pairs",
-);
-
-export const SurahAudio = z.object({
+/** A surah's audio in the catalog: its file, and when its basmala and ayat are recited in it. */
+export type SurahAudio = {
   /** The file's key under the audio address: <reciter>/<surah>.<hash>.mp3, which never takes other bytes. */
-  file: z.string(),
-  bytes: z.number().int().positive(),
-  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  file: string;
+  bytes: number;
+  sha256: string;
   /** Playing time, in milliseconds, as are the times below. */
-  duration: z.number().int().positive(),
+  duration: number;
   /** When the basmala starts; it ends where ayah 1 starts. Null where the surah has none
    *  (hasBasmala) and where the reciter doesn't say it. */
-  basmala: z.number().int().nonnegative().nullable(),
+  basmala: number | null;
   /** When each ayah is first recited: ayat[0] is ayah 1. */
-  ayat: times,
+  ayat: number[];
   /** Each time the reciter recites an ayah again, as an imam does in prayer: [ayah, start], in time order. Absent
    *  where he never does. */
-  again: passesAgain.optional(),
-});
-export type SurahAudio = z.infer<typeof SurahAudio>;
+  again?: [ayah: number, start: number][];
+};
+
+/** Times are whole milliseconds from the start of the file. */
+const isTime = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+const isCount = (value: unknown) => Number.isSafeInteger(value) && (value as number) > 0;
+const isPass = (pass: unknown) => Array.isArray(pass) && pass.length === 2 && Number.isSafeInteger(pass[0]) && isTime(pass[1]);
+const SHA256 = /^[0-9a-f]{64}$/;
+
+/**
+ * What keeps `value` from being a surah's audio, if anything. Checked by hand rather than by a zod schema: a catalog
+ * holds some 6,000 of these and 400,000 times, and the app reads it as it opens. With zod checking each field, and
+ * each time on its own, reading 46 reciters took 0.6 s on a phone-like engine (Node without its JIT); by hand, 54
+ * take under 0.05 s.
+ */
+function shapeProblem(value: unknown): string | null {
+  if (typeof value !== "object" || value === null) return "not a surah's audio";
+  const audio = value as Record<string, unknown>;
+  if (typeof audio.file !== "string") return "no file";
+  if (!isCount(audio.bytes)) return "bytes isn't a positive whole number";
+  if (typeof audio.sha256 !== "string" || !SHA256.test(audio.sha256)) return "sha256 isn't 64 hexadecimal digits";
+  if (!isCount(audio.duration)) return "duration isn't a positive whole number";
+  if (audio.basmala !== null && !isTime(audio.basmala)) return "basmala isn't a time or null";
+  if (!Array.isArray(audio.ayat) || !audio.ayat.every(isTime)) return "ayat isn't a list of times";
+  if (audio.again !== undefined && !(Array.isArray(audio.again) && audio.again.every(isPass)))
+    return "again isn't a list of [ayah, start] pairs";
+  return null;
+}
 
 /** When a recording's basmala and ayat start: what the player and the ayat page follow. */
 export type Timing = Pick<SurahAudio, "basmala" | "ayat" | "again">;
@@ -63,13 +76,15 @@ export type ReciterInfo = z.infer<typeof ReciterInfo>;
 
 export const Reciter = ReciterInfo.extend({
   /** surahs[0] is Al-Fatihah. */
-  surahs: z.array(SurahAudio).length(SURAHS.length),
-}).superRefine((reciter, ctx) => {
-  reciter.surahs.forEach((audio, i) => {
-    const problem = timingProblem(audio, i + 1);
-    if (problem) ctx.addIssue({ code: "custom", path: ["surahs", i], message: problem });
-  });
-});
+  surahs: z.array(z.unknown()).length(SURAHS.length),
+})
+  .superRefine((reciter, ctx) => {
+    reciter.surahs.forEach((audio, i) => {
+      const problem = shapeProblem(audio) ?? timingProblem(audio as SurahAudio, i + 1);
+      if (problem) ctx.addIssue({ code: "custom", path: ["surahs", i], message: problem });
+    });
+  })
+  .transform((reciter) => reciter as ReciterInfo & { surahs: SurahAudio[] });
 export type Reciter = z.infer<typeof Reciter>;
 
 export type Catalog = { reciters: Reciter[] };
