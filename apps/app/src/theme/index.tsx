@@ -3,7 +3,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getCalendars } from "expo-localization";
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { placeOf, sheetOf, skyAt, STATIC_SKY, type Sky } from "./sky";
 
 export type ThemeName = "sky" | "dark" | "light";
@@ -54,18 +54,21 @@ const MINUTE = 60_000;
 type ThemeValue = { theme: ThemeName; palette: Palette; setTheme(theme: ThemeName): void };
 const Ctx = createContext<ThemeValue | null>(null);
 
+const web = Platform.OS === "web";
+
+function skyNow(): Sky {
+  const offset = -new Date().getTimezoneOffset();
+  return skyAt(Date.now(), offset, placeOf(getCalendars()[0]?.timeZone ?? undefined, offset));
+}
+
 /** The sky now, updated each minute and whenever the app comes back. */
 function useSky(): Sky {
-  const read = () => {
-    const offset = -new Date().getTimezoneOffset();
-    return skyAt(Date.now(), offset, placeOf(getCalendars()[0]?.timeZone ?? undefined, offset));
-  };
-  // The pages are rendered ahead of time with no clock; the browser works it out as it starts.
-  const [sky, setSky] = useState<Sky>(STATIC_SKY);
+  // The web's pages are rendered ahead of time with no clock; the browser works it out as it starts.
+  const [sky, setSky] = useState<Sky>(() => (web ? STATIC_SKY : skyNow()));
   useEffect(() => {
-    setSky(read());
-    const timer = setInterval(() => setSky(read()), MINUTE);
-    const coming = AppState.addEventListener("change", (state) => state === "active" && setSky(read()));
+    setSky(skyNow());
+    const timer = setInterval(() => setSky(skyNow()), MINUTE);
+    const coming = AppState.addEventListener("change", (state) => state === "active" && setSky(skyNow()));
     return () => {
       clearInterval(timer);
       coming.remove();
@@ -75,25 +78,28 @@ function useSky(): Sky {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setStored] = useState<ThemeName>("sky");
+  // The phones wait for the saved theme, as they wait for the fonts, so their first frame is in it; the
+  // web's pages are rendered ahead of time in Sky.
+  const [theme, setStored] = useState<ThemeName | null>(web ? "sky" : null);
   const sky = useSky();
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((saved) => THEMES.includes(saved as ThemeName) && setStored(saved as ThemeName))
-      .catch(() => {});
+      .then((saved) => setStored(THEMES.includes(saved as ThemeName) ? (saved as ThemeName) : "sky"))
+      .catch(() => setStored("sky"));
   }, []);
-  const value = useMemo<ThemeValue>(
-    () => ({
-      theme,
-      palette: palette(theme, sky),
-      setTheme(next) {
-        setStored(next);
-        AsyncStorage.setItem(KEY, next).catch(() => {});
+  const value = useMemo<ThemeValue | null>(
+    () =>
+      theme && {
+        theme,
+        palette: palette(theme, sky),
+        setTheme(next) {
+          setStored(next);
+          AsyncStorage.setItem(KEY, next).catch(() => {});
+        },
       },
-    }),
     [theme, sky],
   );
-  return <Ctx value={value}>{children}</Ctx>;
+  return value && <Ctx value={value}>{children}</Ctx>;
 }
 
 /** How every screen of a stack shows: on the page's own sky, with the status bar in its ink. */
