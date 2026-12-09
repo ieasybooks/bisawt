@@ -51,7 +51,7 @@ function decode(file: string): Promise<{ levels: Float32Array; errors: string }>
   return new Promise((resolve, reject) => {
     const ffmpeg = spawn(
       "ffmpeg",
-      ["-v", "error", "-i", file, "-af", `highpass=f=${HIGHPASS_HZ}`, "-ac", "1", "-ar", String(RATE), "-f", "s16le", "-"],
+      ["-v", "error", "-i", file, "-map", "0:a:0", "-af", `highpass=f=${HIGHPASS_HZ}`, "-ac", "1", "-ar", String(RATE), "-f", "s16le", "-"],
       {
         stdio: ["ignore", "pipe", "pipe"],
       },
@@ -83,7 +83,18 @@ function decode(file: string): Promise<{ levels: Float32Array; errors: string }>
     ffmpeg.stderr.on("data", (chunk: Buffer) => (errors += chunk));
     ffmpeg.on("error", reject);
     ffmpeg.on("close", (code) =>
-      resolve({ levels: Float32Array.from(levels), errors: errors.trim() || (code ? `exited with code ${code}` : "") }),
+      resolve({ levels: Float32Array.from(levels), errors: audioErrors(errors) || (code ? `exited with code ${code}` : "") }),
     );
   });
+}
+
+/** ffmpeg's complaints about the audio. A file's cover picture is decoded while
+ *  ffmpeg looks the file over, whatever is mapped, so a broken picture (a GIF
+ *  labelled PNG, in Al-Tablawi's files) is reported though the audio is whole. */
+export function audioErrors(stderr: string): string {
+  return stderr
+    .split("\n")
+    .filter((line) => line.trim() && !/^\[(png|mjpeg|gif|bmp|webp|tiff) @ /.test(line))
+    .join("\n")
+    .trim();
 }
