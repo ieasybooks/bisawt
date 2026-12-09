@@ -118,6 +118,7 @@ test("the address follows the surah the media keys move to, also from About", as
   await next();
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(/\/en\/alafasy\/taha$/);
+  await expect(page).toHaveTitle("Taha · Mishary Alafasy · Bisawt");
 });
 
 test("the ayat are drawn justified, and stay as plain text where Skia can't load", async ({ page }) => {

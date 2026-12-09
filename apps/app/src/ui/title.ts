@@ -1,9 +1,12 @@
-import { useEffect } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback } from "react";
 import { Platform } from "react-native";
 
-/** The browser tab's title as the page changes. */
+/** The browser tab's title while the page is the one in view, set again when it comes back into view. */
 export function useTitle(title: string) {
-  useEffect(() => {
-    if (Platform.OS === "web") document.title = title;
-  }, [title]);
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS === "web") document.title = title;
+    }, [title]),
+  );
 }
