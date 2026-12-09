@@ -61,7 +61,7 @@ export function Ring({
             />
           )}
         </Svg>
-        {playing ? <PauseIcon color={palette.ink} /> : <PlayIcon color={palette.ink} rtl={rtl} />}
+        {playing ? <PauseIcon color={palette.ink} /> : <PlayIcon color={palette.ink} />}
       </Pressable>
       <View style={styles.under}>
         {note ? (

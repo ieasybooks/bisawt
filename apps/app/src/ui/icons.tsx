@@ -77,14 +77,11 @@ export function DotsIcon({ color }: Props) {
   );
 }
 
-/** Play points the way the surah reads: left in Arabic. */
-export function PlayIcon({ color, rtl, size = 24 }: Props & { rtl: boolean }) {
+/** Play points right in both languages: media controls aren't mirrored for right-to-left. */
+export function PlayIcon({ color, size = 24 }: Props) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
-      <Path
-        d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"
-        transform={rtl ? "matrix(-1 0 0 1 25 0)" : "translate(-1 0)"}
-      />
+      <Path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" transform="translate(-1 0)" />
     </Svg>
   );
 }
