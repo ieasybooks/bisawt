@@ -5,9 +5,7 @@
 import { Canvas, Group, ImageShader, LinearGradient, Mask, Rect, useImage, vec } from "@shopify/react-native-skia";
 import { Dimensions, StyleSheet } from "react-native";
 import { useTheme } from "../theme";
-
-/** The grain tile's size, as the page lays it (Page's <Grain>). */
-const TILE = 160;
+import { GRAIN_TILE as TILE } from "../ui/Grain";
 
 export function Edges({ top, bottom, width, fade }: { top: number; bottom: number; width: number; fade: [number, number] }) {
   const grain = useImage(require("../../assets/grain.png"));

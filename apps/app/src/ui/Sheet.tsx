@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
 import { ease, useReduceMotion } from "./motion";
-import { Grain } from "./Page";
+import { Grain } from "./Grain";
 
 const web = Platform.OS === "web";
 
