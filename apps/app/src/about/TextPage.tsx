@@ -11,7 +11,7 @@ import { MUTED, useTheme } from "../theme";
 import { captionSize, uiFont } from "../ui/fonts";
 import { Faded } from "../ui/Faded";
 import { BackIcon } from "../ui/icons";
-import { BAR_TOP, GUTTER, Page } from "../ui/Page";
+import { BAR_BUTTON, BAR_TOP, GUTTER, Page } from "../ui/Page";
 import { useTitle } from "../ui/title";
 import { PAGES, TEXTS, UPDATED, runs, type PageName } from "./texts";
 
@@ -41,13 +41,13 @@ export function TextPage({ page }: { page: PageName }) {
   return (
     <Page>
       <View style={[styles.head, { paddingTop: insets.top + BAR_TOP }]}>
-        <Pressable onPress={back} hitSlop={14} accessibilityRole="button" accessibilityLabel={t(lang, "back")} style={styles.side}>
+        <Pressable onPress={back} hitSlop={14} accessibilityRole="button" accessibilityLabel={t(lang, "back")} style={BAR_BUTTON}>
           <BackIcon color={ink} rtl={lang === "ar"} />
         </Pressable>
         <Text style={[styles.title, font("medium")]} accessibilityRole="header">
           {text.title}
         </Text>
-        <View style={styles.side} />
+        <View style={BAR_BUTTON} />
       </View>
       <Faded fade={[FADE_TOP, FADE_BOTTOM]} style={styles.area}>
         <ScrollView contentContainerStyle={[styles.prose, { paddingBottom: insets.bottom + 60 }]}>
@@ -107,7 +107,6 @@ function Paragraph({ text, lang, style }: { text: string; lang: Lang; style: Sty
 
 const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: GUTTER, paddingBottom: 12 },
-  side: { width: 22, height: 44, alignItems: "center", justifyContent: "center" },
   title: { fontSize: 16, textAlign: "center", flexShrink: 1 },
   area: { flex: 1 },
   prose: { paddingHorizontal: GUTTER, paddingTop: 18, alignItems: "center" },

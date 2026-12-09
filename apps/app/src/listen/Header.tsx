@@ -8,7 +8,7 @@ import { SECONDARY, useTheme } from "../theme";
 import { captionSize, MADINA, madinaName, uiFont } from "../ui/fonts";
 import { ChevronIcon, DotsIcon, DownIcon, SearchIcon } from "../ui/icons";
 import { useFade } from "../ui/motion";
-import { GUTTER } from "../ui/Page";
+import { BAR_BUTTON, GUTTER } from "../ui/Page";
 
 export function Header({
   lang,
@@ -89,7 +89,7 @@ export function Header({
 
 function Button({ label, onPress, children }: { label: string; onPress(): void; children: React.ReactNode }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={14} style={styles.button}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={14} style={BAR_BUTTON}>
       {children}
     </Pressable>
   );
@@ -104,7 +104,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: GUTTER,
   },
-  button: { width: 22, height: 44, alignItems: "center", justifyContent: "center" },
   who: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
   name: { fontSize: 16, textAlign: "center" },
   under: { opacity: SECONDARY, textAlign: "center" },
