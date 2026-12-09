@@ -73,6 +73,8 @@ type Measured = {
   problems: string[];
   starts: number[] | null;
   basmala: number | null;
+  /** The later passes, [ayah, start] (timings.ts). */
+  again: [number, number][] | undefined;
   /** The ayat the reciter went back to (timings.ts). */
   returns: number[];
   levels: Float32Array;
@@ -99,12 +101,13 @@ async function measure(code: string, surah: number, timed: TimedSurah | undefine
     problems,
     starts: "ayat" in timings ? timings.ayat : null,
     basmala: "ayat" in timings ? timings.basmala : null,
+    again: "ayat" in timings ? timings.again : undefined,
     returns: returns(entries),
     levels: heard.levels,
   };
 }
 
-type Start = { surah: number; ayah: number; at: number; offset: number; verdict: Verdict };
+type Start = { surah: number; ayah: number; again: boolean; at: number; offset: number; verdict: Verdict };
 
 /** A reciter's catalog entry: who he is from the list, with his surahs, checked as the app checks them. */
 function catalogEntry(source: ReciterSource, surahs: unknown) {
@@ -142,16 +145,22 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   for (const m of measured) {
     if (!m.starts) continue;
     const p = pauses[m.surah - 1]!;
+    // Every pass's start: each ayah's first, and each later one.
+    const passes = [
+      ...m.starts.map((at, i) => ({ ayah: i + 1, again: false, at })),
+      ...(m.again ?? []).map(([ayah, at]) => ({ ayah, again: true, at })),
+    ];
     let inPause = 0;
-    m.starts.forEach((at, i) => {
+    for (const { ayah, again, at } of passes) {
       const offset = offsetToPause(at, p);
       const v = verdict(offset);
-      starts.push({ surah: m.surah, ayah: i + 1, at, offset, verdict: v });
+      starts.push({ surah: m.surah, ayah, again, at, offset, verdict: v });
       if (v === "pause") inPause++;
       if (verdict(offsetToPause(at + CONTROL_SHIFT_MS, p)) === "pause") control++;
-    });
-    perSurah.push({ surah: m.surah, inPause, of: m.starts.length });
-    const shift = betterShift(m.starts, p);
+    }
+    perSurah.push({ surah: m.surah, inPause, of: passes.length });
+    const ats = passes.map(({ at }) => at);
+    const shift = betterShift(ats, p);
     if (shift) shifts.push({ surah: m.surah, shift: shift.shift });
     if (shift)
       shifted.push(
@@ -176,6 +185,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     duration: m.duration,
     basmala: m.basmala,
     ayat: m.starts ?? [],
+    again: m.again,
   }));
   const parsed = problems.length ? null : catalogEntry(source, entries);
   if (parsed && !parsed.success) problems.push(...parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`));
@@ -239,7 +249,7 @@ function clock(ms: number): string {
 
 function describe(s: Start): string {
   const where = s.offset > 0 ? `the next pause starts ${seconds(s.offset)} later` : `the last pause ended ${seconds(-s.offset)} earlier`;
-  return `${s.surah}:${s.ayah} ${SURAHS[s.surah - 1]!.en}, at ${clock(s.at)}: ${s.verdict === "joined" && !Number.isFinite(s.offset) ? "no pause in the recording" : where}`;
+  return `${s.surah}:${s.ayah} ${SURAHS[s.surah - 1]!.en}${s.again ? " recited again" : ""}, at ${clock(s.at)}: ${s.verdict === "joined" && !Number.isFinite(s.offset) ? "no pause in the recording" : where}`;
 }
 
 /** One line per surah, so a rebuild's changes read well in a diff. */

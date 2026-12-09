@@ -5,6 +5,7 @@ import { returns, surahTimings } from "./timings.ts";
 const AL_FATIHAH = 1; // 7 ayat, the basmala the first
 const AT_TAWBAH = 9; // no basmala
 const AL_KAWTHAR = 108; // 3 ayat
+const AL_IKHLAS = 112; // 4 ayat
 /** Longer than any list here. */
 const FILE_MS = 3_600_000;
 
@@ -42,7 +43,7 @@ describe("surahTimings", () => {
     expect(surahTimings([[0, 150, 3000], ...list.slice(1)], AL_KAWTHAR, FILE_MS)).toMatchObject({ basmala: 75 });
   });
 
-  it("keeps the first time of an ayah recited again", () => {
+  it("keeps each ayah's first recitation in ayat and each return in again, and an ayah said twice in a row as one", () => {
     // Husary's mujawwad goes back to 2:235 after 2:236; Shatri says 37:87 twice in a row.
     const list: AyahTiming[] = [
       [1, 1000, 5000],
@@ -52,17 +53,46 @@ describe("surahTimings", () => {
       [3, 21000, 25000],
       [3, 26000, 30000],
     ];
-    expect(surahTimings(list, AL_KAWTHAR, FILE_MS)).toEqual({ basmala: null, ayat: [800, 5800, 20800] });
+    expect(surahTimings(list, AL_KAWTHAR, FILE_MS)).toEqual({
+      basmala: null,
+      ayat: [800, 5800, 20800],
+      again: [
+        [1, 10800],
+        [2, 15800],
+      ],
+    });
   });
 
-  it("measures the pause from the furthest end so far, past a repeat timed inside an ayah", () => {
-    // Husary's mujawwad 2:235, said again inside 2:236 as v4 times it.
+  it("goes on with an ayah where a return timed inside it ends, and measures pauses from the furthest end", () => {
+    // Abkar's 15:49, said again inside 15:50 as v4 times it: 15:50's two sayings are one entry around the return.
     const list: AyahTiming[] = [
-      [1, 1000, 9000],
-      [2, 5000, 6000],
-      [3, 9000, 12000],
+      [1, 1000, 5000],
+      [2, 6000, 20000],
+      [1, 12000, 14000],
+      [3, 20100, 25000],
     ];
-    expect(surahTimings(list, AL_KAWTHAR, FILE_MS)).toEqual({ basmala: null, ayat: [800, 5000, 9000] });
+    expect(surahTimings(list, AL_KAWTHAR, FILE_MS)).toEqual({
+      basmala: null,
+      ayat: [800, 5800, 20050],
+      again: [
+        [1, 12000],
+        [2, 14000],
+      ],
+    });
+  });
+
+  it("doesn't go on with the ayah a return is timed inside when the next entry follows the return at once", () => {
+    const list: AyahTiming[] = [
+      [1, 1000, 5000],
+      [2, 6000, 20000],
+      [1, 12000, 14000],
+      [3, 15000, 25000],
+    ];
+    expect(surahTimings(list, AL_KAWTHAR, FILE_MS)).toEqual({ basmala: null, ayat: [800, 5800, 15000], again: [[1, 12000]] });
+  });
+
+  it("leaves again out where the reciter never recites an ayah again", () => {
+    expect(surahTimings(entries([0, 1, 2, 3]), AL_KAWTHAR, FILE_MS)).not.toHaveProperty("again");
   });
 
   it("reports missing, unknown and misplaced ayat", () => {
@@ -74,6 +104,16 @@ describe("surahTimings", () => {
     expect(surahTimings(entries([0, 2, 1, 3]), AL_KAWTHAR, FILE_MS)).toEqual({
       problems: ["ayah 2 starts no later than the one before it"],
     });
+    expect(surahTimings(entries([0, 1, 0, 2, 3]), AL_KAWTHAR, FILE_MS)).toEqual({ problems: ["the basmala recited again"] });
+  });
+
+  it("reports going back twice in a row, where mp3quran's alignment is lost", () => {
+    // Al-Ikhlas, 4 ayat: back from 4 to 3, then on back to 2.
+    expect(surahTimings(entries([0, 1, 2, 3, 4, 3, 2, 3, 4]), AL_IKHLAS, FILE_MS)).toEqual({
+      problems: ["goes back twice in a row, ayat 4, 3, 2 at 30.8 s"],
+    });
+    // Back to 2 and on from there, with 3 said twice in a row, is a return.
+    expect(surahTimings(entries([0, 1, 2, 3, 4, 2, 3, 3, 4]), AL_IKHLAS, FILE_MS)).toHaveProperty("again");
   });
 
   it("reports timings that end more than a second after the file", () => {

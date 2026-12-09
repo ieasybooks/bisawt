@@ -6,8 +6,19 @@ import type { AyahTiming } from "./mp3quran.ts";
  *  inside the pause before it. */
 export const LEAD_MS = 200;
 
+/** An entry timed inside an earlier one's span is a return within that ayah,
+ *  which goes on where the return ends, when the next entry starts at least
+ *  this long after. mp3quran times the two sayings of the ayah gone back from
+ *  as one entry around the return. Its word timings show that ayah's voice
+ *  coming back within 0.4 s of every such return's end (13 s in Husary's
+ *  mujawwad) where the next entry starts 2.5 s or more later, and never where
+ *  it starts within 1.1 s (9 December 2026, the 24 reciters in the catalog
+ *  and the 6 prayer recordings). */
+export const RESUME_MS = 2000;
+
 /** One surah's timings in the catalog's shape, from mp3quran's (mp3quran.ts):
- *  when the basmala and each ayah start, ayah 1 first.
+ *  when the basmala and each ayah are first recited, ayah 1 first, and every
+ *  later pass, in time order.
  *
  *  - Each start is LEAD_MS ahead of its voice, or halfway back to the voice
  *    before it where the pause is shorter, so it never takes the end of the
@@ -15,25 +26,38 @@ export const LEAD_MS = 200;
  *  - Ayah 0 is the basmala. Al-Fatihah's basmala is its ayah 1, and At-Tawbah
  *    has none; elsewhere the basmala is null where the reciter doesn't say it.
  *    Whatever comes before, such as the isti'adha, isn't timed.
- *  - An ayah recited again keeps its first time.
+ *  - An ayah the reciter goes back to is a later pass. An entry timed inside
+ *    an earlier one is a return within that ayah, which goes on where it ends
+ *    (RESUME_MS).
+ *  - An ayah said again right after itself stays one pass: the same ayah is
+ *    recited all through, and mp3quran's second entry often starts mid-ayah,
+ *    at a phrase the reciter repeats, where a step back shouldn't land.
  *
- *  Anything else is a problem: a missing or unknown ayah, an ayah that starts
- *  no later than the one before it, or timings that end more than a second
- *  after the file does (`fileMs`, its playing time). */
+ *  Anything else is a problem: a missing or unknown ayah, an ayah first
+ *  recited no later than the one before it, the basmala recited again, going
+ *  back twice in a row, or timings that end more than a second after the file
+ *  does (`fileMs`, its playing time). */
 export function surahTimings(
   entries: AyahTiming[],
   surah: number,
   fileMs: number,
-): { basmala: number | null; ayat: number[] } | { problems: string[] } {
+): { basmala: number | null; ayat: number[]; again?: [number, number][] } | { problems: string[] } {
   const ayat = SURAHS[surah - 1]!.ayat;
-  const starts = new Map<number, number>();
-  // Where the voice before stops: the furthest end so far, as a repeat can be timed inside the ayah it follows.
+  const passes: [ayah: number, start: number][] = [];
+  const pass = (ayah: number, at: number) => {
+    if (passes.at(-1)?.[0] !== ayah) passes.push([ayah, at]);
+  };
+  // Where the voice before stops: the furthest end so far, as a return can be timed inside the ayah it follows.
   let heard = 0;
-  for (const [ayah, start, end] of entries) {
+  let sounding = 0;
+  entries.forEach(([ayah, start, end], i) => {
     const gap = Math.max(0, start - heard);
-    if (!starts.has(ayah)) starts.set(ayah, start - Math.min(LEAD_MS, Math.floor(gap / 2)));
-    heard = Math.max(heard, end);
-  }
+    pass(ayah, start - Math.min(LEAD_MS, Math.floor(gap / 2)));
+    if (end >= heard) [heard, sounding] = [end, ayah];
+    else if ((entries[i + 1]?.[1] ?? Infinity) - end >= RESUME_MS) pass(sounding, end);
+  });
+  const starts = new Map<number, number>();
+  for (const [ayah, at] of passes) if (!starts.has(ayah)) starts.set(ayah, at);
   const first = hasBasmala(surah) ? 0 : 1;
   const problems: string[] = [];
   const missing = Array.from({ length: ayat }, (_, i) => i + 1).filter((n) => !starts.has(n));
@@ -46,10 +70,21 @@ export function surahTimings(
   const order = [...starts].filter(([n]) => n >= first).sort(([a], [b]) => a - b);
   const back = order.find(([, at], i) => i > 0 && at <= order[i - 1]![1]);
   if (back) problems.push(`ayah ${back[0]} starts no later than the one before it`);
-  if (order.some(([, at]) => !Number.isInteger(at) || at < 0)) problems.push("a start that isn't a whole number of milliseconds from 0");
+  const later = passes.filter(([ayah, at]) => starts.get(ayah) !== at);
+  if (later.some(([ayah]) => ayah === 0)) problems.push("the basmala recited again");
+  // An imam goes back and recites on from there. Going back again before going on is mp3quran's alignment lost in
+  // a stretch it can't follow: Al-Habdan's 37:51-53 and Ar-Rahman's refrain, Sahl Yassin's An-Nisa 53-64.
+  const twice = passes.findIndex(([ayah], i) => i > 1 && ayah < passes[i - 1]![0] && passes[i - 1]![0] < passes[i - 2]![0]);
+  if (twice >= 0) {
+    const [a, b, c] = passes.slice(twice - 2, twice + 1).map(([n]) => n);
+    problems.push(`goes back twice in a row, ayat ${a}, ${b}, ${c} at ${(passes[twice]![1] / 1000).toFixed(1)} s`);
+  }
+  if (passes.some(([, at], i) => i > 0 && at <= passes[i - 1]![1])) problems.push("a pass that starts no later than the one before it");
+  if (passes.some(([, at]) => !Number.isInteger(at) || at < 0)) problems.push("a start that isn't a whole number of milliseconds from 0");
   if (Math.max(...entries.map(([, , end]) => end)) > fileMs + 1000) problems.push("timings run past the end of the file");
   if (problems.length) return { problems };
-  return { basmala: starts.get(0) ?? null, ayat: order.filter(([n]) => n > 0).map(([, at]) => at) };
+  const timings = { basmala: starts.get(0) ?? null, ayat: order.filter(([n]) => n > 0).map(([, at]) => at) };
+  return later.length ? { ...timings, again: later } : timings;
 }
 
 /** Where the reciter goes back to an ayah before the furthest one he has

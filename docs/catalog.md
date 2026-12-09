@@ -60,7 +60,7 @@ Where a reciter goes back, the light, the lock screen's ayah and the place a sur
 
 The list's order is the app's order. `recitation` is the mp3quran recording that the audio and timings come from, by its code: one of the recordings listed at `https://api.mp3quran.net/v4/recitations?has=ayah_timings`. `style` is ours to choose, whatever mp3quran's says.
 
-Recordings made in prayer are left out of v1. An imam goes back to repeat ayat, and with one start per ayah the ayat page lights the later ayah all through the repeat. The build's report counts these returns.
+Recordings made in prayer are in, as `murattal`: the catalog carries every pass (`again`), and the players light whatever ayah is being recited. The build's report counts the returns.
 
 ## Commands
 
@@ -108,13 +108,17 @@ A file is turned away if:
 
 - **Each start sits 200 ms ahead of its voice.** mp3quran's starts are at the voice (40 ms before it, the median for Maher), so a tap there could clip the first consonant. Where the pause after the ayah before is shorter than 400 ms, the start goes halfway into it, so it never takes that ayah's end; where there is no pause, it stays at the voice.
 - **Ayah 0 is the basmala.** Al-Fatihah's basmala is its ayah 1, and At-Tawbah has none. Elsewhere a surah without an ayah 0 is one the reciter recorded without the basmala, and its `basmala` is `null`. The isti'adha isn't timed: it falls before the basmala, where `ayahAt` gives `null`.
-- **An ayah recited again keeps its first start.** A reciter may say an ayah twice in a row, which the light follows, or go back to an earlier one, which it can't.
+- **Every pass is kept.** mp3quran lists an ayah recited again as often as it is recited, in order. Its first recitation goes in `ayat`, and each time the reciter goes back to it in `again`, placed ahead of its voice by the same rule.
+- **An ayah said twice in a row is one pass.** The light is the same either way, and mp3quran's second entry for it often starts mid-ayah, at a phrase the reciter repeats (in Abkar's, Al-Jalil's and Bukhatir's recordings, 38 to 44% of these entries start after the ayah's second word), where a step back shouldn't land. So reciters who only ever do this, like Alafasy and Ghamdi, come out as before.
+- **A return timed inside an ayah's entry goes back to that ayah where it ends.** mp3quran gives the two sayings of the ayah gone back from as one entry around the return: Abkar recites 15:49, begins 15:50, goes back to 15:49, then recites 15:50 again, and 15:50's entry runs from its first word to its last, over the return. Where an entry ends before one before it does, the builder adds a pass of that ayah where the return ends, if the next entry starts 2 s or more later (`RESUME_MS`). mp3quran's own word timings show that ayah's voice coming back in all 21 such returns of the 24 reciters and the 6 prayer recordings built with repeats where the next entry starts 2.5 s to 86 s later, or none follows: within 0.4 s in 17, and 3 to 13 s later in Shatri's and Husary's mujawwad, with their long pauses. In the 17 where the next entry starts within 1.1 s, all in one stretch of Sahl Yassin's An-Nisa, no word of it comes back.
 
-Anything else is a problem: a missing or unknown ayah, an ayah that starts no later than the one before it, or timings that end more than a second after the file does.
+Anything else is a problem: a missing or unknown ayah, an ayah first recited no later than the one before it, the basmala recited again, going back twice in a row, or timings that end more than a second after the file does.
+
+- **Going back twice in a row** is mp3quran's alignment lost in a stretch it can't follow. An imam goes back, then recites on from there. On 9 December 2026 it happened only in three stretches of the 30 recordings: Saleh Al-Habdan's 37:51–53, where mp3quran's words read backwards (the last word of 53, then 52 from its third word, then 51); his Ar-Rahman 41–44, around its refrain; and Sahl Yassin's An-Nisa 53–64, where mp3quran stretches ayah 64 over 404 s and times 63, 60, 59, 58 (for 120 ms), 57, 56 and 54 backwards inside it.
 
 ### The pause check
 
-Every ayah start should fall in a pause in the recording.
+Every pass's start should fall in a pause in the recording: each ayah's first, and each later one.
 
 The builder measures each file's loudness every 10 ms with ffmpeg: one 8 kHz channel, above a 100 Hz cut, averaged over 50 ms. Each level is measured against the voice around it: the loudest level within a second on either side, but never less than the file's speech (its 95th percentile) minus 10 dB. That floor covers pauses longer than two seconds, where no voice is that near. A reciter's voice rises and falls by 10 dB or more within a surah, so measured against the whole file, a soft passage would pass for a pause.
 
