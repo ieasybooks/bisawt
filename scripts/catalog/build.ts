@@ -34,6 +34,35 @@ import { normaliseTimings } from "./timings.ts";
 export const CATALOG_FILE = join(REPO, "packages", "catalog", "catalog.json");
 /** Moving every start this far should leave few in a pause: how much the check proves for a recording. */
 const CONTROL_SHIFT_MS = 3700;
+
+/**
+ * The pause check a reciter must pass. A start "off" a pause (one is near, but
+ * the start isn't in it) is a timing error a listener sees as the light
+ * moving early or late; joined ayat are allowed, but too few starts in a
+ * pause leave the timings unchecked; and a surah whose starts all fit
+ * better moved by over 1.5 s is wrong throughout, as Al-Ikhlas half a
+ * second late is not. Set on 9 December 2026 from the first 21 reciters,
+ * where the passing ones had 93% or more in a pause and 2.5% or fewer off.
+ */
+const PASS = { inPause: 0.9, off: 0.03, shiftMs: 1500 };
+
+/** What keeps a recording's timings out of the catalog, by the pause check. */
+export function pauseCheckProblems(
+  tally: { total: number; inPause: number; off: number },
+  shifts: { surah: number; shift: number }[],
+): string[] {
+  const problems: string[] = [];
+  if (tally.inPause < PASS.inPause * tally.total)
+    problems.push(`pause check: ${percent(tally.inPause / tally.total)} of starts in a pause, under ${percent(PASS.inPause)}`);
+  if (tally.off > PASS.off * tally.total)
+    problems.push(`pause check: ${percent(tally.off / tally.total)} of starts off a pause, over ${percent(PASS.off)}`);
+  for (const { surah, shift } of shifts)
+    if (Math.abs(shift) > PASS.shiftMs)
+      problems.push(
+        `pause check: ${surahName(surah)} fits better with every start ${seconds(Math.abs(shift))} ${shift > 0 ? "later" : "earlier"}`,
+      );
+  return problems;
+}
 /** A basmala this many times longer or shorter than the reciter's usual one is reported. */
 const BASMALA_MISFIT = 1.4;
 
@@ -104,6 +133,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   const starts: Start[] = [];
   let control = 0;
   const shifted: string[] = [];
+  const shifts: { surah: number; shift: number }[] = [];
   const perSurah: { surah: number; inPause: number; of: number }[] = [];
   for (const m of measured) {
     if (!m.starts) continue;
@@ -118,6 +148,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     });
     perSurah.push({ surah: m.surah, inPause, of: m.starts.length });
     const shift = betterShift(m.starts, p);
+    if (shift) shifts.push({ surah: m.surah, shift: shift.shift });
     if (shift)
       shifted.push(
         `${surahName(m.surah)}: ${percent(shift.before)} in a pause as given, ${percent(shift.after)} with every start ${Math.abs(shift.shift)} ms ${shift.shift > 0 ? "later" : "earlier"}`,
@@ -142,7 +173,12 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   // In Al-Fatihah the basmala is ayah 1, timed by mp3quran: a check on the length found.
   const fatiha = measured[0]!.starts;
 
-  const problems = measured.flatMap((m) => m.problems.map((p) => `${surahName(m.surah)}: ${p}`));
+  const count = (v: Verdict) => starts.filter((s) => s.verdict === v).length;
+  const total = starts.length;
+  const problems = [
+    ...measured.flatMap((m) => m.problems.map((p) => `${surahName(m.surah)}: ${p}`)),
+    ...(total ? pauseCheckProblems({ total, inPause: count("pause"), off: count("off") }, shifts) : []),
+  ];
   const entries: SurahAudio[] = measured.map((m) => ({
     file: `${source.id}/${surahNumber(m.surah)}.${m.sha256.slice(0, 12)}.mp3`,
     bytes: m.bytes,
@@ -154,8 +190,6 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   const parsed = problems.length ? null : catalogEntry(source, entries);
   if (parsed && !parsed.success) problems.push(...parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`));
 
-  const count = (v: Verdict) => starts.filter((s) => s.verdict === v).length;
-  const total = starts.length;
   const bytes = measured.reduce((sum, m) => sum + m.bytes, 0);
   const hours = measured.reduce((sum, m) => sum + m.duration, 0) / 3_600_000;
   const rates = [...new Set(measured.map((m) => `${m.kbps ?? "variable"} kbps, ${m.sampleRate / 1000} kHz`))];
