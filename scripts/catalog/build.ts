@@ -29,9 +29,11 @@ import {
 } from "./mp3quran.ts";
 import { audioFile, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.ts";
 import { betterShift, findPauses, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict, type Verdict } from "./pauses.ts";
-import { loadReciters, type ReciterSource } from "./reciters.ts";
+import { loadReciters, originOf, type ReciterSource } from "./reciters.ts";
 import { agreement, confirmedProblems, secondOpinions, voiceStarts, type FileId } from "./secondOpinion.ts";
-import type { Encoding } from "./reencode.ts";
+import { QUA_RELEASE } from "./qua.ts";
+import { QUA_ENCODING, quaRecording } from "./quaSource.ts";
+import { reencoding, type Encoding } from "./reencode.ts";
 import { movedTimings, served, type Served, type Timed } from "./serve.ts";
 import { returns, surahTimings } from "./timings.ts";
 
@@ -147,23 +149,42 @@ export type Built = {
 };
 
 export async function buildReciter(source: ReciterSource): Promise<Built> {
-  const recitation = (await recitations("ar")).find((r) => r.code === source.recitation);
-  if (!recitation || !isHafs(recitation)) {
-    const why = recitation
-      ? `${recitation.code} is ${recitation.riwayahs.map((r) => r.code).join(", ") || "of no stated riwayah"}, not Hafs`
-      : `mp3quran has no timings for ${source.recitation}`;
-    return { reciter: null, report: `# ${source.name.en}\n\n${why}\n`, summary: `${source.id}: ${why}` };
-  }
-  const { code } = recitation;
   const surahs = SURAHS.map((_, i) => i + 1);
-  requireAccepted(code, await verdicts(recitation.id), surahs);
-  const timed = await releaseTimings(recitation.id);
-  await inParallel(surahs, 3, (surah) => download(audioUrl(recitation, surah), audioFile(code, surah)));
   const measured: Measured[] = [];
-  await inParallel(surahs, Math.max(1, cpus().length - 2), async (surah) => {
-    measured[surah - 1] = await measure(source, surah, timedByMp3quran(code, surah, timed[surah]));
-  });
-  const about = `mp3quran's ${code} (${recitation.reciter.name}, ${recitation.style}), ${recitation.audio.base}, timed in release ${RELEASE}`;
+  const inTurn = (work: (surah: number) => Promise<Measured>) =>
+    inParallel(surahs, Math.max(1, cpus().length - 2), async (surah) => {
+      measured[surah - 1] = await work(surah);
+    });
+  let about: string;
+  let code: string | null = null;
+  if (source.qua) {
+    const { recording, timed } = await quaRecording(source.qua);
+    about = `QUA ${QUA_RELEASE}'s ${recording.slug} (${recording.quality === "verified" ? "verified" : "with known issues"}), from ${new URL(Object.values(recording.audio.chapter_urls)[0]!).host}`;
+    // An MP3 that passes is served as it is, one that doesn't is re-encoded at its own rate, and other audio, such as a YouTube video's, as QUA aligned it.
+    const encoding = (t: Timed) => {
+      if (!t.file.endsWith(".mp3")) return QUA_ENCODING;
+      const scan = scanMp3(t.data);
+      return fileProblems(scan).length ? reencoding(scan) : undefined;
+    };
+    await inTurn(async (surah) => {
+      const t = await timed(surah);
+      return measure(source, surah, t, encoding(t));
+    });
+  } else {
+    const recitation = (await recitations("ar")).find((r) => r.code === source.recitation);
+    if (!recitation || !isHafs(recitation)) {
+      const why = recitation
+        ? `${recitation.code} is ${recitation.riwayahs.map((r) => r.code).join(", ") || "of no stated riwayah"}, not Hafs`
+        : `mp3quran has no timings for ${source.recitation}`;
+      return { reciter: null, report: `# ${source.name.en}\n\n${why}\n`, summary: `${source.id}: ${why}` };
+    }
+    code = recitation.code;
+    requireAccepted(code, await verdicts(recitation.id), surahs);
+    const timed = await releaseTimings(recitation.id);
+    await inParallel(surahs, 3, (surah) => download(audioUrl(recitation, surah), audioFile(recitation.code, surah)));
+    about = `mp3quran's ${code} (${recitation.reciter.name}, ${recitation.style}), ${recitation.audio.base}, timed in release ${RELEASE}`;
+    await inTurn((surah) => measure(source, surah, timedByMp3quran(recitation.code, surah, timed[surah])));
+  }
 
   const depth = pauseDepth(measured.map((m) => m.levels));
   const pauses = measured.map((m) => findPauses(m.levels, depth));
@@ -198,10 +219,12 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
       );
   }
 
-  const opinions = await secondOpinions(
-    code,
-    measured.map((m) => m.timed),
-  );
+  const opinions = code
+    ? await secondOpinions(
+        code,
+        measured.map((m) => m.timed),
+      )
+    : [];
   const agrees = agreement(opinions, new Map(measured.map((m) => [m.surah, m.voices])));
   // The opinions time each ayah once, so a later pass is left to the pause check.
   for (const s of starts) s.agreed = s.again ? null : agrees(s.surah, s.ayah);
@@ -332,7 +355,7 @@ if (import.meta.main) {
   for (const source of all.filter((r) => !named.length || named.includes(r.id))) {
     const result = await buildReciter(source);
     writeFileSync(join(REPORTS, `${source.id}.md`), result.report);
-    if (result.pauseCheck) writeFileSync(pauseCheckFile(source.id, source.recitation), result.pauseCheck);
+    if (result.pauseCheck) writeFileSync(pauseCheckFile(source.id, originOf(source)), result.pauseCheck);
     console.log(result.summary);
     built.set(source.id, result.reciter);
     for (const [key, path] of result.files ?? []) keep(key, path);
@@ -343,7 +366,9 @@ if (import.meta.main) {
     if (surahs === undefined) return [];
     const entry = catalogEntry(source, surahs);
     if (!entry.success) console.log(`${source.id}: left out, as its kept entry no longer passes the catalog's checks`);
-    const missing = (entry.data?.surahs ?? []).filter((f, i) => !keepChecked(f.file, audioFile(source.recitation, i + 1), f));
+    const missing = (entry.data?.surahs ?? []).filter(
+      (f, i) => !keepChecked(f.file, source.recitation ? audioFile(source.recitation, i + 1) : "", f),
+    );
     if (missing.length) console.log(`${source.id}: ${missing.length} files aren't in ${FILES}; build ${source.id} to put them there`);
     return entry.data ?? [];
   });

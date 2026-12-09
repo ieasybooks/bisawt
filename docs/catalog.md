@@ -70,6 +70,12 @@ Where mp3quran's file for a surah won't do, two fields put another in its place 
 - `replace`: a better copy of the same recording for the surahs listed under `sha256`, from the address `from` with the surah's number in it, pinned by its sha256.
 - `reencode`: the surahs whose file is re-encoded, or `true` for all.
 
+A recording mp3quran doesn't time can come from QUA instead, by `qua`, its slug in QUA's release, in place of `recitation` (see [QUA](#qua)):
+
+```json
+{ "id": "raad-kurdi", "qua": "raad_al_kurdi_yt", "name": { "ar": "رعد محمد الكردي", "en": "Raad Al-Kurdi" }, "style": "murattal" }
+```
+
 Recordings made in prayer are in, as `murattal`: the catalog carries every pass (`again`), and the players light whatever ayah is being recited. The build's report counts the returns. Idrees Abkar, Salah Bukhatir and Khalid Al-Jalil joined this way on 9 December 2026; Hatem Fareed Al-Waer fails the pause check (88.9% of starts in a pause, 4.4% off), and Saleh Al-Habdan and Sahl Yassin go back twice in a row (below).
 
 ## Commands
@@ -100,6 +106,16 @@ The catalog took its timings from mp3quran's v3 API until 9 December 2026, when 
 - It fixes v3's mistakes. In Maher's recording alone, v3 starts ayah 1 after «ال» of «الم» or «الر» in 11 surahs (13:1 by 9.5 s), and the next ayah inside the held letters of «يس» or «حم» in 11 more.
 - Its basmala is within 150 ms of our alignment's in all 112 of Maher's surahs. The builder used to find the basmala in the pauses before ayah 1, which put it 7 s late in Ar-Ra'd and Hud, after a late ayah 1.
 - 13 of the 21 reciters passed every check on v4, against 8 on v3: Husary's murattal, Minshawi, Abkar, Bukhatir and Jalil joined (the last three left out as prayer recordings until the catalog carried every pass). Most of those still failing have few pauses at the depth the pause check measures (Sudais, Rifai, Budair, Jaber, Banna), and our alignment, built apart, fails them in the same places.
+
+## QUA
+
+Quranic Universal Audio (`github.com/QUD-Technologies/quranic-universal-audio`) publishes its own forced alignment of 242 recordings, among them some mp3quran lacks, as release zips. The catalog reads release v5.1.0 (`qua.ts`): its index and catalog are pinned by sha256, and each recording's zip by the index's. It is the second opinion on mp3quran's timings ([below](#a-second-opinion)), and the source of a reciter listed by `qua`:
+
+- **The audio** is fetched from the addresses in QUA's catalog as QUA's `download_audio.py` does (`quaSource.ts`): a file as it is, a YouTube video's best audio by yt-dlp (`YT_DLP` names it, if `yt-dlp` isn't on the path). QUA's script asks YouTube as its Android app does, which YouTube now answers with pictures only; yt-dlp's own default works. It is kept under `~/.cache/bisawt/audio/qua/<slug>/`.
+- **The timings** are QUA's rows for each ayah, from where the surah starts in that audio (`chapter_offsets_ms`), and its basmala from `specials.json`. QUA lists every pass of a repeated ayah; for now the catalog takes its canonical row, the first complete take.
+- **The file** the catalog names is our constant-bitrate MP3 of that audio, at the rate QUA aligned (192 kbps, 44.1 kHz, its channels), made as a [re-encode](#files-in-place-of-mp3qurans) is, and found on the audio's timeline the same way; the timings move by it. Like any catalog file, it is pinned by its sha256 in `catalog.json`, and its size and playing time are there.
+- **The survey** lists such a reciter without checking him: there is nothing to read ahead of the build.
+- **What can't be checked.** QUA publishes no checksum or playing time of the audio it aligned. Its release cut checked that each file was still the one it aligned, to 2 s, but its figures aren't in the release. So the pause check, run on our file, is the gate, and the timings must end within the file, as always.
 
 ## Checks
 

@@ -17,7 +17,7 @@ import { inParallel, retry } from "./download.ts";
 import { constantKbps, fileProblems, id3Size, scanMp3, type Mp3Scan } from "./mp3.ts";
 import { audioUrl, isHafs, recitations, releaseTimings, verdicts, type Recitation } from "./mp3quran.ts";
 import { CACHE, pauseCheckFile } from "./paths.ts";
-import { loadReciters, type ReciterSource } from "./reciters.ts";
+import { loadReciters, originOf, type ReciterSource } from "./reciters.ts";
 import { surahTimings } from "./timings.ts";
 
 const HEAD_BYTES = 65_536;
@@ -71,7 +71,8 @@ export async function survey(sources: ReciterSource[]): Promise<Survey[]> {
   const note = (s: Survey, problem: string, surah = 0) => s.problems.set(problem, [...(s.problems.get(problem) ?? []), surah]);
   const jobs: [Survey, number][] = [];
   for (const s of results) {
-    if (!s.recitation) note(s, `mp3quran has no timings for ${s.source.recitation}`);
+    if (s.source.qua) note(s, `timed by QUA (${s.source.qua}), which only the build checks`);
+    else if (!s.recitation) note(s, `mp3quran has no timings for ${s.source.recitation}`);
     else if (!isHafs(s.recitation)) note(s, `not Hafs: ${s.recitation.riwayahs.map((r) => r.code).join(", ")}`);
     else for (let surah = 1; surah <= SURAHS.length; surah++) jobs.push([s, surah]);
   }
@@ -113,9 +114,9 @@ export function shortlistMarkdown(results: Survey[], others: { ar: Recitation[];
     const kbps = [...s.kbps].sort().join(", ");
     const khz = [...s.sampleRates].map((r) => `${r / 1000} kHz`).join(", ");
     const problems = [...s.problems].map(([p, surahs]) => (surahs[0] ? `${p} (${surahList(surahs)})` : p)).join("; ") || "pass";
-    const built = pauseCheckFile(s.source.id, s.source.recitation);
+    const built = pauseCheckFile(s.source.id, originOf(s.source));
     const checks = existsSync(built) ? `${problems}; pause check: ${readFileSync(built, "utf8")}` : problems;
-    return `| ${i + 1} | ${s.source.name.en} · ${s.source.name.ar} | \`${s.source.id}\` | ${s.source.style} | ${s.recitation?.style ?? "?"} | \`${s.source.recitation}\` | ${kbps} kbps, ${khz} | ${gb(s.bytes)} | ${checks} |`;
+    return `| ${i + 1} | ${s.source.name.en} · ${s.source.name.ar} | \`${s.source.id}\` | ${s.source.style} | ${s.recitation?.style ?? "?"} | \`${originOf(s.source)}\` | ${kbps} kbps, ${khz} | ${gb(s.bytes)} | ${checks} |`;
   });
   const listed = new Set(results.map((s) => s.source.recitation));
   const rest = others.ar
