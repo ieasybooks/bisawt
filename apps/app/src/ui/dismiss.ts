@@ -9,8 +9,9 @@ export function useDismiss(open: boolean, onClose: () => void) {
     if (!open) return;
     if (Platform.OS === "web") {
       const key = (e: KeyboardEvent) => e.key === "Escape" && close.current();
-      window.addEventListener("keydown", key);
-      return () => window.removeEventListener("keydown", key);
+      // Before the page sees it: React Native Web's text fields keep their keys from bubbling.
+      window.addEventListener("keydown", key, true);
+      return () => window.removeEventListener("keydown", key, true);
     }
     const back = BackHandler.addEventListener("hardwareBackPress", () => (close.current(), true));
     return () => back.remove();

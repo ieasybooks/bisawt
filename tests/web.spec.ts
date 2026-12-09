@@ -56,6 +56,15 @@ test("search finds a surah by any spelling, and Return plays the top one", async
   await expect(ring(page)).toContainText("of 83");
 });
 
+test("Escape puts search away, even from its field", async ({ page }) => {
+  await open(page, "/en");
+  await page.getByRole("button", { name: "Search" }).click();
+  const field = page.getByPlaceholder("A surah or a reciter");
+  await expect(field).toBeFocused();
+  await field.press("Escape");
+  await expect(field).toHaveCount(0);
+});
+
 test("the ⋯ sheet sets the theme and the sleep timer, and shows what Share sends", async ({ page }) => {
   await resume(page, { reciter: "alafasy", surah: 2, places: { 2: 250 } });
   await open(page, "/ar");
