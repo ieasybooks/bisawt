@@ -1,0 +1,133 @@
+// The phones' player: our own Swift and Kotlin behind the BisawtPlayer native
+// module, which owns playback, places, sleep, the cache, downloads, favourites
+// and the catalog, so the lock screen and the car work with no JavaScript
+// running. It sends the launch event itself when it starts, from the app, the
+// car or the media service. Events carry nothing: the screens read again.
+import { SURAHS, parseCatalog, type Reciter } from "@bisawt/catalog";
+import bundled from "@bisawt/catalog/catalog.json";
+import { step, type Event, type State } from "@bisawt/player";
+import { requireOptionalNativeModule, type EventSubscription } from "expo";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import type { Connection, Download, Player, Position } from "./api";
+
+type Change = "onState" | "onCatalog" | "onFavourites" | "onConnection" | "onOnPhone" | "onDownloads";
+
+/** The module as Swift and Kotlin define it. Objects cross as JSON. */
+export type NativePlayer = {
+  /** A JSON Event. */
+  send(event: string): void;
+  /** A JSON State. */
+  getState(): string;
+  getPosition(): Position;
+  /** The JSON catalog it plays from: the copy the app ships, or the one refreshed from our storage. */
+  getCatalog(): string;
+  getFavourites(): string[];
+  toggleFavourite(reciter: string): void;
+  getConnection(): Connection;
+  getOnPhone(reciter: string): number[];
+  /** JSON Record<reciter, Download>. */
+  getDownloads(): string;
+  startDownload(reciter: string, when: "now" | "wifi"): void;
+  removeDownload(reciter: string): void;
+  addListener(change: Change, listener: () => void): EventSubscription;
+};
+
+const native = requireOptionalNativeModule<NativePlayer>("BisawtPlayer") ?? silent();
+
+/** A value read from the module again after each `change`, kept between changes so React sees the same object. */
+function store<T>(change: Change, read: () => T) {
+  let value = read();
+  const listeners = new Set<() => void>();
+  native.addListener(change, () => {
+    value = read();
+    listeners.forEach((listener) => listener());
+  });
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  };
+  return () => useSyncExternalStore(subscribe, () => value);
+}
+
+const usePlayerState = store("onState", (): State => JSON.parse(native.getState()));
+const useCatalog = store("onCatalog", (): readonly Reciter[] => parseCatalog(JSON.parse(native.getCatalog())).reciters);
+const useFavouriteList = store("onFavourites", (): readonly string[] => native.getFavourites());
+const useConnectionValue = store("onConnection", () => native.getConnection());
+const useDownloadStatus = store("onDownloads", (): Readonly<Record<string, Download>> => JSON.parse(native.getDownloads()));
+
+const send = (event: Event) => native.send(JSON.stringify(event));
+
+export const usePlayer: Player["usePlayer"] = () => ({ state: usePlayerState(), send });
+
+export const usePosition: Player["usePosition"] = () => {
+  const { playing } = usePlayerState();
+  const [position, setPosition] = useState(native.getPosition);
+  useEffect(() => {
+    setPosition(native.getPosition());
+    if (!playing) return;
+    const timer = setInterval(() => setPosition(native.getPosition()), 250);
+    return () => clearInterval(timer);
+  }, [playing]);
+  return position;
+};
+
+export const useReciters: Player["useReciters"] = useCatalog;
+
+export const useFavourites: Player["useFavourites"] = () => ({ favourites: useFavouriteList(), toggle: native.toggleFavourite });
+
+export const useConnection: Player["useConnection"] = useConnectionValue;
+
+export const useOnPhone: Player["useOnPhone"] = (reciter) => {
+  const read = () => new Set(native.getOnPhone(reciter));
+  const [surahs, setSurahs] = useState(read);
+  useEffect(() => {
+    setSurahs(read());
+    const subscription = native.addListener("onOnPhone", () => setSurahs(read()));
+    return () => subscription.remove();
+  }, [reciter]);
+  return surahs;
+};
+
+export const useDownloads: Player["useDownloads"] = () => ({
+  status: useDownloadStatus(),
+  start: native.startDownload,
+  remove: native.removeDownload,
+});
+
+/**
+ * Until the native players are built in, and in Expo Go: the rules with no
+ * sound, so the screens can be worked on in the simulators.
+ */
+function silent(): NativePlayer {
+  const reciters = parseCatalog(bundled).reciters;
+  const timings = (id: string, surah: number) => (reciters.find((r) => r.id === id) ?? reciters[0]!).surahs[surah - 1]!;
+  let state: State = { reciter: reciters[0]!.id, surah: 1, ayah: null, playing: false, places: {}, sleep: { kind: "off" } };
+  let favourites: string[] = [];
+  const listeners = new Map<Change, Set<() => void>>();
+  const emit = (change: Change) => listeners.get(change)?.forEach((listener) => listener());
+  console.warn("BisawtPlayer isn't built into this app: playing silently");
+  return {
+    send(event) {
+      state = step(state, JSON.parse(event), timings).state;
+      emit("onState");
+    },
+    getState: () => JSON.stringify(state),
+    getPosition: () => ({ ms: 0, duration: timings(state.reciter, state.surah).duration }),
+    getCatalog: () => JSON.stringify(bundled),
+    getFavourites: () => favourites,
+    toggleFavourite(id) {
+      favourites = favourites.includes(id) ? favourites.filter((f) => f !== id) : [...favourites, id];
+      emit("onFavourites");
+    },
+    getConnection: () => "wifi",
+    getOnPhone: () => SURAHS.map((_, i) => i + 1),
+    getDownloads: () => "{}",
+    startDownload: () => {},
+    removeDownload: () => {},
+    addListener(change, listener) {
+      const set = listeners.get(change) ?? new Set();
+      listeners.set(change, set.add(listener));
+      return { remove: () => void set.delete(listener) };
+    },
+  };
+}

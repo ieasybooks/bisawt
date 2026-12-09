@@ -1,0 +1,46 @@
+// What the screens get from the player, the same on every platform. The web
+// runs the rules in @bisawt/player on an <audio> element (index.web.ts); the
+// phones run them in our own Swift and Kotlin, behind the BisawtPlayer native
+// module (index.ts), which also serves the lock screen and the car with no
+// JavaScript running.
+import type { Reciter } from "@bisawt/catalog";
+import type { Event, State } from "@bisawt/player";
+
+export type { Event, State };
+
+/** Where the player is in the surah's file, for the ring. */
+export type Position = { ms: number; duration: number };
+
+export type Connection = "offline" | "wifi" | "cellular";
+
+/** A reciter's download, which is kept outside the 2 GB of recently played surahs. */
+export type Download =
+  | { kind: "none" }
+  /** Asked on mobile data to wait for Wi-Fi. */
+  | { kind: "waiting" }
+  | { kind: "downloading"; bytes: number }
+  /** Every surah is on the phone. */
+  | { kind: "kept" };
+
+export type Downloads = {
+  /** By reciter; a reciter missing here has none. */
+  status: Readonly<Record<string, Download>>;
+  start(reciter: string, when: "now" | "wifi"): void;
+  /** Stops a download, or removes a kept one. */
+  remove(reciter: string): void;
+};
+
+export type Player = {
+  usePlayer(): { state: State; send(event: Event): void };
+  /** Updates a few times a second while playing. */
+  usePosition(): Position;
+  /** The catalog's reciters in the app's order: the copy the app ships, then the one refreshed from our storage. */
+  useReciters(): readonly Reciter[];
+  useFavourites(): { favourites: readonly string[]; toggle(reciter: string): void };
+  /** Always "wifi" on the web, which streams only. */
+  useConnection(): Connection;
+  /** The surahs of `reciter` that play with no connection: kept as they streamed, or downloaded. Empty on the web. */
+  useOnPhone(reciter: string): ReadonlySet<number>;
+  /** Null on the web. */
+  useDownloads(): Downloads | null;
+};

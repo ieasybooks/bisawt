@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./web": "./src/web.ts",
     "./cases.json": "./src/cases.json"
   },
   "dependencies": {

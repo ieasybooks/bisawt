@@ -16,7 +16,8 @@
     "check": "bun run typecheck && bun run test",
     "catalog:survey": "bun scripts/catalog/survey.ts",
     "catalog:build": "bun scripts/catalog/build.ts",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "dev:audio": "bun scripts/dev-audio.ts"
   },
   "devDependencies": {
     "@bisawt/catalog": "workspace:*",

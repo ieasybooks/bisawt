@@ -1,0 +1,147 @@
+// The web player: the rules in @bisawt/player on an <audio> element, with the
+// place and favourites kept in this browser. Pages are rendered ahead of time
+// with no browser, so nothing here starts until a page runs in one.
+import { SURAHS, parseCatalog, type Reciter } from "@bisawt/catalog";
+import bundled from "@bisawt/catalog/catalog.json";
+import type { State } from "@bisawt/player";
+import { createWebPlayer, type WebPlayer } from "@bisawt/player/web";
+import { useSyncExternalStore } from "react";
+import type { Player, Position } from "./api";
+import { AUDIO_BASE } from "./config";
+
+const SAVED = "bisawt.player";
+const FAVOURITES = "bisawt.favourites";
+
+let reciters: readonly Reciter[] = parseCatalog(bundled).reciters;
+const listeners = new Set<() => void>();
+const changed = () => listeners.forEach((listener) => listener());
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+/** The first launch: Al-Fatihah with the catalog's first reciter, paused. */
+const first = (): State => ({ reciter: reciters[0]!.id, surah: 1, ayah: null, playing: false, places: {}, sleep: { kind: "off" } });
+
+function saved(): State {
+  try {
+    const { reciter, surah, places } = JSON.parse(localStorage.getItem(SAVED) ?? "null") ?? {};
+    if (!reciters.some((r) => r.id === reciter) || !(surah >= 1 && surah <= SURAHS.length)) return first();
+    return { ...first(), reciter, surah, places: places ?? {} };
+  } catch {
+    return first();
+  }
+}
+
+const reciter = (id: string) => reciters.find((r) => r.id === id) ?? reciters[0]!;
+const english = () => document.documentElement.lang.startsWith("en");
+
+let player: WebPlayer | null = null;
+let audio: HTMLAudioElement | null = null;
+let position: Position = { ms: 0, duration: 0 };
+
+function start(): WebPlayer {
+  if (player) return player;
+  audio = new Audio();
+  player = createWebPlayer(
+    {
+      recording: (id, surah) => {
+        const audio = reciter(id).surahs[surah - 1]!;
+        return { ...audio, url: `${AUDIO_BASE}/${audio.file}` };
+      },
+      track: (state) => {
+        const lang = english() ? "en" : "ar";
+        return { title: SURAHS[state.surah - 1]![lang], artist: reciter(state.reciter).name[lang] };
+      },
+    },
+    saved(),
+    audio,
+    (state) => {
+      localStorage.setItem(SAVED, JSON.stringify({ reciter: state.reciter, surah: state.surah, places: state.places }));
+      changed();
+    },
+  );
+  const moved = () => {
+    const state = player!.state;
+    position = { ms: Math.round(audio!.currentTime * 1000), duration: reciter(state.reciter).surahs[state.surah - 1]!.duration };
+    changed();
+  };
+  audio.addEventListener("timeupdate", moved);
+  audio.addEventListener("loadedmetadata", moved);
+  void refresh();
+  return player;
+}
+
+/** The catalog from our storage, so new reciters and timing fixes need no release. */
+async function refresh() {
+  try {
+    const response = await fetch(`${AUDIO_BASE}/catalog.json`);
+    const fresh = parseCatalog(await response.json()).reciters;
+    if (fresh.length) {
+      reciters = fresh;
+      changed();
+    }
+  } catch {
+    // The copy the app ships keeps working.
+  }
+}
+
+const browser = typeof window !== "undefined";
+
+let favourites: readonly string[] = [];
+if (browser) {
+  try {
+    favourites = JSON.parse(localStorage.getItem(FAVOURITES) ?? "[]");
+  } catch {}
+}
+
+const firstState = first();
+const send = (event: Parameters<WebPlayer["send"]>[0]) => start().send(event);
+const noop = () => {};
+
+export const usePlayer: Player["usePlayer"] = () => {
+  const state = useSyncExternalStore(
+    subscribe,
+    () => start().state,
+    () => firstState,
+  );
+  return { state, send: browser ? send : noop };
+};
+
+const serverPosition: Position = { ms: 0, duration: 0 };
+export const usePosition: Player["usePosition"] = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => position,
+    () => serverPosition,
+  );
+
+export const useReciters: Player["useReciters"] = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => reciters,
+    () => reciters,
+  );
+
+export const useFavourites: Player["useFavourites"] = () => {
+  const list = useSyncExternalStore(
+    subscribe,
+    () => favourites,
+    () => favourites,
+  );
+  return {
+    favourites: list,
+    toggle(id) {
+      favourites = favourites.includes(id) ? favourites.filter((f) => f !== id) : [...favourites, id];
+      localStorage.setItem(FAVOURITES, JSON.stringify(favourites));
+      changed();
+    },
+  };
+};
+
+export const useConnection: Player["useConnection"] = () => "wifi";
+
+const none: ReadonlySet<number> = new Set();
+export const useOnPhone: Player["useOnPhone"] = () => none;
+
+export const useDownloads: Player["useDownloads"] = () => null;
