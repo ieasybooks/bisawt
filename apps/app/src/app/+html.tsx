@@ -1,12 +1,12 @@
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
 import type { ReactNode } from "react";
-import { SKIES } from "../theme/sky";
+import { STATIC_SKY } from "../theme/sky";
 
 // The document around every web page, rendered ahead of time (web only). The
 // page fills the window, and dvh follows a phone browser's toolbars so the
 // ring stays on screen. The app sets the language and direction as it starts.
 const css = `
-html, body { height: 100%; background: ${SKIES.duha.h}; }
+html, body { height: 100%; background: ${STATIC_SKY.h}; }
 body { overflow: hidden; margin: 0; }
 #root { display: flex; height: 100%; height: 100dvh; flex: 1; }
 `;

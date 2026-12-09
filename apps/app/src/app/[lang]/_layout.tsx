@@ -1,6 +1,6 @@
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import { isLang, LANGS } from "../../i18n";
-import { useTheme } from "../../theme";
+import { useScreenOptions } from "../../theme";
 
 /** The web renders every page in both languages ahead of time. */
 export function generateStaticParams() {
@@ -9,15 +9,7 @@ export function generateStaticParams() {
 
 export default function LangLayout() {
   const { lang } = useLocalSearchParams<{ lang: string }>();
-  const { palette } = useTheme();
+  const screenOptions = useScreenOptions();
   if (!isLang(lang)) return <Redirect href="/" />;
-  return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: "transparent" },
-        statusBarStyle: palette.dark ? "light" : "dark",
-      }}
-    />
-  );
+  return <Stack screenOptions={screenOptions} />;
 }

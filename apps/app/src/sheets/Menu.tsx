@@ -8,7 +8,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { clock, t, type Lang } from "../i18n";
 import { paths, SITE } from "../paths";
-import { SECONDARY, THEMES, useTheme, type ThemeName } from "../theme";
+import { DARK, LIGHT, SECONDARY, THEMES, useTheme, type ThemeName } from "../theme";
+import { SKIES } from "../theme/sky";
 import { Chip } from "../ui/Chip";
 import { captionSize, uiFont } from "../ui/fonts";
 import { Sheet } from "../ui/Sheet";
@@ -143,7 +144,7 @@ function Swatch({ theme }: { theme: ThemeName }) {
   if (theme === "sky")
     return (
       <LinearGradient
-        colors={["#7fa7d1", "#b5cde3", "#e8dcc2"]}
+        colors={[SKIES.duha.t, SKIES.duha.m, SKIES.asr.l]}
         locations={[0, 0.55, 1]}
         start={{ x: 0.2, y: 0 }}
         end={{ x: 0.8, y: 1 }}
@@ -151,9 +152,7 @@ function Swatch({ theme }: { theme: ThemeName }) {
       />
     );
   return (
-    <View
-      style={[styles.swatch, { backgroundColor: theme === "dark" ? "#0b0f17" : "#f5f6f7", borderColor: palette.line, borderWidth: 1 }]}
-    />
+    <View style={[styles.swatch, { backgroundColor: (theme === "dark" ? DARK : LIGHT).t, borderColor: palette.line, borderWidth: 1 }]} />
   );
 }
 

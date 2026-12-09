@@ -4,7 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getCalendars } from "expo-localization";
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
-import { SKIES, placeOf, sheetOf, skyAt, type Sky } from "./sky";
+import { placeOf, sheetOf, skyAt, STATIC_SKY, type Sky } from "./sky";
 
 export type ThemeName = "sky" | "dark" | "light";
 export const THEMES: readonly ThemeName[] = ["sky", "dark", "light"];
@@ -28,8 +28,8 @@ export type Palette = Sky & {
 export const SECONDARY = 0.7;
 export const MUTED = 0.55;
 
-const DARK: Sky = { t: "#0b0f17", m: "#0c111a", l: "#0f141f", h: "#111723", ink: "#eceae6" };
-const LIGHT: Sky = { t: "#f5f6f7", m: "#f5f6f7", l: "#f5f6f7", h: "#f5f6f7", ink: "#10151f" };
+export const DARK: Sky = { t: "#0b0f17", m: "#0c111a", l: "#0f141f", h: "#111723", ink: "#eceae6" };
+export const LIGHT: Sky = { t: "#f5f6f7", m: "#f5f6f7", l: "#f5f6f7", h: "#f5f6f7", ink: "#10151f" };
 
 /** `hex` at `alpha` opacity. */
 export function alpha(hex: string, a: number): string {
@@ -62,7 +62,7 @@ function useSky(): Sky {
     return skyAt(Date.now(), offset, placeOf(getCalendars()[0]?.timeZone ?? undefined, offset));
   };
   // The pages are rendered ahead of time with no clock; the browser works it out as it starts.
-  const [sky, setSky] = useState<Sky>(SKIES.duha);
+  const [sky, setSky] = useState<Sky>(STATIC_SKY);
   useEffect(() => {
     setSky(read());
     const timer = setInterval(() => setSky(read()), MINUTE);
@@ -95,6 +95,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [theme, sky],
   );
   return <Ctx value={value}>{children}</Ctx>;
+}
+
+/** How every screen of a stack shows: on the page's own sky, with the status bar in its ink. */
+export function useScreenOptions() {
+  const { palette } = useTheme();
+  return {
+    headerShown: false,
+    contentStyle: { backgroundColor: "transparent" },
+    statusBarStyle: palette.dark ? "light" : "dark",
+  } as const;
 }
 
 export function useTheme(): ThemeValue {

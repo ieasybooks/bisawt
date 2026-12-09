@@ -15,6 +15,9 @@ export const SKIES = {
   isha: { t: "#05070f", m: "#0c1226", l: "#18203d", h: "#1c2546", ink: "#eceae6" },
 } satisfies Record<string, Sky>;
 
+/** The sky pages are rendered with ahead of time, before a browser knows its clock. */
+export const STATIC_SKY = SKIES.duha;
+
 export type Place = { lat: number; lon: number };
 
 /** Where a time zone is, near enough for the sun. A zone the table lacks is put on its meridian. */

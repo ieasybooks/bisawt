@@ -3,7 +3,7 @@ import { LocaleProvider, Stack } from "expo-router";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useLang, web } from "../lang";
-import { ThemeProvider, useTheme } from "../theme";
+import { ThemeProvider, useScreenOptions, useTheme } from "../theme";
 import { Dir } from "../ui/Dir";
 import { FONTS } from "../ui/fonts";
 import { useHydrated } from "../ui/viewport";
@@ -26,6 +26,7 @@ function Root() {
   const dir = lang === "ar" ? "rtl" : "ltr";
   // The web's checks wait for this before they touch a page rendered ahead of time.
   const hydrated = useHydrated();
+  const screenOptions = useScreenOptions();
   useEffect(() => {
     if (!web) return;
     document.documentElement.lang = lang;
@@ -39,16 +40,9 @@ function Root() {
       style={{ flex: 1, backgroundColor: palette.h }}
       {...(web ? { dataSet: { hydrated: String(hydrated) } } : {})}
     >
-      {/* The stack follows the reading direction: on iOS, Arabic pages slide in from the left. Its
-          screens set the status bar, light on a dark sky. */}
+      {/* The stack follows the reading direction: on iOS, Arabic pages slide in from the left. */}
       <LocaleProvider direction={dir}>
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: "transparent" },
-            statusBarStyle: palette.dark ? "light" : "dark",
-          }}
-        />
+        <Stack screenOptions={screenOptions} />
       </LocaleProvider>
     </Dir>
   );
