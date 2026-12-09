@@ -78,16 +78,26 @@ export const useFavourites: Player["useFavourites"] = () => ({ favourites: useFa
 
 export const useConnection: Player["useConnection"] = useConnectionValue;
 
-export const useOnPhone: Player["useOnPhone"] = (reciter) => {
-  const read = () => new Set(native.getOnPhone(reciter));
-  const [surahs, setSurahs] = useState(read);
-  useEffect(() => {
-    setSurahs(read());
-    const subscription = native.addListener("onOnPhone", () => setSurahs(read()));
-    return () => subscription.remove();
-  }, [reciter]);
-  return surahs;
+// Which of each reciter's surahs are on the phone, asked once and again only after something came onto the
+// phone or left it, or the catalog changed: every row of the reciter picker asks as it opens.
+const onPhone = new Map<string, ReadonlySet<number>>();
+const onPhoneListeners = new Set<() => void>();
+for (const change of ["onOnPhone", "onCatalog"] as const)
+  native.addListener(change, () => {
+    onPhone.clear();
+    onPhoneListeners.forEach((listener) => listener());
+  });
+const subscribeOnPhone = (listener: () => void) => {
+  onPhoneListeners.add(listener);
+  return () => void onPhoneListeners.delete(listener);
 };
+function onPhoneOf(reciter: string): ReadonlySet<number> {
+  let surahs = onPhone.get(reciter);
+  if (!surahs) onPhone.set(reciter, (surahs = new Set(native.getOnPhone(reciter))));
+  return surahs;
+}
+
+export const useOnPhone: Player["useOnPhone"] = (reciter) => useSyncExternalStore(subscribeOnPhone, () => onPhoneOf(reciter));
 
 export const useDownloads: Player["useDownloads"] = () => ({
   status: useDownloadStatus(),

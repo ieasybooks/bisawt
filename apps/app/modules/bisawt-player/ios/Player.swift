@@ -121,7 +121,8 @@ final class Player: NSObject {
   /// The surahs of `reciter` that play with no connection.
   func onPhone(_ reciter: String) -> [Int] {
     guard let reciter = library.reciter(reciter) else { return [] }
-    return reciter.surahs.enumerated().compactMap { Files.onPhone($1) != nil ? $0 + 1 : nil }
+    let here = Files.names()
+    return reciter.surahs.enumerated().compactMap { here.contains(Files.name($1.sha256)) ? $0 + 1 : nil }
   }
 
   // MARK: - Carrying out the rules' commands

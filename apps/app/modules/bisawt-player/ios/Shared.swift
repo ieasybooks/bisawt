@@ -34,12 +34,20 @@ enum Files {
   /// Surahs kept as they stream, which iOS may clear when the phone is short of space.
   static let cache = folder(.cachesDirectory, "audio")
 
-  static func downloaded(_ sha256: String) -> URL { downloads.appendingPathComponent("\(sha256).mp3") }
-  static func cached(_ sha256: String) -> URL { cache.appendingPathComponent("\(sha256).mp3") }
+  static func downloaded(_ sha256: String) -> URL { downloads.appendingPathComponent(name(sha256)) }
+  static func cached(_ sha256: String) -> URL { cache.appendingPathComponent(name(sha256)) }
+  /// A surah's file name, the same in either folder.
+  static func name(_ sha256: String) -> String { "\(sha256).mp3" }
 
   /// The surah's whole file, if it's on the phone.
   static func onPhone(_ audio: SurahAudio) -> URL? {
     [downloaded(audio.sha256), cached(audio.sha256)].first { FileManager.default.fileExists(atPath: $0.path) }
+  }
+
+  /// The names of the surah files on the phone, from one look at each folder: asking after each of a
+  /// reciter's 114 surahs in turn took long enough to hold up the reciter picker.
+  static func names() -> Set<String> {
+    Set([downloads, cache].flatMap { (try? FileManager.default.contentsOfDirectory(atPath: $0.path)) ?? [] })
   }
 
   private static func folder(_ directory: FileManager.SearchPathDirectory, _ name: String? = nil, excludedFromBackup: Bool = false) -> URL {
