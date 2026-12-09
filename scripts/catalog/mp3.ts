@@ -9,6 +9,8 @@
  *  about 10 kHz, and a 16 kHz file nothing above 8 kHz. */
 const MIN_KBPS = 64;
 const MIN_SAMPLE_RATE = 22_050;
+/** How far a seek by arithmetic may land from where it aims, at worst, in milliseconds. */
+const MAX_SEEK_ERROR_MS = 100;
 
 export type Mp3Scan = {
   /** Audio frames read, and how many had each bitrate, in kbps. */
@@ -18,8 +20,9 @@ export type Mp3Scan = {
   channels: 1 | 2;
   /** "Xing" marks a variable-bitrate file, "Info" a constant one (both LAME's). */
   tag: "Xing" | "Info" | "VBRI" | null;
-  /** Where the first frame starts, and the bytes the scan found between frames. */
+  /** Where the first frame starts, the bytes in the frames read, and the bytes the scan found between frames. */
   audioStart: number;
+  audioBytes: number;
   junk: number;
   /** Playing time of the frames read. */
   ms: number;
@@ -72,7 +75,17 @@ export function scanMp3(bytes: Uint8Array): Mp3Scan {
     if (h && (at + h.length >= bytes.length || frameHeader(bytes, at + h.length))) break;
     at++;
   }
-  const scan: Mp3Scan = { frames: 0, bitrates: new Map(), sampleRate: 0, channels: 2, tag: null, audioStart: at, junk: 0, ms: 0 };
+  const scan: Mp3Scan = {
+    frames: 0,
+    bitrates: new Map(),
+    sampleRate: 0,
+    channels: 2,
+    tag: null,
+    audioStart: at,
+    audioBytes: 0,
+    junk: 0,
+    ms: 0,
+  };
   let samples = 0;
   let first = true;
   while (at < bytes.length) {
@@ -93,6 +106,7 @@ export function scanMp3(bytes: Uint8Array): Mp3Scan {
     }
     if (!(first && scan.tag)) {
       scan.frames++;
+      scan.audioBytes += h.length;
       scan.bitrates.set(h.kbps, (scan.bitrates.get(h.kbps) ?? 0) + 1);
       samples += h.samples;
       if (h.sampleRate !== scan.sampleRate) scan.sampleRate = Math.min(scan.sampleRate, h.sampleRate);
@@ -121,7 +135,20 @@ export function fileProblems(scan: Mp3Scan): string[] {
   } else if (kbps < MIN_KBPS) problems.push(`${kbps} kbps, under ${MIN_KBPS}`);
   if (scan.sampleRate < MIN_SAMPLE_RATE) problems.push(`${scan.sampleRate} Hz, under ${MIN_SAMPLE_RATE}`);
   // A player seeking by arithmetic counts junk as audio and lands late by its playing time.
-  if (kbps && (scan.junk * 8) / kbps > 100)
+  if (kbps && (scan.junk * 8) / kbps > MAX_SEEK_ERROR_MS)
     problems.push(`${scan.junk} bytes of junk between frames (${Math.round((scan.junk * 8) / kbps)} ms)`);
+  const late = kbps ? unpaddedMs(scan, kbps) : 0;
+  if (Math.abs(late) > MAX_SEEK_ERROR_MS)
+    problems.push(
+      `frames ${late > 0 ? "without" : "with extra"} padding: a seek by arithmetic lands up to ${Math.abs(late)} ms ${late > 0 ? "late" : "early"}`,
+    );
   return problems;
 }
+
+/** How much longer a constant-bitrate file plays than its frames' bytes at
+ *  `kbps` say, in milliseconds. At 44.1 or 22.05 kHz a frame holds a fraction
+ *  of a byte more than a whole number, and an encoder adds a padding byte to
+ *  some frames to make up for it. One that never does plays 0.1 to 0.5% longer
+ *  than its bytes say, so a player that finds a time by arithmetic lands
+ *  late, 2.3 s at 1,000 s, and later the further into the file. */
+export const unpaddedMs = (scan: Mp3Scan, kbps: number) => Math.round(scan.ms - (scan.audioBytes * 8) / kbps);

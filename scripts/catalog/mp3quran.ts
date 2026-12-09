@@ -28,9 +28,10 @@ export type Recitation = {
  *  Ayah 0 is the basmala; an ayah recited twice is listed twice. */
 export type AyahTiming = [ayah: number, start: number, end: number];
 
-/** A surah in the release: the file it was timed on and its ayat, in the order recited. */
+/** A surah in the release: the file it was timed on, its playing time in
+ *  milliseconds as mp3quran decoded it, and its ayat, in the order recited. */
 export type TimedSurah = {
-  word_timings: { audio: { sha256: string; bytes: number } };
+  word_timings: { audio: { sha256: string; bytes: number }; duration_ms: string };
   ayah_timings: { ayahs: AyahTiming[] };
 };
 

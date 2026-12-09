@@ -7,7 +7,10 @@ const AYAHS: AyahTiming[] = [
   [1, 7721, 13850],
   [2, 14153, 20740],
 ];
-const timed: TimedSurah = { word_timings: { audio: { sha256: SHA256, bytes: 758298 } }, ayah_timings: { ayahs: AYAHS } };
+const timed: TimedSurah = {
+  word_timings: { audio: { sha256: SHA256, bytes: 758298 }, duration_ms: "62616" },
+  ayah_timings: { ayahs: AYAHS },
+};
 
 describe("timingsOn", () => {
   it("gives a surah's timings for the very file they were made on", () => {

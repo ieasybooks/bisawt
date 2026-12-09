@@ -3,9 +3,11 @@
 // For each of the 114 files it reads the size and the first 64 KB (bitrate,
 // sample rate, and whether the bitrate varies there), and checks that
 // mp3quran's release accepted its timings, their shape, and that they end
-// within the file. The pause check needs the
-// whole recording, so only build.ts runs it; the table shows its result for
-// the reciters built so far.
+// within the file. What lies past the first 64 KB, a bitrate change or frames
+// without padding, shows only as a playing time other than the size says,
+// which the survey reports as a file it can't tell about. The pause check and
+// the full file checks need the whole recording, so only build.ts runs them;
+// the table shows the pause check for the reciters built so far.
 //
 //   bun run catalog:survey
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -19,6 +21,12 @@ import { loadReciters, type ReciterSource } from "./reciters.ts";
 import { surahTimings } from "./timings.ts";
 
 const HEAD_BYTES = 65_536;
+/** How far mp3quran's playing time for a file may differ from its size at
+ *  the first frames' bitrate before the first 64 KB can't vouch for the rest:
+ *  on the 2,736 files of the first 24 reciters it was at most 263 ms, in a
+ *  two-hour Al-Baqarah, and never more than 100 ms and 0.01%. A file without
+ *  frame padding is off by 0.1 to 0.5%. */
+const sizeMatchesMs = (sizeMs: number, ms: number) => Math.abs(sizeMs - ms) <= 100 + ms / 10_000;
 
 async function fileHead(url: string): Promise<{ bytes: number; scan: Mp3Scan }> {
   const get = (from: number) =>
@@ -70,10 +78,10 @@ export async function survey(sources: ReciterSource[]): Promise<Survey[]> {
   let done = 0;
   await inParallel(jobs, 4, async ([s, surah]) => {
     const { id } = s.recitation!;
-    const [head, verdict, entries] = await Promise.all([
+    const [head, verdict, timed] = await Promise.all([
       fileHead(audioUrl(s.recitation!, surah)),
       verdicts(id).then((v) => v.get(surah) ?? "not timed"),
-      releaseTimings(id).then((t) => t[surah]?.ayah_timings.ayahs),
+      releaseTimings(id).then((t) => t[surah]),
     ]);
     s.bytes += head.bytes;
     const kbps = constantKbps(head.scan);
@@ -81,8 +89,11 @@ export async function survey(sources: ReciterSource[]): Promise<Survey[]> {
     s.sampleRates.add(head.scan.sampleRate);
     for (const problem of fileProblems(head.scan)) note(s, problem, surah);
     if (verdict !== "accepted") note(s, `timings not accepted: ${verdict}`, surah);
-    const fileMs = kbps ? ((head.bytes - head.scan.audioStart) * 8) / kbps : Infinity;
-    const timings = entries ? surahTimings(entries, surah, fileMs) : { problems: [] };
+    const sizeMs = kbps ? ((head.bytes - head.scan.audioStart) * 8) / kbps : Infinity;
+    const playingMs = Number(timed?.word_timings.duration_ms) || sizeMs;
+    if (kbps && !sizeMatchesMs(sizeMs, playingMs))
+      note(s, "can't tell past the first 64 KB: plays other than its size says (a bitrate change, junk, or frames without padding)", surah);
+    const timings = timed ? surahTimings(timed.ayah_timings.ayahs, surah, playingMs) : { problems: [] };
     if ("problems" in timings) for (const problem of timings.problems) note(s, problem, surah);
     if (++done % 500 === 0) console.log(`${done} of ${jobs.length} files`);
   });
@@ -118,7 +129,7 @@ export function shortlistMarkdown(results: Survey[], others: { ar: Recitation[];
     "",
     "Every recording mp3quran.net has ayah timings for, Hafs only. Edit `catalog/reciters.json` to change the list: its order is the app's order, `style` is the label under the reciter's name, and `recitation` is the mp3quran recording.",
     "",
-    "Checks read each file's size and first 64 KB, and the timings: constant bitrate, at least 64 kbps and 22.05 kHz, timings accepted by mp3quran's release, for every ayah in order, ending within the file. The pause check needs the whole recording: it runs in `bun run catalog:build`, and shows here for the reciters built so far, with their reports in `~/.cache/bisawt/reports`.",
+    "Checks read each file's size and first 64 KB, and the timings: constant bitrate, at least 64 kbps and 22.05 kHz, timings accepted by mp3quran's release, for every ayah in order, ending within the file. A file whose playing time (from mp3quran's release) isn't what its size says at that bitrate is one the first 64 KB can't vouch for: a bitrate change further in, junk, or frames without padding, which `bun run catalog:build` reads the whole file for. The pause check needs the whole recording too: it shows here for the reciters built so far, with their reports in `~/.cache/bisawt/reports`.",
     "",
     "| # | Reciter | id | Style | mp3quran's style | Recitation | Audio | Size | Checks |",
     "|---|---|---|---|---|---|---|---|---|",

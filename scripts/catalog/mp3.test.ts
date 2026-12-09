@@ -11,10 +11,10 @@ const FRAMES: Record<number, Record<number, [index: number, length: number]>> = 
   [MPEG25]: { 32: [4, 208] },
 };
 
-function frame(kbps: number, { version = MPEG1, tag = "" } = {}): Uint8Array {
+function frame(kbps: number, { version = MPEG1, tag = "", padded = false } = {}): Uint8Array {
   const [index, length] = FRAMES[version]![kbps]!;
-  const bytes = new Uint8Array(length);
-  bytes.set([0xff, version, index << 4, 0]);
+  const bytes = new Uint8Array(length + (padded ? 1 : 0));
+  bytes.set([0xff, version, (index << 4) | (padded ? 2 : 0), 0]);
   // A stereo MPEG-1 frame's side information takes 32 bytes after the header.
   if (tag) bytes.set(new TextEncoder().encode(tag), 36);
   return bytes;
@@ -26,6 +26,9 @@ const join = (...parts: Uint8Array[]) => {
   return out;
 };
 const repeat = (n: number, make: (i: number) => Uint8Array) => join(...Array.from({ length: n }, (_, i) => make(i)));
+/** A 128 kbps frame at 44.1 kHz holds 417.96 bytes: an encoder pads the frames that make up the fraction, as LAME does. */
+const padded128 = (i: number) =>
+  frame(128, { padded: Math.floor(((i + 1) * 1152 * 16000) / 44100) - Math.floor((i * 1152 * 16000) / 44100) > 417 });
 
 /** An ID3v2 tag whose contents hold a stray frame sync, as pictures can. */
 function id3(size: number): Uint8Array {
@@ -89,5 +92,13 @@ describe("scanMp3", () => {
     );
     expect(scan).toMatchObject({ frames: 40, junk: 2000 });
     expect(fileProblems(scan)).toEqual(["2000 bytes of junk between frames (125 ms)"]);
+  });
+
+  it("turns away a constant bitrate whose frames aren't padded, which seeking by arithmetic lands late in", () => {
+    // 2,000 frames, 52 s: unpadded they play 120 ms longer than their bytes say.
+    expect(fileProblems(scanMp3(repeat(2000, () => frame(128))))).toEqual([
+      "frames without padding: a seek by arithmetic lands up to 120 ms late",
+    ]);
+    expect(fileProblems(scanMp3(repeat(2000, padded128)))).toEqual([]);
   });
 });

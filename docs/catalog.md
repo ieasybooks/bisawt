@@ -64,7 +64,7 @@ Recordings made in prayer are in, as `murattal`: the catalog carries every pass 
 
 ## Commands
 
-- `bun run catalog:survey` checks every reciter on the list without downloading the audio. For each file it reads the size and the first 64 KB, and it checks that mp3quran's release accepted the timings, and their shape. It writes the table to edit the list from, `~/.cache/bisawt/shortlist.md`, with every other timed Hafs recording under it.
+- `bun run catalog:survey` checks every reciter on the list without downloading the audio. For each file it reads the size and the first 64 KB, and it checks that mp3quran's release accepted the timings, and their shape. 64 KB can't show what comes after them, so the survey also compares the file's size at the first frames' bitrate with its playing time in mp3quran's release, and says it can't tell about a file where the two differ by more than 100 ms and 0.01% (the first 24 reciters' 2,736 files differ by 263 ms at most, in a two-hour Al-Baqarah): a bitrate change further in, junk, or frames without padding, which the build reads the whole file for. It writes the table to edit the list from, `~/.cache/bisawt/shortlist.md`, with every other timed Hafs recording under it.
 - `bun run catalog:build [id …]` builds the reciters named, or all of them. It downloads the files into `~/.cache/bisawt/audio/<recitation>/` (`audio/maher-muaiqly/r3/001.mp3`; once; three at a time), by the recording rather than the reciter, so a reciter given another `recitation` gets that recording's files, runs every check below, and writes `packages/catalog/catalog.json` in the list's order. A reciter not built this time keeps his surahs, with his name and style as the list now has them, if they still pass the catalog's checks. One whose files or timings fail is left out. It writes a report per reciter to `~/.cache/bisawt/reports/<id>.md`.
 
 The build stops, rather than leave a reciter out, when mp3quran's release didn't accept a surah's timings, or when a downloaded file isn't the one it timed (its sha256 differs). Either means the timings can't be trusted for that file: delete the file to download it again, and if it still differs, mp3quran has replaced it since the release.
@@ -99,8 +99,11 @@ A file is turned away if:
 
 - **Its bitrate varies.** Players find a time in a constant-bitrate MP3 by arithmetic, so a tap on an ayah lands on it exactly. In a variable-bitrate file they guess from a 100-point table, which in a two-hour surah lands a tap seconds away from its ayah. LAME's `Xing` tag marks a variable bitrate even when the first frames agree.
 - **It is under 64 kbps or 22.05 kHz.** Below these, MP3 drops the treble that tells sīn from shīn and gives ṣād its hiss. At 48 kbps an encoder keeps little above 10 kHz, and a 16 kHz file nothing above 8 kHz. Recitation is a single voice, so 64 kbps keeps it clear. mp3quran's 32 kbps recordings, such as Abdul Basit's murattal, are below the line.
-- **It has junk between frames** worth more than 100 ms. Seeking by arithmetic counts junk as audio.
+- **It has junk between frames** worth more than 100 ms. Seeking by arithmetic counts junk as audio. Adel Al-Kalbani's Al-Baqarah has 1.5 s of it, spread through the file.
+- **Its frames aren't padded.** At 44.1 or 22.05 kHz an MP3 frame holds a fraction of a byte more than a whole number, and an encoder adds a byte to some frames to make up for it. One that never does gives a file that plays 0.1 to 0.5% longer than its bytes say at its bitrate, so a tap lands late, and later the further into the file: Kalbani's Al-Insan, 6 minutes at 64 kbps, by 1.7 s at its end. A file is turned away when that comes to more than 100 ms. In the 2,736 files of the first 24 reciters it is never more than 1 ms.
 - **ffmpeg reports damage while decoding it.**
+
+The build reads every frame of every file, so a bitrate change, junk or a missing padding byte anywhere in it is found.
 
 ### The timings
 
