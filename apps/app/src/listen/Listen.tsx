@@ -185,7 +185,7 @@ export function Listen() {
                 {ayat}
               </Animated.View>
             ) : (
-              <SetAhead surah={state.surah} width={width} />
+              <SetAhead surah={state.surah} />
             )}
           </View>
           {ring}

@@ -56,13 +56,18 @@ function useTextSize(column: number): number {
 /** The column the ayat are set in, for a page `width` wide. */
 const columnWidth = (width: number) => Math.min(MAX_COLUMN, width - 2 * MARGIN);
 
-/** Sets the playing surah ahead, on the phones, so its ayat open at once. The web loads Skia's 3 MB only to show the ayat. */
-export function SetAhead({ surah, width }: { surah: number; width: number }) {
+/**
+ * Sets the playing surah ahead, on the phones, so its ayat open at once: it
+ * takes the place the ayat will, to set them at their width. The web loads
+ * Skia's 3 MB only to show the ayat.
+ */
+export function SetAhead({ surah }: { surah: number }) {
+  const [width, setWidth] = useState(0);
   const column = columnWidth(width);
   const fontSize = useTextSize(column);
   const { palette } = useTheme();
   useDrawing(surah, web ? 0 : column, fontSize, palette.ink);
-  return null;
+  return <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} />;
 }
 
 export function Ayat({
