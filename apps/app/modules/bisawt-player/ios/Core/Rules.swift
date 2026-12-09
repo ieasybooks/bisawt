@@ -32,6 +32,8 @@ struct Kept: Equatable, Sendable {
 enum Event: Equatable, Sendable {
   /// The player took a catalog refreshed from our storage, which may give the surah another file.
   case refreshed
+  /// A link opens its surah, paused, at its ayah, or at the surah's place without one.
+  case open(surah: Int, ayah: Int?)
   /// Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
   case playSurah(surah: Int, now: Int)
   case toggle(now: Int)
@@ -111,6 +113,17 @@ struct Rules {
     case .refreshed:
       // The surah loads again at the same ayah; a reciter the catalog no longer has hands it to its first.
       return step(state, .switchReciter(reciters.contains(state.reciter) ? state.reciter : reciters[0]))
+    case .open(let surah, let linked):
+      // A link opens paused on the phones as in a browser, which won't play a page nobody has touched yet. One to
+      // the open surah without an ayah, as opening its ayat writes, leaves the player as it is.
+      guard (1...surahCount).contains(surah) else { return unchanged }
+      // An ayah the surah doesn't have counts as none.
+      let ayah = linked.flatMap { $0 >= 1 && $0 <= timing(surah).ayat.count ? $0 : nil }
+      if surah != state.surah { return open(surah, false, startOf(timing(surah), ayah ?? state.places[surah])) }
+      guard ayah != nil else { return unchanged }
+      var sought = seek(startOf(timing(surah), ayah), false)
+      if state.playing { sought.commands.insert(.pause, at: 0) }
+      return sought
     case .playSurah(let surah, let now):
       guard (1...surahCount).contains(surah) else { return unchanged }
       if surah == state.surah {
@@ -298,6 +311,7 @@ extension Event: Decodable {
     let int = { (key: Keys) in try json.decode(Int.self, forKey: key) }
     switch try json.decode(String.self, forKey: .type) {
     case "refreshed": self = .refreshed
+    case "open": self = .open(surah: try int(.surah), ayah: try json.decodeIfPresent(Int.self, forKey: .ayah))
     case "playSurah": self = .playSurah(surah: try int(.surah), now: try int(.now))
     case "toggle": self = .toggle(now: try int(.now))
     case "next": self = .next

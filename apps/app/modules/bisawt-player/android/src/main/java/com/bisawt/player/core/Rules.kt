@@ -38,6 +38,9 @@ sealed interface Event {
   /** The player took a catalog refreshed from our storage, which may give the surah another file. */
   data object Refreshed : Event
 
+  /** A link opens its surah, paused, at its ayah, or at the surah's place without one. */
+  data class Open(val surah: Int, val ayah: Int?) : Event
+
   // Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
   data class PlaySurah(val surah: Int, val now: Long) : Event
 
@@ -126,6 +129,23 @@ fun step(state: State, event: Event, recordings: Recordings): Step {
   return when (event) {
     // The surah loads again at the same ayah; a reciter the catalog no longer has hands it to its first.
     Event.Refreshed -> step(state, Event.SwitchReciter(if (state.reciter in reciters) state.reciter else reciters.first()), recordings)
+    // A link opens paused on the phones as in a browser, which won't play a page nobody has touched yet. One to the
+    // open surah without an ayah, as opening its ayat writes, leaves the player as it is.
+    is Event.Open ->
+      if (event.surah !in 1..SURAH_COUNT) stay
+      else {
+        val surah = event.surah
+        // An ayah the surah doesn't have counts as none.
+        val ayah = event.ayah?.takeIf { it in 1..timing(surah).ayat.size }
+        when {
+          surah != state.surah -> open(surah, false, startOf(timing(surah), ayah ?: state.places[surah]))
+          ayah == null -> stay
+          else -> {
+            val sought = seek(startOf(timing(), ayah), false)
+            Step(sought.state, if (state.playing) listOf(Command.Pause) + sought.commands else sought.commands)
+          }
+        }
+      }
     is Event.PlaySurah -> {
       val sleep = awake(event.now)
       when {

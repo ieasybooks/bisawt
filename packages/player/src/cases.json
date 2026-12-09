@@ -221,6 +221,59 @@
       "expect": { "state": { "ayah": 2 }, "commands": [{ "type": "seek", "ms": 9000 }] }
     },
     {
+      "name": "a link opens its surah at the ayah, paused, though another was playing, and leaves sleep as it was",
+      "state": { "playing": true, "ayah": 2, "places": { "2": 2, "3": 1 }, "sleep": { "kind": "surahEnd" } },
+      "events": [{ "type": "open", "surah": 3, "ayah": 2 }],
+      "expect": {
+        "state": { "surah": 3, "ayah": 2, "playing": false, "places": { "2": 2, "3": 2 }, "sleep": { "kind": "surahEnd" } },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 1500, "play": false }]
+      }
+    },
+    {
+      "name": "a link without an ayah opens its surah at its place",
+      "state": { "places": { "3": 2 } },
+      "events": [{ "type": "open", "surah": 3, "ayah": null }],
+      "expect": {
+        "state": { "surah": 3, "ayah": 2, "playing": false },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 1500, "play": false }]
+      }
+    },
+    {
+      "name": "a link to the open surah pauses at its ayah",
+      "state": { "playing": true, "ayah": 1, "places": { "2": 1 } },
+      "events": [{ "type": "open", "surah": 2, "ayah": 3 }],
+      "expect": {
+        "state": { "surah": 2, "ayah": 3, "playing": false, "places": { "2": 3 } },
+        "commands": [{ "type": "pause" }, { "type": "seek", "ms": 12000 }]
+      }
+    },
+    {
+      "name": "a link to the open surah while paused just seeks to its ayah",
+      "events": [{ "type": "open", "surah": 2, "ayah": 2 }],
+      "expect": { "state": { "ayah": 2, "playing": false }, "commands": [{ "type": "seek", "ms": 9000 }] }
+    },
+    {
+      "name": "a link to the open surah without an ayah, as opening its ayat writes, leaves it playing",
+      "state": { "playing": true, "ayah": 2, "places": { "2": 2 } },
+      "events": [{ "type": "open", "surah": 2, "ayah": null }],
+      "expect": { "state": { "ayah": 2, "playing": true }, "commands": [] }
+    },
+    {
+      "name": "a link to an ayah the surah doesn't have opens the surah at its place",
+      "state": { "places": { "3": 2 } },
+      "events": [{ "type": "open", "surah": 3, "ayah": 3 }],
+      "expect": {
+        "state": { "surah": 3, "ayah": 2, "playing": false },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 1500, "play": false }]
+      }
+    },
+    {
+      "name": "a link to a surah the Quran doesn't have does nothing",
+      "state": { "playing": true },
+      "events": [{ "type": "open", "surah": 115, "ayah": 1 }],
+      "expect": { "state": { "surah": 2, "playing": true }, "commands": [] }
+    },
+    {
       "name": "switching reciter keeps the surah and the ayah",
       "state": { "playing": true, "ayah": 2 },
       "events": [{ "type": "switchReciter", "reciter": "b" }],
