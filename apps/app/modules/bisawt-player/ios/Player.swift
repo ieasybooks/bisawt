@@ -5,6 +5,7 @@ import Foundation
 enum Change: String, CaseIterable {
   case state = "onState"
   case catalog = "onCatalog"
+  case onPhone = "onOnPhone"
 }
 
 /// Bisawt's player: the rules in Core driving an AVPlayer. It starts once per
@@ -16,6 +17,7 @@ final class Player: NSObject {
   static let shared = Player()
 
   let library = Library()
+  let cache = AudioCache()
 
   private let rules: Rules
   private(set) var state: State
@@ -42,6 +44,7 @@ final class Player: NSObject {
     rules = Rules(surahs: library.surahs.count) { [library] reciter, surah in library.audio(reciter, surah).timing }
     state = Self.load(library)
     super.init()
+    cache.onChange = { [weak self] in self?.emit(.onPhone) }
     // Launching is one of the rules; the first state is ready for the screens before the audio is.
     let launched = rules.step(state, .launch)
     state = launched.state
@@ -71,10 +74,17 @@ final class Player: NSObject {
     state = next.state
     next.commands.forEach(run)
     guard changed else { return }
+    cache.listen(state.playing)
     publish()
     save()
     updateNowPlaying()
     emit(.state)
+  }
+
+  /// The surahs of `reciter` that play with no connection.
+  func onPhone(_ reciter: String) -> [Int] {
+    guard library.has(reciter) else { return [] }
+    return library.reciter(reciter).surahs.enumerated().compactMap { Files.onPhone($1) != nil ? $0 + 1 : nil }
   }
 
   // MARK: - Carrying out the rules' commands
@@ -99,7 +109,7 @@ final class Player: NSObject {
   }
 
   private func load(_ audio: SurahAudio, at ms: Int) {
-    let item = AVPlayerItem(url: Library.base.appendingPathComponent(audio.file))
+    let item = AVPlayerItem(asset: cache.asset(for: audio))
     itemStatus = item.observe(\.status) { [weak self] item, _ in onMain { self?.statusChanged(item) } }
     pendingStart = ms
     position.wrapped = ["ms": ms, "duration": audio.duration]
@@ -221,6 +231,7 @@ final class Player: NSObject {
 
   private func catalogChanged() {
     emit(.catalog)
+    emit(.onPhone)
   }
 
   // MARK: - The place, kept for the next launch

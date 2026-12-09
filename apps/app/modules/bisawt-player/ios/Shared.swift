@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import os
 
@@ -29,6 +30,15 @@ final class Locked<Value>: @unchecked Sendable {
 enum Files {
   /// The refreshed catalog, which stays until replaced, and isn't backed up.
   static let support = folder(.applicationSupportDirectory, excludedFromBackup: true)
+  /// Surahs kept as they stream, which iOS may clear when the phone is short of space.
+  static let cache = folder(.cachesDirectory, "audio")
+
+  static func cached(_ sha256: String) -> URL { cache.appendingPathComponent("\(sha256).mp3") }
+
+  /// The surah's whole file, if it's on the phone.
+  static func onPhone(_ audio: SurahAudio) -> URL? {
+    [cached(audio.sha256)].first { FileManager.default.fileExists(atPath: $0.path) }
+  }
 
   private static func folder(_ directory: FileManager.SearchPathDirectory, _ name: String? = nil, excludedFromBackup: Bool = false) -> URL {
     var url = FileManager.default.urls(for: directory, in: .userDomainMask)[0].appendingPathComponent("Bisawt")
@@ -41,4 +51,13 @@ enum Files {
     }
     return url
   }
+}
+
+/// A file's checksum, read a megabyte at a time.
+func sha256(of url: URL) -> String? {
+  guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+  defer { try? handle.close() }
+  var hasher = SHA256()
+  while let chunk = try? handle.read(upToCount: 1 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
+  return hasher.finalize().map { String(format: "%02x", $0) }.joined()
 }
