@@ -189,8 +189,9 @@ export function Dial({
           onScroll={onScroll}
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
+          // A flick coasts as far as it would on any list, as iOS's own pickers do, then lands on a surah.
           snapToInterval={row}
-          decelerationRate="fast"
+          decelerationRate="normal"
           onScrollBeginDrag={grab}
           onScrollEndDrag={letGo}
           onMomentumScrollBegin={() => (coasting.current = true)}
