@@ -1,7 +1,7 @@
 // The reciter picker, from the reciter's name at the top: favourites first,
 // then everyone A to Z. A faint star on every row makes a favourite; the bar
-// marks who is reciting. With no connection, reciters who can't recite this
-// surah from the phone dim.
+// marks who is reciting. With no connection, the other reciters who can't
+// recite this surah from the phone dim.
 import { SURAHS, type Reciter } from "@bisawt/catalog";
 import type { State } from "@bisawt/player";
 import { useEffect, useMemo, useRef } from "react";
@@ -101,7 +101,8 @@ function Row({
 }) {
   const { palette } = useTheme();
   const here = useOnPhone(reciter.id).has(surah);
-  const dim = offline && !here;
+  // Dimming is for what a tap can't play: the reciter reciting now is the player's already.
+  const dim = offline && !current && !here;
   const name = reciter.name[lang];
   return (
     <View style={[styles.row, { borderBottomColor: palette.sep }]} onLayout={onLayout && ((e) => onLayout(e.nativeEvent.layout.y))}>

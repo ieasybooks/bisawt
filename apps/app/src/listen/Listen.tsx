@@ -83,9 +83,13 @@ export function Listen() {
   ];
 
   // With no connection, surahs that aren't on the phone dim in place, and tapping one says why for a few seconds.
+  // Dimming is for what a tap can't play: the surah in hand is the player's already, so it never dims.
   const connection = useConnection();
   const here = useOnPhone(state.reciter);
-  const dimmed = useCallback((surah: number) => connection === "offline" && !here.has(surah), [connection, here]);
+  const dimmed = useCallback(
+    (surah: number) => connection === "offline" && surah !== state.surah && !here.has(surah),
+    [connection, here, state.surah],
+  );
   const [note, setNote] = useState<string | null>(null);
   useEffect(() => {
     if (!note) return;
