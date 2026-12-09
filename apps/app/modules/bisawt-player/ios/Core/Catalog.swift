@@ -34,6 +34,17 @@ struct SurahAudio: Codable, Equatable, Sendable {
   var timing: Timing { Timing(basmala: basmala, ayat: ayat) }
 }
 
+extension SurahAudio {
+  /// As zod reads it: the basmala is given in every surah, null where there is none.
+  init(from decoder: Decoder) throws {
+    let json = try decoder.container(keyedBy: CodingKeys.self)
+    self.init(
+      file: try json.decode(String.self, forKey: .file), bytes: try json.decode(Int.self, forKey: .bytes),
+      sha256: try json.decode(String.self, forKey: .sha256), duration: try json.decode(Int.self, forKey: .duration),
+      basmala: try json.decode(Int?.self, forKey: .basmala), ayat: try json.decode([Int].self, forKey: .ayat))
+  }
+}
+
 struct Reciter: Codable, Equatable, Sendable {
   enum Style: String, Codable, Sendable { case murattal, mujawwad }
   struct Name: Codable, Equatable, Sendable {

@@ -65,7 +65,8 @@ fun ayahAt(timing: Timing, ms: Long): Int? {
 
 fun timingFrom(json: JSONObject) =
   Timing(
-    basmala = if (json.isNull("basmala")) null else json.whole("basmala").also { require(it >= 0) },
+    // Given in every surah, null where there is none, as zod reads it.
+    basmala = json.get("basmala").let { if (it == JSONObject.NULL) null else whole(it).also { basmala -> require(basmala >= 0) } },
     ayat = json.getJSONArray("ayat").let { ayat -> List(ayat.length()) { ayat.whole(it).also { start -> require(start >= 0) } } },
   )
 

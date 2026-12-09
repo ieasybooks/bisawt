@@ -42,6 +42,7 @@
       "patch": [{ "op": "replace", "path": "/surahs/0/basmala", "value": 0 }]
     },
     { "name": "a basmala before the file starts", "patch": [{ "op": "replace", "path": "/surahs/1/basmala", "value": -1 }] },
+    { "name": "a surah that doesn't say whether it has a basmala", "patch": [{ "op": "remove", "path": "/surahs/1/basmala" }] },
     { "name": "an ayah that starts after the file ends", "patch": [{ "op": "replace", "path": "/surahs/2/duration", "value": 1 }] },
     { "name": "a time before the file starts", "patch": [{ "op": "replace", "path": "/surahs/1/ayat/0", "value": -1 }] },
     { "name": "a time that isn't whole", "patch": [{ "op": "replace", "path": "/surahs/1/ayat/0", "value": 0.5 }] },
