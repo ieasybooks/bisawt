@@ -272,6 +272,7 @@ class Playback private constructor(private val context: Context) {
       onMain {
         catalog.use(fresh)
         apply(Event.Refreshed)
+        downloads.catalogChanged()
         changed(Change.Catalog)
       }
     }

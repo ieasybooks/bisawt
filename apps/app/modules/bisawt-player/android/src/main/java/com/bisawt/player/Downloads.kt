@@ -33,7 +33,7 @@ internal class Downloads(private val context: Context, storage: Storage, private
         object : DownloadManager.Listener {
           override fun onInitialized(downloadManager: DownloadManager) {
             // Downloads left unfinished go on when the player starts again.
-            if (currentDownloads.isNotEmpty()) runCatching { DownloadService.start(context, DownloadsService::class.java) }
+            if (currentDownloads.isNotEmpty()) carryOn()
             refresh()
           }
 
@@ -54,16 +54,41 @@ internal class Downloads(private val context: Context, storage: Storage, private
   fun start(reciter: Reciter, wifi: Boolean) {
     saved.edit().putBoolean(WIFI, wifi).apply()
     manager.requirements = requirements(wifi)
-    for (audio in reciter.surahs) {
-      if (manager.downloadIndex.getDownload(audio.file)?.state == Download.STATE_COMPLETED) continue
-      val uri = Uri.parse("${catalog.base}/${audio.file}")
-      manager.addDownload(DownloadRequest.Builder(audio.file, uri).setCustomCacheKey(audio.file).build())
-    }
+    add(reciter)
     // The service downloads on with the app closed, and shows the progress.
     DownloadService.start(context, DownloadsService::class.java)
   }
 
   fun remove(reciter: Reciter) = reciter.surahs.forEach { manager.removeDownload(it.file) }
+
+  /** A refreshed catalog may replace a downloaded reciter's files, or take him out: the files it dropped go, and his new ones download. */
+  fun catalogChanged() {
+    val files = catalog.catalog.reciters.flatMap { reciter -> reciter.surahs.map { it.file } }.toSet()
+    val asked = HashSet<String>()
+    manager.downloadIndex.getDownloads().use {
+      while (it.moveToNext()) {
+        val download = it.download
+        if (download.state == Download.STATE_REMOVING) continue
+        asked += download.request.data.decodeToString()
+        if (download.request.id !in files) manager.removeDownload(download.request.id)
+      }
+    }
+    if (catalog.catalog.reciters.filter { it.id in asked }.map(::add).any { it }) carryOn()
+    refresh()
+  }
+
+  /** Adds each surah not yet downloaded, named by its file and carrying its reciter for catalogChanged; says whether there was any. */
+  private fun add(reciter: Reciter): Boolean {
+    val missing = reciter.surahs.filter { manager.downloadIndex.getDownload(it.file)?.state != Download.STATE_COMPLETED }
+    for (audio in missing) {
+      val uri = Uri.parse("${catalog.base}/${audio.file}")
+      manager.addDownload(DownloadRequest.Builder(audio.file, uri).setCustomCacheKey(audio.file).setData(reciter.id.encodeToByteArray()).build())
+    }
+    return missing.isNotEmpty()
+  }
+
+  // The player may be running in the background, where Android can refuse to start a service.
+  private fun carryOn() = runCatching { DownloadService.start(context, DownloadsService::class.java) }
 
   /** Says every reciter with a download, as the screens' Download type has it, in JSON. */
   private fun refresh() {
