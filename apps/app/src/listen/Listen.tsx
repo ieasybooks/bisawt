@@ -96,7 +96,10 @@ export function Listen() {
     },
     [send, playable, lang],
   );
-  const open = useCallback(() => router.push(paths.surah(lang, state.reciter, state.surah)), [router, lang, state.reciter, state.surah]);
+  // On a wide screen the ayat are open already, and the address follows them once it is a surah's.
+  const open = useCallback(() => {
+    if (!isSurahPath(pathname)) router.push(paths.surah(lang, state.reciter, state.surah));
+  }, [router, pathname, lang, state.reciter, state.surah]);
   const close = useCallback(() => goBack(router, lang), [router, lang]);
   const playAyah = useCallback((ayah: number) => send({ type: "playAyah", ayah, now: Date.now() }), [send]);
   const choose = useCallback(

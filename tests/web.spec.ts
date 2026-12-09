@@ -60,6 +60,17 @@ test("the playing surah opens its ayat, which the chevron closes", async ({ page
   await expect(page).toHaveURL(/\/ar$/);
 });
 
+test("on a wide screen the lit surah gives its address once, and Back leaves it", async ({ page, isMobile }) => {
+  test.skip(isMobile, "phones open the ayat over the dial");
+  await open(page, "/en");
+  const lit = page.getByRole("button", { name: "Al-Fatihah, Surah 1" });
+  await lit.click();
+  await expect(page).toHaveURL(/\/en\/muaiqly\/al-fatihah$/);
+  await lit.click();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/en$/);
+});
+
 test("a shared link opens the surah, in that voice, at that ayah, paused", async ({ page }) => {
   await leftOff(page, "/en/muaiqly/al-baqarah/250", 250);
   await open(page, "/en/alafasy/al-kahf/10");
