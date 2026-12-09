@@ -20,8 +20,17 @@ export type WebPlayer = {
   send: (event: Event) => void;
 };
 
-/** Starts the player from what it kept, or from nothing the first time. */
-export function createWebPlayer(source: Source, kept: Kept | null, audio: HTMLAudioElement, onChange: (state: State) => void): WebPlayer {
+/**
+ * Starts the player from what it kept, or from nothing the first time. onChange hears of each new state, and
+ * onPosition of where the player is in the surah's file: where it loads or seeks to, then the playhead as it plays.
+ */
+export function createWebPlayer(
+  source: Source,
+  kept: Kept | null,
+  audio: HTMLAudioElement,
+  onChange: (state: State) => void,
+  onPosition: (ms: number, state: State) => void,
+): WebPlayer {
   const recordings = (): Recordings => ({ reciters: source.reciters, timing: source.recording });
   const launched = launch(kept, recordings());
   let state = launched.state;
@@ -34,11 +43,13 @@ export function createWebPlayer(source: Source, kept: Kept | null, audio: HTMLAu
         const { url } = source.recording(command.reciter, command.surah);
         // A media fragment starts the file at the ayah, with no seek after loading.
         audio.src = command.ms > 0 ? `${url}#t=${command.ms / 1000}` : url;
+        onPosition(command.ms, state);
         if (command.play) play();
         break;
       }
       case "seek":
         audio.currentTime = command.ms / 1000;
+        onPosition(command.ms, state);
         break;
       case "play":
         play();
@@ -88,7 +99,9 @@ export function createWebPlayer(source: Source, kept: Kept | null, audio: HTMLAu
   audio.addEventListener("timeupdate", () => {
     // Loading a file puts the playhead at 0, and says so, before the file's #t= start applies.
     if (audio.readyState < audio.HAVE_METADATA) return;
-    send({ type: "position", ms: Math.round(audio.currentTime * 1000), now: Date.now() });
+    const ms = Math.round(audio.currentTime * 1000);
+    onPosition(ms, state);
+    send({ type: "position", ms, now: Date.now() });
   });
 
   const session = globalThis.navigator?.mediaSession;

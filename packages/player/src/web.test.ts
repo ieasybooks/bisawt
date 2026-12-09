@@ -73,8 +73,15 @@ const kept: Kept = { reciter: "a", surah: 2, places: { 2: 2 } };
 function setup() {
   const audio = new FakeAudio();
   const saved: State[] = [];
-  const player = createWebPlayer(source, kept, audio as unknown as HTMLAudioElement, (s) => saved.push(s));
-  return { audio, player, saved };
+  const positions: number[] = [];
+  const player = createWebPlayer(
+    source,
+    kept,
+    audio as unknown as HTMLAudioElement,
+    (s) => saved.push(s),
+    (ms) => positions.push(ms),
+  );
+  return { audio, player, saved, positions };
 }
 
 describe("web player", () => {
@@ -102,6 +109,15 @@ describe("web player", () => {
     player.send({ type: "switchReciter", reciter: "b" });
     expect(player.state).toMatchObject({ reciter: "b", ayah: 2, places: { 2: 2 } });
     expect(saved.at(-1)?.places).toEqual({ 2: 2 });
+  });
+
+  it("puts the ring where a file loads, not at the 0 the element reads before its start applies", () => {
+    const { audio, player, positions } = setup();
+    expect(positions).toEqual([9000]);
+    player.send({ type: "switchReciter", reciter: "b" });
+    expect(positions.at(-1)).toBe(9000);
+    audio.at(9.25);
+    expect(positions.at(-1)).toBe(9250);
   });
 
   it("reads the playhead in whole milliseconds, as the catalog's times are", () => {

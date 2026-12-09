@@ -41,12 +41,10 @@ const recordings: Recordings = {
 const english = () => document.documentElement.lang.startsWith("en");
 
 let player: WebPlayer | null = null;
-let audio: HTMLAudioElement | null = null;
 let position: Position = { ms: 0, duration: 0 };
 
 function start(): WebPlayer {
   if (player) return player;
-  audio = new Audio();
   player = createWebPlayer(
     {
       get reciters() {
@@ -62,19 +60,16 @@ function start(): WebPlayer {
       },
     },
     kept(),
-    audio,
+    new Audio(),
     (state) => {
       localStorage.setItem(SAVED, JSON.stringify({ reciter: state.reciter, surah: state.surah, places: state.places }));
       changed();
     },
+    (ms, state) => {
+      position = { ms, duration: reciter(state.reciter).surahs[state.surah - 1]!.duration };
+      changed();
+    },
   );
-  const moved = () => {
-    const state = player!.state;
-    position = { ms: Math.round(audio!.currentTime * 1000), duration: reciter(state.reciter).surahs[state.surah - 1]!.duration };
-    changed();
-  };
-  audio.addEventListener("timeupdate", moved);
-  audio.addEventListener("loadedmetadata", moved);
   void refresh();
   return player;
 }
