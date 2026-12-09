@@ -30,7 +30,7 @@ struct Kept: Equatable, Sendable {
 
 /// Times are milliseconds: `ms` in the surah's file, `now` since 1970.
 enum Event: Equatable, Sendable {
-  /// The player took a catalog refreshed from our storage.
+  /// The player took a catalog refreshed from our storage, which may give the surah another file.
   case refreshed
   /// Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
   case playSurah(surah: Int, now: Int)
@@ -110,8 +110,8 @@ struct Rules {
 
     switch event {
     case .refreshed:
-      // A reciter the catalog no longer has hands his surah to its first.
-      return reciters.contains(state.reciter) ? unchanged : step(state, .switchReciter(reciters[0]))
+      // The surah loads again at the same ayah; a reciter the catalog no longer has hands it to its first.
+      return step(state, .switchReciter(reciters.contains(state.reciter) ? state.reciter : reciters[0]))
     case .playSurah(let surah, let now):
       guard (1...surahs).contains(surah) else { return unchanged }
       if surah == state.surah {

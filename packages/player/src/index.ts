@@ -28,7 +28,7 @@ export type State = {
 export type Kept = Pick<State, "reciter" | "surah" | "places">;
 
 export type Event =
-  /** The player took a catalog refreshed from our storage. */
+  /** The player took a catalog refreshed from our storage, which may give the surah another file. */
   | { type: "refreshed" }
   /** Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then. */
   | { type: "playSurah"; surah: number; now: number }
@@ -105,11 +105,11 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
   };
 
   switch (event.type) {
-    case "refreshed":
-      // A reciter the catalog no longer has hands his surah to its first.
-      return known(state.reciter)
-        ? { state, commands: [] }
-        : step(state, { type: "switchReciter", reciter: recordings.reciters[0]! }, recordings);
+    case "refreshed": {
+      // The surah loads again at the same ayah; a reciter the catalog no longer has hands it to its first.
+      const reciter = known(state.reciter) ? state.reciter : recordings.reciters[0]!;
+      return step(state, { type: "switchReciter", reciter }, recordings);
+    }
     case "playSurah": {
       if (!(event.surah >= 1 && event.surah <= SURAHS.length)) return { state, commands: [] };
       const sleep = awake(event.now);

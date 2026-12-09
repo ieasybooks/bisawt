@@ -35,7 +35,7 @@ data class State(
 data class Kept(val reciter: String, val surah: Int, val places: Map<Int, Int>)
 
 sealed interface Event {
-  /** The player took a catalog refreshed from our storage. */
+  /** The player took a catalog refreshed from our storage, which may give the surah another file. */
   data object Refreshed : Event
 
   // Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
@@ -124,8 +124,8 @@ fun step(state: State, event: Event, recordings: Recordings): Step {
   fun Step.with(sleep: Sleep) = Step(this.state.copy(sleep = sleep), commands)
 
   return when (event) {
-    // A reciter the catalog no longer has hands his surah to its first.
-    Event.Refreshed -> if (state.reciter in reciters) stay else step(state, Event.SwitchReciter(reciters.first()), recordings)
+    // The surah loads again at the same ayah; a reciter the catalog no longer has hands it to its first.
+    Event.Refreshed -> step(state, Event.SwitchReciter(if (state.reciter in reciters) state.reciter else reciters.first()), recordings)
     is Event.PlaySurah -> {
       val sleep = awake(event.now)
       when {
