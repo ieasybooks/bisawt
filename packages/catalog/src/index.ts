@@ -15,6 +15,19 @@ const AT_TAWBAH = 9;
 /** Whether a surah has a basmala before ayah 1: all but Al-Fatihah, where the basmala is ayah 1, and At-Tawbah, which has none. */
 export const hasBasmala = (surah: number) => surah !== AL_FATIHAH && surah !== AT_TAWBAH;
 
+/** Times are whole milliseconds from the start of the file. */
+const isTime = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+
+// A catalog holds some 400,000 times, and the app reads it as it opens, so each list is checked in one pass: zod
+// checking every number on its own took 0.6 s for 46 reciters on a phone-like engine (Node without its JIT).
+const times = z.custom<number[]>((value) => Array.isArray(value) && value.every(isTime), "a list of times");
+const passesAgain = z.custom<[number, number][]>(
+  (value) =>
+    Array.isArray(value) &&
+    value.every((pass) => Array.isArray(pass) && pass.length === 2 && Number.isSafeInteger(pass[0]) && isTime(pass[1])),
+  "a list of [ayah, start] pairs",
+);
+
 export const SurahAudio = z.object({
   /** The file's key under the audio address: <reciter>/<surah>.<hash>.mp3, which never takes other bytes. */
   file: z.string(),
@@ -26,10 +39,10 @@ export const SurahAudio = z.object({
    *  (hasBasmala) and where the reciter doesn't say it. */
   basmala: z.number().int().nonnegative().nullable(),
   /** When each ayah is first recited: ayat[0] is ayah 1. */
-  ayat: z.array(z.number().int().nonnegative()),
+  ayat: times,
   /** Each time the reciter recites an ayah again, as an imam does in prayer: [ayah, start], in time order. Absent
    *  where he never does. */
-  again: z.array(z.tuple([z.number().int(), z.number().int()])).optional(),
+  again: passesAgain.optional(),
 });
 export type SurahAudio = z.infer<typeof SurahAudio>;
 
