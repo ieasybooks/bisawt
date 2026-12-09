@@ -3,7 +3,9 @@ import Foundation
 /// Whole reciters fetched ahead of time and kept, outside the cache's 2 GB, until
 /// removed. They download in background sessions, which go on while the app is
 /// suspended. On mobile data the screens ask first; a download asked to wait for
-/// Wi-Fi runs in a session that never uses an expensive network.
+/// Wi-Fi runs in a session that never uses an expensive network. A lost connection
+/// only pauses a download; one the server can't give stops, and the surahs that
+/// arrived stay in the cache, as if played.
 final class Downloads: NSObject {
   enum When: String { case now, wifi }
 
@@ -23,7 +25,12 @@ final class Downloads: NSObject {
   /// By the file's sha256.
   private var tasks: [String: (task: URLSessionDownloadTask, when: When)] = [:]
   private var written: [String: Int64] = [:]
+  /// Answers that weren't the catalog's file: an HTTP error, or other bytes.
   private var failures: [String: Int] = [:]
+  /// Downloads a lost connection stopped, until it comes back.
+  private var stalled: Set<String> = []
+  /// Where they stopped, when iOS can carry on from there.
+  private var resumeData: [String: Data] = [:]
   /// What iOS waits on after waking the app for a session's events, by the session's identifier.
   private var finishing: [String: () -> Void] = [:]
   private var published = Date.distantPast
@@ -75,6 +82,7 @@ final class Downloads: NSObject {
     queue.async { [self] in
       asked[reciter] = when
       failures = [:]
+      stalled = []
       save()
       sync()
     }
@@ -89,7 +97,13 @@ final class Downloads: NSObject {
     }
   }
 
-  func connectionChanged() { queue.async { self.publish() } }
+  func connectionChanged() {
+    queue.async { [self] in
+      guard connection.value.wrapped != .offline else { return publish() }
+      stalled = []
+      sync()
+    }
+  }
 
   /// Whether a background session's identifier is one of the downloads'.
   static func owns(_ session: String) -> Bool { [When.now, .wifi].contains { Self.session($0) == session } }
@@ -106,10 +120,10 @@ final class Downloads: NSObject {
   // MARK: - On `queue`
 
   /// The files the downloads asked for, by sha256.
-  private func wanted() -> [String: (audio: SurahAudio, when: When)] {
-    var files: [String: (audio: SurahAudio, when: When)] = [:]
+  private func wanted() -> [String: (reciter: String, audio: SurahAudio, when: When)] {
+    var files: [String: (reciter: String, audio: SurahAudio, when: When)] = [:]
     for (id, when) in asked {
-      for audio in library.reciter(id)?.surahs ?? [] { files[audio.sha256] = (audio, when) }
+      for audio in library.reciter(id)?.surahs ?? [] { files[audio.sha256] = (id, audio, when) }
     }
     return files
   }
@@ -127,8 +141,10 @@ final class Downloads: NSObject {
     for (sha, file) in wanted where tasks[sha] == nil && !FileManager.default.fileExists(atPath: Files.downloaded(sha).path) {
       // A surah kept as it streamed needn't be fetched again.
       if cache.take(sha, to: Files.downloaded(sha)) { continue }
-      guard failures[sha, default: 0] < 3, let session = sessions[file.when] else { continue }
-      let task = session.downloadTask(with: Library.base.appendingPathComponent(file.audio.file))
+      guard !stalled.contains(sha), let session = sessions[file.when] else { continue }
+      let task =
+        resumeData.removeValue(forKey: sha).map(session.downloadTask(withResumeData:))
+        ?? session.downloadTask(with: Library.base.appendingPathComponent(file.audio.file))
       task.taskDescription = sha
       tasks[sha] = (task, file.when)
       task.resume()
@@ -168,6 +184,17 @@ final class Downloads: NSObject {
   private func save() {
     UserDefaults.standard.set(asked.mapValues(\.rawValue), forKey: Self.key)
   }
+
+  /// The server didn't give the catalog's file, which it may yet: three times, and the reciter's download stops.
+  private func failed(_ sha: String) {
+    failures[sha, default: 0] += 1
+    guard failures[sha]! >= 3, let reciter = wanted()[sha]?.reciter else { return }
+    log.error("download of \(reciter, privacy: .public) stopped: \(sha, privacy: .public) can't be fetched")
+    asked[reciter] = nil
+    save()
+    cache.give(library.reciter(reciter)?.surahs ?? [])
+    sync()
+  }
 }
 
 extension Downloads: URLSessionDownloadDelegate {
@@ -192,8 +219,7 @@ extension Downloads: URLSessionDownloadDelegate {
     let status = (downloadTask.response as? HTTPURLResponse)?.statusCode
     guard status == 200, sha256(of: location) == sha else {
       log.error("download \(sha, privacy: .public): HTTP \(String(describing: status)), or not the catalog's file")
-      failures[sha, default: 0] += 1
-      return
+      return failed(sha)
     }
     try? FileManager.default.removeItem(at: Files.downloaded(sha))
     do {
@@ -209,7 +235,8 @@ extension Downloads: URLSessionDownloadDelegate {
     written[sha] = nil
     if let error, (error as? URLError)?.code != .cancelled {
       log.error("download \(sha, privacy: .public): \(error, privacy: .public)")
-      failures[sha, default: 0] += 1
+      stalled.insert(sha)
+      resumeData[sha] = (error as? URLError)?.downloadTaskResumeData
     }
     sync()
     if error == nil { publish(onPhone: true) }

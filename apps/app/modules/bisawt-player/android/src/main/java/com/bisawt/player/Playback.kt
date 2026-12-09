@@ -265,6 +265,7 @@ class Playback private constructor(private val context: Context) {
 
   private fun connectionChanged(kind: String) {
     changed(Change.Connection)
+    onMain { downloads.connectionChanged(kind) }
     if (kind != "offline") refreshCatalog()
   }
 

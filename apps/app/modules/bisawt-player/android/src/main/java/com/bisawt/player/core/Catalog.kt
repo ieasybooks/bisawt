@@ -24,6 +24,7 @@ data class SurahAudio(
   /** The file's key under the audio address: <reciter>/<surah>.<hash>.mp3, which never takes other bytes. */
   val file: String,
   val bytes: Long,
+  val sha256: String,
   val duration: Long,
   val timing: Timing,
 )
@@ -98,10 +99,10 @@ private fun reciterFrom(json: JSONObject, surahs: List<Surah>): Reciter {
   val audio =
     List(SURAH_COUNT) { i ->
       val entry = entries.getJSONObject(i)
-      require(SHA256.matches(entry.text("sha256")))
       SurahAudio(
         file = entry.text("file"),
         bytes = entry.whole("bytes").also { require(it > 0) },
+        sha256 = entry.text("sha256").also { require(SHA256.matches(it)) },
         duration = entry.whole("duration").also { require(it > 0) },
         timing = timingFrom(entry),
       ).also { require(timingProblem(it, i + 1, surahs) == null) }

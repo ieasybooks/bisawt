@@ -3,20 +3,26 @@
 package com.bisawt.player
 
 import android.content.Context
+import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.PlaceholderDataSource
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheEvictor
 import androidx.media3.datasource.cache.CacheSpan
+import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import com.bisawt.player.core.SurahAudio
 import java.io.File
+import java.security.MessageDigest
 
 /** Where the player's audio comes from: downloads, the surahs kept as they streamed, then our storage. */
 internal class Storage(context: Context, changed: () -> Unit) {
@@ -42,8 +48,40 @@ internal class Storage(context: Context, changed: () -> Unit) {
   val downloading: DataSource.Factory =
     CacheDataSource.Factory().setCache(streamed).setCacheWriteDataSinkFactory(null).setUpstreamDataSourceFactory(network)
 
+  /** Downloaded surahs, read from the phone only. */
+  private val fromDownloads: DataSource.Factory =
+    CacheDataSource.Factory().setCache(downloaded).setCacheWriteDataSinkFactory(null).setUpstreamDataSourceFactory(PlaceholderDataSource.FACTORY)
+
   /** Whether a surah plays with no connection. */
   fun onPhone(audio: SurahAudio) = downloaded.isCached(audio.file, 0, audio.bytes) || streamed.isCached(audio.file, 0, audio.bytes)
+
+  /** A downloaded surah's checksum, to hold against the catalog's. Blocks. */
+  fun downloadedSha256(audio: SurahAudio): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val source = fromDownloads.createDataSource()
+    try {
+      source.open(spec(audio))
+      val buffer = ByteArray(1 shl 16)
+      while (true) {
+        val read = source.read(buffer, 0, buffer.size)
+        if (read == C.RESULT_END_OF_INPUT) break
+        digest.update(buffer, 0, read)
+      }
+    } finally {
+      source.close()
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+  }
+
+  /** Copies a downloaded surah into the surahs played, where it goes in its turn. Blocks. */
+  fun keepDownloaded(audio: SurahAudio) =
+    CacheWriter(CacheDataSource.Factory().setCache(streamed).setUpstreamDataSourceFactory(fromDownloads).createDataSource(), spec(audio), null, null)
+      .cache()
+
+  /** Drops what streamed of a surah, which a download would otherwise copy rather than fetch. */
+  fun forgetStreamed(audio: SurahAudio) = streamed.removeResource(audio.file)
+
+  private fun spec(audio: SurahAudio) = DataSpec.Builder().setUri(Uri.parse(audio.file)).setKey(audio.file).build()
 }
 
 /** Says when a surah may have come onto the phone, or left it. */

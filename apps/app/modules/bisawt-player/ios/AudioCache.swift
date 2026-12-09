@@ -74,6 +74,14 @@ final class AudioCache: NSObject {
     queue.sync { (try? FileManager.default.moveItem(at: Files.cached(sha256), to: destination)) != nil }
   }
 
+  /// Moves the surahs of a download that stopped into the cache, where they go in their turn. Any thread.
+  func give(_ surahs: [SurahAudio]) {
+    queue.sync {
+      for audio in surahs { try? FileManager.default.moveItem(at: Files.downloaded(audio.sha256), to: Files.cached(audio.sha256)) }
+      evict()
+    }
+  }
+
   // MARK: - Answering AVPlayer
 
   private func serve(_ stream: Stream) {
