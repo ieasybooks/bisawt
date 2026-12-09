@@ -1,11 +1,11 @@
 // The phones' player: our own Swift and Kotlin behind the BisawtPlayer native
 // module, which owns playback, places, sleep, the cache, downloads, favourites
 // and the catalog, so the lock screen and the car work with no JavaScript
-// running. It sends the launch event itself when it starts, from the app, the
-// car or the media service. Events carry nothing: the screens read again.
+// running. It launches itself from what it kept when it starts, from the app,
+// the car or the media service. Events carry nothing: the screens read again.
 import { SURAHS, parseCatalog, type Reciter } from "@bisawt/catalog";
 import bundled from "@bisawt/catalog/catalog.json";
-import { step, type Event, type State } from "@bisawt/player";
+import { launch, step, type Event, type State } from "@bisawt/player";
 import { requireOptionalNativeModule, type EventSubscription } from "expo";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Connection, Download, Player, Position } from "./api";
@@ -102,7 +102,7 @@ function silent(): NativePlayer {
   const reciters = parseCatalog(bundled).reciters;
   const audio = (id: string, surah: number) => reciters.find((r) => r.id === id)!.surahs[surah - 1]!;
   const recordings = { reciters: reciters.map((r) => r.id), timing: audio };
-  let state: State = { reciter: reciters[0]!.id, surah: 1, ayah: null, playing: false, places: {}, sleep: { kind: "off" } };
+  let state: State = launch(null, recordings).state;
   let favourites: string[] = [];
   const listeners = new Map<Change, Set<() => void>>();
   const emit = (change: Change) => listeners.get(change)?.forEach((listener) => listener());

@@ -50,7 +50,8 @@ final class Player: NSObject {
     rules = Rules(surahs: library.surahs.count, reciters: { [library] in library.reciters.map(\.id) }) { [library] reciter, surah in
       library.audio(reciter, surah).timing
     }
-    state = Self.load(library)
+    let launched = rules.launch(Self.kept())
+    state = launched.state
     downloads = Downloads(library: library, connection: connection, cache: cache)
     super.init()
     cache.onChange = { [weak self] in self?.emit(.onPhone) }
@@ -63,9 +64,7 @@ final class Player: NSObject {
       self?.emit(.downloads)
       if onPhone { self?.emit(.onPhone) }
     }
-    // Launching is one of the rules; the first state is ready for the screens before the audio is.
-    let launched = rules.step(state, .launch)
-    state = launched.state
+    // The first state is ready for the screens before the audio is.
     publish()
     connection.start()
     downloads.start()
@@ -262,26 +261,13 @@ final class Player: NSObject {
     stateJSON.wrapped = String(decoding: try! JSONEncoder().encode(state), as: UTF8.self)
   }
 
-  private struct Saved: Codable {
-    let reciter: String
-    let surah: Int
-    let places: [String: Int]
-  }
-
-  /// The reciter, the surah and the places; launching sets the rest.
   private func save() {
-    let places = Dictionary(uniqueKeysWithValues: state.places.map { (String($0), $1) })
-    let saved = Saved(reciter: state.reciter, surah: state.surah, places: places)
-    UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: Self.saved)
+    let kept = Kept(reciter: state.reciter, surah: state.surah, places: state.places)
+    UserDefaults.standard.set(try? JSONEncoder().encode(kept), forKey: Self.saved)
   }
 
-  /// The last session's place, or the first launch's: Al-Fatihah with the catalog's first reciter.
-  private static func load(_ library: Library) -> State {
-    let first = State(reciter: library.reciters[0].id, surah: 1, ayah: nil, playing: false, places: [:], sleep: .off)
-    guard let data = UserDefaults.standard.data(forKey: saved), let saved = try? JSONDecoder().decode(Saved.self, from: data),
-      (1...library.surahs.count).contains(saved.surah)
-    else { return first }
-    let places = Dictionary(saved.places.compactMap { key, ayah in Int(key).map { ($0, ayah) } }) { _, last in last }
-    return State(reciter: saved.reciter, surah: saved.surah, ayah: nil, playing: false, places: places, sleep: .off)
+  /// What the last session kept, if anything; launching checks it against the catalog.
+  private static func kept() -> Kept? {
+    UserDefaults.standard.data(forKey: saved).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
   }
 }

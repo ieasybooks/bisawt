@@ -21,10 +21,15 @@ struct State: Equatable, Sendable {
   var sleep: Sleep
 }
 
+/// What a player keeps between launches: where it was, and each surah's place.
+struct Kept: Equatable, Sendable {
+  var reciter: String
+  var surah: Int
+  var places: [Int: Int]
+}
+
 /// Times are milliseconds: `ms` in the surah's file, `now` since 1970.
 enum Event: Equatable, Sendable {
-  /// The app, the car or the media service starts the player: on the last surah, paused, with no sleep set.
-  case launch
   /// The player took a catalog refreshed from our storage.
   case refreshed
   /// Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
@@ -60,11 +65,22 @@ struct Rules {
   let reciters: () -> [String]
   let timings: (_ reciter: String, _ surah: Int) -> Timing
 
+  /// The app, the car or the media service starts the player from what it kept, or from nothing the first time: on
+  /// that surah, paused, at its place, with no sleep set. With nothing kept, or a surah the Quran doesn't have, it
+  /// opens Al-Fatihah; a reciter the catalog no longer has hands the surah to its first.
+  func launch(_ kept: Kept?) -> Step {
+    let reciters = self.reciters()
+    let reciter = kept.flatMap { reciters.contains($0.reciter) ? $0.reciter : nil } ?? reciters[0]
+    let surah = kept.flatMap { (1...surahs).contains($0.surah) ? $0.surah : nil } ?? 1
+    let places = kept?.places ?? [:]
+    let ms = startOf(timings(reciter, surah), places[surah])
+    let state = State(reciter: reciter, surah: surah, ayah: nil, playing: false, places: places, sleep: .off)
+    return Step(state: at(state, surah, ms), commands: [.load(reciter: reciter, surah: surah, ms: ms, play: false)])
+  }
+
   func step(_ state: State, _ event: Event) -> Step {
     let timing = { (surah: Int) in timings(state.reciter, surah) }
-    // A reciter the catalog no longer has hands his surah to its first.
     let reciters = self.reciters()
-    let first = reciters[0]
     // A sleep timer ends at the end of an ayah: the first ayah to start after it runs out isn't recited.
     let timerDone = { (now: Int) -> Bool in
       if case .timer(let endsAt) = state.sleep { return now >= endsAt }
@@ -93,17 +109,9 @@ struct Rules {
     let unchanged = Step(state: state, commands: [])
 
     switch event {
-    case .launch:
-      guard reciters.contains(state.reciter) else {
-        var handed = state
-        handed.reciter = first
-        return step(handed, event)
-      }
-      var opened = resume(state.surah, false)
-      opened.state.sleep = .off
-      return opened
     case .refreshed:
-      return reciters.contains(state.reciter) ? unchanged : step(state, .switchReciter(first))
+      // A reciter the catalog no longer has hands his surah to its first.
+      return reciters.contains(state.reciter) ? unchanged : step(state, .switchReciter(reciters[0]))
     case .playSurah(let surah, let now):
       guard (1...surahs).contains(surah) else { return unchanged }
       if surah == state.surah {
@@ -230,15 +238,7 @@ extension State: Codable {
     surah = try json.decode(Int.self, forKey: .surah)
     ayah = try json.decodeIfPresent(Int.self, forKey: .ayah)
     playing = try json.decode(Bool.self, forKey: .playing)
-    // JSON keys are strings; a surah is a number everywhere else.
-    let places = try json.decode([String: Int].self, forKey: .places)
-    self.places = try Dictionary(
-      places.map { key, ayah in
-        guard let surah = Int(key) else {
-          throw DecodingError.dataCorruptedError(forKey: .places, in: json, debugDescription: "no surah \(key)")
-        }
-        return (surah, ayah)
-      }, uniquingKeysWith: { $1 })
+    places = try json.places(forKey: .places)
     sleep = try json.decode(Sleep.self, forKey: .sleep)
   }
 
@@ -249,8 +249,45 @@ extension State: Codable {
     // The screens tell "before the basmala" by null.
     try json.encode(ayah, forKey: .ayah)
     try json.encode(playing, forKey: .playing)
-    try json.encode(Dictionary(uniqueKeysWithValues: places.map { (String($0), $1) }), forKey: .places)
+    try json.encode(places: places, forKey: .places)
     try json.encode(sleep, forKey: .sleep)
+  }
+}
+
+extension Kept: Codable {
+  private enum Keys: String, CodingKey { case reciter, surah, places }
+
+  init(from decoder: Decoder) throws {
+    let json = try decoder.container(keyedBy: Keys.self)
+    reciter = try json.decode(String.self, forKey: .reciter)
+    surah = try json.decode(Int.self, forKey: .surah)
+    places = try json.places(forKey: .places)
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var json = encoder.container(keyedBy: Keys.self)
+    try json.encode(reciter, forKey: .reciter)
+    try json.encode(surah, forKey: .surah)
+    try json.encode(places: places, forKey: .places)
+  }
+}
+
+// JSON keys are strings; a surah is a number everywhere else.
+extension KeyedDecodingContainer {
+  fileprivate func places(forKey key: Key) throws -> [Int: Int] {
+    try Dictionary(
+      decode([String: Int].self, forKey: key).map { surah, ayah in
+        guard let number = Int(surah) else {
+          throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "no surah \(surah)")
+        }
+        return (number, ayah)
+      }, uniquingKeysWith: { $1 })
+  }
+}
+
+extension KeyedEncodingContainer {
+  fileprivate mutating func encode(places: [Int: Int], forKey key: Key) throws {
+    try encode(Dictionary(uniqueKeysWithValues: places.map { (String($0), $1) }), forKey: key)
   }
 }
 
@@ -261,7 +298,6 @@ extension Event: Decodable {
     let json = try decoder.container(keyedBy: Keys.self)
     let int = { (key: Keys) in try json.decode(Int.self, forKey: key) }
     switch try json.decode(String.self, forKey: .type) {
-    case "launch": self = .launch
     case "refreshed": self = .refreshed
     case "playSurah": self = .playSurah(surah: try int(.surah), now: try int(.now))
     case "toggle": self = .toggle(now: try int(.now))

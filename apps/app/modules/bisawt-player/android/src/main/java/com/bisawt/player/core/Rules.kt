@@ -31,10 +31,10 @@ data class State(
   val sleep: Sleep,
 )
 
-sealed interface Event {
-  /** The app, the car or the media service starts the player: on the last surah, paused, with no sleep set. */
-  data object Launch : Event
+/** What a player keeps between launches: where it was, and each surah's place. */
+data class Kept(val reciter: String, val surah: Int, val places: Map<Int, Int>)
 
+sealed interface Event {
   /** The player took a catalog refreshed from our storage. */
   data object Refreshed : Event
 
@@ -85,12 +85,24 @@ private fun at(state: State, surah: Int, ms: Long, recordings: Recordings): Stat
   return state.copy(surah = surah, ayah = ayah, places = if (ayah != null && ayah >= 1) places + (surah to ayah) else places)
 }
 
+/**
+ * The app, the car or the media service starts the player from what it kept, or from nothing the first time: on that
+ * surah, paused, at its place, with no sleep set. With nothing kept, or a surah the Quran doesn't have, it opens
+ * Al-Fatihah; a reciter the catalog no longer has hands the surah to its first.
+ */
+fun launch(kept: Kept?, recordings: Recordings): Step {
+  val reciter = kept?.reciter?.takeIf { it in recordings.reciters } ?: recordings.reciters.first()
+  val surah = kept?.surah?.takeIf { it in 1..SURAH_COUNT } ?: 1
+  val places = kept?.places ?: emptyMap()
+  val ms = startOf(recordings.timing(reciter, surah), places[surah])
+  val state = State(reciter, surah, null, false, places, Sleep.Off)
+  return Step(at(state, surah, ms, recordings), listOf(Command.Load(reciter, surah, ms, false)))
+}
+
 fun step(state: State, event: Event, recordings: Recordings): Step {
   fun timing(surah: Int = state.surah) = recordings.timing(state.reciter, surah)
   val stay = Step(state, emptyList())
-  // A reciter the catalog no longer has hands his surah to its first.
   val reciters = recordings.reciters
-  val first = reciters.first()
   // A sleep timer ends at the end of an ayah: the first ayah to start after it runs out isn't recited.
   fun timerDone(now: Long) = state.sleep.let { it is Sleep.Timer && now >= it.endsAt }
   // Starting to play after the timer ran out turns it off, so it never stops playback later.
@@ -112,10 +124,8 @@ fun step(state: State, event: Event, recordings: Recordings): Step {
   fun Step.with(sleep: Sleep) = Step(this.state.copy(sleep = sleep), commands)
 
   return when (event) {
-    Event.Launch ->
-      if (state.reciter in reciters) resume(state.surah, false).with(Sleep.Off)
-      else step(state.copy(reciter = first), event, recordings)
-    Event.Refreshed -> if (state.reciter in reciters) stay else step(state, Event.SwitchReciter(first), recordings)
+    // A reciter the catalog no longer has hands his surah to its first.
+    Event.Refreshed -> if (state.reciter in reciters) stay else step(state, Event.SwitchReciter(reciters.first()), recordings)
     is Event.PlaySurah -> {
       val sleep = awake(event.now)
       when {

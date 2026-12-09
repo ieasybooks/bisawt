@@ -20,9 +20,10 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.mp3.Mp3Extractor
 import com.bisawt.player.core.Command
 import com.bisawt.player.core.Event
+import com.bisawt.player.core.Kept
 import com.bisawt.player.core.State
-import com.bisawt.player.core.Sleep
-import com.bisawt.player.core.stateFrom
+import com.bisawt.player.core.keptFrom
+import com.bisawt.player.core.launch
 import com.bisawt.player.core.step
 import com.bisawt.player.core.toJson
 import java.io.IOException
@@ -113,7 +114,7 @@ class Playback private constructor(private val context: Context) {
     val (next, commands) = step(state, event, catalog)
     if (next != state) {
       state = next
-      saved.edit().putString(STATE, next.toJson().toString()).apply()
+      saved.edit().putString(KEPT, Kept(next.reciter, next.surah, next.places).toJson().toString()).apply()
       changed(Change.State)
     }
     commands.forEach(::run)
@@ -280,10 +281,8 @@ class Playback private constructor(private val context: Context) {
   private fun now() = System.currentTimeMillis()
 
   init {
-    val last =
-      saved.getString(STATE, null)?.let { runCatching { stateFrom(JSONObject(it)) }.getOrNull() }
-        ?: State(catalog.reciters.first(), 1, null, false, emptyMap(), Sleep.Off)
-    val launched = step(last, Event.Launch, catalog)
+    val kept = saved.getString(KEPT, null)?.let { runCatching { keptFrom(JSONObject(it)) }.getOrNull() }
+    val launched = launch(kept, catalog)
     state = launched.state
     position = Position((launched.commands.single() as Command.Load).ms, catalog.recording(state.reciter, state.surah).duration)
     onMain { launched.commands.forEach(::run) }
@@ -292,7 +291,7 @@ class Playback private constructor(private val context: Context) {
   }
 
   companion object {
-    private const val STATE = "state"
+    private const val KEPT = "kept"
     private const val TICK_MS = 100L
 
     @Volatile private var instance: Playback? = null

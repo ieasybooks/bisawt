@@ -1,5 +1,5 @@
 {
-  "about": "Every player runs these cases. catalog gives the catalog's reciters in its order, each with the timings of the surahs the cases reach, in the catalog's Timing shape. A case starts from start with its own state laid over it, field by field, and sends its events in order. It expects the last event's commands, and each field that expect.state gives, exactly. The keys of timings and of places are surah numbers written as strings, as JSON keys are; everywhere else a surah is a number. Times are whole milliseconds.",
+  "about": "Every player runs these cases. catalog gives the catalog's reciters in its order, each with the timings of the surahs the cases reach, in the catalog's Timing shape. Each of launches starts a player with launch from what it kept, or from nothing (null). Each of cases starts from start with its own state laid over it, field by field, and sends its events in order. Either expects the commands of its launch or its last event, and each field that expect.state gives, exactly. The keys of timings and of places are surah numbers written as strings, as JSON keys are; everywhere else a surah is a number. Times are whole milliseconds.",
   "catalog": [
     {
       "id": "a",
@@ -17,35 +17,42 @@
       }
     }
   ],
-  "start": { "reciter": "a", "surah": 2, "ayah": null, "playing": false, "places": {}, "sleep": { "kind": "off" } },
-  "cases": [
+  "launches": [
     {
-      "name": "the player launches on the last surah, paused, at its ayah",
-      "state": { "playing": true, "ayah": 2, "places": { "2": 2 } },
-      "events": [{ "type": "launch" }],
+      "name": "the first launch opens Al-Fatihah, paused, with the catalog's first reciter",
+      "kept": null,
       "expect": {
-        "state": { "surah": 2, "ayah": 2, "playing": false },
-        "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 9000, "play": false }]
+        "state": { "reciter": "a", "surah": 1, "ayah": null, "playing": false, "places": {}, "sleep": { "kind": "off" } },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 1, "ms": 0, "play": false }]
       }
     },
     {
-      "name": "launching leaves the last session's sleep behind",
-      "state": { "sleep": { "kind": "timer", "endsAt": 1000 } },
-      "events": [{ "type": "launch" }],
+      "name": "the player launches on the kept surah, paused, at its place",
+      "kept": { "reciter": "b", "surah": 2, "places": { "2": 2, "3": 1 } },
       "expect": {
-        "state": { "sleep": { "kind": "off" } },
-        "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 0, "play": false }]
+        "state": { "reciter": "b", "surah": 2, "ayah": 2, "playing": false, "places": { "2": 2, "3": 1 }, "sleep": { "kind": "off" } },
+        "commands": [{ "type": "load", "reciter": "b", "surah": 2, "ms": 12500, "play": false }]
       }
     },
     {
       "name": "launching with a reciter the catalog no longer has opens the surah with its first, at the surah's place",
-      "state": { "reciter": "gone", "places": { "2": 2 } },
-      "events": [{ "type": "launch" }],
+      "kept": { "reciter": "gone", "surah": 2, "places": { "2": 2 } },
       "expect": {
         "state": { "reciter": "a", "surah": 2, "ayah": 2, "places": { "2": 2 } },
         "commands": [{ "type": "load", "reciter": "a", "surah": 2, "ms": 9000, "play": false }]
       }
     },
+    {
+      "name": "a kept surah the Quran doesn't have opens Al-Fatihah",
+      "kept": { "reciter": "a", "surah": 115, "places": {} },
+      "expect": {
+        "state": { "reciter": "a", "surah": 1, "ayah": null },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 1, "ms": 0, "play": false }]
+      }
+    }
+  ],
+  "start": { "reciter": "a", "surah": 2, "ayah": null, "playing": false, "places": {}, "sleep": { "kind": "off" } },
+  "cases": [
     {
       "name": "a refreshed catalog without the reciter hands the surah to its first, at the same ayah",
       "state": { "reciter": "gone", "playing": true, "ayah": 2, "places": { "2": 2 } },

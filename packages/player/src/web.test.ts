@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Timing } from "@bisawt/catalog";
-import type { State } from "./index.ts";
+import type { Kept, State } from "./index.ts";
 import { createWebPlayer } from "./web.ts";
 
 // A stand-in for <audio>: it records what the player asks of it and fires the
@@ -68,20 +68,20 @@ const source = {
   }),
   track: (s: State) => ({ title: `${s.surah}`, artist: s.reciter }),
 };
-const initial: State = { reciter: "a", surah: 2, ayah: 2, playing: false, places: { 2: 2 }, sleep: { kind: "off" } };
+const kept: Kept = { reciter: "a", surah: 2, places: { 2: 2 } };
 
-function setup(state = initial) {
+function setup() {
   const audio = new FakeAudio();
   const saved: State[] = [];
-  const player = createWebPlayer(source, state, audio as unknown as HTMLAudioElement, (s) => saved.push(s));
+  const player = createWebPlayer(source, kept, audio as unknown as HTMLAudioElement, (s) => saved.push(s));
   return { audio, player, saved };
 }
 
 describe("web player", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("opens on the last surah, paused at its place, even if it was saved playing", () => {
-    const { audio, player } = setup({ ...initial, playing: true });
+  it("opens on the kept surah, paused at its place", () => {
+    const { audio, player } = setup();
     expect(audio.src).toBe("https://audio.test/a/2.mp3#t=9");
     expect(audio.paused).toBe(true);
     expect(player.state.playing).toBe(false);

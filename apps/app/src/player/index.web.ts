@@ -3,7 +3,7 @@
 // with no browser, so nothing here starts until a page runs in one.
 import { SURAHS, parseCatalog, type Reciter } from "@bisawt/catalog";
 import bundled from "@bisawt/catalog/catalog.json";
-import type { Event, State } from "@bisawt/player";
+import { launch, type Event, type Kept, type Recordings } from "@bisawt/player";
 import { createWebPlayer, type WebPlayer } from "@bisawt/player/web";
 import { useSyncExternalStore } from "react";
 import type { Player, Position } from "./api";
@@ -20,21 +20,24 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-/** The first launch: Al-Fatihah with the catalog's first reciter, paused. */
-const first = (): State => ({ reciter: reciters[0]!.id, surah: 1, ayah: null, playing: false, places: {}, sleep: { kind: "off" } });
-
-function saved(): State {
+/** What the player kept in this browser, if it has the shape; launching checks the rest. */
+function kept(): Kept | null {
   try {
     const { reciter, surah, places } = JSON.parse(localStorage.getItem(SAVED) ?? "null") ?? {};
-    if (typeof reciter !== "string" || !(surah >= 1 && surah <= SURAHS.length)) return first();
-    return { ...first(), reciter, surah, places: places ?? {} };
+    return typeof reciter === "string" && typeof surah === "number" ? { reciter, surah, places: places ?? {} } : null;
   } catch {
-    return first();
+    return null;
   }
 }
 
 // The rules keep the player's reciter in the catalog.
 const reciter = (id: string) => reciters.find((r) => r.id === id)!;
+const recordings: Recordings = {
+  get reciters() {
+    return reciters.map((r) => r.id);
+  },
+  timing: (id, surah) => reciter(id).surahs[surah - 1]!,
+};
 const english = () => document.documentElement.lang.startsWith("en");
 
 let player: WebPlayer | null = null;
@@ -47,7 +50,7 @@ function start(): WebPlayer {
   player = createWebPlayer(
     {
       get reciters() {
-        return reciters.map((r) => r.id);
+        return recordings.reciters;
       },
       recording: (id, surah) => {
         const audio = reciter(id).surahs[surah - 1]!;
@@ -58,7 +61,7 @@ function start(): WebPlayer {
         return { title: SURAHS[state.surah - 1]![lang], artist: reciter(state.reciter).name[lang] };
       },
     },
-    saved(),
+    kept(),
     audio,
     (state) => {
       localStorage.setItem(SAVED, JSON.stringify({ reciter: state.reciter, surah: state.surah, places: state.places }));
@@ -100,7 +103,7 @@ if (browser) {
   } catch {}
 }
 
-const firstState = first();
+const firstState = launch(null, recordings).state;
 const send = (event: Event) => start().send(event);
 const noop = () => {};
 

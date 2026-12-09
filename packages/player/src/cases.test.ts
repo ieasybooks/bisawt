@@ -1,7 +1,7 @@
 import type { Timing } from "@bisawt/catalog";
 import { describe, expect, it } from "vitest";
 import cases from "./cases.json" with { type: "json" };
-import { step, type Command, type Event, type Recordings, type State } from "./index.ts";
+import { launch, step, type Command, type Event, type Kept, type Recordings, type Step, type State } from "./index.ts";
 
 // How a case runs is in cases.json's "about".
 const catalog = cases.catalog as { id: string; timings: Record<string, Timing> }[];
@@ -14,14 +14,21 @@ const recordings: Recordings = {
   },
 };
 
+function expectStep({ state, commands }: Step, expected: { state?: Partial<Record<keyof State, unknown>>; commands: unknown[] }) {
+  for (const [field, value] of Object.entries(expected.state ?? {})) expect(state[field as keyof State], field).toEqual(value);
+  expect(commands).toEqual(expected.commands);
+}
+
+describe("launching", () => {
+  for (const c of cases.launches) it(c.name, () => expectStep(launch(c.kept as Kept | null, recordings), c.expect));
+});
+
 describe("playback rules", () => {
   for (const c of cases.cases) {
     it(c.name, () => {
-      let state = { ...cases.start, ...c.state } as State;
-      let commands: Command[] = [];
-      for (const event of c.events as Event[]) ({ state, commands } = step(state, event, recordings));
-      for (const [field, value] of Object.entries(c.expect.state ?? {})) expect(state[field as keyof State], field).toEqual(value);
-      expect(commands).toEqual(c.expect.commands);
+      let result: Step = { state: { ...cases.start, ...c.state } as State, commands: [] as Command[] };
+      for (const event of c.events as Event[]) result = step(result.state, event, recordings);
+      expectStep(result, c.expect);
     });
   }
 });

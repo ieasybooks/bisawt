@@ -17,7 +17,9 @@ class CasesTest(@Suppress("unused") private val name: String, private val case: 
     @JvmStatic
     @Parameterized.Parameters(name = "{0}")
     fun cases(): List<Array<Any>> =
-      cases.getJSONArray("cases").let { all -> List(all.length()) { all.getJSONObject(it) } }.map { arrayOf(it.getString("name"), it) }
+      listOf("launches", "cases")
+        .flatMap { list -> cases.getJSONArray(list).let { all -> List(all.length()) { all.getJSONObject(it) } } }
+        .map { arrayOf(it.getString("name"), it) }
   }
 
   private val recordings =
@@ -34,18 +36,23 @@ class CasesTest(@Suppress("unused") private val name: String, private val case: 
 
   @Test
   fun runs() {
-    val start = JSONObject(cases.getJSONObject("start").toString())
-    val given = case.optJSONObject("state") ?: JSONObject()
-    for (field in given.keys()) start.put(field, given.get(field))
-    var result = Step(stateFrom(start), emptyList())
-    val events = case.getJSONArray("events")
-    for (i in 0 until events.length()) result = step(result.state, eventFrom(events.getJSONObject(i)), recordings)
+    val result = if (case.has("kept")) launch(case.optJSONObject("kept")?.let(::keptFrom), recordings) else events()
 
     val expect = case.getJSONObject("expect")
     val state = result.state.toJson()
     val expected = expect.optJSONObject("state") ?: JSONObject()
     for (field in expected.keys()) assertEquals(field, plain(expected.get(field)), plain(state.get(field)))
     assertEquals(plain(expect.getJSONArray("commands")), result.commands.map(::plain))
+  }
+
+  private fun events(): Step {
+    val start = JSONObject(cases.getJSONObject("start").toString())
+    val given = case.optJSONObject("state") ?: JSONObject()
+    for (field in given.keys()) start.put(field, given.get(field))
+    var result = Step(stateFrom(start), emptyList())
+    val events = case.getJSONArray("events")
+    for (i in 0 until events.length()) result = step(result.state, eventFrom(events.getJSONObject(i)), recordings)
+    return result
   }
 
   /** JSON as Kotlin values, so equal JSON compares equal whatever org.json parsed its numbers as. */

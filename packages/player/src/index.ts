@@ -1,6 +1,6 @@
-// Bisawt's playback rules as one pure step function, which the web player runs.
-// The native players (Swift, Kotlin) implement the same rules, and they all run
-// src/cases.json, so the rules can't drift apart.
+// Bisawt's playback rules as pure functions, launch and step, which the web player
+// runs. The native players (Swift, Kotlin) implement the same rules, and they all
+// run src/cases.json, so the rules can't drift apart.
 import { ayahAt, SURAHS, type Timing } from "@bisawt/catalog";
 
 /** The catalog as the rules read it. */
@@ -24,9 +24,10 @@ export type State = {
   sleep: Sleep;
 };
 
+/** What a player keeps between launches: where it was, and each surah's place. */
+export type Kept = Pick<State, "reciter" | "surah" | "places">;
+
 export type Event =
-  /** The app, the car or the media service starts the player: on the last surah, paused, with no sleep set. */
-  | { type: "launch" }
   /** The player took a catalog refreshed from our storage. */
   | { type: "refreshed" }
   /** Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then. */
@@ -63,11 +64,25 @@ function at(state: State, surah: number, ms: number, recordings: Recordings): St
   return { ...state, surah, ayah, places: ayah !== null && ayah >= 1 ? { ...places, [surah]: ayah } : places };
 }
 
+/**
+ * The app, the car or the media service starts the player from what it kept, or from nothing the first time: on
+ * that surah, paused, at its place, with no sleep set. With nothing kept, or a surah the Quran doesn't have, it opens
+ * Al-Fatihah; a reciter the catalog no longer has hands the surah to its first.
+ */
+export function launch(kept: Kept | null, recordings: Recordings): Step {
+  const reciter = kept && recordings.reciters.includes(kept.reciter) ? kept.reciter : recordings.reciters[0]!;
+  const surah = kept && kept.surah >= 1 && kept.surah <= SURAHS.length ? kept.surah : 1;
+  const places = kept?.places ?? {};
+  const ms = startOf(recordings.timing(reciter, surah), places[surah] ?? null);
+  return {
+    state: at({ reciter, surah, ayah: null, playing: false, places, sleep: { kind: "off" } }, surah, ms, recordings),
+    commands: [{ type: "load", reciter, surah, ms, play: false }],
+  };
+}
+
 export function step(state: State, event: Event, recordings: Recordings): Step {
   const timing = (surah = state.surah) => recordings.timing(state.reciter, surah);
-  // A reciter the catalog no longer has hands his surah to its first.
   const known = (reciter: string) => recordings.reciters.includes(reciter);
-  const first = recordings.reciters[0]!;
   // A sleep timer ends at the end of an ayah: the first ayah to start after it runs out isn't recited.
   const timerDone = (now: number) => state.sleep.kind === "timer" && now >= state.sleep.endsAt;
   // Starting to play after the timer ran out turns it off, so it never stops playback later.
@@ -90,13 +105,11 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
   };
 
   switch (event.type) {
-    case "launch": {
-      if (!known(state.reciter)) return step({ ...state, reciter: first }, event, recordings);
-      const opened = resume(state.surah, false);
-      return { state: { ...opened.state, sleep: { kind: "off" } }, commands: opened.commands };
-    }
     case "refreshed":
-      return known(state.reciter) ? { state, commands: [] } : step(state, { type: "switchReciter", reciter: first }, recordings);
+      // A reciter the catalog no longer has hands his surah to its first.
+      return known(state.reciter)
+        ? { state, commands: [] }
+        : step(state, { type: "switchReciter", reciter: recordings.reciters[0]! }, recordings);
     case "playSurah": {
       if (!(event.surah >= 1 && event.surah <= SURAHS.length)) return { state, commands: [] };
       const sleep = awake(event.now);

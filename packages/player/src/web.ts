@@ -1,5 +1,5 @@
 import type { Timing } from "@bisawt/catalog";
-import { step, type Command, type Event, type State } from "./index.ts";
+import { launch, step, type Command, type Event, type Kept, type Recordings, type State } from "./index.ts";
 
 // The web player: the rules in index.ts driving an <audio> element, with the
 // browser's media keys and lock-screen controls through the Media Session API.
@@ -20,8 +20,11 @@ export type WebPlayer = {
   send: (event: Event) => void;
 };
 
-export function createWebPlayer(source: Source, initial: State, audio: HTMLAudioElement, onChange: (state: State) => void): WebPlayer {
-  let state = initial;
+/** Starts the player from what it kept, or from nothing the first time. */
+export function createWebPlayer(source: Source, kept: Kept | null, audio: HTMLAudioElement, onChange: (state: State) => void): WebPlayer {
+  const recordings = (): Recordings => ({ reciters: source.reciters, timing: source.recording });
+  const launched = launch(kept, recordings());
+  let state = launched.state;
   let ownPause = false;
   let shown = "";
 
@@ -51,7 +54,7 @@ export function createWebPlayer(source: Source, initial: State, audio: HTMLAudio
   const play = () => void audio.play()?.catch(() => audio.paused && send({ type: "interrupted" }));
 
   const send: WebPlayer["send"] = (event) => {
-    const next = step(state, event, { reciters: source.reciters, timing: source.recording });
+    const next = step(state, event, recordings());
     const changed = next.state !== state;
     state = next.state;
     next.commands.forEach(run);
@@ -97,7 +100,8 @@ export function createWebPlayer(source: Source, initial: State, audio: HTMLAudio
     session.setActionHandler("previoustrack", () => send({ type: "previous" }));
   }
 
-  send({ type: "launch" });
+  launched.commands.forEach(run);
+  describe();
 
   return {
     get state() {

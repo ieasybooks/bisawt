@@ -11,7 +11,7 @@ fun stateFrom(json: JSONObject) =
     surah = json.getInt("surah"),
     ayah = if (json.isNull("ayah")) null else json.getInt("ayah"),
     playing = json.getBoolean("playing"),
-    places = json.getJSONObject("places").let { places -> places.keys().asSequence().associate { it.toInt() to places.getInt(it) } },
+    places = placesFrom(json.getJSONObject("places")),
     sleep = sleepFrom(json.getJSONObject("sleep")),
   )
 
@@ -21,8 +21,17 @@ fun State.toJson(): JSONObject =
     .put("surah", surah)
     .put("ayah", ayah ?: JSONObject.NULL)
     .put("playing", playing)
-    .put("places", JSONObject().also { json -> places.forEach { (surah, ayah) -> json.put(surah.toString(), ayah) } })
+    .put("places", places.toJson())
     .put("sleep", sleep.toJson())
+
+fun keptFrom(json: JSONObject) = Kept(json.getString("reciter"), json.getInt("surah"), placesFrom(json.getJSONObject("places")))
+
+fun Kept.toJson(): JSONObject = JSONObject().put("reciter", reciter).put("surah", surah).put("places", places.toJson())
+
+// JSON keys are strings; a surah is a number everywhere else.
+private fun placesFrom(json: JSONObject) = json.keys().asSequence().associate { it.toInt() to json.getInt(it) }
+
+private fun Map<Int, Int>.toJson() = JSONObject().also { json -> forEach { (surah, ayah) -> json.put(surah.toString(), ayah) } }
 
 fun sleepFrom(json: JSONObject): Sleep =
   when (val kind = json.getString("kind")) {
@@ -41,7 +50,6 @@ fun Sleep.toJson(): JSONObject =
 
 fun eventFrom(json: JSONObject): Event =
   when (val type = json.getString("type")) {
-    "launch" -> Event.Launch
     "refreshed" -> Event.Refreshed
     "playSurah" -> Event.PlaySurah(json.getInt("surah"), json.getLong("now"))
     "toggle" -> Event.Toggle(json.getLong("now"))
