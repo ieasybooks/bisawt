@@ -2,8 +2,6 @@
 // background in the browser, which loads Skia only with the ayat.
 import { Image, StyleSheet } from "react-native";
 
-export const GRAIN_TILE = 160;
-
 export function Grain() {
   return <Image source={require("../../assets/grain.png")} resizeMode="repeat" style={styles.grain} pointerEvents="none" />;
 }

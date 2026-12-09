@@ -3,16 +3,16 @@
 import { Canvas, Fill, ImageShader, useImage } from "@shopify/react-native-skia";
 import { StyleSheet } from "react-native";
 
-/** The tile's size, which the ayat page's edges line up with (ayat/Edges). */
-export const GRAIN_TILE = 160;
+/** The grain's tile (scripts/grain.ts), which the faded edges over a column line up with. */
+export const useGrain = () => useImage(require("../../assets/grain.png"));
 
 export function Grain() {
-  const grain = useImage(require("../../assets/grain.png"));
+  const grain = useGrain();
   if (!grain) return null;
   return (
     <Canvas pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Fill>
-        <ImageShader image={grain} tx="repeat" ty="repeat" fit="none" rect={{ x: 0, y: 0, width: GRAIN_TILE, height: GRAIN_TILE }} />
+        <ImageShader image={grain} tx="repeat" ty="repeat" fit="none" rect={{ x: 0, y: 0, width: grain.width(), height: grain.height() }} />
       </Fill>
     </Canvas>
   );

@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { t, type Lang } from "../i18n";
 import { lineOf, MUTED, SECONDARY, useTheme } from "../theme";
 import { colourAt, inkOn } from "../theme/sky";
 import { captionSize, uiFont } from "../ui/fonts";
 import { PauseIcon, PlayIcon } from "../ui/icons";
+import { useWindowPlace } from "../ui/viewport";
 
 const R = 34;
 const C = 2 * Math.PI * R;
@@ -40,16 +40,11 @@ export function Ring({
   // glows too bright for it. The ring and its line take an ink that reads on the sky behind them: the
   // line's text at 4.5:1 in its middle, the ring's stroke at 3:1 from its top to its bottom. When no one
   // ink reads on both, each takes its own.
-  const page = useWindowDimensions().height;
-  const foot = useRef<ViewInstance>(null);
-  const [top, setTop] = useState<number | null>(null);
-  const measure = () => foot.current?.measureInWindow((_, y) => setTop(y));
-  // A taller or shorter window moves the ring without changing its own layout.
-  useEffect(() => void measure(), [page]);
+  const { ref, onLayout, place } = useWindowPlace();
   let ink = palette.ink;
   let ringInk = palette.ink;
-  if (top !== null && page > 0) {
-    const at = (offset: number) => colourAt(palette, (top + offset) / page);
+  if (place) {
+    const at = (offset: number) => colourAt(palette, (place.top + offset) / place.page);
     const text = [[at(BUTTON + GAP + LINE / 2), 4.5]] as const;
     // The stroke runs from 2 px above the button to 2 px below it.
     const stroke = Array.from({ length: 8 }, (_, i) => [at(-2 + (i * (BUTTON + 4)) / 7), 3] as const);
@@ -59,7 +54,7 @@ export function Ring({
   }
   const font = { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: ink };
   return (
-    <View ref={foot} style={styles.foot} onLayout={measure}>
+    <View ref={ref} style={styles.foot} onLayout={onLayout}>
       <Pressable
         onPress={onToggle}
         accessibilityRole="button"

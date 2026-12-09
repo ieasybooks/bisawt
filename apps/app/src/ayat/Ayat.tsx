@@ -25,7 +25,7 @@ import { t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
 import { MADINA } from "../ui/fonts";
 import { ease, useReduceMotion } from "../ui/motion";
-import { edgeMask, Edges } from "../ui/Edges";
+import { Faded } from "../ui/Faded";
 import { blocksOf } from "./layout";
 import { SkiaLayer } from "./skiaLoader";
 import type { Drawing } from "./SkiaLayer";
@@ -44,9 +44,6 @@ const RETURN_MS = 4000;
 const FAR = 1.5;
 /** Two critically damped springs in series, so a glide eases in and out (the mocks'). */
 const SPRING = 4.6;
-
-/** The web fades the column's edges outside the clear middle, as in the mocks; the phones draw <Edges>. */
-const MASK = edgeMask([CLEAR_TOP, 1 - CLEAR_BOTTOM]);
 
 const DIM = 0.3;
 const BROWSING = 0.55;
@@ -298,62 +295,58 @@ export function Ayat({
     [blocks, onPlayAyah, m],
   );
 
-  const area = useRef<{ measureInWindow(found: (x: number, y: number, width: number, height: number) => void): void }>(null);
-  const [place, setPlace] = useState<{ top: number; bottom: number } | null>(null);
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setBox((old) => (old.width === width && old.height === height ? old : { width, height }));
-    if (!web)
-      area.current?.measureInWindow((_, y, __, h) => {
-        setPlace((old) => (old?.top === y && old.bottom === y + h ? old : { top: y, bottom: y + h }));
-      });
   };
 
   const pad = box.height * 0.45;
   return (
-    <View ref={area as never} style={styles.area} onLayout={onLayout}>
+    <View style={styles.area} onLayout={onLayout}>
       {box.width > 0 && (
         <Suspense fallback={null}>
           <SkiaLayer surah={surah} width={column} fontSize={fontSize} ink={palette.ink} onReady={onReady} />
         </Suspense>
       )}
-      <Animated.View style={[styles.area, { opacity: fade }, MASK]}>
-        {box.width > 0 && (web || drawing) && (
-          <ScrollView
-            ref={scroll}
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            showsVerticalScrollIndicator={false}
-            onScrollBeginDrag={grab}
-            onScrollEndDrag={letGo}
-            onMomentumScrollEnd={letGo}
-            onTouchStart={web ? grab : undefined}
-            onTouchEnd={web ? letGo : undefined}
-            {...(web ? { onWheel: touched } : {})}
-            contentContainerStyle={{ paddingTop: pad, paddingBottom: pad, alignItems: "center" }}
-            style={web ? ({ scrollbarWidth: "none" } as object) : undefined}
-          >
-            {blocks.map((block, i) => (
-              <Block
-                key={`${surah}:${i}`}
-                i={i}
-                text={block.text}
-                label={block.ayah === 0 ? BASMALA : t(lang, "ayahLabel", { n: block.ayah, text: block.text.replace(/ \u06DD.*$/, "") })}
-                state={i === lit ? "lit" : browsing ? "browsing" : "dim"}
-                width={column}
-                gap={gap}
-                fontSize={fontSize}
-                ink={palette.ink}
-                drawing={drawing}
-                visible={i >= range[0] && i <= range[1]}
-                onPress={tap}
-                onLayout={drawing ? undefined : (top, height) => (laid.current[i] = { top, height })}
-              />
-            ))}
-          </ScrollView>
-        )}
-      </Animated.View>
-      {place && <Edges top={place.top} bottom={place.bottom} width={box.width} fade={[CLEAR_TOP, 1 - CLEAR_BOTTOM]} />}
+      {/* The column fades outside the clear middle, as in the mocks. */}
+      <Faded fade={[CLEAR_TOP * box.height, (1 - CLEAR_BOTTOM) * box.height]} style={styles.area}>
+        <Animated.View style={[styles.area, { opacity: fade }]}>
+          {box.width > 0 && (web || drawing) && (
+            <ScrollView
+              ref={scroll}
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              showsVerticalScrollIndicator={false}
+              onScrollBeginDrag={grab}
+              onScrollEndDrag={letGo}
+              onMomentumScrollEnd={letGo}
+              onTouchStart={web ? grab : undefined}
+              onTouchEnd={web ? letGo : undefined}
+              {...(web ? { onWheel: touched } : {})}
+              contentContainerStyle={{ paddingTop: pad, paddingBottom: pad, alignItems: "center" }}
+              style={web ? ({ scrollbarWidth: "none" } as object) : undefined}
+            >
+              {blocks.map((block, i) => (
+                <Block
+                  key={`${surah}:${i}`}
+                  i={i}
+                  text={block.text}
+                  label={block.ayah === 0 ? BASMALA : t(lang, "ayahLabel", { n: block.ayah, text: block.text.replace(/ \u06DD.*$/, "") })}
+                  state={i === lit ? "lit" : browsing ? "browsing" : "dim"}
+                  width={column}
+                  gap={gap}
+                  fontSize={fontSize}
+                  ink={palette.ink}
+                  drawing={drawing}
+                  visible={i >= range[0] && i <= range[1]}
+                  onPress={tap}
+                  onLayout={drawing ? undefined : (top, height) => (laid.current[i] = { top, height })}
+                />
+              ))}
+            </ScrollView>
+          )}
+        </Animated.View>
+      </Faded>
     </View>
   );
 }

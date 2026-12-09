@@ -2,7 +2,6 @@
 // a lead and the line under it, its sections, then the other three pages.
 import Constants from "expo-constants";
 import { Link, useRouter } from "expo-router";
-import { useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { digits, t, type Lang } from "../i18n";
@@ -10,7 +9,7 @@ import { useLang } from "../lang";
 import { paths } from "../paths";
 import { MUTED, useTheme } from "../theme";
 import { captionSize, uiFont } from "../ui/fonts";
-import { edgeMask, Edges } from "../ui/Edges";
+import { Faded } from "../ui/Faded";
 import { BackIcon } from "../ui/icons";
 import { GUTTER, Page } from "../ui/Page";
 import { useTitle } from "../ui/title";
@@ -39,17 +38,6 @@ export function TextPage({ page }: { page: PageName }) {
   const back = () => (router.canGoBack() ? router.back() : router.replace(paths.listen(lang)));
   const font = (weight: "regular" | "medium" = "regular") => ({ fontFamily: uiFont(lang, weight), color: ink });
 
-  const area = useRef<{ measureInWindow(found: (x: number, y: number, width: number, height: number) => void): void }>(null);
-  const [box, setBox] = useState<{ top: number; bottom: number; width: number } | null>(null);
-  const measure = () =>
-    area.current?.measureInWindow((_, top, width, height) =>
-      setBox((old) =>
-        old?.top === top && old.bottom === top + height && old.width === width ? old : { top, bottom: top + height, width },
-      ),
-    );
-  const fade: [number, number] | null =
-    box && box.bottom > box.top ? [FADE_TOP / (box.bottom - box.top), FADE_BOTTOM / (box.bottom - box.top)] : null;
-
   return (
     <Page>
       <View style={[styles.head, { paddingTop: insets.top + 14 }]}>
@@ -61,8 +49,8 @@ export function TextPage({ page }: { page: PageName }) {
         </Text>
         <View style={styles.side} />
       </View>
-      <View ref={area as never} style={styles.area} onLayout={measure}>
-        <ScrollView style={fade && edgeMask(fade)} contentContainerStyle={[styles.prose, { paddingBottom: insets.bottom + 60 }]}>
+      <Faded fade={[FADE_TOP, FADE_BOTTOM]} style={styles.area}>
+        <ScrollView contentContainerStyle={[styles.prose, { paddingBottom: insets.bottom + 60 }]}>
           <View style={styles.column}>
             <Paragraph text={text.lead} lang={lang} style={[styles.lead, font()]} />
             {note ? <Text style={[styles.meta, font(), { fontSize: captionSize(lang) }]}>{note}</Text> : <View style={styles.gap} />}
@@ -89,8 +77,7 @@ export function TextPage({ page }: { page: PageName }) {
             </View>
           </View>
         </ScrollView>
-        {box && fade && <Edges top={box.top} bottom={box.bottom} width={box.width} fade={fade} />}
-      </View>
+      </Faded>
     </Page>
   );
 }
