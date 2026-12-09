@@ -108,6 +108,7 @@ Left out on purpose. Any of them can come later.
 - Chromecast
 - Apple Watch and Wear OS
 - Mushaf page view
+- Cleaned recordings, with a setting to play the cleaned one where it exists
 
 ## How it's built
 
