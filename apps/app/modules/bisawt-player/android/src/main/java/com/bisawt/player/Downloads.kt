@@ -15,19 +15,22 @@ import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Requirements
 import com.bisawt.player.core.Reciter
+import com.bisawt.player.core.waiting
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /**
  * Whole reciters fetched ahead of time and kept, outside the 2 GB of surahs played, until
- * they're removed. Each surah is a download keyed by its file. A lost connection only pauses
- * a download; one the server can't give stops, and the surahs that arrived move to the 2 GB
- * of surahs played. Lives on the main thread.
+ * they're removed. Each surah is a download keyed by its file. On mobile data the screens ask
+ * first, and a reciter asked to wait for Wi-Fi does. A lost connection only pauses a download;
+ * one the server can't give stops, and the surahs that arrived move to the 2 GB of surahs
+ * played. Lives on the main thread.
  */
 internal class Downloads(
   private val context: Context,
   private val storage: Storage,
   private val catalog: CatalogStore,
+  private val connection: Connection,
   private val changed: (String) -> Unit,
 ) {
   private val saved = context.getSharedPreferences("bisawt-player", Context.MODE_PRIVATE)
@@ -45,13 +48,13 @@ internal class Downloads(
     DownloadManager(context, storage.database, storage.downloaded, storage.downloading, Runnable::run).apply {
       // Media3 starts it paused for its service to resume, which Android may refuse to start from the background.
       resumeDownloads()
-      requirements = requirements(saved.getBoolean(WIFI, false))
       addListener(
         object : DownloadManager.Listener {
           override fun onInitialized(downloadManager: DownloadManager) {
             // Downloads left unfinished go on when the player starts again.
             if (currentDownloads.isNotEmpty()) carryOn()
             retry()
+            arrange()
             refresh()
           }
 
@@ -62,6 +65,7 @@ internal class Downloads(
               Download.STATE_FAILED -> if (finalException is HttpDataSource.InvalidResponseCodeException) stop(download)
               Download.STATE_COMPLETED -> check(download)
             }
+            arrange()
             refresh()
           }
 
@@ -73,25 +77,27 @@ internal class Downloads(
       )
     }
 
-  /**
-   * On mobile data the screens ask first: "wifi" waits for an unmetered network. DownloadManager
-   * has one set of requirements, so the last choice holds for every unfinished download.
-   */
+  /** "wifi" waits for an unmetered network, which a Wi-Fi hotspot on mobile data isn't. */
   fun start(reciter: Reciter, wifi: Boolean) {
     stopping -= reciter.id
     mismatches.clear()
-    saved.edit().putBoolean(WIFI, wifi).apply()
-    manager.requirements = requirements(wifi)
+    forWifi(reciter.id, wifi)
     add(reciter)
+    arrange()
     // The service downloads on with the app closed, and shows the progress. Media3 brings it to the foreground,
     // where Android lets it stay, only once something downloads, not for downloads waiting for Wi-Fi.
     DownloadService.startForeground(context, DownloadsService::class.java)
   }
 
-  fun remove(reciter: Reciter) = reciter.surahs.forEach { manager.removeDownload(it.file) }
+  fun remove(reciter: Reciter) {
+    forWifi(reciter.id, false)
+    reciter.surahs.forEach { manager.removeDownload(it.file) }
+  }
 
   fun connectionChanged(kind: String) {
     if (kind != "offline") retry()
+    arrange()
+    refresh()
   }
 
   /** A refreshed catalog may replace a downloaded reciter's files, or take him out: the files it dropped go, and his new ones download. */
@@ -115,7 +121,8 @@ internal class Downloads(
     val missing = reciter.surahs.filter { manager.downloadIndex.getDownload(it.file)?.state != Download.STATE_COMPLETED }
     for (audio in missing) {
       val uri = Uri.parse("${catalog.base}/${audio.file}")
-      manager.addDownload(DownloadRequest.Builder(audio.file, uri).setCustomCacheKey(audio.file).setData(reciter.id.encodeToByteArray()).build())
+      val request = DownloadRequest.Builder(audio.file, uri).setCustomCacheKey(audio.file).setData(reciter.id.encodeToByteArray()).build()
+      manager.addDownload(request, held(reciter.id))
     }
     return missing.isNotEmpty()
   }
@@ -127,7 +134,7 @@ internal class Downloads(
   private fun retry() {
     val failed = ArrayList<DownloadRequest>()
     manager.downloadIndex.getDownloads(Download.STATE_FAILED).use { while (it.moveToNext()) failed += it.download.request }
-    failed.forEach { manager.addDownload(it) }
+    failed.forEach { manager.addDownload(it, held(it.data.decodeToString())) }
     if (failed.isNotEmpty()) carryOn()
   }
 
@@ -145,7 +152,7 @@ internal class Downloads(
           storage.forgetStreamed(audio)
           manager.removeDownload(audio.file)
           // Added while it's being removed, it downloads again once it is.
-          manager.addDownload(download.request)
+          manager.addDownload(download.request, held(download.request.data.decodeToString()))
         }
     }
   }
@@ -154,6 +161,7 @@ internal class Downloads(
   private fun stop(failed: Download) {
     val reciter = failed.request.data.decodeToString()
     if (!stopping.add(reciter)) return
+    forWifi(reciter, false)
     val arrived = ArrayList<Download>()
     manager.downloadIndex.getDownloads().use {
       while (it.moveToNext()) {
@@ -173,6 +181,36 @@ internal class Downloads(
     refresh()
   }
 
+  /**
+   * Holds each reciter asked to wait for Wi-Fi off mobile data (core/Waiting.kt). They're held before the
+   * requirement lets them start, and let go only once it holds them.
+   */
+  private fun arrange() {
+    val unfinished = HashMap<String, MutableList<Download>>()
+    for (download in manager.currentDownloads) {
+      if (download.state != Download.STATE_REMOVING) unfinished.getOrPut(download.request.data.decodeToString(), ::ArrayList) += download
+    }
+    val waiting = waiting(unfinished.keys, forWifi(), connection.kind == "wifi")
+    fun hold(held: Boolean) {
+      for ((reciter, downloads) in unfinished) {
+        if ((reciter in waiting.held) != held) continue
+        val reason = if (held) FOR_WIFI else Download.STOP_REASON_NONE
+        downloads.filter { it.stopReason != reason }.forEach { manager.setStopReason(it.request.id, reason) }
+      }
+    }
+    hold(true)
+    manager.requirements = Requirements(if (waiting.unmeteredOnly) Requirements.NETWORK_UNMETERED else Requirements.NETWORK)
+    hold(false)
+  }
+
+  /** How a reciter's surahs are added: held when he waits for Wi-Fi, until arrange() says otherwise. */
+  private fun held(reciter: String) = if (reciter in forWifi() && connection.kind != "wifi") FOR_WIFI else Download.STOP_REASON_NONE
+
+  /** The reciters asked to wait for Wi-Fi. */
+  private fun forWifi(): Set<String> = saved.getStringSet(WIFI, null) ?: emptySet()
+
+  private fun forWifi(reciter: String, wifi: Boolean) = saved.edit().putStringSet(WIFI, if (wifi) forWifi() + reciter else forWifi() - reciter).apply()
+
   private fun surah(download: Download) = catalog.reciter(download.request.data.decodeToString())?.surahs?.find { it.file == download.request.id }
 
   /** Says every reciter with a download, as the screens' Download type has it, in JSON. */
@@ -180,7 +218,7 @@ internal class Downloads(
     val downloads = HashMap<String, Download>()
     manager.downloadIndex.getDownloads().use { while (it.moveToNext()) downloads[it.download.request.id] = it.download }
     manager.currentDownloads.forEach { downloads[it.request.id] = it }
-    val waitingForWifi = manager.notMetRequirements and Requirements.NETWORK_UNMETERED != 0
+    val waitingForWifi = forWifi().takeIf { connection.kind != "wifi" } ?: emptySet()
     val json = JSONObject()
     for (reciter in catalog.catalog.reciters) {
       if (reciter.id in stopping) continue
@@ -190,7 +228,7 @@ internal class Downloads(
       val download =
         when {
           surahs.size == reciter.surahs.size && surahs.all { it.state == Download.STATE_COMPLETED } -> JSONObject().put("kind", "kept")
-          waitingForWifi -> JSONObject().put("kind", "waiting")
+          reciter.id in waitingForWifi -> JSONObject().put("kind", "waiting")
           else -> JSONObject().put("kind", "downloading").put("bytes", surahs.sumOf { it.bytesDownloaded })
         }
       json.put(reciter.id, download)
@@ -200,9 +238,8 @@ internal class Downloads(
     if (downloads.values.any { it.state == Download.STATE_DOWNLOADING }) main.postDelayed(poll, 1000)
   }
 
-  private fun requirements(wifi: Boolean) = Requirements(if (wifi) Requirements.NETWORK_UNMETERED else Requirements.NETWORK)
-
   private companion object {
-    const val WIFI = "downloadOnWifi"
+    const val WIFI = "downloadsForWifi"
+    const val FOR_WIFI = 1
   }
 }

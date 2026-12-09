@@ -223,7 +223,7 @@ class Playback private constructor(private val context: Context) {
     player.addListener(listener)
     session = SessionPlayer(this, player)
     reciterDownloads =
-      Downloads(context, storage, catalog) { status ->
+      Downloads(context, storage, catalog, connection) { status ->
         if (status != downloadStatus) {
           downloadStatus = status
           changed(Change.Downloads)
@@ -297,8 +297,9 @@ class Playback private constructor(private val context: Context) {
     val launched = launch(kept, catalog)
     state = launched.state
     position = Position((launched.commands.single() as Command.Load).ms, catalog.recording(state.reciter, state.surah).duration)
-    onMain { launched.commands.forEach(::run) }
+    // Before the player starts, as its downloads follow the connection.
     connection = Connection(context, ::connectionChanged)
+    onMain { launched.commands.forEach(::run) }
     refreshCatalog()
   }
 
