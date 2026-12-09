@@ -57,3 +57,54 @@ export function opinionStarts(
  *  the reciter's others. */
 export const onAlignersReference = (entries: AyahTiming[], offset: number): AyahTiming[] =>
   entries.map(([ayah, start, end]) => [ayah, start - offset, end - offset]);
+
+/**
+ * Who the other opinions side with where the recording's aligner (v4) and the
+ * one that times every pass (QUA, on v4's reference) part, in the stretches
+ * where their lights differ or v4's words say it lost its place: an opinion
+ * that hears an ayah begin at one of QUA's passes of it and none of v4's sides
+ * with QUA on that ayah, and the other way round. voltarostudio and our own
+ * alignment time each ayah once, so they can't follow a return: where both
+ * aligners have a pass of the ayah at the moment they hear, they say nothing.
+ * `heard` gives each other opinion's starts of an ayah, less its own difference
+ * from v4.
+ */
+export function sides(
+  aligner: AyahTiming[],
+  follower: AyahTiming[],
+  heard: (ayah: number) => number[][],
+  within: [from: number, to: number][],
+): { follower: number[]; aligner: number[] } {
+  const near = (entries: AyahTiming[], ayah: number, at: number) =>
+    entries.some(([n, start]) => n === ayah && Math.abs(start - at) <= NEAR_MS);
+  const inside = (at: number) => within.some(([from, to]) => at >= from && at <= to);
+  const ayat = new Set([...aligner, ...follower].filter(([ayah, start]) => ayah > 0 && inside(start)).map(([ayah]) => ayah));
+  const sided = { follower: new Set<number>(), aligner: new Set<number>() };
+  for (const ayah of ayat)
+    for (const at of heard(ayah).flat()) {
+      const [withFollower, withAligner] = [near(follower, ayah, at), near(aligner, ayah, at)];
+      if (withFollower && !withAligner) sided.follower.add(ayah);
+      if (withAligner && !withFollower) sided.aligner.add(ayah);
+    }
+  const sorted = (ayat: Set<number>) => [...ayat].sort((a, b) => a - b);
+  return { follower: sorted(sided.follower), aligner: sorted(sided.aligner) };
+}
+
+/**
+ * Which aligner lost its place in a surah where the two part. Two aligners
+ * that light different ayat for long don't say which is wrong, and QUA can be
+ * (the same words come round again in Ar-Rahman's refrain). It is v4 where
+ * its own words say so (`ownSigns`: an entry with none of its ayah's words) or
+ * another opinion sides with QUA, and nothing sides with v4; QUA where an
+ * opinion sides with v4 and nothing says v4 lost; and no one can tell where the
+ * evidence is split, or there is none. Only the first takes a surah from QUA:
+ * an opinion that times each ayah once puts the ayah after a return where the
+ * return begins, as an aligner that missed it does (Al-Ajmi's 69:25, where he
+ * goes back from 24 to 19), so siding with v4 doesn't show v4 right.
+ */
+export function whoLost(ownSigns: boolean, sided: { follower: number[]; aligner: number[] }): "aligner" | "follower" | "split" | "unknown" {
+  const againstAligner = ownSigns || sided.follower.length > 0;
+  const againstFollower = sided.aligner.length > 0;
+  if (againstAligner && againstFollower) return "split";
+  return againstAligner ? "aligner" : againstFollower ? "follower" : "unknown";
+}

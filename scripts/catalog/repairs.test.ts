@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AyahTiming } from "./mp3quran.ts";
-import { agreedStart, onAlignersReference, opinionStarts } from "./repairs.ts";
+import { agreedStart, onAlignersReference, opinionStarts, sides, whoLost } from "./repairs.ts";
 import { passesOf } from "./timings.ts";
 
 describe("agreedStart", () => {
@@ -70,5 +70,54 @@ describe("onAlignersReference", () => {
       [1, 3800],
       [2, 8800],
     ]);
+  });
+});
+
+describe("sides and whoLost", () => {
+  // Ar-Rahman's reciter goes back from 28 to 26 at 30 s and recites on. v4 misses the return and times 29 and 30
+  // there; QUA times 26 to 28 again, then 29 and 30 where he says them.
+  const v4: AyahTiming[] = [
+    [26, 0, 9000],
+    [27, 10_000, 19_000],
+    [28, 20_000, 29_000],
+    [29, 30_000, 39_000],
+    [30, 40_000, 49_000],
+    [31, 60_000, 69_000],
+  ];
+  const qua: AyahTiming[] = [
+    [26, 0, 9000],
+    [27, 10_000, 19_000],
+    [28, 20_000, 29_000],
+    [26, 30_000, 39_000],
+    [27, 40_000, 49_000],
+    [28, 50_000, 54_000],
+    [29, 55_000, 57_000],
+    [30, 57_500, 59_500],
+    [31, 60_000, 69_000],
+  ];
+  const stretch: [number, number][] = [[30_000, 55_000]];
+  const opinions =
+    (...each: Record<number, number>[]) =>
+    (ayah: number) =>
+      each.map((heard) => (ayah in heard ? [heard[ayah]!] : []));
+
+  it("hears another aligner side with QUA where it hears an ayah begin at one of QUA's passes and none of v4's", () => {
+    expect(sides(v4, qua, opinions({ 26: 0, 29: 55_100, 30: 57_400 }), stretch)).toEqual({ follower: [29, 30], aligner: [] });
+  });
+
+  it("hears it side with v4 the other way round, and with neither where both time a pass there", () => {
+    expect(sides(v4, qua, opinions({ 29: 30_100 }), stretch)).toEqual({ follower: [], aligner: [29] });
+    // An opinion that times each ayah once can't follow the return: at 26's first pass it agrees with both.
+    expect(sides(v4, qua, opinions({ 26: 50, 27: 10_000, 28: 20_100 }), stretch)).toEqual({ follower: [], aligner: [] });
+    expect(sides(v4, qua, opinions({ 29: 55_100 }), [[0, 25_000]])).toEqual({ follower: [], aligner: [] });
+  });
+
+  it("finds v4 lost by its own words or by another opinion, QUA lost by another, and no one where it is split or silent", () => {
+    expect(whoLost(true, { follower: [], aligner: [] })).toBe("aligner");
+    expect(whoLost(false, { follower: [29], aligner: [] })).toBe("aligner");
+    expect(whoLost(false, { follower: [], aligner: [29] })).toBe("follower");
+    expect(whoLost(true, { follower: [], aligner: [29] })).toBe("split");
+    expect(whoLost(false, { follower: [30], aligner: [29] })).toBe("split");
+    expect(whoLost(false, { follower: [], aligner: [] })).toBe("unknown");
   });
 });

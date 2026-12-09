@@ -33,7 +33,7 @@ import { loadReciters, originOf, type ReciterSource } from "./reciters.ts";
 import { entriesLight, lightDifferences, LIGHT_MS, type Difference } from "./light.ts";
 import { LOST_MS, lostPlaces, type Words } from "./lostPlace.ts";
 import type { AyahTiming } from "./mp3quran.ts";
-import { onAlignersReference, opinionStarts } from "./repairs.ts";
+import { onAlignersReference, opinionStarts, sides, whoLost } from "./repairs.ts";
 import { mapTime } from "./sameRecording.ts";
 import {
   agreement,
@@ -50,7 +50,7 @@ import { QUA_RELEASE } from "./qua.ts";
 import { QUA_ENCODING, quaRecording } from "./quaSource.ts";
 import { reencoding, type Encoding } from "./reencode.ts";
 import { movedTimings, served, type Served, type Timed } from "./serve.ts";
-import { passesOf, returns, surahTimings } from "./timings.ts";
+import { passesOf, returns, surahTimings, type TimedPass } from "./timings.ts";
 
 export const CATALOG_FILE = join(REPO, "packages", "catalog", "catalog.json");
 /** Moving every start this far should leave few in a pause: how much the check proves for a recording. */
@@ -91,6 +91,9 @@ export function pauseCheckProblems(
 
 /** The second opinions' check holds a recording they time most of; one they time in a few surahs is held to the pause check. */
 const OPINIONS_TIME = 0.5;
+/** A surah's timeline is taken whole from QUA only where it is itself confirmed on this share of its starts there:
+ *  the share the second opinions' check holds a whole recording to. */
+const TAKEN_CONFIRMED = 0.98;
 
 type Measured = {
   surah: number;
@@ -243,26 +246,32 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   };
   const others = agreement([...opinions.filter((o) => o !== follower), own], firstVoices);
 
-  // Where the aligner lost its place, the follower's timeline of the surah, if it passes every check on these bytes.
+  // Where the aligner lost its place, the follower's timeline of the surah, if the evidence says the aligner is the one
+  // that lost it, and that timeline passes every check on these bytes.
+  const thirds = agreement(
+    opinions.filter((o) => o !== follower),
+    firstVoices,
+  );
+  const thirdNames = opinions.filter((o) => o !== follower).map((o) => o.source.split(" (")[0]);
+  const followerName = follower?.source.split(" (")[0] ?? "an opinion that times every pass";
+  const others3 = `${thirdNames.join(" or ")} side${thirdNames.length === 1 ? "s" : ""}`;
   const lost: string[] = [];
   const takenSurahs: string[] = [];
   const fromFollower = new Set<number>();
   const final = new Map<number, AyahTiming[]>();
   for (const m of measured) {
     const timeline = follower?.timelines?.get(m.surah);
-    const wordless = lostPlaces(m.raw, m.words).map(
+    const lostEntries = lostPlaces(m.raw, m.words);
+    const wordless = lostEntries.map(
       ({ entry: [ayah, start, end], wordless }) =>
         `${aligner} lost its place: ayah ${ayah}'s entry runs ${seconds(end - start)} from ${clock(start)}, with none of its words for ${seconds(wordless)}`,
     );
-    const astray = timeline
-      ? differences(m.entries, timeline, m.surah, m.duration)
-          .filter((d) => d.ms > LIGHT_MS)
-          .map(
-            (d) =>
-              `the light differs from ${follower!.source.split(" (")[0]}'s for ${seconds(d.ms)} from ${clock(d.start)}, ayah ${d.ours} against ${d.theirs}`,
-          )
-      : [];
-    // Timings the aligner can't give at all, such as going back twice in a row, are its place lost too.
+    const stretches = timeline ? differences(m.entries, timeline, m.surah, m.duration).filter((d) => d.ms > LIGHT_MS) : [];
+    const astray = stretches.map(
+      (d) => `the light differs from ${followerName}'s for ${seconds(d.ms)} from ${clock(d.start)}, ayah ${d.ours} against ${d.theirs}`,
+    );
+    // Timings the aligner can't give at all, such as going back twice in a row, are its place lost too, and leave
+    // nothing of its own to keep.
     const own = surahTimings(m.entries, m.surah, m.duration);
     const shapeless = "problems" in own ? own.problems.map((p) => `${aligner}'s timings: ${p}`) : [];
     final.set(m.surah, m.entries);
@@ -270,21 +279,63 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     const why = [...wordless, ...astray, ...shapeless];
     // Its timeline goes on the aligner's reference, by its own difference from it in the other surahs.
     const by = opinion.offset(followerAt, m.surah);
-    const against = !timeline
-      ? [`no other opinion times every pass of it`]
-      : by === null
-        ? [`${follower!.source.split(" (")[0]}'s way of placing a start can't be measured without it`]
-        : timelineProblems(timeline, m);
+    const taken = timeline && by !== null ? onAlignersReference(timeline.entries, by) : null;
+    // Who lost its place: the other opinions' word, where the two part.
+    const within = [
+      ...lostEntries.map(({ entry }): [number, number] => {
+        const [, start, end] = m.entries[m.raw.indexOf(entry)]!;
+        return [start, end];
+      }),
+      ...stretches.map((d): [number, number] => [d.start, d.start + d.ms]),
+    ];
+    const sided = taken ? sides(m.entries, taken, (ayah) => thirds.heard(m.surah, ayah), within) : { follower: [], aligner: [] };
+    const lostIt = shapeless.length ? "aligner" : whoLost(wordless.length > 0, sided);
+    const said = [
+      ...(sided.follower.length ? [`${others3} with ${followerName} at ayat ${sided.follower.join(", ")}`] : []),
+      ...(sided.aligner.length ? [`${others3} with ${aligner} at ayat ${sided.aligner.join(", ")}`] : []),
+    ];
+    const confirmed = taken && confirmation(taken, m.surah);
+    const against =
+      lostIt === "split"
+        ? [`the evidence is split, so no one can tell which aligner lost its place`]
+        : lostIt === "follower"
+          ? // An opinion that times each ayah once can't follow a return, and puts the ayah after it where the return
+            // begins, as an aligner that missed it does (Al-Ajmi's 69:25), so its word alone keeps nothing.
+            [`nothing else says ${aligner} lost its place, so ${followerName}'s timeline isn't taken`]
+          : lostIt === "unknown"
+            ? [
+                `nothing tells which aligner lost its place: ${aligner}'s words don't, and ${thirdNames.length ? `${thirdNames.join(" and ")} hear${thirdNames.length === 1 ? "s" : ""} no ayah there begin where one has it and the other doesn't` : "no other opinion times it"}`,
+              ]
+            : !timeline
+              ? [`no other opinion times every pass of it`]
+              : by === null
+                ? [`${followerName}'s way of placing a start can't be measured without it`]
+                : [
+                    ...timelineProblems(timeline, m),
+                    ...(confirmed!.of && confirmed!.confirmed.length >= TAKEN_CONFIRMED * confirmed!.of
+                      ? []
+                      : [
+                          `its timeline is confirmed on only ${confirmed!.confirmed.length} of its ${confirmed!.of} starts (${percent(confirmed!.confirmed.length / confirmed!.of)}), under ${percent(TAKEN_CONFIRMED)}: not ${confirmed!.not.map((p) => `${p.ayah} at ${clock(p.at)}`).join(", ")}`,
+                        ]),
+                  ];
     if (against.length) {
       // Timings the aligner can't give are among the problems already, as they stay.
-      lost.push(...[...wordless, ...astray].map((w) => `${surahName(m.surah)}: ${w}; ${against.join("; ")}`));
+      lost.push(...[...wordless, ...astray].map((w) => `${surahName(m.surah)}: ${w}; ${[...said, ...against].join("; ")}`));
       continue;
     }
-    final.set(m.surah, onAlignersReference(timeline!.entries, by!));
+    final.set(m.surah, taken!);
     fromFollower.add(m.surah);
     takenSurahs.push(
-      `${surahName(m.surah)}: ${why.join("; ")}; taken from ${follower!.source}, ${timeline!.entries.length} entries, each ${Math.abs(by!)} ms ${by! < 0 ? "later" : "earlier"} on ${aligner}'s reference`,
+      `${surahName(m.surah)}: ${[...why, ...said].join("; ")}; taken from ${follower!.source}, ${timeline!.entries.length} entries, each ${Math.abs(by!)} ms ${by! < 0 ? "later" : "earlier"} on ${aligner}'s reference, ${confirmed!.confirmed.length} of its ${confirmed!.of} starts confirmed`,
     );
+  }
+
+  /** How many of a timeline's starts, on the aligner's reference, are confirmed: in a pause, or agreed by an opinion
+   *  other than the one it came from (the aligner's own timings among them, as they lost their place in a stretch). */
+  function confirmation(entries: AyahTiming[], surah: number): { confirmed: TimedPass[]; not: TimedPass[]; of: number } {
+    const recited = passesOf(entries).filter((p) => p.ayah > 0);
+    const isConfirmed = (p: TimedPass) => verdictIn(surah)(p.at) === "pause" || others.agrees(surah, p.ayah, p.voice) === true;
+    return { confirmed: recited.filter(isConfirmed), not: recited.filter((p) => !isConfirmed(p)), of: recited.length };
   }
 
   /** Why an opinion's timeline of a surah won't do: its shape, or its own lost place. Its starts then face the pause
