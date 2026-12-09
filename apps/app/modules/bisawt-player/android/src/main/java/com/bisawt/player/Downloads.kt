@@ -28,6 +28,8 @@ internal class Downloads(private val context: Context, storage: Storage, private
 
   val manager =
     DownloadManager(context, storage.database, storage.downloaded, storage.downloading, Runnable::run).apply {
+      // Media3 starts it paused for its service to resume, which Android may refuse to start from the background.
+      resumeDownloads()
       requirements = requirements(saved.getBoolean(WIFI, false))
       addListener(
         object : DownloadManager.Listener {
@@ -87,7 +89,7 @@ internal class Downloads(private val context: Context, storage: Storage, private
     return missing.isNotEmpty()
   }
 
-  // The player may be running in the background, where Android can refuse to start a service.
+  // The service keeps the downloads going with the app closed; in the background Android may refuse to start it.
   private fun carryOn() = runCatching { DownloadService.start(context, DownloadsService::class.java) }
 
   /** Says every reciter with a download, as the screens' Download type has it, in JSON. */
