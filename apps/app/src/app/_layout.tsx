@@ -6,6 +6,7 @@ import { useLang, web } from "../lang";
 import { ThemeProvider, useScreenOptions, useTheme } from "../theme";
 import { Dir } from "../ui/Dir";
 import { FONTS } from "../ui/fonts";
+import "../ui/launch";
 import { useHydrated } from "../ui/viewport";
 
 export default function RootLayout() {
@@ -40,9 +41,12 @@ function Root() {
       style={{ flex: 1, backgroundColor: palette.h }}
       {...(web ? { dataSet: { hydrated: String(hydrated) } } : {})}
     >
-      {/* The stack follows the reading direction: on iOS, Arabic pages slide in from the left. */}
+      {/* The stack follows the reading direction: on iOS, Arabic pages slide in from the left. The start
+          page only sends on to the listen page in the phone's language, which shows at once. */}
       <LocaleProvider direction={dir}>
-        <Stack screenOptions={screenOptions} />
+        <Stack screenOptions={screenOptions}>
+          <Stack.Screen name="[lang]" options={{ animation: "none" }} />
+        </Stack>
       </LocaleProvider>
     </Dir>
   );
