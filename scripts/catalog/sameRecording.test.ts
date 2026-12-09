@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { compare, mapTime, repeatedPasses } from "./sameRecording.ts";
+import { compare, mapTime, repeatedPasses, unshared } from "./sameRecording.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "same-recording-"));
 afterAll(() => rmSync(dir, { recursive: true }));
@@ -58,20 +58,27 @@ describe("compare, at the ends", () => {
     return file;
   }
 
+  /** What compare finds, and what the ends add. */
+  const problems = async (original: string, copy: string) => {
+    const match = await compare(original, copy);
+    return [...match.problems, ...(await unshared(original, copy, match))];
+  };
+
   it("passes a copy that lacks only silence, or adds only silence", async () => {
-    const original = edit("whole-silent.mp3", { silence: 1 });
-    expect((await compare(original, edit("whole.mp3"))).problems).toEqual([]);
-    expect((await compare(edit("whole-2.mp3"), edit("whole-longer.mp3", { silence: 2 }))).problems).toEqual([]);
+    expect(await problems(edit("whole-silent.mp3", { silence: 1 }), edit("whole.mp3"))).toEqual([]);
+    expect(await problems(edit("whole-2.mp3"), edit("whole-longer.mp3", { silence: 2 }))).toEqual([]);
   });
 
   it("turns away a copy that holds voice the original lacks, as an outro the last ayah would stay lit through", async () => {
-    const match = await compare(edit("plain.mp3"), edit("outro.mp3", { outro: 4 }));
-    expect(match.problems).toEqual([expect.stringMatching(/^the copy adds voice the original lacks: 4\.\d s after it ends/)]);
+    expect(await problems(edit("plain.mp3"), edit("outro.mp3", { outro: 4 }))).toEqual([
+      expect.stringMatching(/^the copy adds voice the original lacks: 4\.\d s after it ends/),
+    ]);
   });
 
   it("turns away a copy that lacks some of the original's voice at its end", async () => {
-    const match = await compare(edit("full.mp3"), edit("short.mp3", { cut: 0.8 }));
-    expect(match.problems).toEqual([expect.stringMatching(/^the copy lacks the original's voice: its last 0\.\d s/)]);
+    expect(await problems(edit("full.mp3"), edit("short.mp3", { cut: 0.8 }))).toEqual([
+      expect.stringMatching(/^the copy lacks the original's voice: its last 0\.\d s/),
+    ]);
   });
 });
 

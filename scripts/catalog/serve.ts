@@ -12,7 +12,7 @@ import { reencoded, reencoding, type Encoding } from "./reencode.ts";
 import { replacement } from "./replace.ts";
 import type { Words } from "./lostPlace.ts";
 import type { AyahTiming } from "./mp3quran.ts";
-import { compare, mapTime, SAME, type Mapping } from "./sameRecording.ts";
+import { compare, ENDS, mapTime, SAME, unshared, type Mapping } from "./sameRecording.ts";
 
 /** A surah's audio as it was timed, and its timings, ayah 0 the basmala, in ms from the start of that audio, with the
  *  words the aligner heard in each entry, null where it times none (lostPlace.ts). */
@@ -52,20 +52,28 @@ export async function served(source: ReciterSource, surah: number, timed: Timed,
   };
 }
 
-/** sameRecording.ts's verdict on two files, kept by their checksums and its marks: it decodes both whole, minutes for a long surah. */
+/** sameRecording.ts's verdict on two files: the line one maps onto the other, and its ends. It decodes both whole,
+ *  minutes for a long surah, so each is kept by the two checksums and its own marks: a new mark for the ends leaves
+ *  the lines measured before. */
 async function matched(
   original: string,
   originalSha256: string,
   copy: string,
   copySha256: string,
 ): Promise<Awaited<ReturnType<typeof compare>>> {
-  const marks = createHash("sha256").update(JSON.stringify(SAME)).digest("hex").slice(0, 8);
-  const kept = join(CACHE, "matches", `${originalSha256}.${copySha256}.${marks}.json`);
-  if (existsSync(kept)) return JSON.parse(readFileSync(kept, "utf8"));
-  const match = await compare(original, copy);
-  mkdirSync(dirname(kept), { recursive: true });
-  writeFileSync(kept, JSON.stringify(match));
-  return match;
+  const marks = (of: object) => createHash("sha256").update(JSON.stringify(of)).digest("hex").slice(0, 8);
+  const line = await kept(`${originalSha256}.${copySha256}.${marks(SAME)}.json`, () => compare(original, copy));
+  const ends = await kept(`${originalSha256}.${copySha256}.ends.${marks(ENDS)}.json`, () => unshared(original, copy, line));
+  return { ...line, problems: [...line.problems, ...ends] };
+}
+
+async function kept<T>(name: string, make: () => Promise<T>): Promise<T> {
+  const file = join(CACHE, "matches", name);
+  if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
+  const made = await make();
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(made));
+  return made;
 }
 
 /** How many channels a file's audio has, by ffprobe, at most two. */

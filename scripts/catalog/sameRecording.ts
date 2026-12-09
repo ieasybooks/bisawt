@@ -29,14 +29,19 @@ const EVERY_S = 600;
  * up in the hiss of a 1960s mujawwad recording; another recording under 0.12.
  * The offsets may stray from their line by less than an MP3 frame, and the line
  * lean by as much as a resampled file's clock, unless it moves no time by an
- * MP3 frame. Beyond the stretch the two share, each file's loudest 50 ms must
- * stay `quietDb` below its speech, where that is longer than `edgeMs`, the two
- * MP3 frames an encoder's delay and padding take: over the 583 files the catalog served in
- * place of mp3quran's or QUA's on 9 December 2026, it was 31 dB below or more
- * (Abdul Basit's archive.org copies end 0.2 to 0.9 s before mp3quran's files,
- * where those are 36 dB below his speech or more).
+ * MP3 frame.
  */
-export const SAME = { ncc: 0.5, residualMs: 15, driftPpm: 20, quietDb: 20, edgeMs: 50 };
+export const SAME = { ncc: 0.5, residualMs: 15, driftPpm: 20 };
+
+/**
+ * Beyond the stretch the two files share, each one's loudest 50 ms must stay
+ * `quietDb` below its speech, where that is longer than `edgeMs`, the two MP3
+ * frames an encoder's delay and padding take. Over the 583 files the catalog
+ * served in place of mp3quran's or QUA's on 9 December 2026, it was 31 dB below
+ * or more (Abdul Basit's archive.org copies end up to 0.9 s before mp3quran's
+ * files, where those are 36 dB below his speech or more).
+ */
+export const ENDS = { quietDb: 20, edgeMs: 50 };
 
 /** Where the copy sits against the original at one place: copy time = original time + offset, in ms. */
 export type Check = { at: number; offset: number; ncc: number };
@@ -75,13 +80,13 @@ export async function compare(original: string, copy: string): Promise<Mapping &
     problems.push(
       `not one timeline: the copy sits ${checks.map((c) => `${Math.round(c.offset)} ms at ${(c.at / 1000).toFixed(0)} s`).join(", ")} from the original`,
     );
-  problems.push(...unshared(ea, eb, line));
   return { ...line, checks, problems };
 }
 
-/** Voice in either file beyond the stretch the two share, on the mapping: what the copy lacks of the original, or
- *  adds to it, at either end. */
-function unshared(original: Float32Array, copy: Float32Array, line: Mapping): string[] {
+/** Voice in either file beyond the stretch the two share on `line` (compare's): what the copy lacks of the original,
+ *  or adds to it, at either end. Each file is decoded whole, as compare does. */
+export async function unshared(originalFile: string, copyFile: string, line: Mapping): Promise<string[]> {
+  const [original, copy] = (await Promise.all([decode(originalFile), decode(copyFile)])).map(envelope) as [Float32Array, Float32Array];
   const scale = 1 + line.drift / 1e6;
   const [originalMs, copyMs] = [original.length * 10, copy.length * 10];
   // The original's times that fall before the copy's start and after its end, and the copy's the other way round.
@@ -103,17 +108,17 @@ function unshared(original: Float32Array, copy: Float32Array, line: Mapping): st
   return problems;
 }
 
-/** Whether the loudest 50 ms of `envelope` between two times (ms) is within SAME.quietDb of the file's speech, its
- *  95th percentile, where they are more than SAME.edgeMs apart. */
+/** Whether the loudest 50 ms of `envelope` between two times (ms) is within ENDS.quietDb of the file's speech, its
+ *  95th percentile, where they are more than ENDS.edgeMs apart. */
 function voiced(envelope: Float32Array, from: number, to: number): boolean {
   const [first, last] = [Math.max(0, Math.floor(from / 10)), Math.min(envelope.length, Math.ceil(to / 10))];
-  if ((last - first) * 10 <= SAME.edgeMs) return false;
+  if ((last - first) * 10 <= ENDS.edgeMs) return false;
   const speech = Float64Array.from(envelope).sort()[Math.floor(0.95 * (envelope.length - 1))]!;
   for (let i = first; i < last; i++) {
     let power = 0;
     const n = Math.min(last, i + 5) - i;
     for (let j = i; j < i + n; j++) power += 10 ** (envelope[j]! / 10);
-    if (10 * Math.log10(power / n) > speech - SAME.quietDb) return true;
+    if (10 * Math.log10(power / n) > speech - ENDS.quietDb) return true;
   }
   return false;
 }
