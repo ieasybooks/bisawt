@@ -11,16 +11,15 @@ import { gradientOf, STOPS } from "../theme/sky";
 import { useGrain } from "./Grain";
 import { useWindowPlace } from "./viewport";
 
-export function Faded({
-  fade: [top, bottom],
-  style,
-  children,
-}: {
+/** The web's Faded (Faded.web.tsx) takes the same. */
+export type FadedProps = {
   /** How far the column fades at its top and at its bottom, in px. */
   fade: [number, number];
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
-}) {
+};
+
+export function Faded({ fade: [top, bottom], style, children }: FadedProps) {
   const { ref, onLayout, place } = useWindowPlace();
   const grain = useGrain();
   return (

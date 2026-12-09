@@ -41,7 +41,6 @@ export function Menu({
   state,
   reciter,
   setSleep,
-  downloads,
   onDownloads,
   onAbout,
 }: {
@@ -51,9 +50,8 @@ export function Menu({
   state: State;
   reciter: Reciter | undefined;
   setSleep(sleep: Sleep): void;
-  /** False on the web, which streams only. */
-  downloads: boolean;
-  onDownloads(): void;
+  /** None on the web, which streams only. */
+  onDownloads?: () => void;
   onAbout(): void;
 }) {
   const { theme, setTheme } = useTheme();
@@ -78,7 +76,7 @@ export function Menu({
       <Group label={t(lang, "sleep")} lang={lang} first>
         <SleepRow lang={lang} state={state} setSleep={setSleep} />
       </Group>
-      {downloads && <Item label={t(lang, "downloads")} lang={lang} onPress={onDownloads} />}
+      {onDownloads && <Item label={t(lang, "downloads")} lang={lang} onPress={onDownloads} />}
       <Item label={t(lang, "share")} note={copied ? t(lang, "linkCopied") : share.text} lang={lang} onPress={send} />
       <Group label={t(lang, "theme")} lang={lang}>
         <View style={styles.chips}>

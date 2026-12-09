@@ -46,9 +46,9 @@ export function Reciters({
     if (open) requestAnimationFrame(() => scroll.current?.scrollTo({ y: Math.max(0, current.current - 160), animated: false }));
   }, [open]);
 
-  const row = (reciter: Reciter, list: string) => (
+  const row = (reciter: Reciter, section: "favourites" | "all") => (
     <Row
-      key={`${list}:${reciter.id}`}
+      key={`${section}:${reciter.id}`}
       reciter={reciter}
       lang={lang}
       surah={state.surah}
@@ -56,7 +56,7 @@ export function Reciters({
       favourite={favourites.includes(reciter.id)}
       onPick={() => onPick(reciter.id)}
       onStar={() => toggle(reciter.id)}
-      onLayout={reciter.id === state.reciter && list === "all" ? (y) => (current.current = y) : undefined}
+      onLayout={reciter.id === state.reciter && section === "all" ? (y) => (current.current = y) : undefined}
     />
   );
 

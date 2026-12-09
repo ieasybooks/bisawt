@@ -58,8 +58,9 @@ export function Dial({
   const offset = useRef((surah - 1) * row);
   /** The glide in progress, if any: scrolling then is the dial's own. */
   const frame = useRef(0);
-  /** A finger on the dial, or the dial still coasting from one. */
+  /** A finger on the dial. */
   const dragging = useRef(false);
+  /** The dial still turning after a finger let go. */
   const coasting = useRef(false);
   const timers = useRef({ end: 0 as ReturnType<typeof setTimeout> | 0, back: 0 as ReturnType<typeof setTimeout> | 0 });
   const centre = useRef(surah);

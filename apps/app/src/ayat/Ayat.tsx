@@ -50,7 +50,7 @@ const BROWSING = 0.55;
 /** The ayat's text size: the mocks' 25 px, a little larger in a wide column, scaled by the phone's text size setting. */
 function useTextSize(column: number): number {
   const { fontScale } = useWindowDimensions();
-  return Math.round(TEXT_SIZE * (column >= MAX_COLUMN ? 1.12 : 1) * (web ? 1 : fontScale));
+  return Math.round(TEXT_SIZE * (column >= MAX_COLUMN ? 1.12 : 1) * fontScale);
 }
 
 /** The column the ayat are set in, for a page `width` wide. */
@@ -395,7 +395,7 @@ const Block = memo(function Block({
     if (reduce || !near.current) return opacity.setValue(target);
     const animation = Animated.timing(opacity, {
       toValue: target,
-      duration: state === "browsing" || target === BROWSING ? 300 : 900,
+      duration: state === "browsing" ? 300 : 900,
       easing: ease,
       useNativeDriver: !web,
     });
@@ -415,12 +415,7 @@ const Block = memo(function Block({
 
   let content: ReactNode;
   if (drawing) content = visible ? drawing.draw(i) : <View style={{ height: drawing.height(i) }} />;
-  else
-    content = (
-      <Text style={[styles.plain, { width, fontSize, lineHeight: fontSize * 1.95, color: ink }]}>
-        {keepAyahEnd(text)}
-      </Text>
-    );
+  else content = <Text style={[styles.plain, { width, fontSize, lineHeight: fontSize * 1.95, color: ink }]}>{keepAyahEnd(text)}</Text>;
   return (
     <Animated.View
       style={{ opacity, marginBottom: gap, width }}

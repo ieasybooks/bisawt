@@ -214,8 +214,7 @@ export function Listen() {
         state={state}
         reciter={reciter}
         setSleep={(sleep) => send({ type: "setSleep", sleep })}
-        downloads={downloads !== null}
-        onDownloads={() => setSheet("downloads")}
+        onDownloads={downloads ? () => setSheet("downloads") : undefined}
         onAbout={() => {
           setSheet(null);
           router.push(paths.about(lang));

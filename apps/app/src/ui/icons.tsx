@@ -3,9 +3,9 @@ import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { MUTED } from "../theme";
 
-type Props = { color: string; size?: number };
+type Props = { color: string };
 
-export function SearchIcon({ color, size = 22 }: Props) {
+export function SearchIcon({ color, size = 22 }: Props & { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.7} strokeLinecap="round">
       <Circle cx={11} cy={11} r={6.5} />
@@ -15,7 +15,8 @@ export function SearchIcon({ color, size = 22 }: Props) {
 }
 
 /** The small chevron after the reciter's name. */
-export function ChevronIcon({ color, size = 16 }: Props) {
+export function ChevronIcon({ color }: Props) {
+  const size = 16;
   return (
     <Svg
       width={size}
@@ -33,7 +34,8 @@ export function ChevronIcon({ color, size = 16 }: Props) {
 }
 
 /** Closes the ayat page: the page goes back down. */
-export function DownIcon({ color, size = 22 }: Props) {
+export function DownIcon({ color }: Props) {
+  const size = 22;
   return (
     <Svg
       width={size}
@@ -51,7 +53,8 @@ export function DownIcon({ color, size = 22 }: Props) {
 }
 
 /** Back, pointing the way the reading direction came from. */
-export function BackIcon({ color, size = 22, rtl }: Props & { rtl: boolean }) {
+export function BackIcon({ color, rtl }: Props & { rtl: boolean }) {
+  const size = 22;
   return (
     <Svg
       width={size}
@@ -79,7 +82,8 @@ export function DotsIcon({ color }: Props) {
 }
 
 /** Play points right in both languages: media controls aren't mirrored for right-to-left. */
-export function PlayIcon({ color, size = 24 }: Props) {
+export function PlayIcon({ color }: Props) {
+  const size = 24;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
       <Path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" transform="translate(-1 0)" />
@@ -87,7 +91,8 @@ export function PlayIcon({ color, size = 24 }: Props) {
   );
 }
 
-export function PauseIcon({ color, size = 24 }: Props) {
+export function PauseIcon({ color }: Props) {
+  const size = 24;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
       <Rect x={7} y={5} width={3.6} height={14} rx={1} />
@@ -96,7 +101,8 @@ export function PauseIcon({ color, size = 24 }: Props) {
   );
 }
 
-export function StarIcon({ color, on, size = 20 }: Props & { on: boolean }) {
+export function StarIcon({ color, on }: Props & { on: boolean }) {
+  const size = 20;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill={on ? color : "none"} stroke={color} strokeWidth={1.5} strokeLinejoin="round">
       <Path d="M12 3.8l2.5 5.1 5.6.8-4.05 3.95.96 5.6L12 16.6l-5.01 2.65.96-5.6L3.9 9.7l5.6-.8z" />

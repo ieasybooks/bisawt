@@ -40,7 +40,7 @@ export function Chip({
       ]}
     >
       {children}
-      <Text style={[styles.label, { fontFamily: uiFont(lang), color: palette.ink, fontSize: lang === "ar" ? 14 : 13 }]} numberOfLines={1}>
+      <Text style={{ fontFamily: uiFont(lang), color: palette.ink, fontSize: lang === "ar" ? 14 : 13 }} numberOfLines={1}>
         {label}
       </Text>
     </Box>
@@ -58,5 +58,4 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 7,
   },
-  label: {},
 });
