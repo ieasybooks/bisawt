@@ -4,7 +4,7 @@ import { SURAHS } from "@bisawt/catalog";
 import type { Match } from "@bisawt/quran";
 import { usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { Animated, BackHandler, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ayat, SetAhead } from "../ayat/Ayat";
 import { Downloads } from "../sheets/Downloads";
@@ -12,7 +12,7 @@ import { Menu } from "../sheets/Menu";
 import { Reciters } from "../sheets/Reciters";
 import { Search } from "../search/Search";
 import { clock, t } from "../i18n";
-import { useLang } from "../lang";
+import { useLang, web } from "../lang";
 import { goBack, isListenPath, isSurahPath, paths } from "../paths";
 import { useDownloads, usePlayer, usePosition, useReciters } from "../player";
 import { FADE_MS, useFade } from "../ui/motion";
@@ -85,7 +85,15 @@ export function Listen() {
   const open = useCallback(() => {
     if (!isSurahPath(pathname)) router.push(paths.surah(lang, state.reciter, state.surah));
   }, [router, pathname, lang, state.reciter, state.surah]);
-  const close = useCallback(() => goBack(router, lang), [router, lang]);
+  // On the phones the ayat lie over the dial rather than in a history, so closing them, by the chevron or
+  // Android's back, shows the dial. Going back would land on whatever page a link opened them over, and
+  // that surah's address would open it again. The web keeps its history, where each address is a page.
+  const close = useCallback(() => (web ? goBack(router, lang) : router.dismissTo(paths.listen(lang))), [router, lang]);
+  useEffect(() => {
+    if (web || !surahPage || covered) return;
+    const back = BackHandler.addEventListener("hardwareBackPress", () => (close(), true));
+    return () => back.remove();
+  }, [surahPage, covered, close]);
   const playAyah = useCallback((ayah: number) => send({ type: "playAyah", ayah, now: Date.now() }), [send]);
   const choose = useCallback(
     (match: Match) => {
