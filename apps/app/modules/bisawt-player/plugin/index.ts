@@ -16,16 +16,15 @@ const withAudioBase: ConfigPlugin<string> = (config, audioBase) => {
   config = withInfoPlist(config, (config) => {
     config.modResults[AUDIO_BASE] = audioBase;
     // Only the dev server (bun run dev:audio) is plain HTTP, at a tailnet address that ATS takes no exception
-    // for. iOS ignores NSAllowsArbitraryLoads beside NSAllowsLocalNetworking, which it covers anyway.
+    // for, and Android release builds refuse it too unless the app allows it. iOS ignores
+    // NSAllowsArbitraryLoads beside NSAllowsLocalNetworking, which it covers anyway.
     if (audioBase.startsWith("http:")) config.modResults.NSAppTransportSecurity = { NSAllowsArbitraryLoads: true };
     return config;
   });
   return withAndroidManifest(config, (config) => {
-    AndroidConfig.Manifest.addMetaDataItemToMainApplication(
-      AndroidConfig.Manifest.getMainApplicationOrThrow(config.modResults),
-      AUDIO_BASE,
-      audioBase,
-    );
+    const application = AndroidConfig.Manifest.getMainApplicationOrThrow(config.modResults);
+    AndroidConfig.Manifest.addMetaDataItemToMainApplication(application, AUDIO_BASE, audioBase);
+    if (audioBase.startsWith("http:")) application.$["android:usesCleartextTraffic"] = "true";
     return config;
   });
 };
