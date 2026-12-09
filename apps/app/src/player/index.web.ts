@@ -12,7 +12,8 @@ import { AUDIO_BASE } from "./config";
 const SAVED = "bisawt.player";
 const FAVOURITES = "bisawt.favourites";
 
-let reciters: readonly Reciter[] = parseCatalog(bundled).reciters;
+const shipped: readonly Reciter[] = parseCatalog(bundled).reciters;
+let reciters = shipped;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((listener) => listener());
 const subscribe = (listener: () => void) => {
@@ -40,39 +41,38 @@ const recordings: Recordings = {
 };
 const english = () => document.documentElement.lang.startsWith("en");
 
-let player: WebPlayer | null = null;
+const browser = typeof window !== "undefined";
 let position: Position = { ms: 0, duration: 0 };
 
-function start(): WebPlayer {
-  if (player) return player;
-  player = createWebPlayer(
-    {
-      get reciters() {
-        return recordings.reciters;
+/** Made as this module runs in a browser, not while React reads it, since making it calls back. */
+const player: WebPlayer | null = browser
+  ? createWebPlayer(
+      {
+        get reciters() {
+          return recordings.reciters;
+        },
+        recording: (id, surah) => {
+          const audio = reciter(id).surahs[surah - 1]!;
+          return { ...audio, url: `${AUDIO_BASE}/${audio.file}` };
+        },
+        track: (state) => {
+          const lang = english() ? "en" : "ar";
+          return { title: SURAHS[state.surah - 1]![lang], artist: reciter(state.reciter).name[lang] };
+        },
       },
-      recording: (id, surah) => {
-        const audio = reciter(id).surahs[surah - 1]!;
-        return { ...audio, url: `${AUDIO_BASE}/${audio.file}` };
+      kept(),
+      new Audio(),
+      (state) => {
+        localStorage.setItem(SAVED, JSON.stringify({ reciter: state.reciter, surah: state.surah, places: state.places }));
+        changed();
       },
-      track: (state) => {
-        const lang = english() ? "en" : "ar";
-        return { title: SURAHS[state.surah - 1]![lang], artist: reciter(state.reciter).name[lang] };
+      (at) => {
+        position = at;
+        changed();
       },
-    },
-    kept(),
-    new Audio(),
-    (state) => {
-      localStorage.setItem(SAVED, JSON.stringify({ reciter: state.reciter, surah: state.surah, places: state.places }));
-      changed();
-    },
-    (at) => {
-      position = at;
-      changed();
-    },
-  );
-  void refresh();
-  return player;
-}
+    )
+  : null;
+if (player) void refresh();
 
 /** The catalog from our storage, so new reciters and timing fixes need no release. */
 async function refresh() {
@@ -91,8 +91,6 @@ async function refresh() {
   changed();
 }
 
-const browser = typeof window !== "undefined";
-
 let favourites: readonly string[] = [];
 if (browser) {
   try {
@@ -101,16 +99,15 @@ if (browser) {
 }
 
 const firstState = launch(null, recordings).state;
-const send = (event: Event) => start().send(event);
-const noop = () => {};
+const send = (event: Event) => player?.send(event);
 
 export const usePlayer: Player["usePlayer"] = () => {
   const state = useSyncExternalStore(
     subscribe,
-    () => start().state,
+    () => player?.state ?? firstState,
     () => firstState,
   );
-  return { state, send: browser ? send : noop };
+  return { state, send };
 };
 
 const serverPosition: Position = { ms: 0, duration: 0 };
@@ -121,18 +118,20 @@ export const usePosition: Player["usePosition"] = () =>
     () => serverPosition,
   );
 
+// The server snapshots are what pages are rendered with ahead of time, whatever this browser has since.
 export const useReciters: Player["useReciters"] = () =>
   useSyncExternalStore(
     subscribe,
     () => reciters,
-    () => reciters,
+    () => shipped,
   );
 
+const noFavourites: readonly string[] = [];
 export const useFavourites: Player["useFavourites"] = () => {
   const list = useSyncExternalStore(
     subscribe,
     () => favourites,
-    () => favourites,
+    () => noFavourites,
   );
   return {
     favourites: list,
