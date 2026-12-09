@@ -97,6 +97,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+    // On a wide screen the sheet keeps a phone's width, in the middle.
+    maxWidth: 560,
+    marginHorizontal: "auto",
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 22,

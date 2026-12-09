@@ -47,10 +47,10 @@ const SPRING = 4.6;
 const DIM = 0.3;
 const BROWSING = 0.55;
 
-/** The ayat's text size: the mocks' 25 px, scaled by the phone's text size setting. */
-export function useTextSize(): number {
+/** The ayat's text size: the mocks' 25 px, a little larger in a wide column, scaled by the phone's text size setting. */
+export function useTextSize(column: number): number {
   const { fontScale } = useWindowDimensions();
-  return Math.round(TEXT_SIZE * (web ? 1 : fontScale));
+  return Math.round(TEXT_SIZE * (column >= MAX_COLUMN ? 1.12 : 1) * (web ? 1 : fontScale));
 }
 
 /** The column the ayat are set in, for a page `width` wide. */
@@ -58,7 +58,7 @@ export const columnWidth = (width: number) => Math.min(MAX_COLUMN, width - 2 * M
 
 /** Sets the playing surah ahead, on the phones, so its ayat open at once. Skia isn't loaded on the web's listen page. */
 export function SetAhead({ surah, width }: { surah: number; width: number }) {
-  const fontSize = useTextSize();
+  const fontSize = useTextSize(columnWidth(width));
   const { palette } = useTheme();
   const ignore = useCallback(() => {}, []);
   if (web) return null;
@@ -89,9 +89,9 @@ export function Ayat({
 }) {
   const { palette } = useTheme();
   const reduce = useReduceMotion();
-  const fontSize = useTextSize();
   const [box, setBox] = useState({ width: 0, height: 0 });
   const column = columnWidth(box.width);
+  const fontSize = useTextSize(column);
   const blocks = useMemo(() => blocksOf(surah), [surah]);
   const lit = Math.max(
     0,
