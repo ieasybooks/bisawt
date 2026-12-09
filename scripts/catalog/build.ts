@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { join } from "node:path";
-import { hasBasmala, passes, Reciter, SURAHS, type SurahAudio } from "@bisawt/catalog";
+import { hasBasmala, passes, Reciter, SURAHS, type SurahAudio, type Timing } from "@bisawt/catalog";
 import { download, inParallel } from "./download.ts";
 import { FILES, keep, keepChecked } from "./files.ts";
 import { levels } from "./envelope.ts";
@@ -34,7 +34,7 @@ import { entriesLight, lightDifferences, LIGHT_MS, type Difference } from "./lig
 import { LOST_MS, lostPlaces, type Words } from "./lostPlace.ts";
 import type { AyahTiming } from "./mp3quran.ts";
 import { onAlignersReference, opinionStarts, sides, whoLost } from "./repairs.ts";
-import { mapTime } from "./sameRecording.ts";
+import { mapTime, repeatedPasses } from "./sameRecording.ts";
 import {
   agreement,
   confirmedProblems,
@@ -371,6 +371,14 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     timings.set(m.surah, t);
     if ("problems" in t) timingProblems.push(...t.problems.map((p) => `${surahName(m.surah)}: ${p}`));
   }
+  // A later pass that is the very audio of an earlier one is the file repeating itself, not the reciter going back.
+  const withReturns = measured.filter((m) => (timings.get(m.surah) as { again?: unknown }).again);
+  await inParallel(withReturns, Math.max(1, cpus().length - 2), async (m) => {
+    for (const r of await repeatedPasses(m.path, passes(timings.get(m.surah) as Timing), m.duration))
+      timingProblems.push(
+        `${surahName(m.surah)}: ayah ${r.ayah} at ${clock(r.at)} is the very audio of its pass at ${clock(r.of)} (correlation ${r.ncc.toFixed(2)}): the file repeats itself, not the reciter going back`,
+      );
+  });
 
   const starts: Start[] = [];
   let control = 0;

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { compare, mapTime } from "./sameRecording.ts";
+import { compare, mapTime, repeatedPasses } from "./sameRecording.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "same-recording-"));
 afterAll(() => rmSync(dir, { recursive: true }));
@@ -72,5 +72,36 @@ describe("compare, at the ends", () => {
   it("turns away a copy that lacks some of the original's voice at its end", async () => {
     const match = await compare(edit("full.mp3"), edit("short.mp3", { cut: 0.8 }));
     expect(match.problems).toEqual([expect.stringMatching(/^the copy lacks the original's voice: its last 0\.\d s/)]);
+  });
+});
+
+describe("repeatedPasses", () => {
+  /** Stretches of noise in bursts, one per seed, 6 s each, one after another: the same seed twice is the same performance. */
+  function recited(name: string, seeds: number[]): string {
+    const file = join(dir, name);
+    const parts = seeds.map(
+      (seed, i) => `anoisesrc=d=6:c=pink:r=44100:a=0.5:s=${seed},volume='if(lt(mod(t*${seed + 1.3},2.1),1.4),1,0.02)':eval=frame[s${i}]`,
+    );
+    const graph = `${parts.join(";")};${seeds.map((_, i) => `[s${i}]`).join("")}concat=n=${seeds.length}:v=0:a=1`;
+    const out = spawnSync("ffmpeg", ["-v", "error", "-y", "-filter_complex", graph, "-c:a", "libmp3lame", "-b:a", "128k", file]);
+    if (out.status) throw new Error(out.stderr.toString());
+    return file;
+  }
+  // Ayat 1 and 2, then ayah 1 again.
+  const passes = [
+    { ayah: 1, start: 0 },
+    { ayah: 2, start: 6000 },
+    { ayah: 1, start: 12_000 },
+  ];
+
+  it("finds a later pass that is the same performance as the earlier one, a file repeating itself", async () => {
+    // Ibrahim Al-Dosari's Ibrahim holds ayat 1 to 27 four times over, each pass the same to the sample.
+    const found = await repeatedPasses(recited("repeated.mp3", [1, 2, 1]), passes, 18_000);
+    expect(found).toMatchObject([{ ayah: 1, at: 12_000, of: 0 }]);
+    expect(found[0]!.ncc).toBeGreaterThan(0.9);
+  });
+
+  it("leaves a reciter going back, whose second recitation is a new performance", async () => {
+    expect(await repeatedPasses(recited("returned.mp3", [1, 2, 3]), passes, 18_000)).toEqual([]);
   });
 });

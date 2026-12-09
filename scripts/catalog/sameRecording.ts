@@ -120,6 +120,55 @@ function voiced(envelope: Float32Array, from: number, to: number): boolean {
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
+/** How much of a later pass is looked for in an earlier one: its loudest stretch this long, or all of it, if half a
+ *  second or more. */
+const REPEAT_S = 3;
+
+/**
+ * Later passes whose audio is the same performance as an earlier pass of their
+ * ayah: a file that repeats a stretch of itself, not a reciter going back.
+ * Ibrahim Al-Dosari's Ibrahim on mp3quran holds ayat 1 to 27 four times over.
+ * A reciter's second recitation of an ayah is a new performance, which matches
+ * the first as another recording does; a stretch copied matches it as the same
+ * recording does (SAME.ncc). The loudest REPEAT_S of each later pass is looked
+ * for in each earlier pass of its ayah, from a second before it to a second
+ * after. `passes` are a surah's (the catalog's `passes`), in time order; each
+ * lasts until the next starts, the last until `end`.
+ */
+export async function repeatedPasses(
+  file: string,
+  passes: { ayah: number; start: number }[],
+  end: number,
+): Promise<{ ayah: number; at: number; of: number; ncc: number }[]> {
+  const samples = await decode(file);
+  const levels = envelope(samples);
+  const frame = (ms: number) => Math.max(0, Math.min(levels.length, Math.round(ms / 10)));
+  const until = (i: number) => passes[i + 1]?.start ?? end;
+  const found: { ayah: number; at: number; of: number; ncc: number }[] = [];
+  passes.forEach(({ ayah, start }, i) => {
+    const [from, to] = [frame(start), frame(until(i))];
+    const length = Math.min(REPEAT_S * 100, to - from);
+    if (ayah === 0 || length < 50) return;
+    const window = loudest(levels, from, to - from, length);
+    for (const [j, earlier] of passes.entries()) {
+      if (j >= i || earlier.ayah !== ayah) continue;
+      const [first, last] = [frame(earlier.start - 1000), frame(until(j) + 1000)];
+      let best = -Infinity;
+      let at = first;
+      for (let k = first; k + length <= last; k++) {
+        const score = ncc(levels, window, levels, k, length);
+        if (score > best) [best, at] = [score, k];
+      }
+      if (!Number.isFinite(best)) continue;
+      const match = fine(samples, samples, (window + length / 2) * FRAME, length * FRAME, (at - window) * FRAME);
+      if (match.ncc < SAME.ncc) continue;
+      found.push({ ayah, at: start, of: earlier.start, ncc: match.ncc });
+      break;
+    }
+  });
+  return found;
+}
+
 /** The least-squares line through the offsets. */
 function fit(checks: Check[]): Mapping {
   const n = checks.length;
