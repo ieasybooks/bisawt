@@ -1,30 +1,88 @@
+// The listen page, and the ayat page that swaps in for its middle: the top bar,
+// the dial (or the ayat) and the ring, which never moves.
 import { SURAHS } from "@bisawt/catalog";
-import { StyleSheet, Text, View } from "react-native";
-import { t } from "../i18n";
+import { usePathname, useRouter } from "expo-router";
+import { useCallback } from "react";
+import { Animated, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { clock, t } from "../i18n";
 import { useLang } from "../lang";
-import { usePlayer, useReciters } from "../player";
-import { useTheme } from "../theme";
-import { MADINA, uiFont } from "../ui/fonts";
+import { paths } from "../paths";
+import { usePlayer, usePosition, useReciters } from "../player";
 import { Page } from "../ui/Page";
+import { Dial } from "./Dial";
+import { useFade } from "./fade";
+import { Header } from "./Header";
+import { Ring } from "./Ring";
+
+/** Whether an address is a surah's: /<lang>/<reciter>/<surah>[/<ayah>]. */
+export const isSurahPath = (pathname: string) => pathname.split("/").filter(Boolean).length >= 3;
 
 export function Listen() {
   const lang = useLang();
-  const { palette } = useTheme();
-  const { state } = usePlayer();
-  const reciter = useReciters().find((r) => r.id === state.reciter);
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const reading = isSurahPath(usePathname());
+  const { state, send } = usePlayer();
+  const position = usePosition();
+  const reciters = useReciters();
+  const reciter = reciters.find((r) => r.id === state.reciter);
+  const shown = useFade(reading);
+
+  const duration = reciter?.surahs[state.surah - 1]?.duration ?? position.duration;
+  const ms = Math.min(position.ms, duration);
+  const line: [string, string] = [
+    state.ayah === 0 ? t(lang, "basmala") : t(lang, "ayahOf", { n: state.ayah ?? 1, count: SURAHS[state.surah - 1]!.ayat }),
+    t(lang, "timeOf", { t: clock(ms, lang), d: clock(duration, lang) }),
+  ];
+
+  const play = useCallback((surah: number) => send({ type: "playSurah", surah, now: Date.now() }), [send]);
+  const open = useCallback(() => router.push(paths.surah(lang, state.reciter, state.surah)), [router, lang, state.reciter, state.surah]);
+  const close = useCallback(() => (router.canGoBack() ? router.back() : router.replace(paths.listen(lang))), [router, lang]);
+  const dimmed = useCallback(() => false, []);
+
   return (
     <Page>
+      <View style={{ paddingTop: insets.top + 14 }}>
+        <Header
+          lang={lang}
+          reciter={reciter}
+          surah={state.surah}
+          reading={reading}
+          onSearch={() => {}}
+          onReciter={() => {}}
+          onMenu={() => {}}
+          onClose={close}
+        />
+      </View>
       <View style={styles.middle}>
-        <Text style={{ fontFamily: uiFont(lang, "medium"), fontSize: 16, color: palette.ink }}>{reciter?.name[lang]}</Text>
-        <Text style={{ fontFamily: uiFont(lang), fontSize: 12, color: palette.ink, opacity: 0.6 }}>
-          {reciter && t(lang, reciter.style)}
-        </Text>
-        <Text style={{ fontFamily: MADINA, fontSize: 40, color: palette.ink }}>{SURAHS[state.surah - 1]!.ar}</Text>
+        <Animated.View
+          style={[
+            styles.fill,
+            {
+              opacity: shown.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+              transform: [{ scale: shown.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] }) }],
+            },
+          ]}
+        >
+          <Dial surah={state.surah} lang={lang} onPlay={play} onOpen={open} dimmed={dimmed} active={!reading} />
+        </Animated.View>
+      </View>
+      <View style={{ paddingBottom: Math.max(insets.bottom, 24) + 10 }}>
+        <Ring
+          lang={lang}
+          playing={state.playing}
+          progress={duration ? ms / duration : 0}
+          onToggle={() => send({ type: "toggle", now: Date.now() })}
+          line={line}
+          note={null}
+        />
       </View>
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  middle: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
+  middle: { flex: 1, marginTop: 10, marginBottom: 10 },
+  fill: { flex: 1 },
 });

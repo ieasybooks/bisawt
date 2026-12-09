@@ -1,0 +1,299 @@
+// The surah dial: a vertical tuner whose middle row is the surah in hand. Rows
+// grow and brighten as they near the middle, like a lens; the playing surah
+// stays bright wherever it is, and underlined when it isn't in the middle.
+import { SURAHS } from "@bisawt/catalog";
+import * as Haptics from "expo-haptics";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from "react-native";
+import { digits, t, type Lang } from "../i18n";
+import { useTheme } from "../theme";
+import { MADINA, madinaName, uiFont } from "../ui/fonts";
+import { glide, useReduceMotion } from "../ui/motion";
+
+const web = Platform.OS === "web";
+/** A row's height, and how far one surah is from the next. English rows carry two names. */
+export const rowHeight = (lang: Lang) => (lang === "ar" ? 54 : 64);
+/** After you stop turning the dial, it waits this long, then glides back to the playing surah. */
+const RETURN_MS = 4000;
+/** How far either side of a row the lens reaches, in rows. */
+const REACH = 7;
+
+/** A row's size at `d` rows from the middle, as the mocks' 40 px name at the middle over a 24 px one. */
+const scaleAt = (d: number) => (d <= 1 ? 40 - 16.2 * d : Math.max(12, 26 - 2.2 * d)) / 24;
+const opacityAt = (d: number, playing: boolean) => (playing ? Math.max(0.92, 1 - 0.21 * d) : Math.max(0.07, 1 - 0.21 * d));
+/** On the web, rows snap to the middle with CSS (snapToInterval is the phones'). */
+const SNAP = { scrollSnapAlign: "center" } as object;
+const DISTANCES = [-REACH, -6.37, -6, -5, -4, -3, -2, -1, -0.51, -0.5, 0, 0.5, 0.51, 1, 2, 3, 4, 5, 6, 6.37, REACH];
+
+export function Dial({
+  surah,
+  lang,
+  onPlay,
+  onOpen,
+  dimmed,
+  active,
+}: {
+  /** The playing surah. */
+  surah: number;
+  lang: Lang;
+  onPlay(surah: number): void;
+  onOpen(): void;
+  /** Surahs that can't play now, which dim in place. */
+  dimmed: (surah: number) => boolean;
+  /** False while the ayat page covers the dial. */
+  active: boolean;
+}) {
+  const row = rowHeight(lang);
+  const reduceMotion = useReduceMotion();
+  const scroll = useRef<{ scrollTo(o: { y: number; animated: boolean }): void } | null>(null);
+  const y = useRef(new Animated.Value((surah - 1) * row)).current;
+  const offset = useRef((surah - 1) * row);
+  /** The offset this dial last scrolled itself to; scrolling anywhere else is the listener's. */
+  const own = useRef<number | null>(null);
+  const frame = useRef(0);
+  const dragging = useRef(false);
+  const timers = useRef({ end: 0 as ReturnType<typeof setTimeout> | 0, back: 0 as ReturnType<typeof setTimeout> | 0 });
+  const centre = useRef(surah);
+  const [height, setHeight] = useState(0);
+  const [placed, setPlaced] = useState(false);
+  const [snapping, setSnapping] = useState(true);
+  const surahNow = useRef(surah);
+  surahNow.current = surah;
+
+  const set = useCallback((to: number) => {
+    own.current = to;
+    offset.current = to;
+    scroll.current?.scrollTo({ y: to, animated: false });
+  }, []);
+
+  const stop = useCallback(() => {
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+  }, []);
+
+  const glideTo = useCallback(
+    (n: number) => {
+      stop();
+      clearTimeout(timers.current.back);
+      const from = offset.current;
+      const distance = (n - 1) * row - from;
+      if (Math.abs(distance) < 1) return;
+      if (reduceMotion) return set((n - 1) * row);
+      const ms = Math.min(1200, 480 + 90 * Math.sqrt(Math.abs(distance) / row));
+      const start = performance.now();
+      setSnapping(false);
+      const step = (now: number) => {
+        const k = Math.min(1, (now - start) / ms);
+        set(from + distance * glide(k));
+        if (k < 1) frame.current = requestAnimationFrame(step);
+        else {
+          frame.current = 0;
+          setSnapping(true);
+        }
+      };
+      frame.current = requestAnimationFrame(step);
+    },
+    [row, reduceMotion, set, stop],
+  );
+
+  // The playing surah changed (tapped, found, or the next one began): the dial follows it.
+  useEffect(() => {
+    if (placed && !dragging.current) glideTo(surah);
+  }, [surah, placed, glideTo]);
+
+  useEffect(
+    () => () => {
+      stop();
+      clearTimeout(timers.current.end);
+      clearTimeout(timers.current.back);
+    },
+    [stop],
+  );
+
+  const settle = () => {
+    clearTimeout(timers.current.end);
+    timers.current.end = setTimeout(() => {
+      if (dragging.current) return;
+      const n = Math.round(offset.current / row) + 1;
+      if (n !== surahNow.current) timers.current.back = setTimeout(() => glideTo(surahNow.current), RETURN_MS);
+    }, 160);
+  };
+
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y } } }], {
+        useNativeDriver: !web,
+        listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+          const at = e.nativeEvent.contentOffset.y;
+          offset.current = at;
+          if (own.current !== null && Math.abs(at - own.current) < 2) return;
+          // Someone is turning the dial.
+          own.current = null;
+          stop();
+          setSnapping(true);
+          clearTimeout(timers.current.back);
+          const n = Math.min(SURAHS.length, Math.max(1, Math.round(at / row) + 1));
+          if (n !== centre.current) {
+            centre.current = n;
+            if (!web) void Haptics.selectionAsync();
+          }
+          settle();
+        },
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [y, row, stop],
+  );
+
+  const onLayout = (e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height);
+  const pad = Math.max(0, (height - row) / 2);
+
+  const press = useCallback(
+    (n: number) => {
+      clearTimeout(timers.current.back);
+      if (n !== surahNow.current) return onPlay(n);
+      if (Math.round(offset.current / row) + 1 === n) onOpen();
+      else glideTo(n);
+    },
+    [onPlay, onOpen, glideTo, row],
+  );
+
+  const grab = () => {
+    dragging.current = true;
+    stop();
+    clearTimeout(timers.current.back);
+  };
+  const letGo = () => {
+    dragging.current = false;
+    settle();
+  };
+
+  return (
+    <View style={styles.dial} onLayout={onLayout} pointerEvents={active ? "auto" : "none"}>
+      {height > 0 && (
+        <Animated.ScrollView
+          ref={scroll as never}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          snapToInterval={row}
+          decelerationRate="fast"
+          onScrollBeginDrag={grab}
+          onScrollEndDrag={letGo}
+          onTouchStart={web ? grab : undefined}
+          onTouchEnd={web ? letGo : undefined}
+          onContentSizeChange={() => {
+            if (placed) return;
+            set((surah - 1) * row);
+            setPlaced(true);
+          }}
+          contentContainerStyle={{ paddingTop: pad, paddingBottom: pad }}
+          style={web ? ({ scrollSnapType: snapping ? "y mandatory" : "none", scrollbarWidth: "none" } as object) : undefined}
+          accessibilityRole="list"
+        >
+          {SURAHS.map((_, i) => (
+            <Row key={i} n={i + 1} y={y} row={row} lang={lang} playing={i + 1 === surah} dim={dimmed(i + 1)} onPress={press} />
+          ))}
+        </Animated.ScrollView>
+      )}
+    </View>
+  );
+}
+
+const Row = memo(function Row({
+  n,
+  y,
+  row,
+  lang,
+  playing,
+  dim,
+  onPress,
+}: {
+  n: number;
+  y: Animated.Value;
+  row: number;
+  lang: Lang;
+  playing: boolean;
+  dim: boolean;
+  onPress(n: number): void;
+}) {
+  const { palette } = useTheme();
+  const surah = SURAHS[n - 1]!;
+  const lens = useMemo(() => {
+    const at = (n - 1) * row;
+    const inputRange = DISTANCES.map((d) => at + d * row);
+    const by = (f: (d: number) => number) =>
+      y.interpolate({ inputRange, outputRange: DISTANCES.map((d) => f(Math.abs(d))), extrapolate: "clamp" });
+    return {
+      scale: by(scaleAt),
+      opacity: by((d) => opacityAt(Math.min(d, REACH), playing)),
+      number: by((d) => Math.min(1, d) * 0.6),
+      mark: by((d) => (playing && d > 0.5 ? 1 : 0)),
+    };
+  }, [n, y, row, playing]);
+  const name = lang === "ar" ? surah.ar : surah.en;
+  return (
+    <View style={[{ height: row }, dim && styles.dim, web && SNAP]}>
+      <Animated.View style={[styles.lit, { opacity: lens.opacity }]}>
+        <Pressable
+          onPress={() => onPress(n)}
+          style={styles.row}
+          accessibilityRole="button"
+          accessibilityLabel={`${name}, ${t(lang, "surahNumber", { n })}`}
+          accessibilityState={{ selected: playing }}
+        >
+          <Animated.Text
+            style={[styles.number, { fontFamily: uiFont(lang), color: palette.ink, opacity: lens.number }]}
+            allowFontScaling={false}
+          >
+            {digits(n, lang)}
+          </Animated.Text>
+          <Animated.View style={[styles.names, { transform: [{ scale: lens.scale }] }]}>
+            <View style={styles.name}>
+              {lang === "ar" ? (
+                <Text style={[styles.arabic, { color: palette.ink }]} allowFontScaling={false} numberOfLines={1}>
+                  {madinaName(surah.ar)}
+                </Text>
+              ) : (
+                <>
+                  <Text style={[styles.english, { color: palette.ink }]} allowFontScaling={false} numberOfLines={1}>
+                    {surah.en}
+                  </Text>
+                  <Text style={[styles.under, { color: palette.ink }]} allowFontScaling={false} numberOfLines={1}>
+                    {madinaName(surah.ar)}
+                  </Text>
+                </>
+              )}
+              <Animated.View style={[styles.mark, { backgroundColor: palette.ink, opacity: lens.mark }]} />
+            </View>
+          </Animated.View>
+          <View style={styles.side} />
+        </Pressable>
+      </Animated.View>
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  dial: { flex: 1, overflow: "hidden" },
+  row: { flex: 1, flexDirection: "row", alignItems: "center" },
+  number: { width: 56, textAlign: "center", fontSize: 12 },
+  side: { width: 56 },
+  lit: { flex: 1 },
+  names: { flex: 1, alignItems: "center" },
+  name: { alignItems: "center" },
+  arabic: { fontFamily: MADINA, fontSize: 24, lineHeight: 40 },
+  english: { fontFamily: "Inter_400Regular", fontSize: 17, lineHeight: 22 },
+  under: { fontFamily: MADINA, fontSize: 13, lineHeight: 22, opacity: 0.75 },
+  mark: { position: "absolute", left: 0, right: 0, bottom: 1, height: 1 },
+  dim: { opacity: 0.3 },
+});

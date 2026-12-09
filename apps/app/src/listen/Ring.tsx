@@ -1,0 +1,89 @@
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
+import { t, type Lang } from "../i18n";
+import { useTheme } from "../theme";
+import { uiFont } from "../ui/fonts";
+import { PauseIcon, PlayIcon } from "../ui/icons";
+
+const R = 34;
+const C = 2 * Math.PI * R;
+
+/**
+ * The ring: it only plays and pauses, and fills as the surah goes, the way the
+ * page reads (right to left from the top in Arabic). Under it, where the
+ * recitation is, or a note in its place.
+ */
+export function Ring({
+  playing,
+  progress,
+  onToggle,
+  line,
+  note,
+  lang,
+}: {
+  playing: boolean;
+  progress: number;
+  onToggle(): void;
+  line: [string, string] | null;
+  note: string | null;
+  lang: Lang;
+}) {
+  const { palette } = useTheme();
+  const rtl = lang === "ar";
+  const font = { fontFamily: uiFont(lang), color: palette.ink };
+  return (
+    <View style={styles.foot}>
+      <Pressable
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityLabel={t(lang, playing ? "pause" : "play")}
+        style={styles.ring}
+        hitSlop={12}
+      >
+        <Svg
+          width={90}
+          height={90}
+          viewBox="0 0 90 90"
+          style={[styles.track, { transform: rtl ? [{ scaleX: -1 }, { rotate: "-90deg" }] : [{ rotate: "-90deg" }] }]}
+        >
+          <Circle cx={45} cy={45} r={R} fill="none" stroke={palette.line} strokeWidth={1.5} />
+          {progress > 0.002 && (
+            <Circle
+              cx={45}
+              cy={45}
+              r={R}
+              fill="none"
+              stroke={palette.ink}
+              strokeWidth={2.2}
+              strokeLinecap="round"
+              strokeDasharray={`${C} ${C}`}
+              strokeDashoffset={C * (1 - Math.min(1, progress))}
+            />
+          )}
+        </Svg>
+        {playing ? <PauseIcon color={palette.ink} /> : <PlayIcon color={palette.ink} rtl={rtl} />}
+      </Pressable>
+      <View style={styles.under}>
+        {note ? (
+          <Text style={[styles.note, font, { backgroundColor: palette.line }]}>{note}</Text>
+        ) : (
+          line && (
+            <Text style={[styles.line, font]} numberOfLines={1}>
+              <Text style={{ opacity: 0.8 }}>{line[0]}</Text>
+              <Text style={{ opacity: 0.5 }}>{`  ·  ${line[1]}`}</Text>
+            </Text>
+          )
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  foot: { alignItems: "center" },
+  ring: { width: 66, height: 66, borderRadius: 33, alignItems: "center", justifyContent: "center" },
+  track: { position: "absolute", left: -12, top: -12 },
+  under: { marginTop: 10, height: 20, justifyContent: "center", alignItems: "center" },
+  line: { fontSize: 11.5 },
+  note: { fontSize: 11.5, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 1, overflow: "hidden" },
+});
