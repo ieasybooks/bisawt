@@ -4,6 +4,7 @@ import Foundation
 final class Favourites {
   private static let key = "bisawt.favourites"
   let list = Locked(UserDefaults.standard.stringArray(forKey: key) ?? [])
+  var onChange: () -> Void = {}
 
   func toggle(_ reciter: String) {
     let list = list.update { list in
@@ -11,5 +12,6 @@ final class Favourites {
       return list
     }
     UserDefaults.standard.set(list, forKey: Self.key)
+    onChange()
   }
 }

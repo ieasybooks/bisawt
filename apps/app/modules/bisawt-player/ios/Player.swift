@@ -54,6 +54,7 @@ final class Player: NSObject {
     downloads = Downloads(library: library, connection: connection, cache: cache)
     super.init()
     cache.onChange = { [weak self] in self?.emit(.onPhone) }
+    favourites.onChange = { [weak self] in self?.emit(.favourites) }
     connection.onChange = { [weak self] in
       self?.emit(.connection)
       self?.downloads.connectionChanged()

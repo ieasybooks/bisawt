@@ -32,10 +32,7 @@ public class BisawtPlayerModule: Module {
 
     Function("getFavourites") { Player.shared.favourites.list.wrapped }
 
-    Function("toggleFavourite") { (reciter: String) in
-      Player.shared.favourites.toggle(reciter)
-      Player.shared.emit(.favourites)
-    }
+    Function("toggleFavourite") { (reciter: String) in Player.shared.favourites.toggle(reciter) }
 
     Function("getConnection") { Player.shared.connection.value.wrapped.rawValue }
 
