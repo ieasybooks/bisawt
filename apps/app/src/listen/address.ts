@@ -1,7 +1,7 @@
 // A surah's address, /<lang>/<reciter>/<surah>/<ayah>, both ways: a link opens
-// the surah in that voice at that ayah, and while the ayat are open the
+// the surah in that voice at that ayah, paused, and while the ayat are open the
 // address follows the surah and the reciter being recited.
-import { SURAHS, type Reciter } from "@bisawt/catalog";
+import type { Reciter } from "@bisawt/catalog";
 import type { Event, State } from "@bisawt/player";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
@@ -48,10 +48,9 @@ export function useAddress({
     const target = { reciter: reciter?.id ?? state.reciter, surah };
     if (target.reciter !== state.reciter || target.surah !== state.surah) opening.current = target;
     if (reciter && reciter.id !== state.reciter) send({ type: "switchReciter", reciter: reciter.id });
-    // A browser refuses to play a page nobody has touched yet: the surah then waits, paused, at the ayah.
-    if (surah !== state.surah) send({ type: "playSurah", surah, now: Date.now() });
+    // The rules open a link paused, on the phones as in a browser, which won't play a page nobody has touched.
     const ayah = Number(params.ayah);
-    if (Number.isInteger(ayah) && ayah >= 1 && ayah <= SURAHS[surah - 1]!.ayat) send({ type: "playAyah", ayah, now: Date.now() });
+    send({ type: "open", surah, ayah: Number.isInteger(ayah) ? ayah : null });
     // The state this reads is the one before these events; the address is what counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, params.reciter, params.surah, params.ayah]);

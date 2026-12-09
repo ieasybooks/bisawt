@@ -36,10 +36,11 @@ test("the playing surah opens its ayat, which the chevron closes", async ({ page
   await expect(page).toHaveURL(/\/ar$/);
 });
 
-test("a shared link opens the surah, in that voice, at that ayah", async ({ page }) => {
+test("a shared link opens the surah, in that voice, at that ayah, paused", async ({ page }) => {
   await resume(page, { reciter: "muaiqly", surah: 2, places: { 2: 250 } });
   await open(page, "/en/alafasy/al-kahf/10");
   await expect(ring(page)).toHaveText("Ayah 10 of 110");
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Mishary Alafasy/ }).first()).toBeVisible();
   await expect(page).toHaveTitle("Al-Kahf · Mishary Alafasy · Bisawt");
 });
