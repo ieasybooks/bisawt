@@ -98,6 +98,7 @@ function SleepRow({ lang, state, setSleep }: { lang: Lang; state: State; setSlee
   const sleep = state.sleep;
   useEffect(() => {
     if (sleep.kind !== "timer") return;
+    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [sleep.kind]);

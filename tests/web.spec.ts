@@ -152,6 +152,16 @@ test("search finds a surah by any spelling, and Return plays the top one", async
   await expect(ring(page)).toContainText("of 83");
 });
 
+test("a sleep timer counts from when it is set", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-09T10:00:00Z") });
+  await open(page, "/en");
+  await page.clock.pauseAt(new Date("2026-12-09T10:01:00Z"));
+  await page.getByRole("button", { name: "More" }).first().click();
+  await page.clock.runFor(30_000);
+  await page.getByRole("button", { name: "15 min" }).click();
+  await expect(page.getByText(/^Stops in/)).toHaveText("Stops in 15:00");
+});
+
 test("Escape puts search away, even from its field", async ({ page }) => {
   await open(page, "/en");
   await page.getByRole("button", { name: "Search" }).click();
