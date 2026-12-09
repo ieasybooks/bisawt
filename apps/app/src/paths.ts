@@ -35,8 +35,13 @@ export function langOfPath(pathname: string): Lang | null {
   return isLang(first) ? first : null;
 }
 
-/** Whether an address is a surah's: /<lang>/<reciter>/<surah>[/<ayah>]. */
-export const isSurahPath = (pathname: string) => pathname.split("/").filter(Boolean).length >= 3;
+/** The parts of a surah's address, /<lang>/<reciter>/<surah>[/<ayah>], as written; null for any other address. */
+export function surahPathOf(pathname: string): { reciter: string; slug: string; ayah?: string } | null {
+  const [lang, reciter, slug, ayah, ...rest] = pathname.split("/").filter(Boolean);
+  return isLang(lang) && reciter && slug && rest.length === 0 ? { reciter, slug, ayah } : null;
+}
+
+export const isSurahPath = (pathname: string) => surahPathOf(pathname) !== null;
 
 /** Back where the listener came from, or to the listen page when a link opened this one. */
 export function goBack(router: { canGoBack(): boolean; back(): void; replace(href: string): void }, lang: Lang) {

@@ -46,6 +46,29 @@ test("a shared link opens the surah, in that voice, at that ayah, paused", async
   await expect(page).toHaveTitle("Al-Kahf · Mishary Alafasy · Bisawt");
 });
 
+test("the address follows the surah the media keys move to, also from About", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "the same on wide windows, whose ⋯ is the listen page's");
+  // The browser's media keys and lock screen call the handlers the page gives the Media Session.
+  await page.addInitScript(() => {
+    const handlers: Record<string, () => void> = {};
+    Object.assign(window, { media: handlers });
+    const set = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
+    navigator.mediaSession.setActionHandler = (action, handler) => {
+      handlers[action] = handler as () => void;
+      set(action, handler);
+    };
+  });
+  const next = () => page.evaluate(() => (window as unknown as { media: Record<string, () => void> }).media.nexttrack!());
+  await open(page, "/en/alafasy/al-kahf");
+  await next();
+  await expect(page).toHaveURL(/\/en\/alafasy\/maryam$/);
+  await page.getByRole("button", { name: "More" }).last().click();
+  await page.getByRole("button", { name: "About Bisawt" }).click();
+  await next();
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/en\/alafasy\/taha$/);
+});
+
 test("search finds a surah by any spelling, and Return plays the top one", async ({ page }) => {
   await leftOff(page, "/en/alafasy/al-fatihah", 1);
   await open(page, "/en");

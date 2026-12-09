@@ -1,6 +1,6 @@
 import { SURAHS } from "@bisawt/catalog";
 import { expect, test } from "vitest";
-import { isSurahPath, langOfPath, paths, surahOfSlug, surahSlug } from "./paths";
+import { isSurahPath, langOfPath, paths, surahOfSlug, surahPathOf, surahSlug } from "./paths";
 
 test("every surah has its own slug, which leads back to it", () => {
   const slugs = SURAHS.map((_, i) => surahSlug(i + 1));
@@ -24,4 +24,10 @@ test("an address says its language, and whether it is a surah's", () => {
   expect(
     [paths.surah("en", "alafasy", 18), paths.surah("en", "alafasy", 18, 10), paths.listen("en"), paths.about("en")].map(isSurahPath),
   ).toEqual([true, true, false, false]);
+});
+
+test("a surah's address gives back its parts", () => {
+  expect(surahPathOf(paths.surah("ar", "alafasy", 18, 10))).toEqual({ reciter: "alafasy", slug: "al-kahf", ayah: "10" });
+  expect(surahPathOf(paths.surah("en", "muaiqly", 3))).toEqual({ reciter: "muaiqly", slug: "ali-imran", ayah: undefined });
+  expect([paths.about("en"), "/fr/alafasy/al-kahf", "/en/alafasy/al-kahf/10/more"].map(surahPathOf)).toEqual([null, null, null]);
 });

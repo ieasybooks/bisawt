@@ -65,7 +65,7 @@ export function Listen() {
   const position = usePosition();
   const reciters = useReciters();
   const reciter = reciters.find((r) => r.id === state.reciter);
-  useAddress({ lang, state, reciters, send, reading: isSurahPath(pathname) });
+  useAddress({ lang, state, reciters, send });
   const shown = useFade(reading);
   const ayatShown = useLingering(reading);
   const clockNow = useClock(position, state.playing);
