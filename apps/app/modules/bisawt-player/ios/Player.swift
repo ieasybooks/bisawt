@@ -114,7 +114,14 @@ final class Player: NSObject {
       // Whether it plays once loaded is the state's, which may change while it loads.
       load(library.audio(reciter, surah), at: ms)
     case let .seek(ms):
-      if pendingStart != nil { pendingStart = ms } else { seek(to: ms) }
+      if pendingStart != nil {
+        pendingStart = ms
+      } else if avPlayer.currentItem?.status == .failed {
+        // AVPlayer raises an exception on a seek in a file that failed; play loads it again from here.
+        position.update { $0["ms"] = ms }
+      } else {
+        seek(to: ms)
+      }
     case .play:
       // A file that failed to load, as with no connection, loads again where the player is.
       if avPlayer.currentItem?.status == .failed {
