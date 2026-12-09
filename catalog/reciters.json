@@ -36,5 +36,51 @@
     "style": "murattal"
   },
   { "id": "basfar", "recitation": "abdullah-basfar/r1", "name": { "ar": "عبد الله بصفر", "en": "Abdullah Basfar" }, "style": "murattal" },
-  { "id": "baleela", "recitation": "bandar-baleela/r1", "name": { "ar": "بندر بليلة", "en": "Bandar Baleela" }, "style": "murattal" }
+  { "id": "baleela", "recitation": "bandar-baleela/r1", "name": { "ar": "بندر بليلة", "en": "Bandar Baleela" }, "style": "murattal" },
+  {
+    "id": "luhaidan",
+    "recitation": "muhammad-luhaidan/r1",
+    "name": { "ar": "محمد اللحيدان", "en": "Muhammad Al-Luhaidan" },
+    "style": "murattal"
+  },
+  { "id": "salimi", "recitation": "mansour-salimi/r1", "name": { "ar": "منصور السالمي", "en": "Mansour Al-Salimi" }, "style": "murattal" },
+  { "id": "naina", "recitation": "ahmad-naina/r1", "name": { "ar": "أحمد نعينع", "en": "Ahmad Nuaina" }, "style": "murattal" },
+  {
+    "id": "mustafa-ismail",
+    "recitation": "mustafa-ismail/r1",
+    "name": { "ar": "مصطفى إسماعيل", "en": "Mustafa Ismail" },
+    "style": "murattal"
+  },
+  {
+    "id": "banna",
+    "recitation": "mahmoud-banna/r1",
+    "name": { "ar": "محمود علي البنا", "en": "Mahmoud Ali Al-Banna" },
+    "style": "murattal"
+  },
+  {
+    "id": "ibrahim-dosari",
+    "recitation": "ibrahim-dosari/r2",
+    "name": { "ar": "إبراهيم الدوسري", "en": "Ibrahim Al-Dosari" },
+    "style": "murattal"
+  },
+  {
+    "id": "thubaiti",
+    "recitation": "abdulbari-thubaiti/r1",
+    "name": { "ar": "عبد البارئ الثبيتي", "en": "Abdulbari Al-Thubaiti" },
+    "style": "murattal"
+  },
+  {
+    "id": "tunaiji",
+    "recitation": "khalifa-tunaiji/r1",
+    "name": { "ar": "خليفة الطنيجي", "en": "Khalifa Al-Tunaiji" },
+    "style": "murattal"
+  },
+  { "id": "hashim", "recitation": "salah-hashim/r1", "name": { "ar": "صلاح الهاشم", "en": "Salah Al-Hashim" }, "style": "murattal" },
+  {
+    "id": "sufi",
+    "recitation": "abdulrasheed-sufi/r3",
+    "name": { "ar": "عبد الرشيد صوفي", "en": "Abdulrasheed Sufi" },
+    "style": "murattal"
+  },
+  { "id": "dukhain", "recitation": "haitham-dukhain/r1", "name": { "ar": "هيثم الدخين", "en": "Haitham Al-Dukhain" }, "style": "murattal" }
 ]
