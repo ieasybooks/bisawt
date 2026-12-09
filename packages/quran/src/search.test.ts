@@ -8,10 +8,8 @@ import surahSpellings from "./surah-spellings.json";
 const LIVE = ReciterInfo.array().parse(list);
 /** Reciters once on the list, whose names test what the live list's can't: one reciter's two recordings, and more names to tell apart. */
 const FORMER = ReciterInfo.array().parse([
-  { id: "sudais", name: { ar: "عبد الرحمن السديس", en: "Abdul Rahman Al-Sudais" }, style: "murattal" },
   { id: "abdulbasit", name: { ar: "عبد الباسط عبد الصمد", en: "Abdul Basit Abdul Samad" }, style: "mujawwad" },
   { id: "abdulbasit-murattal", name: { ar: "عبد الباسط عبد الصمد", en: "Abdul Basit Abdul Samad" }, style: "murattal" },
-  { id: "jaber", name: { ar: "علي جابر", en: "Ali Jaber" }, style: "murattal" },
 ]);
 const RECITERS = [...LIVE, ...FORMER];
 const top = (query: string) => search(query, RECITERS)[0];
@@ -185,7 +183,7 @@ describe("a surah and a reciter together", () => {
       ["Ali Imran", surah(3)],
       ["Ya Sin", surah(36)],
       ["Abdul Basit", reciter("abdulbasit")],
-      ["Ali Jaber", reciter("jaber")],
+      ["Ali Jaber", reciter("ali-jaber")],
     ]);
   });
 });
