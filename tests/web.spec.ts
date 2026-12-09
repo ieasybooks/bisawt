@@ -9,6 +9,16 @@ async function open(page: Page, path: string) {
   await page.locator('[data-hydrated="true"]').waitFor();
 }
 
+/** Waits until the dial has glided to where a tap sent it: a tap on the lit surah opens it only there. */
+async function still(page: Page) {
+  await page.getByRole("list").evaluate(async (list) => {
+    for (let last = -1, same = 0; same < 10; last = list.scrollTop) {
+      await new Promise(requestAnimationFrame);
+      same = list.scrollTop === last ? same + 1 : 0;
+    }
+  });
+}
+
 const ring = (page: Page) => page.getByText(/^(الآية|Ayah|البسملة|Basmala)/).last();
 
 /** A listener who left off at `ayah` of a surah, in a reciter's voice: they followed its link (`/en/<reciter>/<surah>/<ayah>`). */
@@ -93,6 +103,7 @@ test("going forward to a surah's ayat opens that surah, though another played si
   await open(page, "/en");
   const kahf = page.getByRole("button", { name: "Al-Kahf, Surah 18" });
   await kahf.click();
+  await still(page);
   await kahf.click();
   await expect(page).toHaveURL(/\/al-kahf$/);
   await page.getByRole("button", { name: "Back" }).click();
