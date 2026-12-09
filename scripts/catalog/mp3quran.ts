@@ -31,7 +31,12 @@ export type AyahTiming = [ayah: number, start: number, end: number];
 /** A surah in the release: the file it was timed on, its playing time in
  *  milliseconds as mp3quran decoded it, and its ayat, in the order recited. */
 export type TimedSurah = {
-  word_timings: { audio: { sha256: string; bytes: number }; duration_ms: string };
+  word_timings: {
+    audio: { sha256: string; bytes: number };
+    duration_ms: string;
+    /** By ayah and word, each time the word is heard: [start, end, occurrence]. */
+    ayahs: Record<string, Record<string, [start: number, end: number, occurrence: number][]>>;
+  };
   ayah_timings: { ayahs: AyahTiming[] };
 };
 
@@ -82,12 +87,26 @@ export function requireAccepted(code: string, verdicts: Map<number, string>, sur
 /** A surah's timings, only if the release timed this very file. A file
  *  mp3quran has replaced since would put every start in the wrong place, so
  *  any other file stops the build. */
-export function timingsOn(code: string, surah: number, sha256: string, timed: TimedSurah | undefined): AyahTiming[] {
+export function timingsOn(
+  code: string,
+  surah: number,
+  sha256: string,
+  timed: TimedSurah | undefined,
+): { entries: AyahTiming[]; words: ([number, number][] | null)[] } {
   if (!timed) throw new Error(`${code}: release ${RELEASE} has no timings for surah ${surah}`);
   const expected = timed.word_timings.audio.sha256;
   if (sha256 !== expected)
     throw new Error(
       `${code}: surah ${surah}'s file has sha256 ${sha256}, but release ${RELEASE} timed ${expected}. Delete the file to download it again; if it still differs, mp3quran has replaced it, and its timings no longer fit.`,
     );
-  return timed.ayah_timings.ayahs;
+  const entries = timed.ayah_timings.ayahs;
+  // The basmala isn't timed by word.
+  return { entries, words: entries.map(([ayah]) => (ayah ? wordsOf(timed, ayah) : null)) };
 }
+
+/** Every time mp3quran heard a word of this ayah, wherever it is: its word timings find an ayah's words again where
+ *  the reciter goes back to it. */
+export const wordsOf = (timed: TimedSurah, ayah: number): [number, number][] =>
+  Object.values(timed.word_timings.ayahs[String(ayah)] ?? {}).flatMap((times) =>
+    times.map(([start, end]): [number, number] => [start, end]),
+  );

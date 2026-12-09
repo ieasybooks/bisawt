@@ -15,18 +15,19 @@ import { hasBasmala } from "@bisawt/catalog";
 import { download, retry } from "./download.ts";
 import type { AyahTiming } from "./mp3quran.ts";
 import { CACHE, surahNumber } from "./paths.ts";
-import { QUA_RELEASE, quaCatalog, quaTimings, type QuaRecording, type QuaRow, type QuaSpecials } from "./qua.ts";
+import { QUA_RELEASE, quaCatalog, quaTimings, type QuaRecording, type QuaRow, type QuaSpecials, type QuaWord } from "./qua.ts";
+import type { Timeline } from "./secondOpinion.ts";
 import type { Encoding } from "./reencode.ts";
 import type { Timed } from "./serve.ts";
 
 /** What QUA aligned: its sources re-encoded to 192 kbps CBR at 44.1 kHz, keeping their channels. */
 export const QUA_ENCODING: Omit<Encoding, "channels"> = { kbps: 192, sampleRate: 44_100 };
 
-/** A QUA recording, each surah's audio and timings, and the passes beyond the canonical ones the catalog doesn't follow yet:
- *  every row QUA has besides, and those as long as the ayah, a whole repeat. */
+/** A QUA recording, each surah's audio and timings, and how many passes it lists beyond each ayah's canonical one:
+ *  every other row, and those as long as the ayah, a whole repeat. */
 export async function quaRecording(
   slug: string,
-): Promise<{ recording: QuaRecording; timed: (surah: number) => Promise<Timed>; unfollowed: { rows: number; whole: number } }> {
+): Promise<{ recording: QuaRecording; timed: (surah: number) => Promise<Timed>; extra: { rows: number; whole: number } }> {
   const recording = (await quaCatalog()).find((r) => r.slug === slug);
   if (!recording) throw new Error(`QUA ${QUA_RELEASE} has no recording ${slug}`);
   const { rows, specials } = await quaTimings(slug);
@@ -34,7 +35,7 @@ export async function quaRecording(
   const extra = rows.filter((r) => !r[3]);
   return {
     recording,
-    unfollowed: {
+    extra: {
       rows: extra.length,
       whole: extra.filter(([ref, start, end]) => end - start >= 0.8 * (length.get(ref) ?? Infinity)).length,
     },
@@ -44,24 +45,28 @@ export async function quaRecording(
       const offset = recording.audio.chapter_offsets_ms?.[String(surah)] ?? 0;
       const file = await fetchAudio(url, join(CACHE, "audio", "qua", slug), surahNumber(surah));
       const data = readFileSync(file);
-      const entries = quaEntries(rows, specials, surah, offset);
-      return { file, data, sha256: createHash("sha256").update(data).digest("hex"), entries };
+      const { entries, words } = quaEntries(rows, specials, surah, offset);
+      return { file, data, sha256: createHash("sha256").update(data).digest("hex"), entries, words };
     },
   };
 }
 
-/** A surah's timings from QUA's rows: the canonical take of each ayah, and the
- *  basmala where the surah has one of its own, moved by where the surah starts
- *  in its audio. */
-export function quaEntries(rows: QuaRow[], specials: QuaSpecials, surah: number, offset: number): AyahTiming[] {
+/** A surah's timings from QUA's rows: every pass it lists, repeats, false
+ *  starts and partial takes too, as mp3quran lists an ayah recited again, and
+ *  the basmala where the surah has one of its own, moved by where the surah
+ *  starts in its audio; with the words heard in each. */
+export function quaEntries(rows: QuaRow[], specials: QuaSpecials, surah: number, offset: number): Timeline {
   const basmala = hasBasmala(surah) ? specials[String(surah)]?.basmala : undefined;
-  const entries: AyahTiming[] = [
-    ...(basmala ? [[0, basmala.start_ms, basmala.end_ms] as AyahTiming] : []),
+  const spans: { entry: AyahTiming; words: QuaWord[] }[] = [
+    ...(basmala ? [{ entry: [0, basmala.start_ms, basmala.end_ms] as AyahTiming, words: basmala.words ?? [] }] : []),
     ...rows
-      .filter(([ref, , , canonical]) => canonical && ref.startsWith(`${surah}:`))
-      .map(([ref, start, end]): AyahTiming => [Number(ref.split(":")[1]), start, end]),
-  ];
-  return entries.map(([ayah, start, end]): AyahTiming => [ayah, start + offset, end + offset]).sort((a, b) => a[1] - b[1]);
+      .filter(([ref]) => ref.startsWith(`${surah}:`))
+      .map(([ref, start, end, , , words]) => ({ entry: [Number(ref.split(":")[1]), start, end] as AyahTiming, words: words ?? [] })),
+  ].sort((a, b) => a.entry[1] - b.entry[1]);
+  return {
+    entries: spans.map(({ entry: [ayah, start, end] }): AyahTiming => [ayah, start + offset, end + offset]),
+    words: spans.map(({ words }) => words.map(([, start, end]): [number, number] => [start + offset, end + offset])),
+  };
 }
 
 /** Downloads a surah's audio once: a direct file as it is, anything else by yt-dlp. */

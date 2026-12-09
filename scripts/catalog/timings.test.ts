@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AyahTiming } from "./mp3quran.ts";
-import { returns, surahTimings } from "./timings.ts";
+import { passesOf, returns, surahTimings } from "./timings.ts";
 
 const AL_FATIHAH = 1; // 7 ayat, the basmala the first
 const AT_TAWBAH = 9; // no basmala
@@ -120,6 +120,24 @@ describe("surahTimings", () => {
     // Al-Kawthar's three ayat end at 15 s.
     expect(surahTimings(entries([1, 2, 3]), AL_KAWTHAR, 14_000)).toMatchObject({ ayat: [800, 5800, 10800] });
     expect(surahTimings(entries([1, 2, 3]), AL_KAWTHAR, 13_999)).toEqual({ problems: ["timings run past the end of the file"] });
+  });
+});
+
+describe("passesOf", () => {
+  it("gives each pass's start with where its voice begins, a return's end for the ayah it goes on with", () => {
+    const list: AyahTiming[] = [
+      [1, 1000, 5000],
+      [2, 6000, 20000],
+      [1, 12000, 14000],
+      [3, 20100, 25000],
+    ];
+    expect(passesOf(list)).toEqual([
+      { ayah: 1, at: 800, voice: 1000 },
+      { ayah: 2, at: 5800, voice: 6000 },
+      { ayah: 1, at: 12000, voice: 12000 },
+      { ayah: 2, at: 14000, voice: 14000 },
+      { ayah: 3, at: 20050, voice: 20100 },
+    ]);
   });
 });
 

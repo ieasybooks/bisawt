@@ -30,13 +30,15 @@ export type QuaRecording = {
   audio: { chapter_urls: Record<string, string>; chapter_offsets_ms?: Record<string, number> };
 };
 
-/** A recited span: `[surah:ayah, start, end, canonical, silence after]`, in
- *  milliseconds from where the chapter starts in its file (its offset). Every
- *  pass is a row; the canonical one is the first complete take. */
-export type QuaRow = [ref: string, start: number, end: number, canonical: boolean, silenceAfter: number];
+/** A recited span: `[surah:ayah, start, end, canonical, silence after, words]`,
+ *  in milliseconds from where the chapter starts in its file (its offset).
+ *  Every pass is a row, repeats, false starts and partial takes too; the
+ *  canonical one is the first complete take. Its words are `[word, start, end]`. */
+export type QuaRow = [ref: string, start: number, end: number, canonical: boolean, silenceAfter: number, words?: QuaWord[]];
+export type QuaWord = [word: number, start: number, end: number];
 
 /** The basmala and isti'adha QUA found before each chapter's ayah 1, by chapter. */
-export type QuaSpecials = Record<string, { basmala?: { start_ms: number; end_ms: number } }>;
+export type QuaSpecials = Record<string, { basmala?: { start_ms: number; end_ms: number; words?: QuaWord[] } }>;
 
 async function pinned(name: string, sha256: string): Promise<Buffer> {
   const file = join(CACHE, "qua", QUA_RELEASE, name);
@@ -62,7 +64,8 @@ const quaManifest = () =>
     (b) => (JSON.parse(b.toString()) as { recitations: Record<string, { sha256: string }> }).recitations,
   ));
 
-/** A recording's timings: every row, and the basmala of each chapter. */
+/** A recording's timings: every row, with its words, and the basmala of each chapter. The word
+ *  tier's rows are the verse tier's, each with its words. */
 export async function quaTimings(slug: string): Promise<{ rows: QuaRow[]; specials: QuaSpecials }> {
   const listed = (await quaManifest())[slug];
   if (!listed) throw new Error(`QUA ${QUA_RELEASE} has no recording ${slug}`);
@@ -73,7 +76,7 @@ export async function quaTimings(slug: string): Promise<{ rows: QuaRow[]; specia
     if (out.status !== 0) throw new Error(`QUA ${slug}: can't read ${name} from its zip: ${out.stderr.toString().trim()}`);
     return out.stdout;
   };
-  const verses = JSON.parse(gunzipSync(member("verse_timestamps.json.gz")).toString()) as { rows: QuaRow[] };
+  const verses = JSON.parse(gunzipSync(member("word_timestamps.json.gz")).toString()) as { rows: QuaRow[] };
   const specials = JSON.parse(member("specials.json").toString()) as { chapters: QuaSpecials };
   return { rows: verses.rows, specials: specials.chapters };
 }

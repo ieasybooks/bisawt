@@ -18,11 +18,16 @@ import { download, inParallel, retry } from "./download.ts";
 import type { AyahTiming } from "./mp3quran.ts";
 import { CACHE, surahNumber } from "./paths.ts";
 import { NEAR_MS } from "./pauses.ts";
+import type { Words } from "./lostPlace.ts";
 import { QUA_CUT, QUA_RELEASE, quaCatalog, quaStarts, quaTimings } from "./qua.ts";
+import { quaEntries } from "./quaSource.ts";
 
 /** By surah, where each ayah's voice begins, in milliseconds from the start of our file. */
 export type Starts = Map<number, Map<number, number>>;
-export type Opinion = { source: string; starts: Starts };
+/** A surah as an opinion times every pass of it: its entries in time order, the basmala as ayah 0, and the words heard in each. */
+export type Timeline = { entries: AyahTiming[]; words: (Words | null)[] };
+/** An opinion: where it hears each ayah first begin (its canonical take), and, where it times every pass, each surah's timeline. */
+export type Opinion = { source: string; starts: Starts; timelines?: Map<number, Timeline> };
 /** What the build knows of each file: its surah, size and checksum. */
 export type FileId = { surah: number; bytes: number; sha256: string; path: string };
 
@@ -70,24 +75,28 @@ export async function voltaroOpinion(code: string, files: FileId[]): Promise<Opi
   return { source: `${VOLTARO}@${VOLTARO_REVISION.slice(0, 7)} (${name}, ${starts.size} surahs)`, starts };
 }
 
-/** QUA's canonical starts, where its release times mp3quran's files at the
- *  address ours come from, for the surahs whose file the CDN has served
- *  unchanged since before QUA's release cut: the same size and MD5 (the CDN's
- *  ETag) as ours, last modified before it. QUA publishes no checksum of the
- *  files it aligned, but its cut checked each one was still the file it had
- *  aligned. */
+/** QUA's canonical starts and every pass it times, where its release times
+ *  mp3quran's files at the address ours come from, for the surahs whose file
+ *  the CDN has served unchanged since before QUA's release cut: the same size
+ *  and MD5 (the CDN's ETag) as ours, last modified before it. QUA publishes no
+ *  checksum of the files it aligned, but its cut checked each one was still
+ *  the file it had aligned. */
 export async function quaOpinion(code: string, files: FileId[]): Promise<Opinion | null> {
   const recording = (await quaCatalog()).find((r) => {
     const urls = Object.entries(r.audio.chapter_urls);
     return urls.length && !r.audio.chapter_offsets_ms && urls.every(([surah, url]) => url === cdnUrl(code, Number(surah)));
   });
   if (!recording) return null;
-  const all = quaStarts((await quaTimings(recording.slug)).rows);
+  const { rows, specials } = await quaTimings(recording.slug);
+  const all = quaStarts(rows);
   const starts: Starts = new Map();
+  const timelines = new Map<number, Timeline>();
   await inParallel(files, 8, async (f) => {
-    if (all.has(f.surah) && (await unchangedSinceCut(cdnUrl(code, f.surah), f))) starts.set(f.surah, all.get(f.surah)!);
+    if (!all.has(f.surah) || !(await unchangedSinceCut(cdnUrl(code, f.surah), f))) return;
+    starts.set(f.surah, all.get(f.surah)!);
+    timelines.set(f.surah, quaEntries(rows, specials, f.surah, 0));
   });
-  return starts.size ? { source: `QUA ${QUA_RELEASE} (${recording.slug}, ${starts.size} surahs)`, starts } : null;
+  return starts.size ? { source: `QUA ${QUA_RELEASE} (${recording.slug}, ${starts.size} surahs)`, starts, timelines } : null;
 }
 
 async function unchangedSinceCut(url: string, file: FileId): Promise<boolean> {
@@ -110,6 +119,25 @@ export async function secondOpinions(code: string, files: FileId[]): Promise<Opi
   return [await quaOpinion(code, files), await voltaroOpinion(code, files)].filter((o) => o !== null);
 }
 
+/** An opinion moved onto the files served, where one is a copy of the file it timed (serve.ts). */
+export function movedOpinion(opinion: Opinion, move: (surah: number, ms: number) => number): Opinion {
+  const starts: Starts = new Map(
+    [...opinion.starts].map(([surah, ayat]) => [surah, new Map([...ayat].map(([ayah, at]) => [ayah, move(surah, at)]))]),
+  );
+  const timelines =
+    opinion.timelines &&
+    new Map(
+      [...opinion.timelines].map(([surah, { entries, words }]): [number, Timeline] => [
+        surah,
+        {
+          entries: entries.map(([ayah, start, end]): AyahTiming => [ayah, move(surah, start), move(surah, end)]),
+          words: words.map((heard) => heard?.map(([start, end]): [number, number] => [move(surah, start), move(surah, end)]) ?? null),
+        },
+      ]),
+    );
+  return { ...opinion, starts, ...(timelines && { timelines }) };
+}
+
 /** Where mp3quran's v4 hears each ayah begin: its first pass, at the voice. */
 export function voiceStarts(entries: AyahTiming[]): Map<number, number> {
   const voices = new Map<number, number>();
@@ -120,9 +148,19 @@ export function voiceStarts(entries: AyahTiming[]): Map<number, number> {
 /** Each aligner puts an ayah's start by its own convention, the same all
  *  through a recording: QUA 40 to 135 ms before v4's (290 ms in Husary's
  *  murattal), voltarostudio up to 70 ms after it. So an opinion agrees on a
- *  start when, less its median difference from v4 over the recording, it is
- *  within NEAR_MS of v4's voice, the same margin that puts a start in a pause. */
-export function agreement(opinions: Opinion[], voices: Starts): (surah: number, ayah: number) => boolean | null {
+ *  pass when, less its median difference from v4's first passes over the
+ *  recording, one of its starts of that ayah is within NEAR_MS of the pass's
+ *  voice, the same margin that puts a start in a pause. An opinion that times
+ *  every pass (QUA) has a start for each; one that times an ayah once
+ *  (voltarostudio) can confirm one of its passes. `heard` gives, by opinion,
+ *  every start it has of an ayah, less that difference. */
+export function agreement(
+  opinions: Opinion[],
+  voices: Starts,
+): {
+  agrees: (surah: number, ayah: number, voice: number) => boolean | null;
+  heard: (surah: number, ayah: number) => number[][];
+} {
   const offsets = opinions.map(({ starts }) => {
     const differences: number[] = [];
     for (const [surah, ayat] of starts)
@@ -132,13 +170,18 @@ export function agreement(opinions: Opinion[], voices: Starts): (surah: number, 
       }
     return differences.sort((a, b) => a - b)[differences.length >> 1] ?? 0;
   });
-  return (surah, ayah) => {
-    const voice = voices.get(surah)?.get(ayah);
-    const heard = opinions.flatMap(({ starts }, i) => {
-      const at = starts.get(surah)?.get(ayah);
-      return at === undefined || voice === undefined ? [] : [Math.abs(at - offsets[i]! - voice) <= NEAR_MS];
+  const heard = (surah: number, ayah: number) =>
+    opinions.map(({ starts, timelines }, i) => {
+      const passes = timelines?.get(surah)?.entries.filter(([n]) => n === ayah);
+      const ats = passes?.length ? passes.map(([, at]) => at) : [starts.get(surah)?.get(ayah)].filter((at) => at !== undefined);
+      return ats.map((at) => at - offsets[i]!);
     });
-    return heard.length ? heard.some(Boolean) : null;
+  return {
+    heard,
+    agrees: (surah, ayah, voice) => {
+      const all = heard(surah, ayah).filter((ats) => ats.length);
+      return all.length ? all.some((ats) => ats.some((at) => Math.abs(at - voice) <= NEAR_MS)) : null;
+    },
   };
 }
 

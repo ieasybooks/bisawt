@@ -8,13 +8,45 @@ const AYAHS: AyahTiming[] = [
   [2, 14153, 20740],
 ];
 const timed: TimedSurah = {
-  word_timings: { audio: { sha256: SHA256, bytes: 758298 }, duration_ms: "62616" },
+  word_timings: {
+    audio: { sha256: SHA256, bytes: 758298 },
+    duration_ms: "62616",
+    // Ayah 2's first word heard twice: the reciter goes back to it.
+    ayahs: {
+      "1": { "1": [[7740, 8400, 1]], "2": [[8400, 13800, 1]] },
+      "2": {
+        "1": [
+          [14170, 15000, 1],
+          [21000, 21600, 2],
+        ],
+        "2": [[15000, 20700, 1]],
+      },
+    },
+  },
   ayah_timings: { ayahs: AYAHS },
 };
 
 describe("timingsOn", () => {
-  it("gives a surah's timings for the very file they were made on", () => {
-    expect(timingsOn(MAHER, 1, SHA256, timed)).toEqual(AYAHS);
+  it("gives a surah's timings for the very file they were made on, with every time each ayah's words are heard", () => {
+    expect(timingsOn(MAHER, 1, SHA256, timed)).toEqual({
+      entries: AYAHS,
+      words: [
+        [
+          [7740, 8400],
+          [8400, 13800],
+        ],
+        [
+          [14170, 15000],
+          [21000, 21600],
+          [15000, 20700],
+        ],
+      ],
+    });
+  });
+
+  it("gives no words for the basmala, which the release doesn't time by word", () => {
+    const withBasmala = { ...timed, ayah_timings: { ayahs: [[0, 1000, 7000], ...AYAHS] as AyahTiming[] } };
+    expect(timingsOn(MAHER, 1, SHA256, withBasmala).words[0]).toBeNull();
   });
 
   it("stops the build on any other file", () => {

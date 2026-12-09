@@ -64,6 +64,17 @@ describe("betterShift", () => {
     expect(betterShift(starts, pauses)).toEqual({ shift: -1000, before: 0, after: 1 });
   });
 
+  it("tries no shift that puts the surah's first pass, the basmala too, before the file, or a start past its end", () => {
+    // A second late, as above, but with the basmala 400 ms into the file: a second earlier would put it before the file.
+    // (Two seconds later fits too, the pauses coming every three seconds, but the file ends a second after the last start.)
+    const late = pauses.map(([start]) => start + 1300);
+    expect(betterShift(late, pauses, [400, late.at(-1)! + 1000])).toBeNull();
+    // A second early, with the file ending 800 ms after the last start, and the basmala 700 ms into it.
+    const early = pauses.map(([start]) => start - 1300);
+    expect(betterShift(early, pauses)).toMatchObject({ shift: 1600 });
+    expect(betterShift(early, pauses, [700, early.at(-1)! + 800])).toBeNull();
+  });
+
   it("stays quiet when the timings already fit", () => {
     expect(
       betterShift(

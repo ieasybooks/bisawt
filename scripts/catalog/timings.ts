@@ -43,19 +43,7 @@ export function surahTimings(
   fileMs: number,
 ): { basmala: number | null; ayat: number[]; again?: [number, number][] } | { problems: string[] } {
   const ayat = SURAHS[surah - 1]!.ayat;
-  const passes: [ayah: number, start: number][] = [];
-  const pass = (ayah: number, at: number) => {
-    if (passes.at(-1)?.[0] !== ayah) passes.push([ayah, at]);
-  };
-  // Where the voice before stops: the furthest end so far, as a return can be timed inside the ayah it follows.
-  let heard = 0;
-  let sounding = 0;
-  entries.forEach(([ayah, start, end], i) => {
-    const gap = Math.max(0, start - heard);
-    pass(ayah, start - Math.min(LEAD_MS, Math.floor(gap / 2)));
-    if (end >= heard) [heard, sounding] = [end, ayah];
-    else if ((entries[i + 1]?.[1] ?? Infinity) - end >= RESUME_MS) pass(sounding, end);
-  });
+  const passes = passesOf(entries).map(({ ayah, at }): [ayah: number, start: number] => [ayah, at]);
   const starts = new Map<number, number>();
   for (const [ayah, at] of passes) if (!starts.has(ayah)) starts.set(ayah, at);
   const first = hasBasmala(surah) ? 0 : 1;
@@ -85,6 +73,27 @@ export function surahTimings(
   if (problems.length) return { problems };
   const timings = { basmala: starts.get(0) ?? null, ayat: order.filter(([n]) => n > 0).map(([, at]) => at) };
   return later.length ? { ...timings, again: later } : timings;
+}
+
+/** A pass as the catalog has it: its ayah, its start, and where its voice begins, which a second opinion is held to. */
+export type TimedPass = { ayah: number; at: number; voice: number };
+
+/** The passes of a surah's entries, in time order, each starting ahead of its voice as surahTimings says. */
+export function passesOf(entries: AyahTiming[]): TimedPass[] {
+  const passes: TimedPass[] = [];
+  const pass = (ayah: number, at: number, voice: number) => {
+    if (passes.at(-1)?.ayah !== ayah) passes.push({ ayah, at, voice });
+  };
+  // Where the voice before stops: the furthest end so far, as a return can be timed inside the ayah it follows.
+  let heard = 0;
+  let sounding = 0;
+  entries.forEach(([ayah, start, end], i) => {
+    const gap = Math.max(0, start - heard);
+    pass(ayah, start - Math.min(LEAD_MS, Math.floor(gap / 2)), start);
+    if (end >= heard) [heard, sounding] = [end, ayah];
+    else if ((entries[i + 1]?.[1] ?? Infinity) - end >= RESUME_MS) pass(sounding, end, end);
+  });
+  return passes;
 }
 
 /** Where the reciter goes back to an ayah before the furthest one he has

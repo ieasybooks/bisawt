@@ -133,11 +133,22 @@ export function verdict(offset: number): Verdict {
 /** The constant shift, within ±3 s, that puts the most of a surah's starts in a
  *  pause, when it puts at least a quarter more of them there than no shift does:
  *  the sign that its timings were measured on another cut of the recording.
- *  Of the shifts that fit best, the middle one. */
-export function betterShift(starts: number[], pauses: Pause[]): { shift: number; before: number; after: number } | null {
+ *  Of the shifts that fit best, the middle one. Only shifts that keep the surah's
+ *  timeline in the file count: from its first pass, the basmala too (`within`'s
+ *  start), to its end. Timings from another cut that are late by some amount
+ *  still have every voice they time at or after the file's start, so a real
+ *  shift never needs one before it; a short surah whose pauses come every few
+ *  seconds can fit one by chance (Al-Qatami's Quraysh, its ayah 1 at the file's
+ *  first moment, fits 2.5 s earlier). */
+export function betterShift(
+  starts: number[],
+  pauses: Pause[],
+  within: [from: number, to: number] = [Infinity, Infinity],
+): { shift: number; before: number; after: number } | null {
   const inPause = (shift: number) => starts.filter((at) => verdict(offsetToPause(at + shift, pauses)) === "pause").length;
+  const [first, last] = [Math.min(within[0], ...starts), Math.max(...starts)];
   const counts = new Map<number, number>();
-  for (let shift = -3000; shift <= 3000; shift += 50) counts.set(shift, inPause(shift));
+  for (let shift = -3000; shift <= 3000; shift += 50) if (first + shift >= 0 && last + shift < within[1]) counts.set(shift, inPause(shift));
   const most = Math.max(...counts.values());
   const before = counts.get(0)!;
   if ((most - before) / starts.length < 0.25) return null;

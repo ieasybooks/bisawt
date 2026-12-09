@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { join } from "node:path";
-import { hasBasmala, Reciter, SURAHS, type SurahAudio } from "@bisawt/catalog";
+import { hasBasmala, passes, Reciter, SURAHS, type SurahAudio } from "@bisawt/catalog";
 import { download, inParallel } from "./download.ts";
 import { FILES, keep, keepChecked } from "./files.ts";
 import { levels } from "./envelope.ts";
@@ -30,12 +30,26 @@ import {
 import { audioFile, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.ts";
 import { betterShift, findPauses, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict, type Verdict } from "./pauses.ts";
 import { loadReciters, originOf, type ReciterSource } from "./reciters.ts";
-import { agreement, confirmedProblems, secondOpinions, voiceStarts, type FileId } from "./secondOpinion.ts";
+import { entriesLight, lightDifferences, LIGHT_MS, type Difference } from "./light.ts";
+import { LOST_MS, lostPlaces, type Words } from "./lostPlace.ts";
+import type { AyahTiming } from "./mp3quran.ts";
+import { opinionStarts } from "./repairs.ts";
+import { mapTime } from "./sameRecording.ts";
+import {
+  agreement,
+  confirmedProblems,
+  movedOpinion,
+  secondOpinions,
+  voiceStarts,
+  type FileId,
+  type Opinion,
+  type Timeline,
+} from "./secondOpinion.ts";
 import { QUA_RELEASE } from "./qua.ts";
 import { QUA_ENCODING, quaRecording } from "./quaSource.ts";
 import { reencoding, type Encoding } from "./reencode.ts";
 import { movedTimings, served, type Served, type Timed } from "./serve.ts";
-import { returns, surahTimings } from "./timings.ts";
+import { passesOf, returns, surahTimings } from "./timings.ts";
 
 export const CATALOG_FILE = join(REPO, "packages", "catalog", "catalog.json");
 /** Moving every start this far should leave few in a pause: how much the check proves for a recording. */
@@ -82,15 +96,13 @@ type Measured = {
   /** The file mp3quran timed, and how its times map onto the one served, if that is another. */
   timed: FileId;
   copy: Served["copy"];
+  /** What is wrong with the file. */
   problems: string[];
-  starts: number[] | null;
-  basmala: number | null;
-  /** The later passes, [ayah, start] (timings.ts). */
-  again: [number, number][] | undefined;
-  /** The ayat the reciter went back to (timings.ts). */
-  returns: number[];
-  /** Where mp3quran hears each ayah begin in the file it timed, for the second opinion. */
-  voices: Map<number, number>;
+  /** The aligner's entries on the file it timed, and the words it heard in each (lostPlace.ts). */
+  raw: AyahTiming[];
+  words: (Words | null)[];
+  /** The same entries on the file served. */
+  entries: AyahTiming[];
   levels: Float32Array;
 };
 
@@ -99,18 +111,15 @@ function timedByMp3quran(code: string, surah: number, timed: TimedSurah | undefi
   const file = audioFile(code, surah);
   const data = readFileSync(file);
   const sha256 = createHash("sha256").update(data).digest("hex");
-  return { file, data, sha256, entries: timingsOn(code, surah, sha256, timed) };
+  return { file, data, sha256, ...timingsOn(code, surah, sha256, timed) };
 }
 
 async function measure(source: ReciterSource, surah: number, timed: Timed, encodeAs?: Partial<Encoding>): Promise<Measured> {
-  const { entries } = timed;
   const { path, data, sha256, copy, problems: copying } = await served(source, surah, timed, encodeAs);
   const scan = scanMp3(data);
   const problems = [...copying, ...fileProblems(scan)];
   const heard = await levels(path, sha256);
   if (heard.errors) problems.push(`ffmpeg: ${heard.errors.split("\n")[0]}`);
-  const timings = surahTimings(copy ? movedTimings(entries, copy) : entries, surah, scan.ms);
-  if ("problems" in timings) problems.push(...timings.problems);
   return {
     surah,
     path,
@@ -122,16 +131,22 @@ async function measure(source: ReciterSource, surah: number, timed: Timed, encod
     timed: { surah, bytes: timed.data.length, sha256: timed.sha256, path: timed.file },
     copy,
     problems,
-    starts: "ayat" in timings ? timings.ayat : null,
-    basmala: "ayat" in timings ? timings.basmala : null,
-    again: "ayat" in timings ? timings.again : undefined,
-    returns: returns(entries),
-    voices: voiceStarts(entries),
+    raw: timed.entries,
+    words: timed.words,
+    entries: copy ? movedTimings(timed.entries, copy) : timed.entries,
     levels: heard.levels,
   };
 }
 
-type Start = { surah: number; ayah: number; again: boolean; at: number; offset: number; verdict: Verdict; agreed?: boolean | null };
+type Start = {
+  surah: number;
+  ayah: number;
+  again: boolean;
+  at: number;
+  offset: number;
+  verdict: Verdict;
+  agreed?: boolean | null;
+};
 
 /** A reciter's catalog entry: who he is from the list, with his surahs, checked as the app checks them. */
 function catalogEntry(source: ReciterSource, surahs: unknown) {
@@ -148,6 +163,13 @@ export type Built = {
   pauseCheck?: string;
 };
 
+/** The light against an opinion's timeline of the same file: our passes and its rows, each lighting its ayah. */
+const differences = (entries: AyahTiming[], timeline: Timeline, surah: number, duration: number): Difference[] => {
+  const ours = surahTimings(entries, surah, duration);
+  if (!("ayat" in ours)) return [];
+  return lightDifferences(passes(ours), entriesLight(timeline.entries), duration);
+};
+
 export async function buildReciter(source: ReciterSource): Promise<Built> {
   const surahs = SURAHS.map((_, i) => i + 1);
   const measured: Measured[] = [];
@@ -157,9 +179,12 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     });
   let about: string;
   let code: string | null = null;
+  /** Whose alignment the timings are: mp3quran's or QUA's. */
+  let aligner: string;
   if (source.qua) {
-    const { recording, timed, unfollowed } = await quaRecording(source.qua);
-    about = `QUA ${QUA_RELEASE}'s ${recording.slug} (${recording.quality === "verified" ? "verified" : "with known issues"}), from ${new URL(Object.values(recording.audio.chapter_urls)[0]!).host}, its canonical take of each ayah; ${unfollowed.rows} other passes not followed, ${unfollowed.whole} of them a whole ayah`;
+    const { recording, timed, extra } = await quaRecording(source.qua);
+    aligner = "QUA";
+    about = `QUA ${QUA_RELEASE}'s ${recording.slug} (${recording.quality === "verified" ? "verified" : "with known issues"}), from ${new URL(Object.values(recording.audio.chapter_urls)[0]!).host}, every pass it lists: ${extra.rows} beyond each ayah's canonical take, ${extra.whole} of them a whole ayah`;
     // An MP3 that passes is served as it is, one that doesn't is re-encoded at its own rate, and other audio, such as a YouTube video's, as QUA aligned it.
     const encoding = (t: Timed) => {
       if (!t.file.endsWith(".mp3")) return QUA_ENCODING;
@@ -179,6 +204,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
       return { reciter: null, report: `# ${source.name.en}\n\n${why}\n`, summary: `${source.id}: ${why}` };
     }
     code = recitation.code;
+    aligner = "mp3quran";
     requireAccepted(code, await verdicts(recitation.id), surahs);
     const timed = await releaseTimings(recitation.id);
     await inParallel(surahs, 3, (surah) => download(audioUrl(recitation, surah), audioFile(recitation.code, surah)));
@@ -188,75 +214,175 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
 
   const depth = pauseDepth(measured.map((m) => m.levels));
   const pauses = measured.map((m) => findPauses(m.levels, depth));
+  const verdictIn = (surah: number) => (at: number) => verdict(offsetToPause(at, pauses[surah - 1]!));
+  // The opinions are on the files the aligner timed; moved onto the files served, as the timings are.
+  const timedFiles = measured.map((m) => m.timed);
+  const opinions = (code ? await secondOpinions(code, timedFiles) : []).map((o) =>
+    movedOpinion(o, (surah, ms) => (measured[surah - 1]!.copy ? mapTime(ms, measured[surah - 1]!.copy!) : ms)),
+  );
+  /** The opinion that times every pass (QUA), which the light is held to. */
+  const follower = opinions.find((o) => o.timelines);
+  const firstVoices = new Map(measured.map((m) => [m.surah, voiceStarts(m.entries)]));
+  const opinion = agreement(opinions, firstVoices);
+  // A surah taken from the follower is checked by the others: the rest, and the aligner's own timings, which lost
+  // their place in a stretch, not all through (Al-Jalil's An-Naml: v4 times the second pass of 65 to 93 as QUA does).
+  const own: Opinion = {
+    source: aligner,
+    starts: firstVoices,
+    timelines: new Map(measured.map((m) => [m.surah, { entries: m.entries, words: [] }])),
+  };
+  const others = agreement([...opinions.filter((o) => o !== follower), own], firstVoices);
+
+  // Where the aligner lost its place, the follower's timeline of the surah, if it passes every check on these bytes.
+  const lost: string[] = [];
+  const takenSurahs: string[] = [];
+  const fromFollower = new Set<number>();
+  const final = new Map<number, AyahTiming[]>();
+  for (const m of measured) {
+    const timeline = follower?.timelines?.get(m.surah);
+    const wordless = lostPlaces(m.raw, m.words).map(
+      ({ entry: [ayah, start, end], wordless }) =>
+        `${aligner} lost its place: ayah ${ayah}'s entry runs ${seconds(end - start)} from ${clock(start)}, with none of its words for ${seconds(wordless)}`,
+    );
+    const astray = timeline
+      ? differences(m.entries, timeline, m.surah, m.duration)
+          .filter((d) => d.ms > LIGHT_MS)
+          .map(
+            (d) =>
+              `the light differs from ${follower!.source.split(" (")[0]}'s for ${seconds(d.ms)} from ${clock(d.start)}, ayah ${d.ours} against ${d.theirs}`,
+          )
+      : [];
+    // Timings the aligner can't give at all, such as going back twice in a row, are its place lost too.
+    const own = surahTimings(m.entries, m.surah, m.duration);
+    const shapeless = "problems" in own ? own.problems.map((p) => `${aligner}'s timings: ${p}`) : [];
+    final.set(m.surah, m.entries);
+    if (!wordless.length && !astray.length && !shapeless.length) continue;
+    const why = [...wordless, ...astray, ...shapeless];
+    const against = timeline ? timelineProblems(timeline, m) : [`no other opinion times every pass of it`];
+    if (against.length) {
+      // Timings the aligner can't give are among the problems already, as they stay.
+      lost.push(...[...wordless, ...astray].map((w) => `${surahName(m.surah)}: ${w}; ${against.join("; ")}`));
+      continue;
+    }
+    final.set(m.surah, timeline!.entries);
+    fromFollower.add(m.surah);
+    takenSurahs.push(`${surahName(m.surah)}: ${why.join("; ")}; taken from ${follower!.source}, ${timeline!.entries.length} entries`);
+  }
+
+  /** Why an opinion's timeline of a surah won't do: its shape, or its own lost place. Its starts then face the pause
+   *  check with the reciter's others, confirmed by the other opinions. */
+  function timelineProblems(timeline: Timeline, m: Measured): string[] {
+    const timings = surahTimings(timeline.entries, m.surah, m.duration);
+    if ("problems" in timings) return timings.problems.map((p) => `its timeline: ${p}`);
+    const itsLost = lostPlaces(timeline.entries, timeline.words);
+    return itsLost.length ? [`its timeline loses its place too, at ayah ${itsLost[0]!.entry[0]}`] : [];
+  }
+
+  // A start off a pause, which every opinion hears elsewhere, in a pause.
+  const takenStarts: string[] = [];
+  if (opinions.length >= 2)
+    for (const m of measured) {
+      if (fromFollower.has(m.surah)) continue;
+      const { entries, taken } = opinionStarts(final.get(m.surah)!, {
+        verdict: verdictIn(m.surah),
+        agrees: (ayah, voice) => opinion.agrees(m.surah, ayah, voice),
+        heard: (ayah) => opinion.heard(m.surah, ayah),
+      });
+      final.set(m.surah, entries);
+      for (const { ayah, from, to } of taken)
+        takenStarts.push(
+          `${m.surah}:${ayah} ${SURAHS[m.surah - 1]!.en}: ${aligner}'s voice at ${clock(from)} is off a pause; the opinions hear it begin ${seconds(Math.abs(to - from))} ${to > from ? "later" : "earlier"}, in a pause`,
+        );
+    }
+
+  const timingProblems: string[] = [];
+  const timings = new Map<number, ReturnType<typeof surahTimings>>();
+  for (const m of measured) {
+    const t = surahTimings(final.get(m.surah)!, m.surah, m.duration);
+    timings.set(m.surah, t);
+    if ("problems" in t) timingProblems.push(...t.problems.map((p) => `${surahName(m.surah)}: ${p}`));
+  }
+
   const starts: Start[] = [];
   let control = 0;
   const shifted: string[] = [];
   const shifts: { surah: number; shift: number }[] = [];
   const perSurah: { surah: number; inPause: number; of: number }[] = [];
+  let lightMs = 0;
+  const lightStretches: (Difference & { surah: number })[] = [];
   for (const m of measured) {
-    if (!m.starts) continue;
+    const t = timings.get(m.surah)!;
+    if (!("ayat" in t)) continue;
     const p = pauses[m.surah - 1]!;
+    const agrees = fromFollower.has(m.surah) ? others.agrees : opinion.agrees;
     // Every pass's start: each ayah's first, and each later one.
-    const passes = [
-      ...m.starts.map((at, i) => ({ ayah: i + 1, again: false, at })),
-      ...(m.again ?? []).map(([ayah, at]) => ({ ayah, again: true, at })),
-    ];
+    const seen = new Set<number>();
     let inPause = 0;
-    for (const { ayah, again, at } of passes) {
+    for (const { ayah, at, voice } of passesOf(final.get(m.surah)!)) {
+      if (ayah === 0) continue;
+      const again = seen.has(ayah);
+      seen.add(ayah);
       const offset = offsetToPause(at, p);
       const v = verdict(offset);
-      starts.push({ surah: m.surah, ayah, again, at, offset, verdict: v });
+      starts.push({ surah: m.surah, ayah, again, at, offset, verdict: v, agreed: agrees(m.surah, ayah, voice) });
       if (v === "pause") inPause++;
       if (verdict(offsetToPause(at + CONTROL_SHIFT_MS, p)) === "pause") control++;
     }
-    perSurah.push({ surah: m.surah, inPause, of: passes.length });
-    const ats = passes.map(({ at }) => at);
-    const shift = betterShift(ats, p);
+    perSurah.push({ surah: m.surah, inPause, of: starts.filter((s) => s.surah === m.surah).length });
+    const ats = starts.filter((s) => s.surah === m.surah).map(({ at }) => at);
+    const shift = betterShift(ats, p, [t.basmala ?? Infinity, m.duration]);
     if (shift) shifts.push({ surah: m.surah, shift: shift.shift });
     if (shift)
       shifted.push(
         `${surahName(m.surah)}: ${percent(shift.before)} in a pause as given, ${percent(shift.after)} with every start ${Math.abs(shift.shift)} ms ${shift.shift > 0 ? "later" : "earlier"}`,
       );
+    const timeline = follower?.timelines?.get(m.surah);
+    if (timeline && !fromFollower.has(m.surah))
+      for (const d of differences(final.get(m.surah)!, timeline, m.surah, m.duration))
+        if (d.ms > 1000) {
+          lightMs += d.ms;
+          lightStretches.push({ ...d, surah: m.surah });
+        }
   }
-
-  const opinions = code
-    ? await secondOpinions(
-        code,
-        measured.map((m) => m.timed),
-      )
-    : [];
-  const agrees = agreement(opinions, new Map(measured.map((m) => [m.surah, m.voices])));
-  // The opinions time each ayah once, so a later pass is left to the pause check.
-  for (const s of starts) s.agreed = s.again ? null : agrees(s.surah, s.ayah);
   const confirmed = (s: Start) => s.verdict === "pause" || s.agreed === true;
   const errors = starts.filter((s) => s.verdict === "off" && !confirmed(s));
+  const later = starts.filter((s) => s.again);
+  const timedByOpinion = starts.filter((s) => s.agreed !== null && s.agreed !== undefined).length;
 
-  const withBasmala = measured.filter((m) => hasBasmala(m.surah) && m.starts);
-  const noBasmala = withBasmala.filter((m) => m.basmala === null).map((m) => surahName(m.surah));
-  const returned = measured.flatMap((m) => m.returns.map((ayah) => `${m.surah}:${ayah}`));
+  const withBasmala = measured.filter((m) => hasBasmala(m.surah) && "ayat" in timings.get(m.surah)!);
+  const noBasmala = withBasmala
+    .filter((m) => (timings.get(m.surah) as { basmala: number | null }).basmala === null)
+    .map((m) => surahName(m.surah));
+  const returned = measured.flatMap((m) => returns(final.get(m.surah)!).map((ayah) => `${m.surah}:${ayah}`));
 
   const count = (v: Verdict) => starts.filter((s) => s.verdict === v).length;
   const total = starts.length;
   const surahAgreed = (surah: number) => starts.filter((s) => s.surah === surah && s.agreed === true).length;
   const surahStarts = (surah: number) => starts.filter((s) => s.surah === surah).length;
+  const shiftsAgreed = shifts.map(({ surah, shift }) => ({ surah, shift, agreed: surahAgreed(surah), of: surahStarts(surah) }));
   const pauseProblems = !total
     ? []
     : opinions.length
-      ? confirmedProblems(
-          { total, confirmed: starts.filter(confirmed).length, errors: errors.length },
-          shifts.map(({ surah, shift }) => ({ surah, shift, agreed: surahAgreed(surah), of: surahStarts(surah) })),
-        )
+      ? confirmedProblems({ total, confirmed: starts.filter(confirmed).length, errors: errors.length }, shiftsAgreed)
       : pauseCheckProblems({ total, inPause: count("pause"), off: count("off") }, shifts);
-  const problems = [...measured.flatMap((m) => m.problems.map((p) => `${surahName(m.surah)}: ${p}`)), ...pauseProblems];
-  const entries: SurahAudio[] = measured.map((m) => ({
-    file: `${source.id}/${surahNumber(m.surah)}.${m.sha256.slice(0, 12)}.mp3`,
-    bytes: m.bytes,
-    sha256: m.sha256,
-    duration: m.duration,
-    basmala: m.basmala,
-    ayat: m.starts ?? [],
-    again: m.again,
-  }));
+  const problems = [
+    ...measured.flatMap((m) => m.problems.map((p) => `${surahName(m.surah)}: ${p}`)),
+    ...timingProblems,
+    ...lost,
+    ...pauseProblems,
+  ];
+  const entries: SurahAudio[] = measured.map((m) => {
+    const t = timings.get(m.surah)!;
+    return {
+      file: `${source.id}/${surahNumber(m.surah)}.${m.sha256.slice(0, 12)}.mp3`,
+      bytes: m.bytes,
+      sha256: m.sha256,
+      duration: m.duration,
+      basmala: "ayat" in t ? t.basmala : null,
+      ayat: "ayat" in t ? t.ayat : [],
+      again: "ayat" in t ? t.again : undefined,
+    };
+  });
   const parsed = problems.length ? null : catalogEntry(source, entries);
   if (parsed && !parsed.success) problems.push(...parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`));
 
@@ -266,6 +392,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   const worst = starts.filter((s) => s.verdict === "off").sort((a, b) => Math.abs(b.offset) - Math.abs(a.offset));
   const joined = starts.filter((s) => s.verdict === "joined");
   const lowest = perSurah.filter((s) => s.inPause < s.of).sort((a, b) => a.inPause / a.of - b.inPause / b.of);
+  const longest = [...lightStretches].sort((a, b) => b.ms - a.ms);
 
   const copies = measured.flatMap((m) =>
     m.copy
@@ -274,6 +401,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
         ]
       : [],
   );
+  const agreedOn = starts.filter((s) => s.agreed).length;
   const report = [
     `# ${source.name.en} · ${source.name.ar}`,
     "",
@@ -282,17 +410,41 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     `- Files: ${measured.length}, ${(bytes / 1e9).toFixed(2)} GB, ${hours.toFixed(1)} hours; ${rates.join("; ")}`,
     `- Problems: ${problems.length ? "" : "none"}`,
     ...problems.map((p) => `  - ${p}`),
-    `- Ayah starts in a pause (or within ${NEAR_MS} ms of one): ${count("pause")} of ${total} (${percent(count("pause") / total)})`,
+    `- Passes (each ayah's first recitation and each later one): ${total}, ${later.length} of them later passes`,
+    `- Starts in a pause (or within ${NEAR_MS} ms of one): ${count("pause")} of ${total} (${percent(count("pause") / total)})`,
     `- Joined, with no pause within ${seconds(JOINED_MS)}: ${count("joined")} (${percent(count("joined") / total)})`,
     `- Off, a pause ${NEAR_MS} ms to ${seconds(JOINED_MS)} away: ${count("off")} (${percent(count("off") / total)})`,
     `- Every start moved ${CONTROL_SHIFT_MS / 1000} s, as a control: ${percent(control / total)} in a pause`,
     `- Pauses are ${depth.toFixed(1)} dB below the voice around them in this recording`,
-    `- Second opinion: ${opinions.length ? `${opinions.map((o) => o.source).join("; ")}; it agrees on ${starts.filter((s) => s.agreed).length} of the ${starts.filter((s) => s.agreed !== null).length} starts it times, which confirms ${starts.filter(confirmed).length} of ${total} (${percent(starts.filter(confirmed).length / total)}), and leaves ${errors.length} off a pause unconfirmed` : "none"}`,
+    `- Second opinion: ${opinions.length ? `${opinions.map((o) => o.source).join("; ")}; it agrees on ${agreedOn} of the ${timedByOpinion} passes it times, which confirms ${starts.filter(confirmed).length} of ${total} (${percent(starts.filter(confirmed).length / total)}), and leaves ${errors.length} off a pause unconfirmed; of the ${later.length} later passes, ${later.filter(confirmed).length} confirmed (${later.filter((s) => s.agreed).length} by an opinion), ${later.filter((s) => s.verdict === "off" && !confirmed(s)).length} errors` : "none"}`,
+    `- Light against ${follower ? follower.source.split(" (")[0] : "an opinion that times every pass"}: ${follower ? `differs for ${seconds(lightMs)} in all, in stretches over a second, the longest ${seconds(longest[0]?.ms ?? 0)}${fromFollower.size ? `, besides the surahs taken from it` : ""}` : "none times these files"}`,
+    `- Lost place (an entry holding none of its ayah's words for over ${seconds(LOST_MS)}): ${lost.length + takenSurahs.length ? `${lost.length + takenSurahs.length}, below` : "none"}`,
+    `- Repairs: ${takenStarts.length} starts taken from the opinions, ${takenSurahs.length} surahs from ${follower?.source.split(" (")[0] ?? "an opinion"}`,
     `- Basmala: said in ${withBasmala.length - noBasmala.length} of ${withBasmala.length} surahs${noBasmala.length ? `; not in ${noBasmala.join(", ")}` : ""}`,
     `- Goes back to an ayah already recited, as in prayer: ${returned.length ? `${returned.length} time${returned.length === 1 ? "" : "s"}, at ${returned.slice(0, 20).join(", ")}${returned.length > 20 ? " …" : ""}` : "never"}`,
     `- Files in place of mp3quran's: ${copies.length ? `${copies.length}, below` : "none"}`,
     "",
     ...(copies.length ? ["## Files in place of mp3quran's", "", ...copies.map((c) => `- ${c}`), ""] : []),
+    ...(takenSurahs.length || lost.length
+      ? [
+          "## Where the aligner lost its place",
+          "",
+          ...takenSurahs.map((t) => `- ${t}`),
+          ...lost.map((l) => `- ${l} (left as it is: a problem)`),
+          "",
+        ]
+      : []),
+    ...(takenStarts.length ? ["## Starts taken from the opinions", "", ...takenStarts.map((t) => `- ${t}`), ""] : []),
+    ...(longest.length
+      ? [
+          `## Where the light differs from ${follower!.source.split(" (")[0]}'s, the longest first`,
+          "",
+          ...longest
+            .slice(0, 20)
+            .map((d) => `- ${surahName(d.surah)}, at ${clock(d.start)}: ${seconds(d.ms)}, ayah ${d.ours} against ${d.theirs}`),
+          "",
+        ]
+      : []),
     "## Starts off a pause, the furthest first",
     "",
     ...(worst.length ? worst.map((s) => `- ${describe(s)}`) : ["None."]),
@@ -310,7 +462,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     ...(shifted.length ? shifted.map((s) => `- ${s}`) : ["None."]),
     "",
   ].join("\n");
-  const pauseCheck = `${percent(count("pause") / total)} of ${total} starts in a pause, ${count("joined")} joined, ${count("off")} off (control ${percent(control / total)})${opinions.length ? `; ${percent(starts.filter(confirmed).length / total)} confirmed with the second opinion, ${errors.length} unconfirmed off` : ""}`;
+  const pauseCheck = `${percent(count("pause") / total)} of ${total} starts in a pause, ${count("joined")} joined, ${count("off")} off (control ${percent(control / total)})${opinions.length ? `; ${percent(starts.filter(confirmed).length / total)} confirmed with the second opinion, ${errors.length} unconfirmed off` : ""}${follower ? `; light differs from QUA's for ${seconds(lightMs)}` : ""}${takenStarts.length + takenSurahs.length ? `; repaired ${takenStarts.length} starts, ${takenSurahs.length} surahs` : ""}`;
   const summary = `${source.id}: ${measured.length} files, ${(bytes / 1e9).toFixed(2)} GB, ${rates.join("; ")}; ${pauseCheck}; ${problems.length} problems`;
   const files = entries.map((e, i): [string, string] => [e.file, measured[i]!.path]);
   return parsed?.success ? { reciter: parsed.data, files, report, summary, pauseCheck } : { reciter: null, report, summary, pauseCheck };

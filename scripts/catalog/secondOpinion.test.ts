@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreement, confirmedProblems, voiceStarts, type Opinion, type Starts } from "./secondOpinion.ts";
+import { agreement, confirmedProblems, movedOpinion, voiceStarts, type Opinion, type Starts } from "./secondOpinion.ts";
 
 /** One surah's starts, ayah 1 first. */
 const surah = (...ms: number[]): Starts => new Map([[1, new Map(ms.map((at, i) => [i + 1, at]))]]);
@@ -26,19 +26,58 @@ describe("voiceStarts", () => {
 describe("agreement", () => {
   const v4 = surah(1000, 5000, 9000, 13000, 17000);
 
+  const first = (ayah: number) => v4.get(1)!.get(ayah)!;
+
   it("agrees within 250 ms, less the opinion's own way of placing a start", () => {
     // This aligner puts every start 120 ms before mp3quran's, and is 600 ms off on ayah 4.
-    const agrees = agreement([opinion(surah(880, 4880, 8880, 13600, 16880))], v4);
-    expect([1, 2, 3, 4, 5].map((ayah) => agrees(1, ayah))).toEqual([true, true, true, false, true]);
+    const { agrees } = agreement([opinion(surah(880, 4880, 8880, 13600, 16880))], v4);
+    expect([1, 2, 3, 4, 5].map((ayah) => agrees(1, ayah, first(ayah)))).toEqual([true, true, true, false, true]);
   });
 
   it("takes any opinion's agreement, and has none for an ayah no opinion times", () => {
     const qua = opinion(surah(1000, 5000, 9000, 13600));
     const other = opinion(surah(1040, 5040, 9040, 13040, 17040));
-    const agrees = agreement([qua, other], v4);
-    expect([1, 2, 3, 4, 5].map((ayah) => agrees(1, ayah))).toEqual([true, true, true, true, true]);
-    expect(agreement([qua], v4)(1, 5)).toBeNull();
-    expect(agreement([], v4)(1, 1)).toBeNull();
+    const { agrees } = agreement([qua, other], v4);
+    expect([1, 2, 3, 4, 5].map((ayah) => agrees(1, ayah, first(ayah)))).toEqual([true, true, true, true, true]);
+    expect(agreement([qua], v4).agrees(1, 5, first(5))).toBeNull();
+    expect(agreement([], v4).agrees(1, 1, first(1))).toBeNull();
+  });
+
+  it("confirms a later pass by an opinion that times every pass, at any of its starts of that ayah", () => {
+    // Ayah 2 recited again at 21 s. QUA's timeline has both passes; another aligner, timing each ayah once, the first.
+    const timeline: Opinion = {
+      ...opinion(surah(950, 4950, 8950, 12950, 16950)),
+      timelines: new Map([
+        [
+          1,
+          {
+            entries: [
+              [1, 950, 4500],
+              [2, 4950, 8500],
+              [3, 8950, 12500],
+              [4, 12950, 16500],
+              [5, 16950, 20500],
+              [2, 20950, 24500],
+            ],
+            words: [],
+          },
+        ],
+      ]),
+    };
+    expect(agreement([timeline], v4).agrees(1, 2, 21000)).toBe(true);
+    expect(agreement([opinion(surah(1000, 5000, 9000, 13000, 17000))], v4).agrees(1, 2, 21000)).toBe(false);
+    expect(agreement([timeline], v4).heard(1, 2)).toEqual([[5000, 21000]]);
+  });
+});
+
+describe("movedOpinion", () => {
+  it("moves every start and pass onto the file served", () => {
+    const moved = movedOpinion(
+      { source: "test", starts: surah(1000), timelines: new Map([[1, { entries: [[1, 1000, 4000]], words: [[[1100, 1900]]] }]]) },
+      (_, ms) => ms + 25,
+    );
+    expect(moved.starts.get(1)!.get(1)).toBe(1025);
+    expect(moved.timelines!.get(1)).toEqual({ entries: [[1, 1025, 4025]], words: [[[1125, 1925]]] });
   });
 });
 
