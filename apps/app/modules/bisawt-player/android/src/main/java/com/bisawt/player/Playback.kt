@@ -149,7 +149,6 @@ class Playback private constructor(private val context: Context) {
 
   private fun mediaItem(reciter: String, surah: Int): MediaItem {
     val file = catalog.recording(reciter, surah).file
-    // The lock screen names the surah and the reciter in the phone's language.
     val arabic = context.resources.configuration.locales[0].language == "ar"
     val name = catalog.reciter(reciter)!!.name
     val title = catalog.surahs[surah - 1].let { if (arabic) it.ar else it.en }

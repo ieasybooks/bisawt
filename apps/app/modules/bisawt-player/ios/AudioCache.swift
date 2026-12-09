@@ -133,7 +133,6 @@ final class AudioCache: NSObject {
       if stream.have.covers(stream.audio.bytes) && !stream.checking && !stream.kept { keep(stream) }
       return
     }
-    // Up to the next range it has, so no byte is fetched twice.
     let end = stream.have.start(after: start) ?? stream.audio.bytes
     var request = URLRequest(url: Library.base.appendingPathComponent(stream.audio.file))
     request.setValue("bytes=\(start)-\(end - 1)", forHTTPHeaderField: "Range")

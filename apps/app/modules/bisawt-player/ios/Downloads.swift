@@ -194,7 +194,6 @@ extension Downloads: URLSessionDownloadDelegate {
       log.error("download \(sha, privacy: .public): \(error, privacy: .public)")
       failures[sha, default: 0] += 1
     }
-    // Starts it again if it failed, a few times at most.
     sync()
     if error == nil { publish(onPhone: true) }
   }
