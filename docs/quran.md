@@ -2,7 +2,7 @@
 
 The ayat page and the surah names are set in DigitalKhatt's New Madina font, so the text is DigitalKhatt's own, written for that font: the same letters as the printed Madina mushaf, with the marks in the order the font's shaping expects.
 
-- `packages/quran` (`@bisawt/quran`): `ayat(surah)`, `BASMALA` and `title(surah)`, read from `packages/quran/text.json`, which the app ships; and `search`, below.
+- `packages/quran` (`@bisawt/quran`): `ayat(surah)` and `BASMALA`, read from `packages/quran/text.json`, which the app ships; and `search`, below.
 - `scripts/quran/extract.ts`: writes `text.json`, after checking its letters against the QPC Hafs text. Never edit it by hand.
 
 ## The source
