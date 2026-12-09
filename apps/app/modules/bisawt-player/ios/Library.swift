@@ -23,6 +23,8 @@ final class Library: @unchecked Sendable {
   /// The 114 surahs, as packages/catalog/src/surahs.json lists them.
   let surahs: [Surah]
   private let current: Locked<Read>
+  /// Set while the catalog is fetched, and once a fetch has worked: one at a time, and none after.
+  private let fetching = Locked(false)
 
   init() {
     surahs = try! JSONDecoder().decode([Surah].self, from: Data(contentsOf: Self.bundled("surahs")))
@@ -44,10 +46,16 @@ final class Library: @unchecked Sendable {
   func audio(_ reciter: String, _ surah: Int) -> SurahAudio { self.reciter(reciter)!.surahs[surah - 1] }
 
   /// Fetches the catalog from our storage, so new reciters and timing fixes need no release. A new one is
-  /// taken on the main thread, where the player reads it, and `changed` runs there.
+  /// taken on the main thread, where the player reads it, and `changed` runs there. A fetch that fails is
+  /// tried again at the next call, which the player makes when the connection comes back.
   func refresh(_ changed: @escaping () -> Void) {
+    guard fetching.update({ busy in
+      defer { busy = true }
+      return !busy
+    }) else { return }
     URLSession.shared.dataTask(with: Self.base.appendingPathComponent("catalog.json")) { data, response, error in
       guard let data, (response as? HTTPURLResponse)?.statusCode == 200 else {
+        self.fetching.wrapped = false
         return log.info("catalog not refreshed: \(String(describing: error), privacy: .public)")
       }
       guard String(decoding: data, as: UTF8.self) != self.json, let read = Self.read(data, surahs: self.surahs) else { return }

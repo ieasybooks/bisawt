@@ -57,8 +57,11 @@ final class Player: NSObject {
     cache.onChange = { [weak self] in self?.emit(.onPhone) }
     favourites.onChange = { [weak self] in self?.emit(.favourites) }
     connection.onChange = { [weak self] in
-      self?.emit(.connection)
-      self?.downloads.connectionChanged()
+      guard let self else { return }
+      emit(.connection)
+      downloads.connectionChanged()
+      // A phone that started offline, as in a tunnel or the car, refreshes once it's back.
+      if connection.value.wrapped != .offline { library.refresh(catalogChanged) }
     }
     downloads.onChange = { [weak self] onPhone in
       self?.emit(.downloads)
