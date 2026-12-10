@@ -34,7 +34,7 @@ import { entriesLight, lightDifferences, LIGHT_MS, type Difference } from "./lig
 import { LOST_MS, lostPlaces, type Words } from "./lostPlace.ts";
 import type { AyahTiming } from "./mp3quran.ts";
 import { onAlignersReference, opinionStarts, sides, whoLost } from "./repairs.ts";
-import { mapTime, repeatedPasses } from "./sameRecording.ts";
+import { mapTime, repeatedPasses, type Repeat } from "./sameRecording.ts";
 import {
   agreement,
   confirmedProblems,
@@ -371,14 +371,16 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     timings.set(m.surah, t);
     if ("problems" in t) timingProblems.push(...t.problems.map((p) => `${surahName(m.surah)}: ${p}`));
   }
-  // A later pass that is the very audio of an earlier one is the file repeating itself, not the reciter going back.
+  // A later pass that is the very audio of an earlier one is the file repeating a stretch of itself, not the reciter
+  // going back. The owner doesn't mind an ayah heard again, and the light follows the audio, so it is a note.
   const withReturns = measured.filter((m) => (timings.get(m.surah) as { again?: unknown }).again);
+  const repeated = new Map<number, Repeat[]>();
   await inParallel(withReturns, Math.max(1, cpus().length - 2), async (m) => {
-    for (const r of await repeatedPasses(m.path, passes(timings.get(m.surah) as Timing), m.duration))
-      timingProblems.push(
-        `${surahName(m.surah)}: ayah ${r.ayah} at ${clock(r.at)} is the very audio of its pass at ${clock(r.of)} (correlation ${r.ncc.toFixed(2)}): the file repeats itself, not the reciter going back`,
-      );
+    const found = await repeatedPasses(m.path, passes(timings.get(m.surah) as Timing), m.duration);
+    if (found.length) repeated.set(m.surah, found);
   });
+  const repeats = [...repeated].sort(([a], [b]) => a - b).flatMap(([surah, found]) => repeatNotes(surah, found));
+  const repeatedCount = [...repeated.values()].reduce((sum, found) => sum + found.length, 0);
 
   const starts: Start[] = [];
   let control = 0;
@@ -500,8 +502,10 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     `- Basmala: said in ${withBasmala.length - noBasmala.length} of ${withBasmala.length} surahs${noBasmala.length ? `; not in ${noBasmala.join(", ")}` : ""}`,
     `- Goes back to an ayah already recited, as in prayer: ${returned.length ? `${returned.length} time${returned.length === 1 ? "" : "s"}, at ${returned.slice(0, 20).join(", ")}${returned.length > 20 ? " …" : ""}` : "never"}`,
     `- Files in place of mp3quran's: ${copies.length ? `${copies.length}, below` : "none"}`,
+    `- Repeats a stretch of itself (a later pass the very audio of an earlier one, heard again and lit as heard): ${repeats.length ? `${repeatedCount} later pass${repeatedCount === 1 ? "" : "es"} in ${repeated.size} surah${repeated.size === 1 ? "" : "s"}, below` : "never"}`,
     "",
     ...(copies.length ? ["## Files in place of mp3quran's", "", ...copies.map((c) => `- ${c}`), ""] : []),
+    ...(repeats.length ? ["## Where the file repeats itself", "", ...repeats.map((r) => `- ${r}`), ""] : []),
     ...(takenSurahs.length || lost.length
       ? [
           "## Where the aligner lost its place",
@@ -539,10 +543,31 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     ...(shifted.length ? shifted.map((s) => `- ${s}`) : ["None."]),
     "",
   ].join("\n");
-  const pauseCheck = `${percent(count("pause") / total)} of ${total} starts in a pause, ${count("joined")} joined, ${count("off")} off (control ${percent(control / total)})${opinions.length ? `; ${percent(starts.filter(confirmed).length / total)} confirmed with the second opinion, ${errors.length} unconfirmed off` : ""}${follower ? `; light differs from QUA's for ${seconds(lightMs)}` : ""}${takenStarts.length + takenSurahs.length ? `; repaired ${takenStarts.length} starts, ${takenSurahs.length} surahs` : ""}`;
+  const pauseCheck = `${percent(count("pause") / total)} of ${total} starts in a pause, ${count("joined")} joined, ${count("off")} off (control ${percent(control / total)})${opinions.length ? `; ${percent(starts.filter(confirmed).length / total)} confirmed with the second opinion, ${errors.length} unconfirmed off` : ""}${follower ? `; light differs from QUA's for ${seconds(lightMs)}` : ""}${takenStarts.length + takenSurahs.length ? `; repaired ${takenStarts.length} starts, ${takenSurahs.length} surahs` : ""}${repeatedCount ? `; repeats itself in ${repeatedCount} later pass${repeatedCount === 1 ? "" : "es"}` : ""}`;
   const summary = `${source.id}: ${measured.length} files, ${(bytes / 1e9).toFixed(2)} GB, ${rates.join("; ")}; ${pauseCheck}; ${problems.length} problems`;
   const files = entries.map((e, i): [string, string] => [e.file, measured[i]!.path]);
   return parsed?.success ? { reciter: parsed.data, files, report, summary, pauseCheck } : { reciter: null, report, summary, pauseCheck };
+}
+
+/**
+ * A surah's repeated passes (repeatedPasses) as a listener hears them: each run of later passes of ayat in turn, one
+ * after another, is one stretch of the file heard again (Ibrahim Al-Dosari's Ibrahim: ayat 1 to 27, three times).
+ */
+export function repeatNotes(surah: number, found: Repeat[]): string[] {
+  const runs: Repeat[][] = [];
+  for (const r of [...found].sort((a, b) => a.at - b.at)) {
+    const run = runs.at(-1);
+    const last = run?.at(-1);
+    if (run && last && r.ayah === last.ayah + 1 && r.at === last.end) run.push(r);
+    else runs.push([r]);
+  }
+  return runs.map((run) => {
+    const [first, last] = [run[0]!, run.at(-1)!];
+    const ayat = run.length === 1 ? `ayah ${first.ayah}` : `ayat ${first.ayah} ${run.length === 2 ? "and" : "to"} ${last.ayah}`;
+    const nccs = run.map((r) => r.ncc.toFixed(2)).sort();
+    const ncc = nccs[0] === nccs.at(-1) ? nccs[0] : `${nccs[0]} to ${nccs.at(-1)}`;
+    return `${surahName(surah)}: ${ayat}, ${seconds(last.end - first.at)} from ${clock(first.at)}, ${run.length === 1 ? "is" : "are"} the very audio of the pass${run.length === 1 ? "" : "es"} from ${clock(first.of)} (correlation ${ncc})`;
+  });
 }
 
 const percent = (x: number) => (Number.isFinite(x) ? `${(x * 100).toFixed(1)}%` : "n/a");

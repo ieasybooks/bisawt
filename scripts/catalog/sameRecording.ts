@@ -129,6 +129,9 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
  *  second or more. */
 const REPEAT_S = 3;
 
+/** A later pass that is the very audio of an earlier pass of its ayah: from `at` to `end`, a copy of the pass at `of`. */
+export type Repeat = { ayah: number; at: number; end: number; of: number; ncc: number };
+
 /**
  * Later passes whose audio is the same performance as an earlier pass of their
  * ayah: a file that repeats a stretch of itself, not a reciter going back.
@@ -140,16 +143,12 @@ const REPEAT_S = 3;
  * after. `passes` are a surah's (the catalog's `passes`), in time order; each
  * lasts until the next starts, the last until `end`.
  */
-export async function repeatedPasses(
-  file: string,
-  passes: { ayah: number; start: number }[],
-  end: number,
-): Promise<{ ayah: number; at: number; of: number; ncc: number }[]> {
+export async function repeatedPasses(file: string, passes: { ayah: number; start: number }[], end: number): Promise<Repeat[]> {
   const samples = await decode(file);
   const levels = envelope(samples);
   const frame = (ms: number) => Math.max(0, Math.min(levels.length, Math.round(ms / 10)));
   const until = (i: number) => passes[i + 1]?.start ?? end;
-  const found: { ayah: number; at: number; of: number; ncc: number }[] = [];
+  const found: Repeat[] = [];
   passes.forEach(({ ayah, start }, i) => {
     const [from, to] = [frame(start), frame(until(i))];
     const length = Math.min(REPEAT_S * 100, to - from);
@@ -167,7 +166,7 @@ export async function repeatedPasses(
       if (!Number.isFinite(best)) continue;
       const match = fine(samples, samples, (window + length / 2) * FRAME, length * FRAME, (at - window) * FRAME);
       if (match.ncc < SAME.ncc) continue;
-      found.push({ ayah, at: start, of: earlier.start, ncc: match.ncc });
+      found.push({ ayah, at: start, end: until(i), of: earlier.start, ncc: match.ncc });
       break;
     }
   });
