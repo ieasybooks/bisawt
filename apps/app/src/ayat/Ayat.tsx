@@ -226,6 +226,8 @@ export function Ayat({
     },
     [tops, blocks.length, geometry, box.height],
   );
+  // New geometry under a page that stands still (a new size while it is browsed) brings other blocks near the screen.
+  useLayoutEffect(() => reach(m.offset), [reach, m]);
 
   /** Where the page's top should be for the recitation at `ms`. */
   const goal = useCallback(

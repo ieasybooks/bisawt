@@ -359,6 +359,19 @@ test("an ayah reached by the keyboard is drawn where it scrolls to", async ({ pa
   await expect(far).toBeInViewport();
 });
 
+test("the ayat in view are drawn after the window changes width while the page is browsed", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "a wide window's column is already at its widest");
+  await open(page, "/en/alafasy/al-baqarah/100");
+  await expect(page.getByRole("button", { name: /^Ayah 100:/ }).locator("canvas")).toBeInViewport({ timeout: 30_000 });
+  await page.mouse.move(195, 420);
+  await page.mouse.wheel(0, 200);
+  await page.setViewportSize({ width: 430, height: 844 });
+  // Wider, the ayat above are shorter, so later ones come into view where the page stands; before it goes back to the recitation.
+  const inView = page.getByRole("button", { name: /^Ayah 10[6-9]:/ });
+  await expect(inView.first()).toBeInViewport();
+  for (const ayah of await inView.all()) if (await ayah.isVisible()) await expect(ayah.locator("canvas")).toBeAttached({ timeout: 3_000 });
+});
+
 test("search finds a surah by any spelling, and Return plays the top one", async ({ page }) => {
   await leftOff(page, "/en/alafasy/al-fatihah", 1);
   await open(page, "/en");
