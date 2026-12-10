@@ -90,10 +90,16 @@ function r2Bucket(accessKeyId: string, secretAccessKey: string): Bucket {
     region: "auto",
   });
   return {
+    // Asked for as it is stored: R2 compresses JSON for a client that takes gzip, as Bun's does, and then answers
+    // without its length and with a weak ETag.
     async stat(key) {
-      if (!(await client.exists(key))) return null;
-      const { size, etag } = await client.stat(key);
-      return { size, md5: etag.replaceAll('"', "") };
+      const response = await fetch(client.presign(key, { method: "HEAD", expiresIn: 600 }), {
+        method: "HEAD",
+        headers: { "Accept-Encoding": "identity" },
+      });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(`checking ${key}: HTTP ${response.status}`);
+      return { size: Number(response.headers.get("content-length")), md5: (response.headers.get("etag") ?? "").replaceAll('"', "") };
     },
     async put(key, bytes, { contentType, cacheControl }) {
       for (let attempt = 1; ; attempt++) {
