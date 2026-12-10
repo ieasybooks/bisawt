@@ -58,7 +58,7 @@ type Survey = {
   problems: Map<string, number[]>;
 };
 
-export async function survey(sources: ReciterSource[]): Promise<Survey[]> {
+async function survey(sources: ReciterSource[]): Promise<Survey[]> {
   const timed = await recitations("ar");
   const results: Survey[] = sources.map((source) => ({
     source,
@@ -109,7 +109,7 @@ function surahList(surahs: number[]): string {
   return names.length > 6 ? `${names.slice(0, 6).join(", ")} and ${names.length - 6} more` : names.join(", ");
 }
 
-export function shortlistMarkdown(results: Survey[], others: { ar: Recitation[]; en: Recitation[] }): string {
+function shortlistMarkdown(results: Survey[], others: { ar: Recitation[]; en: Recitation[] }): string {
   const rows = results.map((s, i) => {
     const kbps = [...s.kbps].sort().join(", ");
     const khz = [...s.sampleRates].map((r) => `${r / 1000} kHz`).join(", ");

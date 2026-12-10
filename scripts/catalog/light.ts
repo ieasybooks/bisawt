@@ -8,7 +8,7 @@ import { passes } from "@bisawt/catalog";
 import { surahTimings, type AyahTiming, type Timeline } from "./timings.ts";
 
 /** From `start`, the ayah lit (0 for the basmala) until the next one, or nothing (null). */
-export type Lit = { ayah: number | null; start: number };
+type Lit = { ayah: number | null; start: number };
 
 /** A stretch where the two light different ayat: from `start`, `ms` long, and the ayah each lights as it begins. */
 export type Difference = { start: number; ms: number; ours: number; theirs: number };
@@ -16,7 +16,7 @@ export type Difference = { start: number; ms: number; ours: number; theirs: numb
 /** How long after an entry ends its ayah stays lit when nothing follows: an aligner that times nothing there says
  *  nothing about it. QUA leaves an ayah out now and then (Husary's 11:7, Thubaiti's 16:114 to 116), and its row
  *  before ends where that ayah's voice begins. Longer than most pauses between ayat. */
-export const HEARD_MS = 2500;
+const HEARD_MS = 2500;
 
 /** What an aligner's entries light: each its ayah from its start until the next starts, or HEARD_MS after it ends. */
 export function entriesLight(entries: AyahTiming[]): Lit[] {

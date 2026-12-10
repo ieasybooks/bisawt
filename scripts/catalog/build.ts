@@ -1,8 +1,9 @@
 // Builds the catalog for the reciters in catalog/reciters.json, or for the ones
-// named. For each surah it downloads the exact file mp3quran's timings were
-// measured on into ~/.cache/bisawt/audio/<recitation>/, stops unless it is the
-// file mp3quran timed, checks the file, puts the timings in the catalog's
-// shape, and checks every ayah start against the recording's pauses. Writes
+// named. For each reciter it takes every surah's audio as its aligner timed it
+// (mp3quranSource.ts, quaSource.ts) and what to serve in its place (serve.ts),
+// checks the files, repairs what other aligners agree the aligner got wrong
+// (repairs.ts), puts the timings in the catalog's shape (timings.ts), and holds
+// every start to the pause check (pauseCheck.ts). Writes
 // packages/catalog/catalog.json and a report per reciter,
 // ~/.cache/bisawt/reports/<id>.md; see docs/catalog.md.
 //
@@ -33,14 +34,14 @@ import { returns, surahTimings, type AyahTiming, type Words } from "./timings.ts
 
 type Measured = {
   surah: number;
-  /** The file the catalog names: mp3quran's, or one serve.ts put in its place. */
+  /** The file the catalog names: the one the aligner timed, or what serve.ts put in its place. */
   path: string;
   bytes: number;
   sha256: string;
   duration: number;
   kbps: number | null;
   sampleRate: number;
-  /** The file mp3quran timed, and how its times map onto the one served, if that is another. */
+  /** The file the aligner timed, and how its times map onto the one served, if that is another. */
   timed: FileId;
   copy: Served["copy"];
   /** What is wrong with the file. */
@@ -85,7 +86,7 @@ function catalogEntry(source: ReciterSource, surahs: unknown) {
 }
 
 /** `files`: where each of a passing reciter's files is, by its key (files.ts). */
-export type Built = {
+type Built = {
   reciter: Reciter | null;
   files?: [key: string, path: string][];
   report: string;
@@ -93,7 +94,7 @@ export type Built = {
   pauseCheck?: string;
 };
 
-export async function buildReciter(source: ReciterSource): Promise<Built> {
+async function buildReciter(source: ReciterSource): Promise<Built> {
   const recording = source.qua ? await quaRecording(source.qua) : await mp3quranRecording(source);
   if ("refused" in recording)
     return { reciter: null, report: `# ${source.name.en}\n\n${recording.refused}\n`, summary: `${source.id}: ${recording.refused}` };
@@ -113,7 +114,10 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   // The opinions are on the files the aligner timed; moved onto the files served, as the timings are.
   const timedFiles = measured.map((m) => m.timed);
   const opinions = (await opinionsOn(source, timedFiles)).map((o) =>
-    movedOpinion(o, (surah, ms) => (measured[surah - 1]!.copy ? mapTime(ms, measured[surah - 1]!.copy!) : ms)),
+    movedOpinion(o, (surah, ms) => {
+      const { copy } = measured[surah - 1]!;
+      return copy ? mapTime(ms, copy) : ms;
+    }),
   );
   /** The opinion that times every pass (QUA), which the light is held to. */
   const follower = opinions.find((o) => o.timelines);
@@ -175,18 +179,19 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   }
 
   const timingProblems: string[] = [];
-  const timings = new Map<number, ReturnType<typeof surahTimings>>();
+  /** Each surah's timings in the catalog's shape, or none where they can't be had (a problem). */
+  const timings = new Map<number, Timing>();
   for (const m of measured) {
     const t = surahTimings(final.get(m.surah)!, m.surah, m.duration);
-    timings.set(m.surah, t);
     if ("problems" in t) timingProblems.push(...t.problems.map((p) => `${surahName(m.surah)}: ${p}`));
+    else timings.set(m.surah, t);
   }
   // A later pass that is the very audio of an earlier one is the file repeating a stretch of itself, not the reciter
   // going back. The owner doesn't mind an ayah heard again, and the light follows the audio, so it is a note.
-  const withReturns = measured.filter((m) => (timings.get(m.surah) as { again?: unknown }).again);
+  const withReturns = measured.filter((m) => timings.get(m.surah)?.again);
   const repeated = new Map<number, Repeat[]>();
   await inParallel(withReturns, Math.max(1, cpus().length - 2), async (m) => {
-    const found = await repeatedPasses(m.path, passes(timings.get(m.surah) as Timing), m.duration);
+    const found = await repeatedPasses(m.path, passes(timings.get(m.surah)!), m.duration);
     if (found.length) repeated.set(m.surah, found);
   });
   const repeats = [...repeated].sort(([a], [b]) => a - b).flatMap(([surah, found]) => repeatNotes(surah, found));
@@ -199,8 +204,8 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   let lightMs = 0;
   const lightStretches: (Difference & { surah: number })[] = [];
   for (const m of measured) {
-    const t = timings.get(m.surah)!;
-    if (!("ayat" in t)) continue;
+    const t = timings.get(m.surah);
+    if (!t) continue;
     const p = pauses[m.surah - 1]!;
     const judges = fromFollower.has(m.surah) ? others : opinion;
     const inSurah = startsIn(m.surah, final.get(m.surah)!, p, (ayah, voice) => judges.agrees(m.surah, ayah, voice));
@@ -230,10 +235,8 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   const later = starts.filter((s) => s.again);
   const timedByOpinion = starts.filter((s) => s.agreed !== null).length;
 
-  const withBasmala = measured.filter((m) => hasBasmala(m.surah) && "ayat" in timings.get(m.surah)!);
-  const noBasmala = withBasmala
-    .filter((m) => (timings.get(m.surah) as { basmala: number | null }).basmala === null)
-    .map((m) => surahName(m.surah));
+  const withBasmala = measured.filter((m) => hasBasmala(m.surah) && timings.has(m.surah));
+  const noBasmala = withBasmala.filter((m) => timings.get(m.surah)!.basmala === null).map((m) => surahName(m.surah));
   const returned = measured.flatMap((m) => returns(final.get(m.surah)!).map((ayah) => `${m.surah}:${ayah}`));
 
   const count = (v: Verdict) => starts.filter((s) => s.verdict === v).length;
@@ -246,15 +249,15 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     ...pauseProblems,
   ];
   const entries: SurahAudio[] = measured.map((m) => {
-    const t = timings.get(m.surah)!;
+    const t = timings.get(m.surah);
     return {
       file: `${source.id}/${surahNumber(m.surah)}.${m.sha256.slice(0, 12)}.mp3`,
       bytes: m.bytes,
       sha256: m.sha256,
       duration: m.duration,
-      basmala: "ayat" in t ? t.basmala : null,
-      ayat: "ayat" in t ? t.ayat : [],
-      again: "ayat" in t ? t.again : undefined,
+      basmala: t ? t.basmala : null,
+      ayat: t ? t.ayat : [],
+      again: t?.again,
     };
   });
   const parsed = problems.length ? null : catalogEntry(source, entries);

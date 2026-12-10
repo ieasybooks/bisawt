@@ -65,7 +65,7 @@ async function kept<T>(name: string, make: () => Promise<T>): Promise<T> {
   return made;
 }
 
-/** mp3quran's timings for the file it timed, moved onto a copy. A copy may begin a moment into the first breath of the
+/** The aligner's timings of the file it timed, moved onto a copy. A copy may begin a moment into the first breath of the
  *  original (archive.org's Abdul Basit, 100 ms in), and what is before its start is at its start. */
 export const movedTimings = (entries: AyahTiming[], mapping: Mapping): AyahTiming[] =>
   entries.map(([ayah, start, end]) => [ayah, Math.max(0, mapTime(start, mapping)), Math.max(0, mapTime(end, mapping))]);

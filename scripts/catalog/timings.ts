@@ -12,10 +12,10 @@ export type Words = [start: number, end: number][];
  *  where it times none (mp3quran's basmala). */
 export type Timeline = { entries: AyahTiming[]; words: (Words | null)[] };
 
-/** How far ahead of its voice an ayah starts. mp3quran's starts sit at the
+/** How far ahead of its voice an ayah starts. An aligner's starts sit at the
  *  voice, so a tap there could clip the first consonant; this puts the start
  *  inside the pause before it. */
-export const LEAD_MS = 200;
+const LEAD_MS = 200;
 
 /** An entry timed inside an earlier one's span is a return within that ayah,
  *  which goes on where the return ends, when the next entry starts at least
@@ -25,9 +25,9 @@ export const LEAD_MS = 200;
  *  mujawwad) where the next entry starts 2.5 s or more later, and never where
  *  it starts within 1.1 s (9 December 2026, the 24 reciters in the catalog
  *  and the 6 prayer recordings). */
-export const RESUME_MS = 2000;
+const RESUME_MS = 2000;
 
-/** One surah's timings in the catalog's shape, from mp3quran's (mp3quran.ts):
+/** One surah's timings in the catalog's shape, from an aligner's entries:
  *  when the basmala and each ayah are first recited, ayah 1 first, and every
  *  later pass, in time order.
  *
@@ -108,8 +108,7 @@ export function passesOf(entries: AyahTiming[]): TimedPass[] {
 }
 
 /** Where the reciter goes back to an ayah before the furthest one he has
- *  reached, as an imam does in prayer. With one start per ayah, the ayat page
- *  lights the later ayah all through the repeat. */
+ *  reached, as an imam does in prayer: the report counts them. */
 export function returns(entries: AyahTiming[]): number[] {
   let furthest = 0;
   return entries.flatMap(([ayah]) => {

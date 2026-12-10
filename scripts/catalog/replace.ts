@@ -10,7 +10,7 @@ import { download } from "./download.ts";
 import { CACHE, surahNumber } from "./paths.ts";
 import type { ReciterSource } from "./reciters.ts";
 
-export const replacementUrl = (from: string, surah: number) => from.replace("{surah:03d}", surahNumber(surah));
+const replacementUrl = (from: string, surah: number) => from.replace("{surah:03d}", surahNumber(surah));
 
 /** The copy that takes the place of mp3quran's file for this surah, downloaded and checked, or null. */
 export async function replacement(source: ReciterSource, surah: number): Promise<string | null> {

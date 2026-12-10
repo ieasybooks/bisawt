@@ -81,15 +81,15 @@ export async function quaTimings(slug: string): Promise<{ rows: QuaRow[]; specia
   return { rows: verses.rows, specials: specials.chapters };
 }
 
-/** Where the canonical take of each ayah starts, at its voice, by surah:
- *  milliseconds from the start of the chapter's file (offsets added). */
-export function quaStarts(rows: QuaRow[], offsets: Record<string, number> = {}): Map<number, Map<number, number>> {
+/** Where the canonical take of each ayah starts, at its voice, by surah: milliseconds from the start of the
+ *  chapter's file, for a recording whose chapters each have their own (no `chapter_offsets_ms`). */
+export function quaStarts(rows: QuaRow[]): Map<number, Map<number, number>> {
   const surahs = new Map<number, Map<number, number>>();
   for (const [ref, start, , canonical] of rows) {
     if (!canonical) continue;
     const [surah, ayah] = ref.split(":").map(Number) as [number, number];
     if (!surahs.has(surah)) surahs.set(surah, new Map());
-    surahs.get(surah)!.set(ayah, start + (offsets[String(surah)] ?? 0));
+    surahs.get(surah)!.set(ayah, start);
   }
   return surahs;
 }

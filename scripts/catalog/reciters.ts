@@ -37,7 +37,7 @@ export type ReciterSource = z.infer<typeof ReciterSource>;
 /** Where a reciter's audio and timings come from, in a word: `maher-muaiqly/r3`, or `qua/raad_al_kurdi_yt`. */
 export const originOf = (r: ReciterSource) => r.recitation ?? `qua/${r.qua}`;
 
-export const RECITERS_FILE = join(REPO, "catalog", "reciters.json");
+const RECITERS_FILE = join(REPO, "catalog", "reciters.json");
 
 export function loadReciters(): ReciterSource[] {
   const list = z.array(ReciterSource).parse(JSON.parse(readFileSync(RECITERS_FILE, "utf8")));

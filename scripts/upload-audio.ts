@@ -46,7 +46,7 @@ async function putChecked(bucket: Bucket, key: string, bytes: Uint8Array, header
   return "uploaded";
 }
 
-export type Progress = (line: string) => void;
+type Progress = (line: string) => void;
 
 /** Uploads the files of `only` (every reciter when empty), `jobs` at a time, then the catalog when every reciter was asked for. */
 export async function uploadCatalog(

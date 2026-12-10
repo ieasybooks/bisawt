@@ -98,7 +98,7 @@ export function timingsOn(code: string, surah: number, sha256: string, timed: Ti
 
 /** Every time mp3quran heard a word of this ayah, wherever it is: its word timings find an ayah's words again where
  *  the reciter goes back to it. */
-export const wordsOf = (timed: TimedSurah, ayah: number): [number, number][] =>
+const wordsOf = (timed: TimedSurah, ayah: number): [number, number][] =>
   Object.values(timed.word_timings.ayahs[String(ayah)] ?? {}).flatMap((times) =>
     times.map(([start, end]): [number, number] => [start, end]),
   );

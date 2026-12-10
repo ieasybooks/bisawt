@@ -1,5 +1,5 @@
-// A second opinion on mp3quran's timings: another project's alignment of the
-// very same files, made apart from mp3quran's. The pause check confirms a start
+// A second opinion on a recording's timings: another alignment of the very
+// same files, made apart from its aligner's. The pause check confirms a start
 // by the pause before it, which a reciter who barely pauses (Sudais joins ayat
 // in under 200 ms) or whose echo fills his pauses (Hani Al-Rifai) doesn't
 // leave. Two aligners built apart that hear the same ayah begin at the same
@@ -10,6 +10,8 @@
 // - voltarostudio/quran-word-timings-mp3quran on Hugging Face: its own CTC
 //   alignment of 139 mp3quran recordings, made without mp3quran's timings,
 //   used only for the files whose sha256 it lists equals ours.
+// - Our own alignment of single surahs (catalog/aligned.json), made where
+//   nothing else times a recording.
 import { createHash } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -26,7 +28,7 @@ export type Starts = Map<number, Map<number, number>>;
 /** An opinion: who gives it (`name`, and `source` with what of the recording it times), where it hears each ayah first
  *  begin (its canonical take), and, where it times every pass, each surah's timeline. */
 export type Opinion = { name: string; source: string; starts: Starts; timelines?: Map<number, Timeline> };
-/** What the build knows of each file: its surah, size and checksum. */
+/** What the build knows of each file the aligner timed: its surah, size, checksum and where it is. */
 export type FileId = { surah: number; bytes: number; sha256: string; path: string };
 
 const VOLTARO = "voltarostudio/quran-word-timings-mp3quran";
@@ -38,7 +40,8 @@ const VOLTARO_FILES = {
 };
 
 /** Where mp3quran serves a recording's files, which its v4 addresses redirect to. */
-const cdnUrl = (code: string, surah: number) => `https://cdn.mp3quran.net/audio/${code}/${surahNumber(surah)}.mp3`;
+const cdnFolder = (code: string) => `https://cdn.mp3quran.net/audio/${code}/`;
+const cdnUrl = (code: string, surah: number) => `${cdnFolder(code)}${surahNumber(surah)}.mp3`;
 
 async function voltaroFile(name: keyof typeof VOLTARO_FILES): Promise<string[]> {
   const file = join(CACHE, "voltaro", VOLTARO_REVISION, name);
@@ -52,8 +55,8 @@ async function voltaroFile(name: keyof typeof VOLTARO_FILES): Promise<string[]> 
 }
 
 /** voltarostudio's ayah starts for the files it aligned that are byte for byte ours. */
-export async function voltaroOpinion(code: string, files: FileId[]): Promise<Opinion | null> {
-  const folder = `https://cdn.mp3quran.net/audio/${code}/`;
+async function voltaroOpinion(code: string, files: FileId[]): Promise<Opinion | null> {
+  const folder = cdnFolder(code);
   let name: string | undefined;
   const same = new Set<number>();
   for (const line of await voltaroFile("audio-sha256.csv")) {
@@ -80,7 +83,7 @@ export async function voltaroOpinion(code: string, files: FileId[]): Promise<Opi
  *  and MD5 (the CDN's ETag) as ours, last modified before it. QUA publishes no
  *  checksum of the files it aligned, but its cut checked each one was still
  *  the file it had aligned. */
-export async function quaOpinion(code: string, files: FileId[]): Promise<Opinion | null> {
+async function quaOpinion(code: string, files: FileId[]): Promise<Opinion | null> {
   const recording = (await quaCatalog()).find((r) => {
     const urls = Object.entries(r.audio.chapter_urls);
     return urls.length && !r.audio.chapter_offsets_ms && urls.every(([surah, url]) => url === cdnUrl(code, Number(surah)));
@@ -117,7 +120,7 @@ async function unchangedSinceCut(url: string, file: FileId): Promise<boolean> {
 /** Our own alignment of single surahs, kept in catalog/aligned.json by recording (`originOf`) and surah: where each
  *  ayah's voice begins in the file whose sha256 it names, which nothing else times. Made where the pause check can't
  *  settle a surah of a recording no other aligner times; see docs/catalog.md. */
-export const ALIGNED_FILE = join(REPO, "catalog", "aligned.json");
+const ALIGNED_FILE = join(REPO, "catalog", "aligned.json");
 type Aligned = Record<string, Record<string, { sha256: string; ayat: number[] }>>;
 
 export function ourAlignment(origin: string, files: FileId[]): Opinion | null {
@@ -157,7 +160,7 @@ export function movedOpinion(opinion: Opinion, move: (surah: number, ms: number)
   return { ...opinion, starts, ...(timelines && { timelines }) };
 }
 
-/** Where mp3quran's v4 hears each ayah begin: its first pass, at the voice. */
+/** Where the recording's aligner hears each ayah begin: its first pass, at the voice. */
 export function voiceStarts(entries: AyahTiming[]): Map<number, number> {
   const voices = new Map<number, number>();
   for (const [ayah, start] of entries) if (ayah > 0 && !voices.has(ayah)) voices.set(ayah, start);
@@ -165,7 +168,7 @@ export function voiceStarts(entries: AyahTiming[]): Map<number, number> {
 }
 
 /** An opinion's way of placing a start is measured on at least this many surahs besides the one judged. */
-export const OFFSET_SURAHS = 3;
+const OFFSET_SURAHS = 3;
 
 /** Each aligner puts an ayah's start by its own convention, the same all
  *  through a recording: QUA 40 to 135 ms before v4's (290 ms in Husary's

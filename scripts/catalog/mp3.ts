@@ -165,4 +165,4 @@ export function fileProblems(scan: Mp3Scan): string[] {
  *  some frames to make up for it. One that never does plays 0.1 to 0.5% longer
  *  than its bytes say, so a player that finds a time by arithmetic lands
  *  late, 2.3 s at 1,000 s, and later the further into the file. */
-export const unpaddedMs = (scan: Mp3Scan, kbps: number) => Math.round(scan.ms - (scan.audioBytes * 8) / kbps);
+const unpaddedMs = (scan: Mp3Scan, kbps: number) => Math.round(scan.ms - (scan.audioBytes * 8) / kbps);
