@@ -199,7 +199,7 @@ About **two days**:
 
 ## Reproducing
 
-From the worktree, with the venv in `scripts/align/requirements.txt` and the builder's downloads in `~/.cache/bisawt/audio/`:
+From the worktree, with the venv in `scripts/align/requirements.txt` and the builder's downloads in `~/.cache/bisawt/audio/`. These are the commands of 9 December, which name a recording by its mp3quran read number and read the builder's cache as it was laid out then: the read's files in `audio/<read>/`, and the reads' list in `mp3quran/reads.json`. The builder untangled the next day keeps them by the recording's code (`audio/maher-muaiqly/r3/`, [catalog.md](catalog.md)) and keeps no such list, so `locate.py`, `mp3quran_v4.py` and `qua_timings.py` don't run against today's cache as they are; `align.py` does, given the files with `--files`.
 
 ```sh
 PY=~/.cache/bisawt/align/venv/bin/python
