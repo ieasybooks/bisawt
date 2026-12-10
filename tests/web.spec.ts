@@ -456,7 +456,8 @@ test("Share hands the browser the link once, and a share put away copies nothing
       shared.push(data!);
       throw new DOMException("put away", "AbortError");
     };
-    navigator.clipboard.writeText = async (text) => void copied.push(text);
+    // Defined, as a page served over plain http on another machine has no clipboard to share with.
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => void copied.push(text) } });
   });
   await leftOff(page, "/en/alafasy/al-kahf/10", 10);
   await open(page, "/en");
