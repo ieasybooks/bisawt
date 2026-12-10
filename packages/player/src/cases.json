@@ -71,6 +71,14 @@
         "state": { "reciter": "a", "surah": 1, "ayah": null },
         "commands": [{ "type": "load", "reciter": "a", "surah": 1, "ms": 0, "play": false }]
       }
+    },
+    {
+      "name": "a kept place past its surah's last ayah opens the surah from its start",
+      "kept": { "reciter": "a", "surah": 3, "places": { "3": 9 } },
+      "expect": {
+        "state": { "reciter": "a", "surah": 3, "ayah": null, "playing": false, "places": {} },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": false }]
+      }
     }
   ],
   "start": { "reciter": "a", "surah": 2, "ayah": null, "playing": false, "places": {}, "sleep": { "kind": "off" } },
@@ -117,6 +125,12 @@
       "name": "playing the current surah while paused just plays",
       "events": [{ "type": "playSurah", "surah": 2, "now": 0 }],
       "expect": { "state": { "playing": true }, "commands": [{ "type": "play" }] }
+    },
+    {
+      "name": "playing the surah already playing does nothing",
+      "state": { "playing": true },
+      "events": [{ "type": "playSurah", "surah": 2, "now": 0 }],
+      "expect": { "state": { "surah": 2, "playing": true }, "commands": [] }
     },
     {
       "name": "the position moves the ayah and keeps the place",
@@ -275,6 +289,12 @@
         "state": { "surah": 3, "ayah": null, "places": {} },
         "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": true }]
       }
+    },
+    {
+      "name": "stepping past An-Nas's last ayah does nothing",
+      "state": { "surah": 114, "ayah": 3, "playing": true, "places": { "114": 3 } },
+      "events": [{ "type": "stepAyah", "by": 1, "ms": 2500 }],
+      "expect": { "state": { "surah": 114, "ayah": 3, "playing": true }, "commands": [] }
     },
     {
       "name": "where the reciter goes back, the ayah he goes back to is lit and kept as the place",
@@ -451,6 +471,15 @@
       }
     },
     {
+      "name": "the end of a surah keeps a sleep timer that hasn't run out",
+      "state": { "ayah": 3, "playing": true, "places": { "2": 3 }, "sleep": { "kind": "timer", "endsAt": 900000 } },
+      "events": [{ "type": "ended", "now": 0 }],
+      "expect": {
+        "state": { "surah": 3, "playing": true, "sleep": { "kind": "timer", "endsAt": 900000 } },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": true }]
+      }
+    },
+    {
       "name": "stop after this surah moves to the next surah, paused, and turns sleep off",
       "state": { "playing": true, "ayah": 3, "sleep": { "kind": "surahEnd" } },
       "events": [{ "type": "ended", "now": 0 }],
@@ -476,6 +505,15 @@
         { "type": "position", "ms": 9100, "now": 6000 }
       ],
       "expect": { "state": { "ayah": 2, "playing": true, "sleep": { "kind": "off" } }, "commands": [] }
+    },
+    {
+      "name": "paused, a sleep timer that ran out leaves a seek where it lands",
+      "state": { "ayah": 1, "places": { "2": 1 }, "sleep": { "kind": "timer", "endsAt": 1000 } },
+      "events": [{ "type": "position", "ms": 9100, "now": 2000 }],
+      "expect": {
+        "state": { "ayah": 2, "playing": false, "places": { "2": 2 }, "sleep": { "kind": "timer", "endsAt": 1000 } },
+        "commands": []
+      }
     },
     {
       "name": "resuming before a sleep timer runs out keeps it",
