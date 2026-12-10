@@ -15,27 +15,23 @@ import { inParallel } from "./download.ts";
 import { FILES, keep, keepChecked } from "./files.ts";
 import { levels } from "./envelope.ts";
 import { ayahName, clock, percent, seconds, surahName } from "./format.ts";
-import { entriesLight, lightDifferences, LIGHT_MS, type Difference } from "./light.ts";
-import { LOST_MS, lostPlaces } from "./lostPlace.ts";
+import { lightAgainst, type Difference } from "./light.ts";
+import { LOST_MS } from "./lostPlace.ts";
 import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
 import { mp3quranRecording } from "./mp3quranSource.ts";
 import { audioFile, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.ts";
-import { CONFIRMED, CONTROL_SHIFT_MS, isConfirmed, isError, pauseCheckProblems, startsIn, type Shift, type Start } from "./pauseCheck.ts";
+import { CONTROL_SHIFT_MS, isConfirmed, isError, pauseCheckProblems, startsIn, type Shift, type Start } from "./pauseCheck.ts";
 import { betterShift, findPauses, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict, type Verdict } from "./pauses.ts";
 import { quaRecording } from "./quaSource.ts";
 import { loadReciters, originOf, type ReciterSource } from "./reciters.ts";
 import type { Recording } from "./recording.ts";
-import { onAlignersReference, opinionStarts, sides, whoLost } from "./repairs.ts";
+import { lostSurah, opinionStarts } from "./repairs.ts";
 import { mapTime, repeatedPasses, type Repeat } from "./sameRecording.ts";
 import { agreement, movedOpinion, opinionsOn, voiceStarts, type FileId, type Opinion } from "./secondOpinion.ts";
 import { movedTimings, served, type Served } from "./serve.ts";
-import { passesOf, returns, surahTimings, type AyahTiming, type Timeline, type TimedPass, type Words } from "./timings.ts";
+import { returns, surahTimings, type AyahTiming, type Words } from "./timings.ts";
 
 export const CATALOG_FILE = join(REPO, "packages", "catalog", "catalog.json");
-/** A surah's timeline is taken whole from QUA only where it is itself confirmed on this share of its starts there:
- *  the share the second opinions' check holds a whole recording to. */
-const TAKEN_CONFIRMED = CONFIRMED.share;
-
 type Measured = {
   surah: number;
   /** The file the catalog names: mp3quran's, or one serve.ts put in its place. */
@@ -98,13 +94,6 @@ export type Built = {
   pauseCheck?: string;
 };
 
-/** The light against an opinion's timeline of the same file: our passes and its rows, each lighting its ayah. */
-const differences = (entries: AyahTiming[], timeline: Timeline, surah: number, duration: number): Difference[] => {
-  const ours = surahTimings(entries, surah, duration);
-  if (!("ayat" in ours)) return [];
-  return lightDifferences(passes(ours), entriesLight(timeline.entries), duration);
-};
-
 export async function buildReciter(source: ReciterSource): Promise<Built> {
   const recording = source.qua ? await quaRecording(source.qua) : await mp3quranRecording(source);
   if ("refused" in recording)
@@ -129,136 +118,62 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   );
   /** The opinion that times every pass (QUA), which the light is held to. */
   const follower = opinions.find((o) => o.timelines);
-  const followerAt = follower ? opinions.indexOf(follower) : -1;
+  const followerName = follower?.name ?? "an opinion that times every pass";
   const firstVoices = new Map(measured.map((m) => [m.surah, voiceStarts(m.entries)]));
   const opinion = agreement(opinions, firstVoices);
+  const thirdOpinions = opinions.filter((o) => o !== follower);
+  const thirds = agreement(thirdOpinions, firstVoices);
   // A surah taken from the follower is checked by the others: the rest, and the aligner's own timings, which lost
   // their place in a stretch, not all through (Al-Jalil's An-Naml: v4 times the second pass of 65 to 93 as QUA does).
   const own: Opinion = {
+    name: aligner,
     source: aligner,
     starts: firstVoices,
     timelines: new Map(measured.map((m) => [m.surah, { entries: m.entries, words: [] }])),
   };
-  const others = agreement([...opinions.filter((o) => o !== follower), own], firstVoices);
+  const others = agreement([...thirdOpinions, own], firstVoices);
 
-  // Where the aligner lost its place, the follower's timeline of the surah, if the evidence says the aligner is the one
-  // that lost it, and that timeline passes every check on these bytes.
-  const thirds = agreement(
-    opinions.filter((o) => o !== follower),
-    firstVoices,
-  );
-  const thirdNames = opinions.filter((o) => o !== follower).map((o) => o.source.split(" (")[0]);
-  const followerName = follower?.source.split(" (")[0] ?? "an opinion that times every pass";
-  const others3 = `${thirdNames.join(" or ")} side${thirdNames.length === 1 ? "s" : ""}`;
+  const final = new Map(measured.map((m) => [m.surah, m.entries]));
+  const fromFollower = new Set<number>();
   const lost: string[] = [];
   const takenSurahs: string[] = [];
-  const fromFollower = new Set<number>();
-  const final = new Map<number, AyahTiming[]>();
   for (const m of measured) {
-    const timeline = follower?.timelines?.get(m.surah);
-    const lostEntries = lostPlaces(m.raw, m.words);
-    const wordless = lostEntries.map(
-      ({ entry: [ayah, start, end], wordless }) =>
-        `${aligner} lost its place: ayah ${ayah}'s entry runs ${seconds(end - start)} from ${clock(start)}, with none of its words for ${seconds(wordless)}`,
+    const found = lostSurah(
+      m.surah,
+      { name: aligner, ...m },
+      {
+        name: followerName,
+        source: follower?.source ?? "",
+        timeline: follower?.timelines?.get(m.surah),
+        offset: follower ? opinion.offset(opinions.indexOf(follower), m.surah) : null,
+      },
+      { names: thirdOpinions.map((o) => o.name), heard: (ayah) => thirds.heard(m.surah, ayah) },
+      (p) => verdictIn(m.surah)(p.at) === "pause" || others.agrees(m.surah, p.ayah, p.voice) === true,
     );
-    const stretches = timeline ? differences(m.entries, timeline, m.surah, m.duration).filter((d) => d.ms > LIGHT_MS) : [];
-    const astray = stretches.map(
-      (d) => `the light differs from ${followerName}'s for ${seconds(d.ms)} from ${clock(d.start)}, ayah ${d.ours} against ${d.theirs}`,
-    );
-    // Timings the aligner can't give at all, such as going back twice in a row, are its place lost too, and leave
-    // nothing of its own to keep.
-    const own = surahTimings(m.entries, m.surah, m.duration);
-    const shapeless = "problems" in own ? own.problems.map((p) => `${aligner}'s timings: ${p}`) : [];
-    final.set(m.surah, m.entries);
-    if (!wordless.length && !astray.length && !shapeless.length) continue;
-    const why = [...wordless, ...astray, ...shapeless];
-    // Its timeline goes on the aligner's reference, by its own difference from it in the other surahs. Where no
-    // opinion times every pass (Muhammad Al-Muhaisni), there is none to take, nor a difference to measure.
-    const by = timeline ? opinion.offset(followerAt, m.surah) : null;
-    const taken = timeline && by !== null ? onAlignersReference(timeline.entries, by) : null;
-    // Who lost its place: the other opinions' word, where the two part.
-    const within = [
-      ...lostEntries.map(({ entry }): [number, number] => {
-        const [, start, end] = m.entries[m.raw.indexOf(entry)]!;
-        return [start, end];
-      }),
-      ...stretches.map((d): [number, number] => [d.start, d.start + d.ms]),
-    ];
-    const sided = taken ? sides(m.entries, taken, (ayah) => thirds.heard(m.surah, ayah), within) : { follower: [], aligner: [] };
-    const lostIt = shapeless.length ? "aligner" : whoLost(wordless.length > 0, sided);
-    const said = [
-      ...(sided.follower.length ? [`${others3} with ${followerName} at ayat ${sided.follower.join(", ")}`] : []),
-      ...(sided.aligner.length ? [`${others3} with ${aligner} at ayat ${sided.aligner.join(", ")}`] : []),
-    ];
-    const confirmed = taken && confirmation(taken, m.surah);
-    const against =
-      lostIt === "split"
-        ? [`the evidence is split, so no one can tell which aligner lost its place`]
-        : lostIt === "follower"
-          ? // An opinion that times each ayah once can't follow a return, and puts the ayah after it where the return
-            // begins, as an aligner that missed it does (Al-Ajmi's 69:25), so its word alone keeps nothing.
-            [`nothing else says ${aligner} lost its place, so ${followerName}'s timeline isn't taken`]
-          : lostIt === "unknown"
-            ? [
-                `nothing tells which aligner lost its place: ${aligner}'s words don't, and ${thirdNames.length ? `${thirdNames.join(" and ")} hear${thirdNames.length === 1 ? "s" : ""} no ayah there begin where one has it and the other doesn't` : "no other opinion times it"}`,
-              ]
-            : !timeline
-              ? [`no other opinion times every pass of it`]
-              : by === null
-                ? [`${followerName}'s way of placing a start can't be measured without it`]
-                : [
-                    ...timelineProblems(timeline, m),
-                    ...(confirmed!.of && confirmed!.confirmed.length >= TAKEN_CONFIRMED * confirmed!.of
-                      ? []
-                      : [
-                          `its timeline is confirmed on only ${confirmed!.confirmed.length} of its ${confirmed!.of} starts (${percent(confirmed!.confirmed.length / confirmed!.of)}), under ${percent(TAKEN_CONFIRMED)}: not ${confirmed!.not.map((p) => `${p.ayah} at ${clock(p.at)}`).join(", ")}`,
-                        ]),
-                  ];
-    if (against.length) {
-      // Timings the aligner can't give are among the problems already, as they stay.
-      lost.push(...[...wordless, ...astray].map((w) => `${surahName(m.surah)}: ${w}; ${[...said, ...against].join("; ")}`));
-      continue;
+    if (!found) continue;
+    if ("lost" in found) lost.push(...found.lost);
+    else {
+      final.set(m.surah, found.taken);
+      fromFollower.add(m.surah);
+      takenSurahs.push(found.note);
     }
-    final.set(m.surah, taken!);
-    fromFollower.add(m.surah);
-    takenSurahs.push(
-      `${surahName(m.surah)}: ${[...why, ...said].join("; ")}; taken from ${follower!.source}, ${timeline!.entries.length} entries, each ${Math.abs(by!)} ms ${by! < 0 ? "later" : "earlier"} on ${aligner}'s reference, ${confirmed!.confirmed.length} of its ${confirmed!.of} starts confirmed`,
-    );
-  }
-
-  /** How many of a timeline's starts, on the aligner's reference, are confirmed: in a pause, or agreed by an opinion
-   *  other than the one it came from (the aligner's own timings among them, as they lost their place in a stretch). */
-  function confirmation(entries: AyahTiming[], surah: number): { confirmed: TimedPass[]; not: TimedPass[]; of: number } {
-    const recited = passesOf(entries).filter((p) => p.ayah > 0);
-    const isConfirmed = (p: TimedPass) => verdictIn(surah)(p.at) === "pause" || others.agrees(surah, p.ayah, p.voice) === true;
-    return { confirmed: recited.filter(isConfirmed), not: recited.filter((p) => !isConfirmed(p)), of: recited.length };
-  }
-
-  /** Why an opinion's timeline of a surah won't do: its shape, or its own lost place. Its starts then face the pause
-   *  check with the reciter's others, confirmed by the other opinions. */
-  function timelineProblems(timeline: Timeline, m: Measured): string[] {
-    const timings = surahTimings(timeline.entries, m.surah, m.duration);
-    if ("problems" in timings) return timings.problems.map((p) => `its timeline: ${p}`);
-    const itsLost = lostPlaces(timeline.entries, timeline.words);
-    return itsLost.length ? [`its timeline loses its place too, at ayah ${itsLost[0]!.entry[0]}`] : [];
   }
 
   // A start off a pause, which every opinion hears elsewhere, in a pause.
   const takenStarts: string[] = [];
-  if (opinions.length >= 2)
-    for (const m of measured) {
-      if (fromFollower.has(m.surah)) continue;
-      const { entries, taken } = opinionStarts(final.get(m.surah)!, {
-        verdict: verdictIn(m.surah),
-        agrees: (ayah, voice) => opinion.agrees(m.surah, ayah, voice),
-        heard: (ayah) => opinion.heard(m.surah, ayah),
-      });
-      final.set(m.surah, entries);
-      for (const { ayah, from, to } of taken)
-        takenStarts.push(
-          `${ayahName(m.surah, ayah)}: ${aligner}'s voice at ${clock(from)} is off a pause; the opinions hear it begin ${seconds(Math.abs(to - from))} ${to > from ? "later" : "earlier"}, in a pause`,
-        );
-    }
+  for (const m of measured) {
+    if (fromFollower.has(m.surah)) continue;
+    const { entries, taken } = opinionStarts(final.get(m.surah)!, {
+      verdict: verdictIn(m.surah),
+      agrees: (ayah, voice) => opinion.agrees(m.surah, ayah, voice),
+      heard: (ayah) => opinion.heard(m.surah, ayah),
+    });
+    final.set(m.surah, entries);
+    for (const { ayah, from, to } of taken)
+      takenStarts.push(
+        `${ayahName(m.surah, ayah)}: ${aligner}'s voice at ${clock(from)} is off a pause; the opinions hear it begin ${seconds(Math.abs(to - from))} ${to > from ? "later" : "earlier"}, in a pause`,
+      );
+  }
 
   const timingProblems: string[] = [];
   const timings = new Map<number, ReturnType<typeof surahTimings>>();
@@ -305,7 +220,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     }
     const timeline = follower?.timelines?.get(m.surah);
     if (timeline && !fromFollower.has(m.surah))
-      for (const d of differences(final.get(m.surah)!, timeline, m.surah, m.duration))
+      for (const d of lightAgainst(final.get(m.surah)!, timeline, m.surah, m.duration))
         if (d.ms > 1000) {
           lightMs += d.ms;
           lightStretches.push({ ...d, surah: m.surah });
@@ -377,9 +292,9 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     `- Every start moved ${CONTROL_SHIFT_MS / 1000} s, as a control: ${percent(control / total)} in a pause`,
     `- Pauses are ${depth.toFixed(1)} dB below the voice around them in this recording`,
     `- Second opinion: ${opinions.length ? `${opinions.map((o) => o.source).join("; ")}; it agrees on ${agreedOn} of the ${timedByOpinion} passes it times, which confirms ${starts.filter(isConfirmed).length} of ${total} (${percent(starts.filter(isConfirmed).length / total)}), and leaves ${errors.length} off a pause unconfirmed; of the ${later.length} later passes, ${later.filter(isConfirmed).length} confirmed (${later.filter((s) => s.agreed).length} by an opinion), ${later.filter(isError).length} errors` : "none"}`,
-    `- Light against ${follower ? follower.source.split(" (")[0] : "an opinion that times every pass"}: ${follower ? `differs for ${seconds(lightMs)} in all, in stretches over a second, the longest ${seconds(longest[0]?.ms ?? 0)}${fromFollower.size ? `, besides the surahs taken from it` : ""}` : "none times these files"}`,
+    `- Light against ${followerName}: ${follower ? `differs for ${seconds(lightMs)} in all, in stretches over a second, the longest ${seconds(longest[0]?.ms ?? 0)}${fromFollower.size ? `, besides the surahs taken from it` : ""}` : "none times these files"}`,
     `- Lost place (an entry holding none of its ayah's words for over ${seconds(LOST_MS)}): ${lost.length + takenSurahs.length ? `${lost.length + takenSurahs.length}, below` : "none"}`,
-    `- Repairs: ${takenStarts.length} starts taken from the opinions, ${takenSurahs.length} surahs from ${follower?.source.split(" (")[0] ?? "an opinion"}`,
+    `- Repairs: ${takenStarts.length} starts taken from the opinions, ${takenSurahs.length} surahs from ${follower?.name ?? "an opinion"}`,
     `- Basmala: said in ${withBasmala.length - noBasmala.length} of ${withBasmala.length} surahs${noBasmala.length ? `; not in ${noBasmala.join(", ")}` : ""}`,
     `- Goes back to an ayah already recited, as in prayer: ${returned.length ? `${returned.length} time${returned.length === 1 ? "" : "s"}, at ${returned.slice(0, 20).join(", ")}${returned.length > 20 ? " …" : ""}` : "never"}`,
     `- Files in place of mp3quran's: ${copies.length ? `${copies.length}, below` : "none"}`,
@@ -399,7 +314,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     ...(takenStarts.length ? ["## Starts taken from the opinions", "", ...takenStarts.map((t) => `- ${t}`), ""] : []),
     ...(longest.length
       ? [
-          `## Where the light differs from ${follower!.source.split(" (")[0]}'s, the longest first`,
+          `## Where the light differs from ${follower!.name}'s, the longest first`,
           "",
           ...longest
             .slice(0, 20)

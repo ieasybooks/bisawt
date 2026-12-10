@@ -23,8 +23,9 @@ import type { AyahTiming, Timeline } from "./timings.ts";
 
 /** By surah, where each ayah's voice begins, in milliseconds from the start of our file. */
 export type Starts = Map<number, Map<number, number>>;
-/** An opinion: where it hears each ayah first begin (its canonical take), and, where it times every pass, each surah's timeline. */
-export type Opinion = { source: string; starts: Starts; timelines?: Map<number, Timeline> };
+/** An opinion: who gives it (`name`, and `source` with what of the recording it times), where it hears each ayah first
+ *  begin (its canonical take), and, where it times every pass, each surah's timeline. */
+export type Opinion = { name: string; source: string; starts: Starts; timelines?: Map<number, Timeline> };
 /** What the build knows of each file: its surah, size and checksum. */
 export type FileId = { surah: number; bytes: number; sha256: string; path: string };
 
@@ -69,7 +70,8 @@ export async function voltaroOpinion(code: string, files: FileId[]): Promise<Opi
     if (!starts.has(Number(surah))) starts.set(Number(surah), new Map());
     starts.get(Number(surah))!.set(Number(ayah), Number(start));
   }
-  return { source: `${VOLTARO}@${VOLTARO_REVISION.slice(0, 7)} (${name}, ${starts.size} surahs)`, starts };
+  const by = `${VOLTARO}@${VOLTARO_REVISION.slice(0, 7)}`;
+  return { name: by, source: `${by} (${name}, ${starts.size} surahs)`, starts };
 }
 
 /** QUA's canonical starts and every pass it times, where its release times
@@ -93,7 +95,8 @@ export async function quaOpinion(code: string, files: FileId[]): Promise<Opinion
     starts.set(f.surah, all.get(f.surah)!);
     timelines.set(f.surah, quaEntries(rows, specials, f.surah, 0));
   });
-  return starts.size ? { source: `QUA ${QUA_RELEASE} (${recording.slug}, ${starts.size} surahs)`, starts, timelines } : null;
+  const name = `QUA ${QUA_RELEASE}`;
+  return starts.size ? { name, source: `${name} (${recording.slug}, ${starts.size} surahs)`, starts, timelines } : null;
 }
 
 async function unchangedSinceCut(url: string, file: FileId): Promise<boolean> {
@@ -124,7 +127,7 @@ export function ourAlignment(origin: string, files: FileId[]): Opinion | null {
     const surah = aligned[String(file.surah)];
     if (surah?.sha256 === file.sha256) starts.set(file.surah, new Map(surah.ayat.map((at, i) => [i + 1, at])));
   }
-  return starts.size ? { source: `our alignment (${[...starts.keys()].join(", ")})`, starts } : null;
+  return starts.size ? { name: "our alignment", source: `our alignment (${[...starts.keys()].join(", ")})`, starts } : null;
 }
 
 /** Every opinion on a recording's files besides its aligner's: QUA's and voltarostudio's where they time an mp3quran

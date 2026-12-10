@@ -4,7 +4,7 @@ import { agreement, movedOpinion, ourAlignment, voiceStarts, type Opinion, type 
 /** The same starts, ayah 1 first, in four surahs: an opinion's way of placing a start is measured on the three
  *  besides the one judged. */
 const surah = (...ms: number[]): Starts => new Map([1, 2, 3, 4].map((s) => [s, new Map(ms.map((at, i) => [i + 1, at]))]));
-const opinion = (starts: Starts): Opinion => ({ source: "test", starts });
+const opinion = (starts: Starts): Opinion => ({ name: "test", source: "test", starts });
 
 describe("voiceStarts", () => {
   it("takes each ayah's first pass, at its voice, and leaves the basmala out", () => {
@@ -92,7 +92,12 @@ describe("agreement", () => {
 describe("movedOpinion", () => {
   it("moves every start and pass onto the file served", () => {
     const moved = movedOpinion(
-      { source: "test", starts: surah(1000), timelines: new Map([[1, { entries: [[1, 1000, 4000]], words: [[[1100, 1900]]] }]]) },
+      {
+        name: "test",
+        source: "test",
+        starts: surah(1000),
+        timelines: new Map([[1, { entries: [[1, 1000, 4000]], words: [[[1100, 1900]]] }]]),
+      },
       (_, ms) => ms + 25,
     );
     expect(moved.starts.get(1)!.get(1)).toBe(1025);
