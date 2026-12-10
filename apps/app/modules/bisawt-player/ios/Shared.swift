@@ -11,7 +11,7 @@ func onMain(_ work: @escaping () -> Void) {
   if Thread.isMainThread { work() } else { DispatchQueue.main.async(execute: work) }
 }
 
-/// A value that the JavaScript thread reads while the player changes it.
+/// A value read and changed from more than one thread, as the JavaScript thread reads what the player changes.
 final class Locked<Value>: @unchecked Sendable {
   private var value: Value
   private let lock = NSLock()

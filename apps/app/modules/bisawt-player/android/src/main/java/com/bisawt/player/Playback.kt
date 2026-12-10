@@ -36,8 +36,9 @@ import org.json.JSONObject
 
 /**
  * The phone's player, one per process: the rules (core/Rules.kt) driving an ExoPlayer.
- * Whoever needs it first starts it (the app's module, or the media service when the
- * lock screen, headphones or the car wake the app), and it launches itself on the last
+ * Whoever needs it first starts it (the app's module, the media service when the lock
+ * screen, headphones or the car wake the app, or the downloads' service, which Android
+ * starts again to carry on downloading), and it launches itself on the last
  * surah, paused. Everything it does happens on the main thread; the state and the
  * position can be read from any thread.
  */

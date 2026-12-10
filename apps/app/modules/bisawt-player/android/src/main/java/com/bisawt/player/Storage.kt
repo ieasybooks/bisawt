@@ -43,8 +43,8 @@ internal class Storage(context: Context, changed: () -> Unit) {
   val downloaded = SimpleCache(File(context.noBackupFilesDir, "downloaded"), NoOpCacheEvictor(), database)
 
   /**
-   * What the player reads. The filler is the one writer of the surahs played: the player waits for the part it's
-   * writing, rather than fetch it too, and streams only where it isn't.
+   * What the player reads, and never writes: the filler fetches the surah played, and the player waits for the part
+   * it's writing, rather than fetch it too, and streams only where it isn't.
    */
   val playing: DataSource.Factory =
     CacheDataSource.Factory()

@@ -1,4 +1,4 @@
-// Bisawt's playback rules: a port of `step` in packages/player/src/index.ts,
+// Bisawt's playback rules: a port of `launch` and `step` in packages/player/src/index.ts,
 // which the web runs. Every player runs packages/player/src/cases.json, which
 // holds them to the same answers. Events come from the screens, and states go
 // to them, as the same JSON as the TypeScript's.

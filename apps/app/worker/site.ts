@@ -28,7 +28,7 @@ export const shellPath = (lang: Lang, shell: Shell) => `/${WORKER_DIR}/${lang}/$
 /** The page for an address that names none, in each language. */
 export const missingPath = (lang: Lang) => `/${WORKER_DIR}/${lang}/404.html`;
 
-/** Pages, and every file whose name doesn't change with its content, are checked again on each visit, so a deploy shows at once. */
+/** Pages are checked again on each visit, so a deploy shows at once, as Cloudflare checks every file whose name doesn't change with its content. */
 export const REVALIDATE = "public, max-age=0, must-revalidate";
 /** Files whose names carry their content's hash, under these folders, are cached for a year. */
 export const IMMUTABLE = "public, max-age=31536000, immutable";

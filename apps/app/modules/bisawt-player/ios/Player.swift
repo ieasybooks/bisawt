@@ -12,10 +12,10 @@ enum Change: String, CaseIterable {
 }
 
 /// Bisawt's player: the rules in Core driving an AVPlayer. It starts once per
-/// process, from whichever needs it first (the app's module now, the car's
-/// scene later), so the lock screen and the car work with no JavaScript
-/// running. It lives on the main thread; what the JavaScript thread reads is
-/// kept in `Locked` copies.
+/// process, from whichever needs it first (the app's module, the downloads iOS
+/// wakes the app for, and the car's scene later), so the lock screen and the car
+/// work with no JavaScript running. It lives on the main thread; what the
+/// JavaScript thread reads is kept in `Locked` copies.
 final class Player: NSObject {
   static let shared = Player()
 
