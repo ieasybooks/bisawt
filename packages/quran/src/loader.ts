@@ -2,24 +2,34 @@
 export const fileOf = (surah: number) => `./${String(surah).padStart(3, "0")}.json`;
 
 /**
- * Where a surah's text is loaded from its file, each surah once: `ayat` gives the ayat loaded so far, ayat[0]
- * being ayah 1, and `loadAyat` loads a surah's. A surah that failed to load, as with no connection, is asked for
- * again next time.
+ * An ayah's words measured in New Madina, in its units (1000 to the em), as the
+ * ayat page sets the ayah: each word's width, its end mark and number being the
+ * last, and the gap after each but the last.
  */
-export function loader(load: (file: string) => Promise<{ ayat: string[] }>) {
-  const loaded = new Map<number, readonly string[]>();
-  const loading = new Map<number, Promise<readonly string[]>>();
+export type Widths = readonly [words: readonly number[], gaps: readonly number[]];
+
+/** A surah's text: its ayat, `ayat[0]` being ayah 1, and each one's `widths`. */
+export type SurahText = { ayat: readonly string[]; widths: readonly Widths[] };
+
+/**
+ * Where a surah's text is loaded from its file, each surah once: `surahText`
+ * gives a surah's once it is loaded, and `loadSurahText` loads it. A surah that
+ * failed to load, as with no connection, is asked for again next time.
+ */
+export function loader(load: (file: string) => Promise<SurahText>) {
+  const loaded = new Map<number, SurahText>();
+  const loading = new Map<number, Promise<SurahText>>();
   return {
-    ayat: (surah: number): readonly string[] | undefined => loaded.get(surah),
-    loadAyat(surah: number): Promise<readonly string[]> {
+    surahText: (surah: number): SurahText | undefined => loaded.get(surah),
+    loadSurahText(surah: number): Promise<SurahText> {
       const known = loaded.get(surah);
       if (known) return Promise.resolve(known);
       let pending = loading.get(surah);
       if (!pending) {
         pending = load(fileOf(surah)).then(
-          ({ ayat }) => {
-            loaded.set(surah, ayat);
-            return ayat;
+          (text) => {
+            loaded.set(surah, text);
+            return text;
           },
           (error: unknown) => {
             loading.delete(surah);

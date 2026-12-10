@@ -7,7 +7,7 @@
 // a button that says its number and text, and the one recited reads as the
 // chosen one, but on Android (Block).
 import { passes, type Pass, type Timing } from "@bisawt/catalog";
-import { keepAyahEnd } from "@bisawt/justify";
+import type { Widths } from "@bisawt/quran";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import {
@@ -29,10 +29,10 @@ import { t, type Lang } from "../i18n";
 import type { Position } from "../player/api";
 import { useTheme } from "../theme";
 import { chosen, focusOn, useScreenReader } from "../ui/a11y";
-import { MADINA } from "../ui/fonts";
+import { MADINA, MADINA_LINE } from "../ui/fonts";
 import { ease, FADE_MS, RETURN_MS, useReduceMotion } from "../ui/motion";
 import { Faded } from "../ui/Faded";
-import { litBlock, useBlocks, type Block } from "./layout";
+import { lineBreaks, litBlock, PITCH, useBlocks, type Block } from "./layout";
 import type { Drawing } from "./draw";
 import { useDrawing, type Drawn } from "./useDrawing";
 
@@ -437,6 +437,7 @@ export function Ayat({
                   key={`${surah}:${i}`}
                   i={i}
                   text={block.text}
+                  widths={block.widths}
                   label={block.ayah === 0 ? block.spoken : t(lang, "ayahLabel", { n: block.ayah, text: block.spoken })}
                   state={i === lit ? "lit" : browsing ? "browsing" : "dim"}
                   width={column}
@@ -470,6 +471,7 @@ function spanOf(ayah: number, recited: Pass[], ms: number, duration: number): [n
 const Block = memo(function Block({
   i,
   text,
+  widths,
   label,
   state,
   width,
@@ -485,6 +487,7 @@ const Block = memo(function Block({
 }: {
   i: number;
   text: string;
+  widths: Widths;
   label: string;
   state: "lit" | "dim" | "browsing";
   width: number;
@@ -530,7 +533,7 @@ const Block = memo(function Block({
 
   let content: ReactNode;
   if (drawing) content = visible ? drawing.draw(i) : <View style={{ height: drawing.height(i) }} />;
-  else content = <Text style={[styles.plain, { width, fontSize, lineHeight: fontSize * 1.95, color: ink }]}>{keepAyahEnd(text)}</Text>;
+  else content = <Plain text={text} widths={widths} width={width} fontSize={fontSize} ink={ink} />;
   return (
     <Animated.View
       style={{ opacity, marginBottom: gap, width }}
@@ -551,7 +554,41 @@ const Block = memo(function Block({
   );
 });
 
+/**
+ * The web's plain text while Skia loads, set as the drawing will be: its lines,
+ * as tall and as far apart, each across the column but an ayah's last, which is
+ * centred. When the drawing takes its place, only the spacing within its lines
+ * changes, from wider spaces to the drawing's stretched letters.
+ */
+function Plain({ text, widths, width, fontSize, ink }: { text: string; widths: Widths; width: number; fontSize: number; ink: string }) {
+  const lines = useMemo(() => {
+    const { words, breaks } = lineBreaks({ text, widths }, width, fontSize);
+    return breaks.map(([start, end]) => words.text.slice(start, end).join(" "));
+  }, [text, widths, width, fontSize]);
+  // The drawing's lines are New Madina's own height, PITCH apart: the first starts and the last ends half the difference further out.
+  return (
+    <View style={{ paddingVertical: ((MADINA_LINE - PITCH) / 2) * fontSize }}>
+      {lines.map((line, n) => (
+        <Text
+          key={n}
+          style={[styles.plain, { width, fontSize, lineHeight: PITCH * fontSize, color: ink }, n < lines.length - 1 && styles.across]}
+        >
+          {line}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   area: { flex: 1, overflow: "hidden" },
-  plain: { fontFamily: MADINA, textAlign: "center", writingDirection: "rtl" },
+  // Each letter at its own width, as Skia sets it: a browser that hints the font (Chrome on Linux) rounds each to whole
+  // pixels, which widens a line past the column. A line that still comes out wider runs past rather than breaking again.
+  plain: {
+    fontFamily: MADINA,
+    textAlign: "center",
+    writingDirection: "rtl",
+    ...({ textRendering: "geometricPrecision", whiteSpace: "nowrap" } as object),
+  },
+  across: { textAlign: "justify", ...({ textAlignLast: "justify" } as object) },
 });

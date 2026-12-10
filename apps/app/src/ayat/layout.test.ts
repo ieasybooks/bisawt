@@ -1,6 +1,6 @@
+import { loadSurahText } from "@bisawt/quran";
 import { expect, test } from "vitest";
-import { loadAyat } from "@bisawt/quran";
-import { blocksOf, litBlock } from "./layout";
+import { blocksOf, lineBreaks, litBlock } from "./layout";
 
 const timing = (basmala: number | null) => ({ basmala, ayat: [641, 10049] });
 
@@ -21,15 +21,24 @@ test("before the recitation, ayah 1 is lit where the recording has no basmala, o
 });
 
 test("a screen reader gets each ayah's letters whole, where the drawing writes a hamza apart from its alef", async () => {
-  const [, first] = blocksOf(18, await loadAyat(18));
+  const [, first] = blocksOf(18, await loadSurahText(18));
   expect(first!.text).toContain("ا\u034F\u0654");
   expect(first!.spoken).toContain("أَنزَلَ");
   expect(first!.spoken).not.toContain("\u034F");
 });
 
 test("a screen reader gets no hamza where the drawing has a madd sign on an alef", async () => {
-  const [, ...fatihah] = blocksOf(1, await loadAyat(1));
+  const [, ...fatihah] = blocksOf(1, await loadSurahText(1));
   expect(fatihah.at(-1)!.text).toContain("ا\u034F\u0653");
   expect(fatihah.at(-1)!.spoken).not.toContain("آ");
   expect(fatihah.at(-1)!.spoken.normalize("NFC")).toBe(fatihah.at(-1)!.spoken);
+});
+
+test("an ayah's lines break where the drawing breaks them: Al-Kahf 15 on a phone, eight words, eight, then two and the end mark", async () => {
+  const block = blocksOf(18, await loadSurahText(18))[15]!;
+  expect(lineBreaks(block, 334, 25).breaks).toEqual([
+    [0, 8],
+    [8, 16],
+    [16, 19],
+  ]);
 });

@@ -47,7 +47,7 @@ export function textAt(fontSize: number): Promise<SkiaText> {
   return text;
 }
 
-/** The ayat's text in Skia at one font size: measuring for the layout, and the lines to draw. */
+/** The ayat's text in Skia at one font size: measuring the words justification stretches, and the lines to draw. */
 function skiaText(fonts: SkTypefaceFontProvider, fontSize: number) {
   // React Native Skia's paragraph builders have no dispose(), so each is made once and reset.
   const measuring = Skia.ParagraphBuilder.Make({ textDirection: TextDirection.RTL }, fonts);

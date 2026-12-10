@@ -2,8 +2,8 @@
 
 The ayat page and the surah names are set in DigitalKhatt's New Madina font, so the text is DigitalKhatt's own, written for that font: the same letters as the printed Madina mushaf, with the marks in the order the font's shaping expects.
 
-- `packages/quran` (`@bisawt/quran`): `BASMALA`, `loadAyat(surah)` and `ayat(surah)`, read from `packages/quran/text/`, a file per surah; and `search`, below.
-- `scripts/quran/extract.ts`: writes `text/`, after checking its letters against the QPC Hafs text. Never edit it by hand.
+- `packages/quran` (`@bisawt/quran`): `BASMALA` and `BASMALA_WIDTHS`, `loadSurahText(surah)` and `surahText(surah)`, read from `packages/quran/text/`, a file per surah; and `search`, below.
+- `scripts/quran/extract.ts`: writes `text/`, after checking its letters against the QPC Hafs text, with each ayah's words measured in the font. Never edit it by hand.
 
 ## The source
 
@@ -18,17 +18,20 @@ The script reads the file as data, never running it: it accepts only nested arra
 ## text/
 
 ```json
-basmala.json  "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ"
-001.json      { "title": "سُورَةُ الفَاتِحَةِ", "ayat": ["بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", …] }
+basmala.json  { "text": "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", "widths": [[1345, 976, 2209, 2419], [0, 100, 100]] }
+001.json      { "title": "سُورَةُ الفَاتِحَةِ", "ayat": ["بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", …], "widths": [[[…], […]], …] }
 …
-114.json      { "title": "سُورَةُ النَّاسِ", "ayat": [ … ] }
+114.json      { "title": "سُورَةُ النَّاسِ", "ayat": [ … ], "widths": [ … ] }
 ```
 
 - A file for each of the 114 surahs, by its number, with its heading as `title` and its ayat without their marks, `ayat[0]` being ayah 1.
 - The lines are joined with a space and split at the ayah marks.
 - The basmala lines under the headings are taken out, and `basmala.json` is Al-Fatihah's ayah 1, which they all repeat. The ayat page draws it above every surah that has one (`hasBasmala`).
+- `widths[i]` is ayah `i + 1`'s words measured in New Madina as the ayat page sets the ayah, its end mark and number after a space as its last word: each word's width, then the gap after each but the last (a space and the font's kerning between the two words, never below 0). They are in the font's units, 1000 to the em, measured with HarfBuzz (`@bisawt/justify/harfbuzz`), which shapes as Skia does. `basmala.json`'s are the basmala's as it stands above a surah, without a mark.
 
-The phones ship all of it (`text.native.ts`: Metro bundles every file), so `ayat(surah)` always has a surah's text there. The web loads a surah's text only when its ayat are shown, or ahead for the playing surah (`text.web.ts`): Metro makes each file a script of its own, named by its contents so the browser keeps it, and the listen page doesn't download the Quran's 1.4 MB, and the ayat page downloads only its surah (Al-Baqarah, the longest, is 32 KB compressed). `loadAyat(surah)` loads it once, and `ayat(surah)` gives it once it's there. Node and Bun, for the tests and scripts, import each file when asked (`text.ts`).
+The ayat page scales the widths to its text size and breaks the lines from them (`apps/app/src/ayat/layout.ts`), so it measures no word to set a surah, and the web's plain text, shown while Skia loads, breaks where the drawing will. Skia measures only the words of a line it justifies. The font scales with its size, so the widths are the same at every size; `scripts/quran/extract.test.ts` measures four surahs' again and checks them against the files.
+
+The phones ship all of it (`text.native.ts`: Metro bundles every file), so `surahText(surah)` always has a surah's text there. The web loads a surah's text only when its ayat are shown, or ahead for the playing surah (`text.web.ts`): Metro makes each file a script of its own, named by its contents so the browser keeps it, and the listen page doesn't download the Quran's 2.1 MB, and the ayat page downloads only its surah (Al-Baqarah, the longest, is 41 KB with gzip and 32 KB with Brotli, a third of it the widths). `loadSurahText(surah)` loads it once, and `surahText(surah)` gives it once it's there. Node and Bun, for the tests and scripts, import each file when asked (`text.ts`).
 
 The script stops, writing nothing, if an ayah's number isn't the next one, a surah's heading has no basmala line under it where it should, a surah ends inside an ayah, or there aren't 114 surahs. `packages/quran`'s tests check each surah's ayah count against `SURAHS`.
 

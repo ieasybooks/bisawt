@@ -5,7 +5,7 @@
 import { AlphaType, Canvas, ColorType, Paragraph, Skia } from "@shopify/react-native-skia";
 import type { ReactNode } from "react";
 import { PixelRatio, Platform } from "react-native";
-import { setSurah, type Block } from "./layout";
+import { PITCH, setSurah, type Block } from "./layout";
 import { Raster } from "./Raster";
 import { textAt, type DrawnLine } from "./skia";
 
@@ -16,15 +16,13 @@ export type Drawing = {
   draw(i: number): ReactNode;
 };
 
-/** Lines between a line's top and the next line's, in ems: a touch closer than New Madina's own 2.2, as in the mocks. */
-const PITCH = 2;
 /** Lines in one canvas, so the tallest ayah at the largest text size never asks for a canvas taller than a phone draws. */
 const CANVAS_LINES = 12;
 
 /** `surah`, its `blocks` set in a column `width` wide at `fontSize`, in `ink`. */
 export async function prepare(surah: number, blocks: Block[], width: number, fontSize: number, ink: string): Promise<Drawing> {
   const text = await textAt(fontSize);
-  const setting = await setSurah(surah, blocks, width, text.shaper);
+  const setting = setSurah(surah, blocks, width, fontSize, text.shaper);
   const color = Skia.Color(ink);
   const pitch = PITCH * fontSize;
   const drawn = new Map<number, DrawnLine[]>();

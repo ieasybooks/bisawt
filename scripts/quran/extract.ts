@@ -2,14 +2,17 @@
 // font, at the commit the font is pinned to: the mushaf's 604 pages of lines,
 // split into ayat at the ayah marks, with each surah's heading kept as its
 // title and the basmala lines above 112 surahs taken out. A file per surah, so
-// the web loads only the surah it shows. DigitalKhatt's file is TypeScript; it
-// is read as data, never run. Nothing is written unless every ayah's letters
-// match the QPC Hafs text (qpc.ts). See docs/quran.md.
+// the web loads only the surah it shows, with each ayah's words measured in the
+// font, so the ayat page breaks its lines without measuring them. DigitalKhatt's
+// file is TypeScript; it is read as data, never run. Nothing is written unless
+// every ayah's letters match the QPC Hafs text (qpc.ts). See docs/quran.md.
 //
 //   bun run quran:extract
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hasBasmala, SURAHS } from "@bisawt/catalog";
+import { measureWords, UNITS_PER_EM, withAyahEnd } from "@bisawt/justify";
+import { harfbuzzShaper } from "@bisawt/justify/harfbuzz";
 import { REPO } from "../catalog/paths.ts";
 import { pinnedText, type Pinned } from "./pinned.ts";
 import { mismatches, qpcHafs } from "./qpc.ts";
@@ -90,11 +93,27 @@ export function quranText(pages: readonly string[][]): QuranText {
 /** A surah's file in packages/quran/text: 001.json to 114.json. */
 const surahFile = (surah: number) => `${String(surah).padStart(3, "0")}.json`;
 
-/** The files the text is kept in: basmala.json, then each surah's title and ayat. */
+/** New Madina at UNITS_PER_EM px, which measures in the font's own units. */
+const inUnits = harfbuzzShaper(UNITS_PER_EM);
+
+/** `text`'s words as measureWords gives them in the font's units: each word's width, and the gap after each but the last. */
+export function widthsOf(text: string): [number[], number[]] {
+  const { widths, gaps } = measureWords(text, inUnits);
+  return [widths, gaps];
+}
+
+/**
+ * The files the text is kept in: basmala.json, then each surah's title and
+ * ayat. Each is kept with its words' widths as the ayat page sets it, an
+ * ayah's end mark and number as its last word.
+ */
 export function textFiles(text: QuranText): Map<string, string> {
   return new Map([
-    ["basmala.json", JSON.stringify(text.basmala)],
-    ...text.surahs.map((surah, i) => [surahFile(i + 1), JSON.stringify(surah)] as const),
+    ["basmala.json", JSON.stringify({ text: text.basmala, widths: widthsOf(text.basmala) })],
+    ...text.surahs.map((surah, i) => {
+      const widths = surah.ayat.map((ayah, n) => widthsOf(withAyahEnd(ayah, n + 1)));
+      return [surahFile(i + 1), JSON.stringify({ ...surah, widths })] as const;
+    }),
   ]);
 }
 

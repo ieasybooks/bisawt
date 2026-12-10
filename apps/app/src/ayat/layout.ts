@@ -1,19 +1,23 @@
 // A surah's ayat set for one column width and text size: each block (the
-// basmala, then every ayah with its end mark) broken into lines. Measuring the
-// words is the slow part, so it runs in slices that leave the screen free, and
-// each surah is kept for its width and size. A line is justified only when it
-// is first drawn. The web loads a surah's text only when it is shown.
+// basmala, then every ayah with its end mark) broken into lines. Its words come
+// measured with the text, so the lines break at once, the same for the drawing
+// as for the web's plain text before it. A line is justified only when it is
+// first drawn. The web loads a surah's text only when it is shown.
 import { hasBasmala, type Timing } from "@bisawt/catalog";
-import { breakLines, measureWords, setLines, withAyahEnd, type Line, type Shaper, type Words } from "@bisawt/justify";
-import { ayat, BASMALA, loadAyat } from "@bisawt/quran";
+import { breakLines, setLines, withAyahEnd, wordsAt, type Line, type Shaper, type Words } from "@bisawt/justify";
+import { BASMALA, BASMALA_WIDTHS, loadSurahText, surahText, type SurahText, type Widths } from "@bisawt/quran";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 /**
  * What the page shows of a surah: the basmala (ayah 0) above all but
  * Al-Fatihah and At-Tawbah, then the ayat. `text` is set as drawn, an ayah's
- * with its end mark; `spoken` is what a screen reader reads, without it.
+ * with its end mark, and `widths` are its words'; `spoken` is what a screen
+ * reader reads, without the mark.
  */
-export type Block = { ayah: number; text: string; spoken: string };
+export type Block = { ayah: number; text: string; widths: Widths; spoken: string };
+
+/** Lines between a line's top and the next line's, in ems: a touch closer than New Madina's own 2.2, as in the mocks. */
+export const PITCH = 2;
 
 /**
  * The text as a screen reader gets it. DigitalKhatt writes a hamza or a mark
@@ -24,9 +28,10 @@ export type Block = { ayah: number; text: string; spoken: string };
  */
 const speech = (text: string) => text.replace(/\u034F(?!\u0653)/g, "").normalize("NFC");
 
-export function blocksOf(surah: number, text: readonly string[]): Block[] {
-  const blocks = text.map((ayah, i) => ({ ayah: i + 1, text: withAyahEnd(ayah, i + 1), spoken: speech(ayah) }));
-  return hasBasmala(surah) ? [{ ayah: 0, text: BASMALA, spoken: speech(BASMALA) }, ...blocks] : blocks;
+export function blocksOf(surah: number, { ayat, widths }: SurahText): Block[] {
+  const blocks = ayat.map((ayah, i) => ({ ayah: i + 1, text: withAyahEnd(ayah, i + 1), widths: widths[i]!, spoken: speech(ayah) }));
+  const basmala = { ayah: 0, text: BASMALA, widths: BASMALA_WIDTHS, spoken: speech(BASMALA) };
+  return hasBasmala(surah) ? [basmala, ...blocks] : blocks;
 }
 
 /** How long the web waits to ask again for a surah's text that didn't load, as with a connection that dropped. */
@@ -37,12 +42,12 @@ export function useBlocks(surah: number): Block[] | null {
   const [tries, setTries] = useState(0);
   /** The surah last said not to load: said once, not at each try while the connection is down. */
   const said = useRef(0);
-  const text = ayat(surah);
+  const text = surahText(surah);
   useEffect(() => {
     if (text) return;
     let live = true;
     let retry: ReturnType<typeof setTimeout> | undefined;
-    loadAyat(surah).then(
+    loadSurahText(surah).then(
       () => live && setTries((n) => n + 1),
       (error: unknown) => {
         if (said.current !== surah) console.warn(`Surah ${surah}'s text didn't load`, error);
@@ -68,8 +73,15 @@ export function litBlock(surah: number, ayah: number | null, timing: Timing | un
   return hasBasmala(surah) && timing?.basmala !== null ? 0 : 1;
 }
 
-/** A block broken into lines: its words, and where each line starts and ends. */
-type SetBlock = Block & { words: Words; breaks: [number, number][] };
+/** A block's words at `fontSize`, and where its lines start and end in a column `width` wide. */
+export function lineBreaks(
+  block: Pick<Block, "text" | "widths">,
+  width: number,
+  fontSize: number,
+): { words: Words; breaks: [number, number][] } {
+  const words = wordsAt(block.text, block.widths, fontSize);
+  return { words, breaks: breakLines(words, width) };
+}
 
 type Setting = {
   /** How many lines block `i` takes. */
@@ -78,50 +90,25 @@ type Setting = {
   lines(i: number): Line[];
 };
 
-/** Slices of measuring last about this long before the screen gets a turn. */
-const SLICE_MS = 8;
 const KEEP = 6;
-
-const kept = new Map<string, Promise<Setting>>();
-/** Each shaper measures at one text size, so settings are kept by it. */
-const shapers = new WeakMap<Shaper, number>();
-let nextShaper = 0;
+const kept = new Map<string, Setting>();
 
 /**
- * `surah`, its `blocks`, set in `width` with `shaper`. Settings are kept for
- * the last few surahs and sizes, so the ayat page opens at once on a surah the
- * listen page has already set.
+ * `surah`, its `blocks`, set in `width` at `fontSize` and justified with
+ * `shaper`, which measures at that size. Settings are kept for the last few
+ * surahs and sizes, so a drawing in another ink doesn't justify their lines again.
  */
-export function setSurah(surah: number, blocks: Block[], width: number, shaper: Shaper): Promise<Setting> {
-  if (!shapers.has(shaper)) shapers.set(shaper, nextShaper++);
-  const id = `${surah}|${Math.round(width)}|${shapers.get(shaper)}`;
+export function setSurah(surah: number, blocks: Block[], width: number, fontSize: number, shaper: Shaper): Setting {
+  const id = `${surah}|${width}|${fontSize}`;
   const known = kept.get(id);
   if (known) {
     kept.delete(id);
     kept.set(id, known);
     return known;
   }
-  const setting = measure(blocks, width, shaper);
-  kept.set(id, setting);
-  // A setting that failed is made again next time.
-  setting.catch(() => kept.get(id) === setting && kept.delete(id));
-  if (kept.size > KEEP) kept.delete(kept.keys().next().value!);
-  return setting;
-}
-
-async function measure(blocks: Block[], width: number, shaper: Shaper): Promise<Setting> {
-  const set: SetBlock[] = [];
-  let slice = performance.now();
-  for (const block of blocks) {
-    const words = measureWords(block.text, shaper);
-    set.push({ ...block, words, breaks: breakLines(words, width) });
-    if (performance.now() - slice > SLICE_MS) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      slice = performance.now();
-    }
-  }
+  const set = blocks.map((block) => lineBreaks(block, width, fontSize));
   const justified = new Map<number, Line[]>();
-  return {
+  const setting: Setting = {
     lineCount: (i) => set[i]!.breaks.length,
     lines(i) {
       let lines = justified.get(i);
@@ -132,4 +119,7 @@ async function measure(blocks: Block[], width: number, shaper: Shaper): Promise<
       return lines;
     },
   };
+  kept.set(id, setting);
+  if (kept.size > KEEP) kept.delete(kept.keys().next().value!);
+  return setting;
 }

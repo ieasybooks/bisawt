@@ -4,4 +4,4 @@ import { loader } from "./loader.ts";
 
 const files = require.context("../text", false, /^\.\/\d{3}\.json$/, "lazy");
 
-export const { ayat, loadAyat } = loader((file) => files(file));
+export const { surahText, loadSurahText } = loader((file) => files(file));

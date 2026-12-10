@@ -9,9 +9,6 @@ export function withAyahEnd(text: string, number: number): string {
   return `${text} ${AYAH_END}${String(number).replace(/\d/g, (digit) => String.fromCharCode(0x0660 + Number(digit)))}`;
 }
 
-/** Text `withAyahEnd` wrote, for a browser's own line breaking: the mark held to the last word, as breakLines holds it. */
-export const keepAyahEnd = (text: string) => text.replace(` ${AYAH_END}`, `\u00A0${AYAH_END}`);
-
 /** Fills lines with as many words as fit in `width` at natural spacing; the ayah's end stays with its last word. Gives each line's [start, end). */
 export function breakLines(words: Words, width: number): [number, number][] {
   const lines: [number, number][] = [];
