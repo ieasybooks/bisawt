@@ -4,6 +4,11 @@
 import { z } from "zod";
 import surahs from "./surahs.json";
 
+// Zod compiles its object checks with new Function where it can, which it finds out by trying one. The site's
+// Content-Security-Policy forbids that, so the try reports a violation on every page; the catalog's few objects
+// need no compiling (its 400,000 times are checked by hand, below).
+z.config({ jitless: true });
+
 export type Surah = { ar: string; en: string; ayat: number };
 
 /** The 114 surahs in order, with their Arabic and English names and how many ayat each has. */
