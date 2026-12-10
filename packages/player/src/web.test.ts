@@ -161,9 +161,12 @@ describe("web player", () => {
 
   it("tells of a state only when it changed", () => {
     const { player, saved } = setup();
+    const state = player.state;
     player.send({ type: "interrupted" });
     player.send({ type: "setSleep", sleep: { kind: "off" } });
     expect(saved).toEqual([]);
+    // React reads the state by identity, and would draw again for one that is the same.
+    expect(player.state).toBe(state);
   });
 
   it("a pause from outside, such as a call, shows as paused", () => {

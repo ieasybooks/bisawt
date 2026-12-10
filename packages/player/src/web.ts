@@ -90,7 +90,7 @@ export function createWebPlayer(
     const next = step(state, event, recordings);
     // As on the phones, by value: the rules may give a new state that is the same, as an interruption while paused.
     const changed = next.state !== state && JSON.stringify(next.state) !== JSON.stringify(state);
-    state = next.state;
+    if (changed) state = next.state;
     next.commands.forEach(run);
     // The lock screen follows the catalog too, as when a refreshed one renames the reciter.
     describe();
