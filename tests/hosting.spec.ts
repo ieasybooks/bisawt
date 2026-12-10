@@ -50,10 +50,15 @@ test("each kind of address answers with its page, in its language, under its own
 });
 
 test("the live check finds nothing wrong with the release, so a deploy it fails is the deploy's", ({ baseURL }) => {
-  // Run by Bun, as the live check is: Playwright's loader can't read the catalog's JSON it imports.
+  // Run by Bun, as the live check is: Playwright's loader can't read the catalog's JSON it imports. Bun is kept off the
+  // .env files Playwright doesn't read, and stopped if it hangs: the check's own time can't run out while it waits.
   const check = `import { siteProblems } from "./scripts/check-live.ts";
     console.log(JSON.stringify(await siteProblems(${JSON.stringify(baseURL)}, ${JSON.stringify(DIST)}, fetch)));`;
-  const problems = execFileSync("bun", ["--eval", check], { cwd: join(import.meta.dirname, ".."), encoding: "utf8" });
+  const problems = execFileSync("bun", ["--no-env-file", "--eval", check], {
+    cwd: join(import.meta.dirname, ".."),
+    encoding: "utf8",
+    timeout: 30_000,
+  });
   expect(JSON.parse(problems)).toEqual([]);
 });
 
