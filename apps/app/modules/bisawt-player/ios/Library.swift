@@ -76,7 +76,6 @@ final class Library: @unchecked Sendable {
         return log.info("catalog not refreshed: \(String(describing: error), privacy: .public)")
       }
       guard String(decoding: data, as: UTF8.self) != self.fetched.wrapped.json, let read = Self.read(data, surahs: self.surahs) else { return }
-      try? data.write(to: Self.kept, options: .atomic)
       DispatchQueue.main.async {
         self.take(read, downloaded: downloaded())
         changed()
@@ -90,8 +89,9 @@ final class Library: @unchecked Sendable {
     !stayingReciters.isEmpty && take(fetched.wrapped, downloaded: downloaded)
   }
 
-  /// Takes `next` as the fetched catalog, where each of the `downloaded` reciters it gives files that aren't on
-  /// the phone stays on the surahs he has. Says whether what the player plays changed. Main thread.
+  /// Takes `next` as the fetched catalog, kept for the next launch, where each of the `downloaded` reciters it gives
+  /// files that aren't on the phone stays on the surahs he has. Says whether what the player plays changed. Main
+  /// thread.
   @discardableResult
   private func take(_ next: Read, downloaded: Set<String>) -> Bool {
     let onPhone = { (audio: SurahAudio) in FileManager.default.fileExists(atPath: Files.downloaded(audio.sha256).path) }
@@ -101,10 +101,13 @@ final class Library: @unchecked Sendable {
     let stay = ids.isEmpty ? nil : surahsOf(Data(json.utf8), ids)
     let played = stay.flatMap { withStaying(Data(next.json.utf8), $0) }.flatMap { Self.read($0, surahs: surahs) } ?? next
     let changed = played.json != json
+    // What stays is kept before the catalog it stays through: ended in between, the phone plays the catalog before
+    // with the surahs these reciters stay on, which is what it played.
+    if let stay { try? stay.write(to: Self.keptStaying, options: .atomic) } else { try? FileManager.default.removeItem(at: Self.keptStaying) }
+    if next.json != fetched.wrapped.json { try? Data(next.json.utf8).write(to: Self.kept, options: .atomic) }
     fetched.wrapped = next
     stayingReciters = stay == nil ? [] : ids
     current.wrapped = played
-    if let stay { try? stay.write(to: Self.keptStaying, options: .atomic) } else { try? FileManager.default.removeItem(at: Self.keptStaying) }
     return changed
   }
 

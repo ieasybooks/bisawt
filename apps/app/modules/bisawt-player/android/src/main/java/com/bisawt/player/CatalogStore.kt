@@ -72,7 +72,7 @@ internal class CatalogStore(context: Context) {
 
   fun timing(reciter: String, surah: Int) = recording(reciter, surah).timing
 
-  /** Our storage's catalog, kept for the next launch, or null when it has nothing new. Blocks, and throws when it can't be fetched. */
+  /** Our storage's catalog, or null when it has nothing new. Blocks, and throws when it can't be fetched. */
   fun fetch(): Loaded? {
     val connection = URL("$base/catalog.json").openConnection() as HttpURLConnection
     connection.connectTimeout = 15_000
@@ -85,16 +85,13 @@ internal class CatalogStore(context: Context) {
         connection.disconnect()
       }
     if (json == fetched.json) return null
-    val fresh = read(json) ?: return null
-    val next = File(kept.path + ".new")
-    next.writeText(json)
-    next.renameTo(kept)
-    return fresh
+    return read(json)
   }
 
   /**
-   * Takes `next` as the fetched catalog, where each of the `downloaded` reciters it gives files that aren't on the
-   * phone (`onPhone`) stays on the surahs he has (core/Staying.kt). Says whether what the player plays changed.
+   * Takes `next` as the fetched catalog, kept for the next launch, where each of the `downloaded` reciters it gives
+   * files that aren't on the phone (`onPhone`) stays on the surahs he has (core/Staying.kt). Says whether what the
+   * player plays changed.
    */
   fun take(next: Loaded, downloaded: Set<String>, onPhone: (SurahAudio) -> Boolean): Boolean {
     val ids = staying(downloaded, loaded.catalog, next.catalog, onPhone)
@@ -103,13 +100,17 @@ internal class CatalogStore(context: Context) {
     val stay = if (ids.isEmpty()) emptyMap() else surahsOf(loaded.json, ids)
     val played = if (stay.isEmpty()) next else read(withStaying(next.json, stay)) ?: next
     val changed = played.json != loaded.json
+    // What stays is kept before the catalog it stays through: ended in between, the phone plays the catalog before
+    // with the surahs these reciters stay on, which is what it played.
+    if (stay.isEmpty()) keptStaying.delete() else keep(keptStaying, JSONObject(stay).toString())
+    if (next !== fetched) keep(kept, next.json)
     fetched = next
     staying = stay
     loaded = played
-    if (stay.isEmpty()) keptStaying.delete()
-    else File(keptStaying.path + ".new").apply { writeText(JSONObject(stay).toString()) }.renameTo(keptStaying)
     return changed
   }
+
+  private fun keep(file: File, text: String) = File(file.path + ".new").apply { writeText(text) }.renameTo(file)
 
   /** A staying reciter takes the fetched surahs once they're all on the phone, or once he isn't downloaded any more. */
   fun settle(downloaded: Set<String>, onPhone: (SurahAudio) -> Boolean) = staying.isNotEmpty() && take(fetched, downloaded, onPhone)
