@@ -130,13 +130,14 @@ export function Ayat({
     blocks.findIndex((b) => b.ayah === litBlock(surah, ayah, timing)),
   );
 
-  const drawn = useDrawing(surah, loaded, box.width > 0 ? column : 0, fontSize, palette.ink);
+  const drawn = useDrawing(surah, loaded, column, fontSize, palette.ink);
   /** The drawing on the page, which a drawing of a new size replaces only once the old has faded out. */
-  const [shown, setShown] = useState<Drawn | null>(drawn);
+  const [shown, setShown] = useState<Drawn | null>(null);
   const drawing = shown?.surah === surah ? shown.drawing : null;
-  // The drawing on the page keeps the gaps of its own text size: while a new size is set, the old lines
-  // stay where they were instead of the gaps above the lit ayah adding up to push it off the page.
-  const gap = (drawing ? shown!.fontSize : fontSize) * 0.8;
+  // The page is set at its drawing's size: while a new size is set, the old lines stay in their own column and
+  // gaps, not in a column of the new width, with the new size's gaps adding up above the lit ayah to push it away.
+  const set = drawing ? shown! : { width: column, fontSize };
+  const gap = set.fontSize * 0.8;
   /** Room above the first block and below the last, so either can come to the middle. */
   const pad = box.height * 0.45;
   /** The web's plain text until Skia draws, in the lines the drawing will have. */
@@ -253,7 +254,7 @@ export function Ayat({
   useEffect(() => {
     if (drawn === shown) return;
     const onPage = shown?.surah === drawn?.surah ? shown : null;
-    if (!drawn || !onPage || !m.placed || onPage.size === drawn.size) return setShown(drawn);
+    if (!drawn || !onPage || !m.placed || (onPage.width === drawn.width && onPage.fontSize === drawn.fontSize)) return setShown(drawn);
     let live = true;
     // Swapped even if the far return's fade cut this one short, as that one ends shown.
     Animated.timing(fade, { toValue: 0, duration: reduce ? 0 : 150, useNativeDriver: !web }).start(() => live && setShown(drawn));
@@ -264,7 +265,7 @@ export function Ayat({
   // A drawing of a new size in place of the old (the phones'): the lit ayah is placed among its lines, which
   // fades them in; not before they are there, so the old lines are never placed again. The drawing that takes
   // the web's plain text's place has its lines, so the page stays as it is.
-  const drawnShape = drawing ? `${surah}|${shown!.size}` : null;
+  const drawnShape = drawing ? `${surah}|${set.width}|${set.fontSize}` : null;
   useLayoutEffect(() => {
     if (m.shape && drawnShape && drawnShape !== m.shape) m.placed = false;
     m.shape = drawnShape;
@@ -278,7 +279,7 @@ export function Ayat({
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const target = goal(clock());
-      if (target !== null && (web || drawing)) {
+      if (target !== null) {
         if (!m.placed) {
           m.placed = true;
           m.y = m.g = target;
@@ -324,7 +325,7 @@ export function Ayat({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [active, box.height, goal, clock, drawing, reduce, reader, setScroll, reach, fade, m, focusLit]);
+  }, [active, box.height, goal, clock, reduce, reader, setScroll, reach, fade, m, focusLit]);
 
   // The screen stays on while the ayat are open and recited.
   useEffect(() => {
@@ -420,9 +421,9 @@ export function Ayat({
                   plain={plain?.[i]}
                   label={block.ayah === 0 ? block.spoken : t(lang, "ayahLabel", { n: block.ayah, text: block.spoken })}
                   state={i === lit ? "lit" : browsing ? "browsing" : "dim"}
-                  width={column}
+                  width={set.width}
                   gap={gap}
-                  fontSize={fontSize}
+                  fontSize={set.fontSize}
                   ink={palette.ink}
                   drawing={drawing}
                   visible={i >= range[0] && i <= range[1]}

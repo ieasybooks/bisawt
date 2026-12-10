@@ -4,11 +4,8 @@ import type { Drawing } from "./draw";
 import type { Block } from "./layout";
 import { loadDraw } from "./loadDraw";
 
-/** A surah's drawing, and the size it was set at: `size` tells sizes apart, `fontSize` spaces its blocks. */
-export type Drawn = { drawing: Drawing; surah: number; size: string; fontSize: number };
-
-/** The size a drawing is set at: its column's width and its text size. */
-const sizeOf = (width: number, fontSize: number) => `${width}|${fontSize}`;
+/** A surah's drawing, and the column width and text size it is set at. */
+export type Drawn = { drawing: Drawing; surah: number; width: number; fontSize: number };
 
 /**
  * The Skia drawing of `surah`, its `blocks` set in a column `width` wide at
@@ -17,11 +14,10 @@ const sizeOf = (width: number, fontSize: number) => `${width}|${fontSize}`;
  * same size until the new one is ready, so it swaps in place. So does a new
  * size on the phones, whose page fades the old one out before it places the
  * new one; the web shows its plain text meanwhile, which follows a window
- * being dragged. Nothing is drawn while `width` is 0, nor before the blocks are
- * there (the web's text of a surah, while it loads), while Skia loads.
+ * being dragged. Nothing is drawn while the column has no width, nor before the
+ * blocks are there (the web's text of a surah, while it loads), while Skia loads.
  */
 export function useDrawing(surah: number, blocks: Block[] | null, width: number, fontSize: number, ink: string): Drawn | null {
-  const size = sizeOf(width, fontSize);
   const [drawn, setDrawn] = useState<Drawn | null>(null);
   useEffect(() => {
     if (width <= 0) return;
@@ -29,14 +25,15 @@ export function useDrawing(surah: number, blocks: Block[] | null, width: number,
     loadDraw()
       .then((draw) => blocks && draw.prepare(surah, blocks, width, fontSize, ink))
       .then(
-        (drawing) => drawing && live && setDrawn({ drawing, surah, size, fontSize }),
-        // Without Skia the web keeps its plain text; the phones always have it.
+        (drawing) => drawing && live && setDrawn({ drawing, surah, width, fontSize }),
+        // Without Skia the web keeps its plain text. The phones have Skia built in: only New Madina, which they ship,
+        // failing to load would get here.
         (error: unknown) => console.warn("The ayat can't be drawn", error),
       );
     return () => {
       live = false;
     };
-  }, [surah, blocks, size, width, fontSize, ink]);
+  }, [surah, blocks, width, fontSize, ink]);
   if (drawn?.surah !== surah) return null;
-  return drawn.size === size || Platform.OS !== "web" ? drawn : null;
+  return (drawn.width === width && drawn.fontSize === fontSize) || Platform.OS !== "web" ? drawn : null;
 }
