@@ -36,10 +36,10 @@ struct StayingCases: Decodable, Sendable {
 
   static let shared = try! load(StayingCases.self, "apps/app/modules/bisawt-player/staying.json")
 
-  /// A case's catalog, each file its own checksum.
+  /// A case's catalog, each file's checksum its name after a #.
   static func reciters(_ catalog: Catalog) -> [Reciter] {
     catalog.keys.sorted().map { id in
-      let surahs = catalog[id]!.map { SurahAudio(file: $0, bytes: 1, sha256: $0, duration: 1000, timing: Timing(basmala: nil, ayat: [0])) }
+      let surahs = catalog[id]!.map { SurahAudio(file: $0, bytes: 1, sha256: "#\($0)", duration: 1000, timing: Timing(basmala: nil, ayat: [0])) }
       return Reciter(id: id, name: .init(ar: id, en: id), style: .murattal, surahs: surahs)
     }
   }
@@ -54,7 +54,7 @@ func staysOnHisSurahsUntilHisNewOnesAreOnThePhone(_ c: StayingCases.Staying) {
 
 @Test(arguments: StayingCases.shared.newWhileStaying)
 func staysForANewFileOrStopsTheDownload(_ c: StayingCases.New) {
-  #expect(newWhileStaying(StayingCases.reciters(StayingCases.shared.played), reciter: c.reciter, sha256: c.file) == c.new)
+  #expect(newWhileStaying(StayingCases.reciters(StayingCases.shared.played), reciter: c.reciter, sha256: "#\(c.file)") == c.new)
 }
 
 @Test(arguments: StayingCases.shared.overlay)

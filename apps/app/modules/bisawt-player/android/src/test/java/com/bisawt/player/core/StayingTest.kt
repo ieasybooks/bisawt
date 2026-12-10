@@ -10,11 +10,11 @@ class StayingTest {
   private val cases = JSONObject(File(repo, "apps/app/modules/bisawt-player/staying.json").readText())
   private val played = catalog(cases.getJSONObject("played"))
 
-  /** A case's catalog: each reciter's surahs by their files, each file its own checksum. */
+  /** A case's catalog: each reciter's surahs by their files, each file's checksum its name after a #. */
   private fun catalog(json: JSONObject) =
     Catalog(
       json.keys().asSequence().sorted().toList().map { id ->
-        Reciter(id, Name(id, id), "murattal", json.getJSONArray(id).strings().map { SurahAudio(it, 1, it, 1000, Timing(null, listOf(0))) })
+        Reciter(id, Name(id, id), "murattal", json.getJSONArray(id).strings().map { SurahAudio(it, 1, "#$it", 1000, Timing(null, listOf(0))) })
       }
     )
 

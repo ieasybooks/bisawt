@@ -101,9 +101,11 @@ test.describe("with Reduce Motion", () => {
       }
       return seen;
     });
-    expect(offsets[0]).toBeGreaterThan(0);
+    // From the furthest the wheel took it, it goes back at once: at most one offset between.
+    const furthest = offsets.indexOf(Math.max(...offsets));
+    expect(offsets[furthest]).toBeGreaterThan(0);
     expect(offsets.at(-1)).toBe(0);
-    expect(offsets.filter((y) => y > 0 && y < offsets[0]!).length).toBeLessThanOrEqual(1);
+    expect(offsets.slice(furthest + 1).filter((y) => y > 0).length).toBeLessThanOrEqual(1);
   });
 });
 
