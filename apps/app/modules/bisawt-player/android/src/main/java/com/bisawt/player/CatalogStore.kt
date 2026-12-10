@@ -102,15 +102,18 @@ internal class CatalogStore(context: Context) {
     val changed = played.json != loaded.json
     // What stays is kept before the catalog it stays through: ended in between, the phone plays the catalog before
     // with the surahs these reciters stay on, which is what it played.
-    if (stay.isEmpty()) keptStaying.delete() else keep(keptStaying, JSONObject(stay).toString())
-    if (next !== fetched) keep(kept, next.json)
+    val stayKept = if (stay.isEmpty()) keptStaying.delete() || !keptStaying.exists() else keep(keptStaying, JSONObject(stay).toString())
+    // Without it, the catalog isn't kept either: the next launch plays the one before and fetches this one again.
+    if (next !== fetched && stayKept) keep(kept, next.json)
     fetched = next
     staying = stay
     loaded = played
     return changed
   }
 
-  private fun keep(file: File, text: String) = File(file.path + ".new").apply { writeText(text) }.renameTo(file)
+  /** Writes `text` whole or not at all; says which. A full disk leaves the file as it was rather than ending the player. */
+  private fun keep(file: File, text: String): Boolean =
+    runCatching { File(file.path + ".new").apply { writeText(text) }.renameTo(file) }.getOrDefault(false)
 
   /** A staying reciter takes the fetched surahs once they're all on the phone, or once he isn't downloaded any more. */
   fun settle(downloaded: Set<String>, onPhone: (SurahAudio) -> Boolean) = staying.isNotEmpty() && take(fetched, downloaded, onPhone)
