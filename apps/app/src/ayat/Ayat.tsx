@@ -7,7 +7,6 @@
 // a button that says its number and text, and the one recited reads as the
 // chosen one, but on Android (Block).
 import { passes, type Pass, type Timing } from "@bisawt/catalog";
-import type { Widths } from "@bisawt/justify";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import {
@@ -32,7 +31,7 @@ import { chosen, focusOn, useScreenReader } from "../ui/a11y";
 import { MADINA } from "../ui/fonts";
 import { ease, FADE_MS, RETURN_MS, useReduceMotion } from "../ui/motion";
 import { Faded } from "../ui/Faded";
-import { lineBreaks, litBlock, useBlocks, type Block } from "./layout";
+import { litBlock, plainLines, useBlocks, type Block } from "./layout";
 import { blockHeight, PITCH } from "./pitch";
 import type { Drawing } from "./draw";
 import { useDrawing, type Drawn } from "./useDrawing";
@@ -145,21 +144,27 @@ export function Ayat({
   const gap = (drawing ? shown!.fontSize : fontSize) * 0.8;
   /** Room above the first block and below the last, so either can come to the middle. */
   const pad = box.height * 0.45;
+  /** The web's plain text until Skia draws, in the lines the drawing will have. */
+  const plain = useMemo(
+    () => (web && loaded && box.width > 0 ? loaded.map((block) => plainLines(block, column, fontSize)) : null),
+    [loaded, box.width, column, fontSize],
+  );
+  /** Block `i`'s height on the page, drawn or plain: the same lines, so the same height. */
+  const heightOf = useMemo(
+    () => drawing?.height ?? (plain && ((i: number) => blockHeight(plain[i]!.length, fontSize))),
+    [drawing, plain, fontSize],
+  );
 
   const scroll = useRef<ScrollViewInstance>(null);
-  const laid = useRef<{ top: number; height: number }[]>([]);
   const tops = useMemo(() => {
-    if (!drawing) return null;
+    if (!heightOf) return null;
     const tops = [pad];
-    for (let i = 1; i < blocks.length; i++) tops.push(tops[i - 1]! + drawing.height(i - 1) + gap);
+    for (let i = 1; i < blocks.length; i++) tops.push(tops[i - 1]! + heightOf(i - 1) + gap);
     return tops;
-  }, [drawing, pad, gap, blocks.length]);
-  // One callback for every block, so a block that didn't change isn't drawn again.
-  const placed = useCallback((i: number, top: number, height: number) => (laid.current[i] = { top, height }), []);
+  }, [heightOf, pad, gap, blocks.length]);
   const geometry = useCallback(
-    (i: number): { top: number; height: number } | undefined =>
-      tops && drawing ? { top: tops[i]!, height: drawing.height(i) } : laid.current[i],
-    [tops, drawing],
+    (i: number): { top: number; height: number } | undefined => (tops && heightOf ? { top: tops[i]!, height: heightOf(i) } : undefined),
+    [tops, heightOf],
   );
 
   // The motion's state lives in refs: the frame loop reads it sixty times a second.
@@ -174,7 +179,7 @@ export function Ayat({
     offset: 0,
     fading: false,
     placed: false,
-    /** The lines the page is set in: a drawing's surah and size, or null for the web's plain text. */
+    /** The drawing on the page, by its surah and size; null without one, as while the web shows plain text. */
     shape: null as string | null,
     /** The focus is to go to the lit ayah once it is placed. */
     focusing: false,
@@ -210,7 +215,7 @@ export function Ayat({
   /** Which blocks to draw: those within a page of the screen. */
   const reach = useCallback(
     (offset: number) => {
-      if (!drawing) return;
+      if (!tops) return;
       let from = -1;
       let to = blocks.length - 1;
       for (let i = 0; i < blocks.length; i++) {
@@ -223,7 +228,7 @@ export function Ayat({
       }
       setRange((old) => (old[0] === from && old[1] === to ? old : [from, to]));
     },
-    [drawing, blocks.length, geometry, box.height],
+    [tops, blocks.length, geometry, box.height],
   );
 
   /** Where the page's top should be for the recitation at `ms`. */
@@ -243,11 +248,9 @@ export function Ayat({
     [geometry, box.height, blocks, recited, timing],
   );
 
-  // A new surah: place its lit ayah at once, then show the column. Where the old surah's blocks lay
-  // says nothing of the new one's, whose text the web may still be loading.
+  // A new surah: place its lit ayah at once, then show the column.
   useEffect(() => {
     m.placed = false;
-    laid.current = [];
     fade.setValue(0);
   }, [surah, fade, m]);
   // A drawing of a new size waits for the old to fade out. Any other takes the page's place at once: the
@@ -263,32 +266,14 @@ export function Ayat({
       live = false;
     };
   }, [drawn, shown, fade, m, reduce]);
-  // New lines on the page. In place of the web's plain text, the page keeps what it showed in the frame they
-  // come in: the lit ayah while it follows the recitation, else the ayah in the middle of the screen. Otherwise
-  // the lit ayah is placed among them, which fades them in; not before they are there, so the old lines are
-  // never placed again.
+  // A drawing of a new size in place of the old (the phones'): the lit ayah is placed among its lines, which
+  // fades them in; not before they are there, so the old lines are never placed again. The drawing that takes
+  // the web's plain text's place has its lines, so the page stays as it is.
   const drawnShape = drawing ? `${surah}|${shown!.size}` : null;
   useLayoutEffect(() => {
-    const was = m.shape;
+    if (m.shape && drawnShape && drawnShape !== m.shape) m.placed = false;
     m.shape = drawnShape;
-    if (!drawnShape || drawnShape === was) return;
-    const y = web && m.placed && was === null ? (m.follow ? goal(clock()) : kept()) : null;
-    if (y === null) return void (m.placed = false);
-    m.y = m.g = y;
-    m.v = m.gv = 0;
-    setScroll(y);
-    reach(y);
-
-    /** Where the page's top goes for the ayah in the middle of the screen to stay there. */
-    function kept(): number | null {
-      const middle = m.offset + box.height / 2;
-      const at = laid.current.findIndex((g) => g && middle < g.top + g.height + gap);
-      const i = at < 0 ? blocks.length - 1 : at;
-      const [before, after] = [laid.current[i], geometry(i)];
-      if (!before || !after) return null;
-      return after.top + Math.min(1, Math.max(0, (middle - before.top) / before.height)) * after.height - box.height / 2;
-    }
-  }, [drawnShape, m, goal, clock, setScroll, reach, box.height, gap, blocks.length, geometry]);
+  }, [drawnShape, m]);
 
   useEffect(() => {
     if (!active || box.height === 0) return;
@@ -437,8 +422,7 @@ export function Ayat({
                 <Block
                   key={`${surah}:${i}`}
                   i={i}
-                  text={block.text}
-                  widths={block.widths}
+                  plain={plain?.[i]}
                   label={block.ayah === 0 ? block.spoken : t(lang, "ayahLabel", { n: block.ayah, text: block.spoken })}
                   state={i === lit ? "lit" : browsing ? "browsing" : "dim"}
                   width={column}
@@ -450,7 +434,6 @@ export function Ayat({
                   pressRef={i === lit ? litPress : undefined}
                   onPress={tap}
                   onFocus={focused}
-                  onLayout={drawing ? undefined : placed}
                 />
               ))}
             </ScrollView>
@@ -471,8 +454,7 @@ function spanOf(ayah: number, recited: Pass[], ms: number, duration: number): [n
 
 const Block = memo(function Block({
   i,
-  text,
-  widths,
+  plain,
   label,
   state,
   width,
@@ -484,11 +466,10 @@ const Block = memo(function Block({
   pressRef,
   onPress,
   onFocus,
-  onLayout,
 }: {
   i: number;
-  text: string;
-  widths: Widths;
+  /** Its lines, while the web's plain text stands in for the drawing. */
+  plain: readonly string[] | undefined;
   label: string;
   state: "lit" | "dim" | "browsing";
   width: number;
@@ -501,8 +482,6 @@ const Block = memo(function Block({
   onPress(i: number): void;
   /** A keyboard reaching the ayah, which scrolls the page to it. */
   onFocus(): void;
-  /** Where the block was laid out, while the plain text stands in for Skia. */
-  onLayout?: (i: number, top: number, height: number) => void;
 }) {
   const opacity = useRef(new Animated.Value(state === "lit" ? 1 : DIM)).current;
   const reduce = useReduceMotion();
@@ -534,12 +513,9 @@ const Block = memo(function Block({
 
   let content: ReactNode;
   if (drawing) content = visible ? drawing.draw(i) : <View style={{ height: drawing.height(i) }} />;
-  else content = <Plain text={text} widths={widths} width={width} fontSize={fontSize} ink={ink} />;
+  else content = <Plain lines={plain!} width={width} fontSize={fontSize} ink={ink} />;
   return (
-    <Animated.View
-      style={{ opacity, marginBottom: gap, width }}
-      onLayout={onLayout && ((e) => onLayout(i, e.nativeEvent.layout.y, e.nativeEvent.layout.height))}
-    >
+    <Animated.View style={{ opacity, marginBottom: gap, width }}>
       <Pressable
         ref={pressRef}
         onPress={press}
@@ -563,11 +539,7 @@ const Block = memo(function Block({
  * which is centred. When the drawing takes its place, only the spacing within
  * its lines changes, from wider spaces to the drawing's stretched letters.
  */
-function Plain({ text, widths, width, fontSize, ink }: { text: string; widths: Widths; width: number; fontSize: number; ink: string }) {
-  const lines = useMemo(() => {
-    const { words, breaks } = lineBreaks({ text, widths }, width, fontSize);
-    return breaks.map(([start, end]) => words.text.slice(start, end).join(" "));
-  }, [text, widths, width, fontSize]);
+function Plain({ lines, width, fontSize, ink }: { lines: readonly string[]; width: number; fontSize: number; ink: string }) {
   // Centred, the lines sit as the drawing's do: each PITCH tall, in the middle of New Madina's own line.
   return (
     <View style={{ height: blockHeight(lines.length, fontSize), justifyContent: "center" }}>

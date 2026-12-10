@@ -80,6 +80,12 @@ export function lineBreaks(
   return { words, breaks: breakLines(words, width) };
 }
 
+/** A block's lines as text, for the web's plain text before the drawing: the lines the drawing has. */
+export function plainLines(block: Pick<Block, "text" | "widths">, width: number, fontSize: number): string[] {
+  const { words, breaks } = lineBreaks(block, width, fontSize);
+  return breaks.map(([start, end]) => words.text.slice(start, end).join(" "));
+}
+
 type Setting = {
   /** How many lines block `i` takes. */
   lineCount(i: number): number;
