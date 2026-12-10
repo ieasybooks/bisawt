@@ -82,6 +82,7 @@ internal class Downloads(
           }
 
           override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) {
+            stopped(download.request.data.decodeToString())
             refresh()
             settled()
           }
@@ -176,8 +177,11 @@ internal class Downloads(
 
   /** Surahs a lost connection failed go on once it's back, or when the player starts again. */
   private fun retry() {
+    val stopping = stopping()
     val failed = ArrayList<DownloadRequest>()
-    manager.downloadIndex.getDownloads(Download.STATE_FAILED).use { while (it.moveToNext()) failed += it.download.request }
+    manager.downloadIndex.getDownloads(Download.STATE_FAILED).use {
+      while (it.moveToNext()) if (it.download.request.data.decodeToString() !in stopping) failed += it.download.request
+    }
     failed.forEach { manager.addDownload(it, held(it.data.decodeToString())) }
     if (failed.isNotEmpty()) carryOn()
   }
@@ -195,9 +199,9 @@ internal class Downloads(
         main.post(settled)
       } else
         main.post {
-          // Removed while it was being checked: its bytes are gone, not wrong.
+          // Removed while it was being checked, or its reciter's download stopped: its bytes are gone, not wrong.
           val now = manager.downloadIndex.getDownload(audio.file)
-          if (now == null || now.state == Download.STATE_REMOVING) return@post
+          if (now == null || now.state == Download.STATE_REMOVING || download.request.data.decodeToString() in stopping()) return@post
           val times = (mismatches[audio.file] ?: 0) + 1
           mismatches[audio.file] = times
           // What streamed of it may be the same bytes, which the download would copy again.
@@ -246,8 +250,8 @@ internal class Downloads(
       main.post {
         // Unless it was asked for again meanwhile.
         if (reciter !in stopping()) return@post
-        stopping(reciter, false)
         arrived.forEach { manager.removeDownload(it.request.id) }
+        stopped(reciter)
       }
     }
     refresh()
@@ -291,6 +295,11 @@ internal class Downloads(
 
   private fun stopping(reciter: String, on: Boolean) {
     if ((reciter in stopping()) != on) saved.edit().putStringSet(STOPPING, if (on) stopping() + reciter else stopping() - reciter).commit()
+  }
+
+  /** A stop is over once the reciter has no download left: Media3 removes them on its own thread. */
+  private fun stopped(reciter: String) {
+    if (reciter in stopping() && reciter !in asked()) stopping(reciter, false)
   }
 
   /** A download's surah. */
