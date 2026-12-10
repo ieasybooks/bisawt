@@ -189,11 +189,14 @@ class Playback private constructor(private val context: Context) {
   /** Whether a surah plays with no connection: whole on the phone, or the one the player holds. */
   private fun playsOffline(audio: SurahAudio) = storage.onPhone(audio) || audio.file == held
 
-  /** The surah in hand plays with no connection, so the screens hear when it changes. */
+  /**
+   * The surah in hand plays with no connection, so the screens hear when it changes, at once, as on iOS: until they do,
+   * they refuse a tap on one of its ayat.
+   */
   private fun hold(file: String?) {
     if (file == held) return
     held = file
-    onPhoneChanged()
+    tellOnPhone()
   }
 
   private fun mediaItem(reciter: String, surah: Int): MediaItem {
@@ -317,14 +320,19 @@ class Playback private constructor(private val context: Context) {
       main.postDelayed(
         {
           onPhonePending.set(false)
-          val files = catalog.catalog.reciters.flatMap { it.surahs }.filter(::playsOffline).mapTo(HashSet()) { it.file }
-          if (files != onPhoneFiles) {
-            onPhoneFiles = files
-            changed(Change.OnPhone)
-          }
+          tellOnPhone()
         },
         500,
       )
+  }
+
+  /** Tells the screens of the surahs that play with no connection, if they changed since the screens last heard. */
+  private fun tellOnPhone() {
+    val files = catalog.catalog.reciters.flatMap { it.surahs }.filter(::playsOffline).mapTo(HashSet()) { it.file }
+    if (files != onPhoneFiles) {
+      onPhoneFiles = files
+      changed(Change.OnPhone)
+    }
   }
 
   private fun connectionChanged(kind: Connection.Kind) {
