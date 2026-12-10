@@ -100,6 +100,8 @@ export function setSurah(surah: number, blocks: Block[], width: number, shaper: 
   }
   const setting = measure(blocks, width, shaper);
   kept.set(id, setting);
+  // A setting that failed is made again next time.
+  setting.catch(() => kept.get(id) === setting && kept.delete(id));
   if (kept.size > KEEP) kept.delete(kept.keys().next().value!);
   return setting;
 }
