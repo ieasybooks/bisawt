@@ -1,8 +1,7 @@
 // What the app's Android project carries of its own, beside what the player
 // module's plugin gives it (modules/bisawt-player/plugin): its launcher icon,
-// a link that comes while the app is closed in the background, and a new text
-// size taken in place. app.config.ts applies it.
-import { AndroidConfig, withAndroidManifest, withDangerousMod, withMainActivity, type ConfigPlugin } from "expo/config-plugins";
+// and a new text size taken in place. app.config.ts applies it.
+import { AndroidConfig, withAndroidManifest, withDangerousMod, type ConfigPlugin } from "expo/config-plugins";
 import { cpSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 
@@ -26,33 +25,6 @@ const withIcons: ConfigPlugin = (config) =>
   ]);
 
 /**
- * A link that comes while Android has the app closed in the background reaches an activity it makes again
- * from the last one, before the screens are up to take it, and was lost. MainActivity keeps it as its
- * intent, which the screens read once they are. A launch with no link, as from the home screen, keeps the
- * intent it has, which may bring back the page that was open (withPageBack, in bisawt-player's plugin).
- */
-const withLateLink: ConfigPlugin = (config) =>
-  withMainActivity(config, (config) => {
-    const lines = config.modResults.contents.split("\n");
-    if (lines.some((l) => l.includes("override fun onNewIntent("))) return config;
-    const end = lines.findLastIndex((l) => l === "}");
-    const at = lines.findIndex((l) => l.startsWith("import "));
-    if (end < 0 || at < 0) throw new Error("withLateLink: MainActivity isn't the class it expects");
-    lines.splice(
-      end,
-      0,
-      "",
-      "  override fun onNewIntent(intent: Intent) {",
-      "    super.onNewIntent(intent)",
-      "    if (intent.data != null) setIntent(intent)",
-      "  }",
-    );
-    lines.splice(at, 0, "import android.content.Intent");
-    config.modResults.contents = lines.join("\n");
-    return config;
-  });
-
-/**
  * A new text size in Android's settings reaches the app in place, as on iOS: React Native takes it up as
  * the app comes back, and the ayat page fades to the new size at the ayah it was on. Left to Android, the
  * activity was made again: a blank screen for two seconds, then the listen page in place of the ayat.
@@ -65,6 +37,6 @@ const withTextSize: ConfigPlugin = (config) =>
     return config;
   });
 
-const withAndroid: ConfigPlugin = (config) => withIcons(withTextSize(withLateLink(config)));
+const withAndroid: ConfigPlugin = (config) => withIcons(withTextSize(config));
 
 export default withAndroid;

@@ -12,10 +12,10 @@ import path from "node:path";
 
 /**
  * What the app's iOS and Android projects carry for the player, which runs with no JavaScript (the lock screen,
- * the car), and for the module's other work: the page Android brings back.
+ * the car), and for the module's other work: the page, or the link, Android's activity opens.
  */
 const withPlayer: ConfigPlugin<{ audioBase: string }> = (config, { audioBase }) =>
-  withPageBack(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase))));
+  withLateLink(withPageBack(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase)))));
 
 /**
  * Where the audio and the catalog are served. Both players read it from their app's own manifest under this
@@ -95,6 +95,33 @@ const withPageBack: ConfigPlugin = (config) =>
       `${indent}// The page that was open, not the link that started the app (withPageBack in bisawt-player's plugin).`,
       `${indent}${line}`,
     );
+    config.modResults.contents = lines.join("\n");
+    return config;
+  });
+
+/**
+ * A link that comes while Android has the app closed in the background reaches an activity it makes again
+ * from the last one, before the screens are up to take it, and was lost. MainActivity keeps it as its
+ * intent, which the screens read once they are. A launch with no link, as from the home screen, keeps the
+ * intent it has, which may bring back the page that was open (withPageBack).
+ */
+const withLateLink: ConfigPlugin = (config) =>
+  withMainActivity(config, (config) => {
+    const lines = config.modResults.contents.split("\n");
+    if (lines.some((l) => l.includes("override fun onNewIntent("))) return config;
+    const end = lines.findLastIndex((l) => l === "}");
+    const at = lines.findIndex((l) => l.startsWith("import "));
+    if (end < 0 || at < 0) throw new Error("withLateLink: MainActivity isn't the class it expects");
+    lines.splice(
+      end,
+      0,
+      "",
+      "  override fun onNewIntent(intent: Intent) {",
+      "    super.onNewIntent(intent)",
+      "    if (intent.data != null) setIntent(intent)",
+      "  }",
+    );
+    lines.splice(at, 0, "import android.content.Intent");
     config.modResults.contents = lines.join("\n");
     return config;
   });
