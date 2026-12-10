@@ -1212,3 +1212,279 @@ holding `docs/catalog.md` to it. From them:
   (`mp3quran.ts`, `qua.ts`) and the copies' modules; the core (`timings.ts`,
   `pauses.ts`, `mp3.ts`, `format.ts`) reads nothing of the sources, the
   opinions or the repairs.
+
+# Run 1: the whole app
+
+The first of three runs of the `untangle-codebase` skill over the whole app
+before the car, with both additions (Comments and Tests), from `feat/v1` at
+`bea0309`: the packages, the screens, the players' JavaScript and native
+sides, the config plugin, the site's Worker, the scripts and the checks.
+Most code since round 4 is the website, the players' offline and "staying"
+work, screen readers and the icons. `scripts/catalog/`, untangled in round 4,
+was left alone. The player contract (`api.ts`, the native module,
+`cases.json`) is unchanged.
+
+## Baseline
+
+- `bun run check`: typecheck and 333 tests pass; the web export passes.
+- Playwright on the dev server: 40 runs pass and 8 are skipped (one timed out
+  on the busy machine and passed alone); the hosting checks: 20 pass, 2 are
+  skipped.
+- Kotlin: 86 tests (the 64 shared cases, 6 catalog, 5 filling, 5 waiting, 6
+  staying). Swift: 15 tests, the 64 shared cases and the catalog's among them.
+- Prebuild's Android and iOS projects, kept to compare with after.
+
+## The problems
+
+### Hidden links
+
+- Staying is a rule both phones run (`ios/Core/Staying.swift`,
+  `android/.../core/Staying.kt`), and each held it to its own copy of the same
+  six tests (`StayingTests.swift`, `StayingTest.kt`), line for line: the
+  pattern round 2 removed for the catalog. The two ports already key the
+  failed file differently (sha256, file key).
+- `Library.swift:105-106` wrote the new catalog whether or not the staying
+  reciters' surahs were kept; Android keeps neither (`CatalogStore.kt:105-107`,
+  `bb2fbeb`). A bug on iOS, below.
+- `pages.ts` read a surah's address twice: `pageAt` and `unlistedSurahAt`,
+  each with the slug, the ayah and its bounds, and a copy of the catalog's id
+  rule; the Worker asked one after the other (`serve.ts:125-136`) and took the
+  language from whichever answered.
+- The release's layout and caching were written in three programs: `_worker`
+  and its paths in `serve.ts`, `web-release.ts:91` and twice in
+  `check-live.ts`; `REVALIDATE` in `serve.ts` and `check-live.ts`, `IMMUTABLE`
+  in `web-release.ts` and `check-live.ts`. The live check expected the policy
+  to name `AUDIO_BASE` where the release writes its origin, and
+  `wrangler.jsonc`'s `run_worker_first` named the folder with nothing holding
+  it to the code.
+- `web-release.ts:223` listed a reciter's fields by hand for `site.json`, as
+  the builder did before round 1.
+- The surah pictures' size and path were in `surah-art.ts` and again in
+  `pages.ts` (`PICTURE_SIZE`, `surahPicture`); the icon's day ground copied
+  the duha sky's colours and said so; its tinted dot was a literal beside
+  `INKS.tinted.dot`, which nothing read; `icons.ts`, `surah-art.ts` and
+  `canvaskit.ts` each found CanvasKit their own way.
+- `skia.ts` named New Madina's family, required its file and kept its 2.2 em
+  line, each a copy of `fonts.ts`'.
+- `Playback.kt` wrote "whole on the phone, or the one the player holds" three
+  times: the rules' `playable`, the screens' surahs on the phone, and the check
+  that tells them those changed.
+- `scripts/align/align.py:337` read `packages/quran/text.json`, gone since
+  `797848d`. A bug, below.
+- `useDrawing` set a surah from its text without knowing when the text came:
+  `useBlocks` asks again for a text that didn't load, the drawing didn't. A
+  bug, below.
+
+### Needless links
+
+- The player module's plugin wrote the app's Android launcher icon, kept a
+  late link as the activity's intent, and took a new text size in place
+  (`plugin/index.ts`, `plugin/icons.ts`): a change to the icon or the text
+  size changed the player module, and its header still spoke of icons a theme
+  switches to, gone since `bea0309`.
+
+### Surplus
+
+- `plain-asset-paths.js`' `plainPath` export; Swift's `State` decoding and
+  Kotlin's `stateFrom`, read only by the shared cases; Kotlin's public
+  `hasBasmala` and `timingProblem`; `Setting`, `SkiaText`, `WindowPlace` and
+  `missingTitle` exported for their own files; `useLingering`'s `ms`;
+  `vitest.config.ts`' plugin tests, gone since `47ff383`.
+
+### Special cases
+
+- Goes: the Worker's second branch for an unlisted reciter, and
+  `page?.lang ?? unlisted?.lang ??` for what is always the address's language.
+- Kept, the system's: the screens checking `playable` before sending play or
+  toggle, so a tap that can't play says why (the rules do nothing then); a
+  link to the open surah without an ayah leaving the player alone (the ayat
+  page writes that address itself); TalkBack's exception to `chosen()` on the
+  lit ayah; the web's `ownPause`, refused `play()` and `timeupdate` before
+  metadata; Android's `held` and the idle Load; the late link and the page
+  Android brings back; the release's check that an ayah's page renders as its
+  surah's.
+
+### Comments
+
+- False: `plugin/index.ts`' theme icons; `surah-art.ts`' lock screen and car;
+  `player/config.ts`' surah pictures; `app.config.ts`' dark launch ink (the
+  icon's night ink, not isha's); `+html.tsx`' language set by the app;
+  `@bisawt/quran`'s Node text at once; the play icon's second comment;
+  `Ayat.tsx`' "selected" (not on Android); `check-live.ts`' titles and both
+  languages; Android's `later` "until the player next starts"; the ports'
+  "as zod reads it" (since `08fe806`) and "can't drift apart"; Swift's
+  "commands cross to the screens".
+- `docs/web-deployment.md`: one inline script; nosniff on every response; the
+  not-found page's reason (unlisted reciters are served the app since
+  `699100e`); what the live check checks.
+
+### Tests
+
+- The staying twins above.
+- The inline scripts' hash worked out in the test as in the code.
+- The Reduce Motion check passed with a wheel that never moved the dial.
+- No case for a later pass with more than `[ayah, start]`, or an ayah that
+  isn't whole, though all three readers turn both away.
+
+## The fixes
+
+- **Both phones run one set of staying cases** (`staying.json` beside the
+  ports, with an "about"): who stays, which failed file a staying reciter
+  waits for, and the catalog played with what stays, now checked for every
+  reciter of the bundled catalog. Gradle reruns on it; the Kotlin tests share
+  their JSON helpers.
+  - The twin tests.
+- **iOS keeps a new catalog only once what stays through it is kept**, as
+  Android does.
+  - `Library.swift`'s write order on a full disk.
+- **`pageAt` reads a surah's address once**, and says it is an unlisted
+  reciter's where it is; the id is held to the catalog's own rule.
+  - `unlistedSurahAt`, its copy of the ayah check and of the id rule, the
+    Worker's second branch and its language chain.
+- **`worker/site.ts` names the release's layout and caching**, for the
+  Worker, the release and the live check; the live check and the hosting checks
+  expect the origin of `AUDIO_BASE` in the policy, as the release writes it; a
+  test holds `wrangler.jsonc` to the folder.
+  - The copies of `_worker`, the paths and the two cache rules; the CSP's
+    origin against `AUDIO_BASE`.
+- **The release takes a reciter's fields from `ReciterInfo`**, reads
+  `CATALOG_FILE` and makes the sitemap once.
+- **Android's own parts leave the player's plugin** for `plugins/android.ts`:
+  the launcher icon and the text size. The late link stays beside
+  `withPageBack` and `Page.kt`, as the two decide together which page or link
+  MainActivity's intent carries. Applied in the same order, prebuild writes
+  the same Android and iOS projects, compared file by file but for Xcode's
+  random object ids.
+  - The needless link above.
+- **The pictures' scripts load CanvasKit from `canvaskit.ts`**, take the
+  picture's size and path from `pages.ts`, and the icon's day ground from
+  `SKIES`; run again, they write every icon, launch picture and surah picture
+  byte for byte as committed.
+- **`fonts.ts` names New Madina's family, file and line**; `skia.ts` takes
+  them.
+- **The ayat are drawn from the blocks the page loads**: `useDrawing`,
+  `prepare` and `setSurah` take them, and the head start (`SetAhead`) loads
+  them as the page does, so a surah's text has one loader and one way to ask
+  again (Skia still loads meanwhile). On the web the head start now asks again
+  for a text that didn't load, as the ayat page always did.
+  - The three loaders behind the plain-text bug below; the fix's watch on the
+    loader, which this replaces.
+- **`Playback.kt` asks one `playsOffline`.**
+- **The ports keep only what the players run**: the cases' state decoders
+  move into the tests.
+- **Comments, docs and tests** as listed.
+
+## Bugs the checks found
+
+Each in its own commit:
+
+- **The aligner couldn't start** (`align.py`): it read the Quran's text from a
+  file split into one per surah an hour before the aligner came in. It reads
+  the mms model's surahs from `text/NNN.json` now; the quran model brings its
+  own text.
+- **iOS could delete a staying reciter's files after a full disk**: the
+  catalog was kept though the surahs he stays on weren't, so the next launch
+  had nobody staying and the downloads' tidy-up removed his old files.
+- **The web left a surah as plain text for good** when its text came only on
+  the second asking: with the ayat open, the next surah reached with the
+  connection down was never drawn, until the surah, the size or the theme
+  changed. A Playwright check fails without the fix.
+- **A screen reader heard only "paused" for a dimmed surah in hand**, where
+  its row shows it needs a connection; it hears both now.
+- **A catalog a phone couldn't keep stayed unkept**, on both phones (found by
+  a review of the fix above): the player went on with it, and a later settle
+  took the catalog it played for the one on the phone, so it dropped
+  `staying.json` and left the old catalog, and the next launch removed the
+  staying reciter's new files (iOS) or fetched his old ones again (Android).
+  Each phone now remembers the catalog the next launch starts from.
+
+## Check: a review of each half
+
+Two fresh subagents read the code and this run's diff, one on the native
+players, the shared rules and the plugin, one on the site, the screens and the
+scripts. Neither found a change of behaviour beyond what the commits say. From
+them: the catalog kept once it can, the late link back beside the page, the
+one text loader, the live check's policy origin (the first version held the
+site to its own `site.json`, which can't fail where it should), the staying
+cases' checksums apart from their files, the Reduce Motion check counted from
+the furthest offset, and three comments.
+
+## Left as they are, or for the owner
+
+- **Staying is still kept in four places on each phone** (the library's
+  overlay, the downloads' tidy-up and failure exemptions, the player's
+  settling), and taking a catalog is written twice, `Library.take` and
+  `CatalogStore.take`, line for line, without a shared case for what they
+  write and in what order. The redesign both survey agents proposed (the
+  download keeps what a downloaded reciter plays; `take` as a pure decision in
+  the ports' core with cases) changes native behaviour on both phones and
+  needs a refreshed catalog on a device to check: for a run with the phones
+  at hand.
+- **iOS may drop a background session's completion handler**: the sessions
+  are made as the player starts, before `handleEvents` stores iOS's handler,
+  and `urlSessionDidFinishEvents` finding none drops it. Remembering finished
+  sessions could also answer a later wake early; it needs a device.
+- **Android brings back a stopped download** if the app ends while its surahs
+  move (`stopping` lives in memory), on mobile data, until the refused surah
+  stops it again. A stop reason in Media3's index would keep it.
+- **Android shows no download progress from Android 13** without
+  `POST_NOTIFICATIONS`, which the app doesn't ask for: the owner's call.
+- iOS keeps a download asked for a reciter the catalog lacks, and throws on
+  an unknown `when`; Android ignores the first and takes the second as "now".
+  Starting one download clears every reciter's failures (iOS) or mismatches
+  and held-back files (Android).
+- **Why the player stopped is worked out by the screens** (`stopped.ts`): a
+  link to a reciter the catalog lacks, while playing offline, shows the
+  "needs a connection" note. `useAddress` knowing it opened a link, or the
+  rules saying why they didn't play, would end the guessing; the second
+  changes the contract.
+- **The web player tells a change by identity**, the phones by value, and
+  `step` returns a new state for `interrupted` while paused and the same
+  sleep set again: the web saves and renders for nothing.
+- iOS writes "plays with no connection" twice in `Player.swift`, from two
+  sources: the rules' closure is made before the player exists, and the
+  screens' list reads each folder once for 114 surahs.
+- Android compares the connection as a bare string in seven places.
+- Keeping a view from screen readers and the keyboard is written four ways
+  (the page under a sheet, the top bar's faces, the dial, the sheet); the
+  ring's spoken line differs by platform (the web's includes the clock); the
+  reciter picker joins its spoken parts by hand; Menu keeps its own 2 s note.
+- The launch screen's colours in `app.config.ts` copy two of `SKIES`, which
+  Expo's config loader can't load (`zones.json`'s import attributes).
+- Nothing checks the committed icons, surah pictures, grain, zones or Quran
+  text against their scripts; run again, all but `zones.json` (prettier's
+  form of the script's) come out byte for byte.
+- `title` in every `packages/quran/text/NNN.json` is read only by the
+  extract's test; the DigitalKhatt commit is pinned twice (font and text);
+  `extract.ts` names a surah's file apart from the loader's `fileOf`.
+- The Kotlin tests read JSON with the JVM's org.json, which turns away what
+  Android's coerces, so the `text()` guard can't fail a test there.
+- "2 GB" in the Downloads note copies the players' cache limit.
+- The not-found page writes its own opening tag beside `withHead`.
+- An Arabic version number takes the decimal separator (٠٫١٫٠).
+
+## Result
+
+- `bun run check`: typecheck and 337 tests pass (333 at the start); prettier
+  is clean; `bun run web:build` writes the same 12 pages, 2 not-found pages
+  and 303 files, and `site.json` byte for byte.
+- Playwright on the dev server: 42 runs pass and 8 are skipped (the new
+  check on both projects); the hosting checks: 20 pass, 2 are skipped; the
+  live check passes against the release under `wrangler dev`.
+- Kotlin: 83 tests (the 64 shared cases, 6 catalog, 5 filling, 5 waiting, and
+  the 3 staying lists, each running every case). Swift: 12 tests, the shared
+  cases with the two new broken ones among them. Both fail on a changed staying
+  case.
+- Prebuild writes the same Android and iOS projects. The icons, launch
+  pictures, notification icons, favicons and surah pictures come out of their
+  scripts byte for byte.
+- On the iOS Simulator, a Debug build with this branch's Swift: the listen
+  page on first launch, the dial read as before by VoiceOver's tree, and an
+  ayat page opened by a link, drawn and lit.
+- Lines (code and tests), all but the catalog builder: code 12,930 before and
+  12,946 after; tests 3,600 and 3,733, of which the staying cases' JSON is 61
+  and the new Playwright check 23.
+- The import graph: the worker's `site.ts` sits under the Worker, the release
+  and the live check; the ayat page no longer imports `@bisawt/quran`, which
+  only the blocks read; the pictures' scripts import `canvaskit.ts`,
+  `pages.ts` and `sky.ts`, not the other way.
