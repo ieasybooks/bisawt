@@ -1,4 +1,5 @@
 import { expect, test, type APIResponse, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -46,6 +47,14 @@ test("each kind of address answers with its page, in its language, under its own
     expect(header(r, "content-security-policy"), path).toContain(`media-src 'self' ${new URL(AUDIO_BASE).origin}`);
     expect(await html(r), path).toEqual({ lang, dir: lang === "ar" ? "rtl" : "ltr", title, canonical: SITE + canonical });
   }
+});
+
+test("the live check finds nothing wrong with the release, so a deploy it fails is the deploy's", ({ baseURL }) => {
+  // Run by Bun, as the live check is: Playwright's loader can't read the catalog's JSON it imports.
+  const check = `import { siteProblems } from "./scripts/check-live.ts";
+    console.log(JSON.stringify(await siteProblems(${JSON.stringify(baseURL)}, ${JSON.stringify(DIST)}, fetch)));`;
+  const problems = execFileSync("bun", ["--eval", check], { cwd: join(import.meta.dirname, ".."), encoding: "utf8" });
+  expect(JSON.parse(problems)).toEqual([]);
 });
 
 test("an unknown surah or ayah is a 404 page in its language, and so is any other address", async ({ request }) => {

@@ -78,7 +78,7 @@ Each commit pushed to main deploys once its checks pass, as in Shawared. `.githu
 1. gets `BISAWT_WEB_DEPLOY_TOKEN` from the vault, a token that can deploy the `bisawt-web` Worker and nothing else;
 2. compares the commit with the one live (`scripts/deploy-order.ts`);
 3. builds the release and deploys it with `wrangler deploy --message <commit> --tag <its first 12 digits>`;
-4. runs `scripts/check-live.ts`: the listen page loads this build's scripts (it waits while locations catch up), the sitemap and `robots.txt` are this build's, a page of each kind (in Arabic or English) answers in its language, naming its address, under the build's policy and caching, an unknown surah's address is a 404, a hashed script is immutable, and the first reciter's Al-Kahf answers a ranged request from the site's origin with its bytes and CORS for the site.
+4. runs `scripts/check-live.ts`: the listen page loads this build's scripts (it waits while locations catch up), the sitemap and `robots.txt` are this build's, a page of each kind (in Arabic or English) answers in its language, naming its address, with a policy that lets it play from our storage and the build's caching, an unknown surah's address is a 404, a hashed script is immutable (the hosting checks run these against the release before it's deployed), and the first reciter's Al-Kahf answers a ranged request from the site's origin with its bytes and CORS for the site.
 
 `release-please.yml` has that name because the apps' releases join it at launch, as in Shawared: release-please's release pull request, and `release.yml` releasing the apps to the stores from the commit it tags. Until then it checks and deploys the site.
 

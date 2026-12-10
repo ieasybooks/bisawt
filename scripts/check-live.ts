@@ -10,9 +10,10 @@
 // - The sitemap and robots.txt are this build's, byte for byte.
 // - A page of each kind (the listen page, a text page, a surah's and an
 //   ayah's, in one language or the other) answers with itself, in its
-//   language, naming its own address, under the build's Content-Security-
-//   Policy, revalidated on each visit; an unknown surah's address is a 404,
-//   and a hashed script is cached as immutable.
+//   language, naming its own address, with a Content-Security-Policy that
+//   lets it play from our storage, revalidated on each visit; an unknown
+//   surah's address is a 404, and a hashed script is cached as immutable.
+//   The hosting checks run these against the release before it's deployed.
 // - The sampled surah's recording plays from our storage as the site's player
 //   asks for it: a ranged request from the site's origin, answered with its
 //   first bytes and CORS for the site.
@@ -56,7 +57,7 @@ export async function waitForBuild(site: string, scripts: string[], fetchFn: Fet
 }
 
 /** What's wrong with the site's answer for each address it should serve as the build has it. */
-export async function liveProblems(site: string, dist: string, fetchFn: Fetch): Promise<string[]> {
+export async function siteProblems(site: string, dist: string, fetchFn: Fetch): Promise<string[]> {
   const problems: string[] = [];
   const get = (path: string, init: RequestInit = {}) => fetchFn(`${site}${path}`, { redirect: "manual", ...init });
   for (const file of ["sitemap.xml", "robots.txt"]) {
@@ -88,8 +89,14 @@ export async function liveProblems(site: string, dist: string, fetchFn: Fetch): 
   const script = scriptsOf(readFileSync(join(dist, shellPath("ar", "listen")), "utf8"))[0];
   const cached = script && (await get(script)).headers.get("cache-control");
   if (cached !== IMMUTABLE) problems.push(`${script} is cached as ${cached}`);
+  return problems;
+}
 
-  const file = reciter.surahs[17]!.file;
+/** What's wrong with how our storage gives the site's player the first reciter's Al-Kahf. */
+async function audioProblems(fetchFn: Fetch): Promise<string[]> {
+  const problems: string[] = [];
+  const { reciters } = parseCatalog(JSON.parse(readFileSync(CATALOG_FILE, "utf8")));
+  const file = reciters[0]!.surahs[17]!.file;
   const audio = await fetchFn(`${AUDIO_BASE}/${file}`, { headers: { Range: "bytes=0-1023", Origin: SITE } });
   if (audio.status !== 206) problems.push(`${file}: HTTP ${audio.status} for a range, not 206`);
   if (audio.headers.get("access-control-allow-origin") !== SITE) problems.push(`${file} isn't served with CORS for ${SITE}`);
@@ -101,7 +108,7 @@ if (import.meta.main) {
   const site = process.argv[2] ?? SITE;
   try {
     await waitForBuild(site, scriptsOf(readFileSync(join(DIST, shellPath("ar", "listen")), "utf8")), fetch);
-    const problems = await liveProblems(site, DIST, fetch);
+    const problems = [...(await siteProblems(site, DIST, fetch)), ...(await audioProblems(fetch))];
     if (problems.length)
       throw new LiveError(`${site} doesn't serve this build as it should:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
     console.log(`${site} serves this build: its pages, sitemap, caching and 404s, and a recording from ${AUDIO_BASE}`);
