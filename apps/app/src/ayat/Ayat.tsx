@@ -5,17 +5,15 @@
 // fading across when it is far. Tap an ayah to play from its first word.
 // With a screen reader the page stays where the reader takes it: each ayah is
 // a button that says its number and text, and the one recited reads as the
-// chosen one, but on Android (Block).
+// chosen one, but on Android (Block.tsx).
 import { passes, type Pass, type Timing } from "@bisawt/catalog";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
   type LayoutChangeEvent,
@@ -27,13 +25,12 @@ import {
 import { t, type Lang } from "../i18n";
 import type { Position } from "../player/api";
 import { useTheme } from "../theme";
-import { chosen, focusOn, useScreenReader } from "../ui/a11y";
-import { MADINA } from "../ui/fonts";
+import { focusOn, useScreenReader } from "../ui/a11y";
 import { ease, FADE_MS, RETURN_MS, useReduceMotion } from "../ui/motion";
 import { Faded } from "../ui/Faded";
-import { litBlock, plainLines, useBlocks, type Block } from "./layout";
-import { blockHeight, PITCH } from "./pitch";
-import type { Drawing } from "./draw";
+import { Block } from "./Block";
+import { litBlock, plainLines, useBlocks, type Block as BlockText } from "./layout";
+import { blockHeight } from "./pitch";
 import { useDrawing, type Drawn } from "./useDrawing";
 
 const web = Platform.OS === "web";
@@ -54,10 +51,7 @@ const SPRING = 4.6;
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
 
 /** The ayat while the web loads a surah's text. */
-const NO_BLOCKS: Block[] = [];
-
-const DIM = 0.3;
-const BROWSING = 0.55;
+const NO_BLOCKS: BlockText[] = [];
 
 /** The ayat's text size: the mocks' 25 px, a little larger in a wide column, scaled by the phone's text size setting. */
 function useTextSize(column: number): number {
@@ -453,118 +447,6 @@ function spanOf(ayah: number, recited: Pass[], ms: number, duration: number): [n
   return i < 0 ? null : [recited[i]!.start, recited[i + 1]?.start ?? duration];
 }
 
-const Block = memo(function Block({
-  i,
-  plain,
-  label,
-  state,
-  width,
-  gap,
-  fontSize,
-  ink,
-  drawing,
-  visible,
-  pressRef,
-  onPress,
-  onFocus,
-}: {
-  i: number;
-  /** Its lines, while the web's plain text stands in for the drawing. */
-  plain: readonly string[] | undefined;
-  label: string;
-  state: "lit" | "dim" | "browsing";
-  width: number;
-  gap: number;
-  fontSize: number;
-  ink: string;
-  drawing: Drawing | null;
-  visible: boolean;
-  pressRef?: Ref<ViewInstance>;
-  onPress(i: number): void;
-  /** A keyboard reaching the ayah, which scrolls the page to it. */
-  onFocus(): void;
-}) {
-  const opacity = useRef(new Animated.Value(state === "lit" ? 1 : DIM)).current;
-  const reduce = useReduceMotion();
-  const target = state === "lit" ? 1 : state === "browsing" ? BROWSING : DIM;
-  // Only blocks near the screen fade; the rest change at once, unseen.
-  const near = useRef(visible);
-  near.current = visible;
-  useEffect(() => {
-    if (reduce || !near.current) return opacity.setValue(target);
-    const animation = Animated.timing(opacity, {
-      toValue: target,
-      duration: state === "browsing" ? 300 : 900,
-      easing: ease,
-      useNativeDriver: !web,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [target, state, reduce, opacity]);
-
-  const press = () => {
-    // Tapping the lit ayah plays it again: it dips and comes back, so the tap shows.
-    if (state === "lit" && !reduce)
-      Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.45, duration: 210, useNativeDriver: !web }),
-        Animated.timing(opacity, { toValue: 1, duration: 390, useNativeDriver: !web }),
-      ]).start();
-    onPress(i);
-  };
-
-  let content: ReactNode;
-  if (drawing) content = visible ? drawing.draw(i) : <View style={{ height: drawing.height(i) }} />;
-  else content = <Plain lines={plain!} width={width} fontSize={fontSize} ink={ink} />;
-  return (
-    <Animated.View style={{ opacity, marginBottom: gap, width }}>
-      <Pressable
-        ref={pressRef}
-        onPress={press}
-        onFocus={onFocus}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        // Not on Android, which says "unselected" over the recitation as the lit ayah moves on from the one in focus.
-        {...(Platform.OS === "android" ? {} : chosen(state === "lit"))}
-      >
-        {/* A touch is the button's, not its text's: a browser sends a touch's end to the element it began on, and the
-            drawing replacing the plain text, or a block coming near the screen, would take that away mid-tap. */}
-        <View pointerEvents="none">{content}</View>
-      </Pressable>
-    </Animated.View>
-  );
-});
-
-/**
- * The web's plain text while Skia loads, set as the drawing will be: its lines,
- * PITCH apart in a block as tall, each across the column but an ayah's last,
- * which is centred. When the drawing takes its place, only the spacing within
- * its lines changes, from wider spaces to the drawing's stretched letters.
- */
-function Plain({ lines, width, fontSize, ink }: { lines: readonly string[]; width: number; fontSize: number; ink: string }) {
-  // Centred, the lines sit as the drawing's do: each PITCH tall, in the middle of New Madina's own line.
-  return (
-    <View style={{ height: blockHeight(lines.length, fontSize), justifyContent: "center" }}>
-      {lines.map((line, n) => (
-        <Text
-          key={n}
-          style={[styles.plain, { width, fontSize, lineHeight: PITCH * fontSize, color: ink }, n < lines.length - 1 && styles.across]}
-        >
-          {line}
-        </Text>
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   area: { flex: 1, overflow: "hidden" },
-  // Each letter at its own width, as Skia sets it: a browser that hints the font (Chrome on Linux) rounds each to whole
-  // pixels, which widens a line past the column. A line that still comes out wider runs past rather than breaking again.
-  plain: {
-    fontFamily: MADINA,
-    textAlign: "center",
-    writingDirection: "rtl",
-    ...({ textRendering: "geometricPrecision", whiteSpace: "nowrap" } as object),
-  },
-  across: { textAlign: "justify", ...({ textAlignLast: "justify" } as object) },
 });
