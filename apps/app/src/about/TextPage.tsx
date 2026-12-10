@@ -1,4 +1,4 @@
-// A page of prose, from About in the ⋯ sheet: its title over a back arrow,
+// A page of prose, from About in the ⋯ sheet: its title beside a back arrow,
 // a lead and the line under it, its sections, then the other three pages.
 import Constants from "expo-constants";
 import { Link, useRouter } from "expo-router";

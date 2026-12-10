@@ -30,7 +30,7 @@ export function useDrawing(surah: number, blocks: Block[] | null, width: number,
       .then((draw) => blocks && draw.prepare(surah, blocks, width, fontSize, ink))
       .then(
         (drawing) => drawing && live && setDrawn({ drawing, surah, size, fontSize }),
-        // Without Skia the web keeps its plain text.
+        // Without Skia the web keeps its plain text; the phones always have it.
         (error: unknown) => console.warn("The ayat can't be drawn", error),
       );
     return () => {
