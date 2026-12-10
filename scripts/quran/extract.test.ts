@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { hasBasmala } from "@bisawt/catalog";
 import { expect, test } from "vitest";
-import { withAyahEnd } from "@bisawt/justify";
+import { withAyahEnd, wordsAt } from "@bisawt/justify";
 import { widthsInUnits } from "@bisawt/justify/harfbuzz";
+import { loadCanvasKit } from "../canvaskit.ts";
 import { quranText, readPages, textFiles } from "./extract.ts";
 
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
@@ -64,3 +66,36 @@ test("the text files keep the widths the font gives their words", () => {
     ayat.forEach((ayah: string, i: number) => expect(widths[i]).toEqual(widthsInUnits(withAyahEnd(ayah, i + 1))));
   }
 });
+
+test("the kept widths are what Skia measures in the app, at its text sizes", async () => {
+  // Measured as apps/app/src/ayat/skia.ts measures, with the web's Skia, which rounds each glyph's advance at a
+  // size: a word comes within a hundredth of a pixel of its kept width.
+  const CK = await loadCanvasKit();
+  const font = readFileSync(createRequire(import.meta.url).resolve("@bisawt/justify/madina.otf"));
+  const fonts = CK.TypefaceFontProvider.Make();
+  fonts.registerFont(font.buffer.slice(font.byteOffset, font.byteOffset + font.byteLength), "DigitalKhatt");
+  const skiaWidth = (text: string, fontSize: number): number => {
+    const style = new CK.ParagraphStyle({ textStyle: { fontFamilies: ["DigitalKhatt"], fontSize }, textDirection: CK.TextDirection.RTL });
+    const builder = CK.ParagraphBuilder.MakeFromFontProvider(style, fonts);
+    builder.addText(text);
+    const paragraph = builder.build();
+    paragraph.layout(1e5);
+    const width: number = paragraph.getMaxIntrinsicWidth();
+    paragraph.delete();
+    builder.delete();
+    return width;
+  };
+  const near = (kept: number, skia: number) => expect(Math.abs(kept - skia)).toBeLessThan(0.02);
+  const kahf = JSON.parse(readFileSync(new URL("../../packages/quran/text/018.json", import.meta.url), "utf8"));
+  for (const fontSize of [25, 28, 50]) {
+    for (const n of [1, 15, 110]) {
+      const words = wordsAt(withAyahEnd(kahf.ayat[n - 1], n), kahf.widths[n - 1], fontSize);
+      words.text.forEach((word, i) => {
+        const width = skiaWidth(word, fontSize);
+        near(words.widths[i]!, width);
+        const next = words.text[i + 1];
+        if (next) near(words.gaps[i]!, Math.max(0, skiaWidth(`${word} ${next}`, fontSize) - width - skiaWidth(next, fontSize)));
+      });
+    }
+  }
+}, 60_000);
