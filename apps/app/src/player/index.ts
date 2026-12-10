@@ -28,6 +28,8 @@ export type NativePlayer = {
   getDownloads(): string;
   startDownload(reciter: string, when: "now" | "wifi"): void;
   removeDownload(reciter: string): void;
+  /** Gives the home screen the icon of a ThemeName, unless it shows it already (src/player/icon.ts). */
+  setIcon(theme: string): void;
   addListener(change: Change, listener: () => void): EventSubscription;
 };
 
@@ -138,6 +140,7 @@ function silent(): NativePlayer {
     getDownloads: () => "{}",
     startDownload: () => {},
     removeDownload: () => {},
+    setIcon: () => {},
     addListener(change, listener) {
       const set = listeners.get(change) ?? new Set();
       listeners.set(change, set.add(listener));

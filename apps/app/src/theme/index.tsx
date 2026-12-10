@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getCalendars } from "expo-localization";
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppState, Platform } from "react-native";
+import { showIcon } from "../player/icon";
 import { placeOf, rgb, sheetOf, skyAt, STATIC_SKY, type Sky } from "./sky";
 
 export type ThemeName = "sky" | "dark" | "light";
@@ -99,6 +100,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       .then((saved) => setStored(THEMES.includes(saved as ThemeName) ? (saved as ThemeName) : "sky"))
       .catch(() => setStored("sky"));
   }, []);
+  // The home screen shows the theme's icon: on a pick, and once as the app starts in case they disagree, as
+  // after a restore. The phone changes it only if it shows another.
+  useEffect(() => {
+    if (theme) showIcon(theme);
+  }, [theme]);
   const value = useMemo<ThemeValue | null>(
     () =>
       theme && {

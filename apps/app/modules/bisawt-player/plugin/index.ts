@@ -9,10 +9,14 @@ import {
 } from "expo/config-plugins";
 import { createRequire } from "node:module";
 import path from "node:path";
+import withIcons from "./icons.ts";
 
-/** What the app's iOS and Android projects carry for the player, which runs with no JavaScript (the lock screen, the car). */
+/**
+ * What the app's iOS and Android projects carry for the player, which runs with no JavaScript (the lock screen,
+ * the car), and for the module's other work: the icons a theme switches to.
+ */
 const withPlayer: ConfigPlugin<{ audioBase: string }> = (config, { audioBase }) =>
-  withTextSize(withLateLink(withPageBack(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase))))));
+  withIcons(withTextSize(withLateLink(withPageBack(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase)))))));
 
 /**
  * Where the audio and the catalog are served. Both players read it from their app's own manifest under this

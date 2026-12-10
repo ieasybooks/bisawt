@@ -34,3 +34,20 @@ export function harfbuzzShaper(fontSize: number): Shaper {
   const scale = fontSize / face.upem;
   return { width: (text, features) => shape(text, features).reduce((sum, glyph) => sum + (glyph.xAdvance ?? 0), 0) * scale };
 }
+
+/**
+ * The glyphs of `text` as HarfBuzz shapes it, for drawing the font's own shapes off the phone (scripts/icons.ts):
+ * each glyph's character, advance, and outline as SVG path commands in font units, y up, at its place on the line.
+ */
+export function glyphOutlines(text: string) {
+  let pen = 0;
+  return shape(text).map((glyph) => {
+    const [x, y] = [pen + (glyph.xOffset ?? 0), glyph.yOffset ?? 0];
+    pen += glyph.xAdvance ?? 0;
+    return {
+      char: glyph.cluster,
+      advance: glyph.xAdvance ?? 0,
+      commands: font.glyphToJson(glyph.codepoint).map(({ type, values }) => ({ type, values: values.map((v, i) => v + (i % 2 ? y : x)) })),
+    };
+  });
+}

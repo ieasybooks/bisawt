@@ -6,6 +6,7 @@
       "name": "bisawt",
       "devDependencies": {
         "@bisawt/catalog": "workspace:*",
+        "@bisawt/justify": "workspace:*",
         "@playwright/test": "^1.65.1",
         "@types/bun": "^1.4.4",
         "@types/node": "24",

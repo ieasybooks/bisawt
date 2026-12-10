@@ -6,3 +6,4 @@ playwright-report
 *.md
 packages/catalog/catalog.json
 packages/quran/text
+apps/app/assets/icon

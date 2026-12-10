@@ -9,6 +9,7 @@
       "supportsTablet": true,
       "appleTeamId": "KJ597HLVMB",
       "bundleIdentifier": "com.bisawt.app",
+      "icon": "./assets/icon/ios/AppIcon.icon",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
