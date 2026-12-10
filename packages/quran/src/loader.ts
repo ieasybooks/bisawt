@@ -1,14 +1,9 @@
+import type { Widths } from "@bisawt/justify";
+
 /** A surah's file in text/: ./001.json to ./114.json. */
 export const fileOf = (surah: number) => `./${String(surah).padStart(3, "0")}.json`;
 
-/**
- * An ayah's words measured in New Madina, in its units (1000 to the em), as the
- * ayat page sets the ayah: each word's width, its end mark and number being the
- * last, and the gap after each but the last.
- */
-export type Widths = readonly [words: readonly number[], gaps: readonly number[]];
-
-/** A surah's text: its ayat, `ayat[0]` being ayah 1, and each one's `widths`. */
+/** A surah's text: its ayat, `ayat[0]` being ayah 1, and each one's words' `widths`, its end mark and number the last word. */
 export type SurahText = { ayat: readonly string[]; widths: readonly Widths[] };
 
 /**

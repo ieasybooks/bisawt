@@ -4,8 +4,8 @@
 // as for the web's plain text before it. A line is justified only when it is
 // first drawn. The web loads a surah's text only when it is shown.
 import { hasBasmala, type Timing } from "@bisawt/catalog";
-import { breakLines, setLines, withAyahEnd, wordsAt, type Line, type Shaper, type Words } from "@bisawt/justify";
-import { BASMALA, BASMALA_WIDTHS, loadSurahText, surahText, type SurahText, type Widths } from "@bisawt/quran";
+import { breakLines, setLines, withAyahEnd, wordsAt, type Line, type Shaper, type Widths, type Words } from "@bisawt/justify";
+import { BASMALA, BASMALA_WIDTHS, loadSurahText, surahText, type SurahText } from "@bisawt/quran";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 /**

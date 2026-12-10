@@ -7,7 +7,7 @@
 // a button that says its number and text, and the one recited reads as the
 // chosen one, but on Android (Block).
 import { passes, type Pass, type Timing } from "@bisawt/catalog";
-import type { Widths } from "@bisawt/quran";
+import type { Widths } from "@bisawt/justify";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import {

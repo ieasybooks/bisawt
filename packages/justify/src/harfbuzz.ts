@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as hb from "harfbuzzjs";
-import type { CharFeatures, Shaper } from "./measure.ts";
+import { measureWords, UNITS_PER_EM, type CharFeatures, type Shaper, type Widths } from "./measure.ts";
 
 // DigitalKhatt's justification build of New Madina, the file digitalkhatt.org
 // justifies with: DigitalKhatt/digitalkhatt-js at
@@ -33,6 +33,14 @@ function shape(text: string, features?: CharFeatures) {
 export function harfbuzzShaper(fontSize: number): Shaper {
   const scale = fontSize / face.upem;
   return { width: (text, features) => shape(text, features).reduce((sum, glyph) => sum + (glyph.xAdvance ?? 0), 0) * scale };
+}
+
+const inUnits = harfbuzzShaper(UNITS_PER_EM);
+
+/** `text`'s words in New Madina's units, which wordsAt scales to a text size: what scripts/quran/extract.ts keeps with each ayah. */
+export function widthsInUnits(text: string): Widths {
+  const { widths, gaps } = measureWords(text, inUnits);
+  return [widths, gaps];
 }
 
 /**

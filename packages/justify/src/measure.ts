@@ -31,17 +31,23 @@ export function measureWords(text: string, shaper: Shaper): Words {
   return { text: words, widths, gaps, space: shaper.width(" ") };
 }
 
-/** New Madina's em in its own units, the units an ayah's words are kept in (packages/quran's text). */
+/** New Madina's em in its own units. */
 export const UNITS_PER_EM = 1000;
 /** A space in New Madina, in its units. */
 const SPACE = 100;
 
 /**
- * `text`'s words at `fontSize`, from `widths` and `gaps` measured once in the
- * font's units (measureWords at UNITS_PER_EM px): the font scales with its
+ * An ayah's words measured once in New Madina's units (widthsInUnits), as
+ * packages/quran keeps them with the text: each word's width, and the gap after
+ * each but the last.
+ */
+export type Widths = readonly [words: readonly number[], gaps: readonly number[]];
+
+/**
+ * `text`'s words at `fontSize`, from their Widths: the font scales with its
  * size, so they are measureWords' at every size, without shaping a word.
  */
-export function wordsAt(text: string, [widths, gaps]: readonly [readonly number[], readonly number[]], fontSize: number): Words {
+export function wordsAt(text: string, [widths, gaps]: Widths, fontSize: number): Words {
   const scale = fontSize / UNITS_PER_EM;
   return { text: text.split(" "), widths: widths.map((w) => w * scale), gaps: gaps.map((gap) => gap * scale), space: SPACE * scale };
 }

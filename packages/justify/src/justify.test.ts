@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { harfbuzzShaper } from "./harfbuzz.ts";
-import { breakLines, measureWords, naturalLine, setLines, UNITS_PER_EM, withAyahEnd, wordsAt, type Line } from "./index.ts";
+import { harfbuzzShaper, widthsInUnits } from "./harfbuzz.ts";
+import { naturalLine, type Line } from "./justify.ts";
+import { breakLines, setLines, withAyahEnd } from "./lines.ts";
+import { measureWords, wordsAt } from "./measure.ts";
 
 // DigitalKhatt's text of 1:7, 2:6 and 2:255.
 const AYAT = [
@@ -112,13 +114,12 @@ test("withAyahEnd puts the mark after a space, with the number in Arabic-Indic d
   expect(withAyahEnd("ٱلْعَظِيمُ", 255)).toBe("ٱلْعَظِيمُ \u06DD\u0662\u0665\u0665");
 });
 
-test("words measured once in the font's units are those measured at each size", () => {
-  const units = harfbuzzShaper(UNITS_PER_EM);
+test("words measured once in the font's units, whole, are those measured at each size", () => {
   for (const text of [...AYAT, BASMALA]) {
-    const { widths, gaps } = measureWords(text, units);
-    expect(widths.every(Number.isInteger) && gaps.every(Number.isInteger)).toBe(true);
+    const units = widthsInUnits(text);
+    expect(units.flat().every(Number.isInteger)).toBe(true);
     for (const [size, shaper] of shapers) {
-      const kept = wordsAt(text, [widths, gaps], size);
+      const kept = wordsAt(text, units, size);
       const measured = measureWords(text, shaper);
       expect(kept.text).toEqual(measured.text);
       kept.widths.forEach((w, i) => expect(w).toBeCloseTo(measured.widths[i]!, 6));

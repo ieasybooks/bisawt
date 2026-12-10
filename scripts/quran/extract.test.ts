@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { hasBasmala } from "@bisawt/catalog";
 import { expect, test } from "vitest";
 import { withAyahEnd } from "@bisawt/justify";
-import { quranText, readPages, textFiles, widthsOf } from "./extract.ts";
+import { widthsInUnits } from "@bisawt/justify/harfbuzz";
+import { quranText, readPages, textFiles } from "./extract.ts";
 
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
 const heading = (surah: number) => `سُورَةُ ${surah}`;
@@ -37,22 +38,13 @@ test("splits the lines into ayat at their marks, with each heading as the title"
 test("keeps the basmala in a file, and each surah in its own, by number", () => {
   const files = textFiles(quranText(mushaf([`${BASMALA} ۝١ ٱلْحَمْدُ ۝٢`])));
   expect([...files.keys()]).toEqual(["basmala.json", ...Array.from({ length: 114 }, (_, i) => `${String(i + 1).padStart(3, "0")}.json`)]);
-  expect(JSON.parse(files.get("basmala.json")!)).toEqual({ text: BASMALA, widths: widthsOf(BASMALA) });
+  expect(JSON.parse(files.get("basmala.json")!)).toEqual({ text: BASMALA, widths: widthsInUnits(BASMALA) });
   expect(JSON.parse(files.get("001.json")!)).toEqual({
     title: heading(1),
     ayat: [BASMALA, "ٱلْحَمْدُ"],
-    widths: [widthsOf(withAyahEnd(BASMALA, 1)), widthsOf(withAyahEnd("ٱلْحَمْدُ", 2))],
+    widths: [widthsInUnits(withAyahEnd(BASMALA, 1)), widthsInUnits(withAyahEnd("ٱلْحَمْدُ", 2))],
   });
-  expect(JSON.parse(files.get("114.json")!)).toEqual({ title: heading(114), ayat: ["آية 114"], widths: [widthsOf("آية 114 ۝١")] });
-});
-
-test("measures an ayah's words in the font's units: a width for each, its end mark last, and the gaps between", () => {
-  const [widths, gaps] = widthsOf(withAyahEnd(BASMALA, 1));
-  expect(widths).toHaveLength(5);
-  expect(gaps).toHaveLength(4);
-  expect([...widths, ...gaps].every(Number.isInteger)).toBe(true);
-  // The basmala's meem tucks its tail toward ٱللَّهِ: that gap is narrower than a space, 100 units.
-  expect(gaps[0]).toBeLessThan(100);
+  expect(JSON.parse(files.get("114.json")!)).toEqual({ title: heading(114), ayat: ["آية 114"], widths: [widthsInUnits("آية 114 ۝١")] });
 });
 
 test("an ayah number out of turn, or a surah without its basmala line, is an error", () => {
@@ -66,9 +58,9 @@ test("an ayah number out of turn, or a surah without its basmala line, is an err
 test("the text files keep the widths the font gives their words", () => {
   const file = (name: string) => JSON.parse(readFileSync(new URL(`../../packages/quran/text/${name}`, import.meta.url), "utf8"));
   const basmala = file("basmala.json");
-  expect(basmala.widths).toEqual(widthsOf(basmala.text));
+  expect(basmala.widths).toEqual(widthsInUnits(basmala.text));
   for (const surah of [1, 2, 18, 114]) {
     const { ayat, widths } = file(`${String(surah).padStart(3, "0")}.json`);
-    ayat.forEach((ayah: string, i: number) => expect(widths[i]).toEqual(widthsOf(withAyahEnd(ayah, i + 1))));
+    ayat.forEach((ayah: string, i: number) => expect(widths[i]).toEqual(widthsInUnits(withAyahEnd(ayah, i + 1))));
   }
 });

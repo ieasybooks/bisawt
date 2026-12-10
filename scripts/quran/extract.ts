@@ -11,8 +11,8 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hasBasmala, SURAHS } from "@bisawt/catalog";
-import { measureWords, UNITS_PER_EM, withAyahEnd } from "@bisawt/justify";
-import { harfbuzzShaper } from "@bisawt/justify/harfbuzz";
+import { withAyahEnd } from "@bisawt/justify";
+import { widthsInUnits } from "@bisawt/justify/harfbuzz";
 import { REPO } from "../catalog/paths.ts";
 import { pinnedText, type Pinned } from "./pinned.ts";
 import { mismatches, qpcHafs } from "./qpc.ts";
@@ -93,15 +93,6 @@ export function quranText(pages: readonly string[][]): QuranText {
 /** A surah's file in packages/quran/text: 001.json to 114.json. */
 const surahFile = (surah: number) => `${String(surah).padStart(3, "0")}.json`;
 
-/** New Madina at UNITS_PER_EM px, which measures in the font's own units. */
-const inUnits = harfbuzzShaper(UNITS_PER_EM);
-
-/** `text`'s words as measureWords gives them in the font's units: each word's width, and the gap after each but the last. */
-export function widthsOf(text: string): [number[], number[]] {
-  const { widths, gaps } = measureWords(text, inUnits);
-  return [widths, gaps];
-}
-
 /**
  * The files the text is kept in: basmala.json, then each surah's title and
  * ayat. Each is kept with its words' widths as the ayat page sets it, an
@@ -109,9 +100,9 @@ export function widthsOf(text: string): [number[], number[]] {
  */
 export function textFiles(text: QuranText): Map<string, string> {
   return new Map([
-    ["basmala.json", JSON.stringify({ text: text.basmala, widths: widthsOf(text.basmala) })],
+    ["basmala.json", JSON.stringify({ text: text.basmala, widths: widthsInUnits(text.basmala) })],
     ...text.surahs.map((surah, i) => {
-      const widths = surah.ayat.map((ayah, n) => widthsOf(withAyahEnd(ayah, n + 1)));
+      const widths = surah.ayat.map((ayah, n) => widthsInUnits(withAyahEnd(ayah, n + 1)));
       return [surahFile(i + 1), JSON.stringify({ ...surah, widths })] as const;
     }),
   ]);

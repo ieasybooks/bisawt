@@ -1,3 +1,3 @@
-export { naturalLine, type Line } from "./justify.ts";
+export type { Line } from "./justify.ts";
 export { breakLines, setLines, withAyahEnd } from "./lines.ts";
-export { measureWords, UNITS_PER_EM, wordsAt, type CharFeatures, type Shaper, type Words } from "./measure.ts";
+export { wordsAt, type CharFeatures, type Shaper, type Widths, type Words } from "./measure.ts";
