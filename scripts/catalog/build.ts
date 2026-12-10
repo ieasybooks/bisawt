@@ -271,7 +271,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   const copies = measured.flatMap((m) =>
     m.copy
       ? [
-          `${surahName(m.surah)}: ${m.copy.how} (${m.kbps ?? "variable"} kbps, ${m.sampleRate / 1000} kHz); mp3quran's times move ${Math.round(m.copy.offset)} ms${Math.abs(m.copy.drift) >= 1 ? `, and ${Math.round(m.copy.drift * 3.6)} ms more each hour into the file` : ""}`,
+          `${surahName(m.surah)}: ${m.copy.how} (${m.kbps ?? "variable"} kbps, ${m.sampleRate / 1000} kHz); ${aligner}'s times move ${Math.round(m.copy.offset)} ms${Math.abs(m.copy.drift) >= 1 ? `, and ${Math.round(m.copy.drift * 3.6)} ms more each hour into the file` : ""}`,
         ]
       : [],
   );
@@ -296,10 +296,10 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     `- Repairs: ${takenStarts.length} starts taken from the opinions, ${takenSurahs.length} surahs from ${follower?.name ?? "an opinion"}`,
     `- Basmala: said in ${withBasmala.length - noBasmala.length} of ${withBasmala.length} surahs${noBasmala.length ? `; not in ${noBasmala.join(", ")}` : ""}`,
     `- Goes back to an ayah already recited, as in prayer: ${returned.length ? `${returned.length} time${returned.length === 1 ? "" : "s"}, at ${returned.slice(0, 20).join(", ")}${returned.length > 20 ? " …" : ""}` : "never"}`,
-    `- Files in place of mp3quran's: ${copies.length ? `${copies.length}, below` : "none"}`,
+    `- Files in place of ${aligner}'s: ${copies.length ? `${copies.length}, below` : "none"}`,
     `- Repeats a stretch of itself (a later pass the very audio of an earlier one, heard again and lit as heard): ${repeats.length ? `${repeatedCount} later pass${repeatedCount === 1 ? "" : "es"} in ${repeated.size} surah${repeated.size === 1 ? "" : "s"}, below` : "never"}`,
     "",
-    ...(copies.length ? ["## Files in place of mp3quran's", "", ...copies.map((c) => `- ${c}`), ""] : []),
+    ...(copies.length ? [`## Files in place of ${aligner}'s`, "", ...copies.map((c) => `- ${c}`), ""] : []),
     ...(repeats.length ? ["## Where the file repeats itself", "", ...repeats.map((r) => `- ${r}`), ""] : []),
     ...(takenSurahs.length || lost.length
       ? [
