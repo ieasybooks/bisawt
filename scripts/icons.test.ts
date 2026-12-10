@@ -34,7 +34,7 @@ function* objects(node: unknown): Generator<Record<string, unknown>> {
 
 test("iOS's icons are Icon Composer documents in the form it reads, naming only pictures they carry", () => {
   const documents = readdirSync(IOS).sort();
-  expect(documents).toEqual(["AppIcon.icon", "AppIconDark.icon", "AppIconLight.icon"]);
+  expect(documents).toEqual(["AppIcon.icon"]);
   for (const name of documents) {
     const assets = readdirSync(join(IOS, name, "Assets"));
     for (const object of objects(JSON.parse(readFileSync(join(IOS, name, "icon.json"), "utf8")))) {

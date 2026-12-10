@@ -49,6 +49,5 @@ public class BisawtPlayerModule: Module {
 
     Function("removeDownload") { (reciter: String) in Player.shared.downloads.remove(reciter) }
 
-    Function("setIcon") { (theme: String) in Icon.show(theme: theme) }
   }
 }

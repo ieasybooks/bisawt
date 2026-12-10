@@ -3,15 +3,16 @@
 // like the ayah being recited. HarfBuzz shapes the word as Skia does and hands
 // over each glyph's outline, so every size is drawn from the font itself, with
 // Skia's WebAssembly build, as scripts/surah-art.ts draws the surahs' pictures.
-// The looks are the approved sketches' (night, day, Light, Dark and tinted).
+// The looks are the approved sketches' (night, day and tinted). The icon
+// doesn't follow the app's theme (modules/bisawt-player/plugin/icons.ts says
+// why); iOS switches its day and night looks with the phone's appearance.
 //
-// - apps/app/assets/icon/ios: iOS's icons as Icon Composer documents: Sky's,
-//   the day sky in the light appearance and the night sky in the dark one, and
-//   the Light and Dark icons a listener's theme switches to.
+// - apps/app/assets/icon/ios/AppIcon.icon: iOS's icon as an Icon Composer
+//   document, the day sky in the light appearance and the night sky in the
+//   dark one, the word turning to glass in the tinted and clear looks.
 // - apps/app/assets/icon/android: Android's launcher icon as resources, the
 //   night sky's, an adaptive icon with the word in the middle 72 dp of its 108
-//   and a monochrome layer for themed icons. Android keeps this one icon
-//   (modules/bisawt-player/plugin/icons.ts says why).
+//   and a monochrome layer for themed icons.
 // - apps/app/assets/launch.png and launch-dark.png: the launch screen's word.
 // - The media notification's small icon, in bisawt-player's resources.
 // - apps/app/public: the web's favicons and the home screen icon iOS takes.
@@ -72,29 +73,10 @@ const GROUNDS = {
     ],
     grain: 0.22,
   },
-  /** The app's flat Dark and Light grounds (FLAT in apps/app/src/theme/index.tsx). */
-  dark: {
-    stops: [
-      [0, "#0b0f17"],
-      [1, "#111723"],
-    ],
-    grain: 0.12,
-  },
-  light: {
-    stops: [
-      [0, "#f5f6f7"],
-      [1, "#f5f6f7"],
-    ],
-    grain: 0,
-  },
 } satisfies Record<string, Ground>;
 
-/** Each icon: its ground and the word's ink on it. */
-const LOOKS = {
-  night: { ground: GROUNDS.night, ink: INKS.night },
-  light: { ground: GROUNDS.light, ink: INKS.day },
-  dark: { ground: GROUNDS.dark, ink: INKS.night },
-} satisfies Record<string, { ground: Ground; ink: Ink }>;
+/** The night sky's icon, Android's and the web's: its ground and the word's ink on it. */
+const NIGHT = { ground: GROUNDS.night, ink: INKS.night };
 
 // ---------------------------------------------------------------------------
 // The word's outlines
@@ -265,11 +247,11 @@ function write(path: string, bytes: Uint8Array | string) {
   writeFileSync(file, bytes);
 }
 
-/** An adaptive icon's layers. */
-const adaptive = (name: string) => `<?xml version="1.0" encoding="utf-8"?>
+/** The adaptive icon's layers. */
+const ADAPTIVE = `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@mipmap/${name}_background"/>
-    <foreground android:drawable="@mipmap/${name}_foreground"/>
+    <background android:drawable="@mipmap/ic_launcher_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
     <monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>
 </adaptive-icon>
 `;
@@ -278,21 +260,18 @@ const adaptive = (name: string) => `<?xml version="1.0" encoding="utf-8"?>
 function android() {
   const res = "assets/icon/android";
   rmSync(join(APP, res), { recursive: true, force: true });
-  const looks = { ic_launcher: LOOKS.night };
+  const { ground, ink } = NIGHT;
   for (const [density, scale] of Object.entries(DENSITIES)) {
     const layer = 108 * scale;
     const frame = 72 * scale;
     const legacy = 48 * scale;
-    for (const [name, { ground: g, ink }] of Object.entries(looks)) {
-      write(`${res}/mipmap-${density}/${name}_background.png`, picture({ size: layer, frame, ground: g }));
-      write(`${res}/mipmap-${density}/${name}_foreground.png`, picture({ size: layer, frame, ink }));
-      write(`${res}/mipmap-${density}/${name}.png`, picture({ size: legacy, ground: g, ink, corner: 0.12 }));
-      write(`${res}/mipmap-${density}/${name}_round.png`, picture({ size: legacy, ground: g, ink, corner: 0.5 }));
-    }
+    write(`${res}/mipmap-${density}/ic_launcher_background.png`, picture({ size: layer, frame, ground }));
+    write(`${res}/mipmap-${density}/ic_launcher_foreground.png`, picture({ size: layer, frame, ink }));
+    write(`${res}/mipmap-${density}/ic_launcher.png`, picture({ size: legacy, ground, ink, corner: 0.12 }));
+    write(`${res}/mipmap-${density}/ic_launcher_round.png`, picture({ size: legacy, ground, ink, corner: 0.5 }));
     write(`${res}/mipmap-${density}/ic_launcher_monochrome.png`, picture({ size: layer, frame, ink: INKS.shape }));
   }
-  for (const name of Object.keys(looks))
-    for (const shape of ["", "_round"]) write(`${res}/mipmap-anydpi-v26/${name}${shape}.xml`, adaptive(name));
+  for (const shape of ["", "_round"]) write(`${res}/mipmap-anydpi-v26/ic_launcher${shape}.xml`, ADAPTIVE);
 }
 
 /** A colour as an Icon Composer document writes it. */
@@ -363,10 +342,7 @@ function iconDocument({ light, dark }: Appearances) {
   };
 }
 
-/**
- * iOS's icons as Icon Composer documents: the Sky icon, the day sky in the light appearance and the night
- * sky in the dark one, and the Light and Dark icons, each the same in both.
- */
+/** iOS's icon as an Icon Composer document: the day sky in the light appearance and the night sky in the dark one. */
 function ios() {
   const dir = "assets/icon/ios";
   rmSync(join(APP, dir), { recursive: true, force: true });
@@ -374,20 +350,14 @@ function ios() {
   const svg = (outline: Outline) =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><path fill="#fff" d="${pathData(outline, icon.width, icon.cx, icon.cy)}"/></svg>\n`;
   const glow = (ink: Ink) => picture({ size: 1024, ink: { body: [0, 0, 0, 0], dot: [0, 0, 0, 0], glow: ink.glow } });
-  const documents: Record<string, Appearances> = {
-    AppIcon: { light: { ground: "day", ink: INKS.day }, dark: { ground: "night", ink: INKS.night } },
-    AppIconLight: { light: { ground: "light", ink: INKS.day }, dark: { ground: "light", ink: INKS.day } },
-    AppIconDark: { light: { ground: "dark", ink: INKS.night }, dark: { ground: "dark", ink: INKS.night } },
-  };
-  for (const [name, looks] of Object.entries(documents)) {
-    const assets = `${dir}/${name}.icon/Assets`;
-    write(`${dir}/${name}.icon/icon.json`, JSON.stringify(iconDocument(looks), null, 2) + "\n");
-    write(`${assets}/word.svg`, svg(MARK.body));
-    write(`${assets}/dot.svg`, svg(MARK.dot));
-    for (const { ground: g, ink } of new Set([looks.light, looks.dark])) {
-      write(`${assets}/ground-${g}.png`, picture({ size: 1024, ground: GROUNDS[g as keyof typeof GROUNDS] }));
-      write(`${assets}/glow-${g}.png`, glow(ink));
-    }
+  const looks: Appearances = { light: { ground: "day", ink: INKS.day }, dark: { ground: "night", ink: INKS.night } };
+  const assets = `${dir}/AppIcon.icon/Assets`;
+  write(`${dir}/AppIcon.icon/icon.json`, JSON.stringify(iconDocument(looks), null, 2) + "\n");
+  write(`${assets}/word.svg`, svg(MARK.body));
+  write(`${assets}/dot.svg`, svg(MARK.dot));
+  for (const { ground: g, ink } of [looks.light, looks.dark]) {
+    write(`${assets}/ground-${g}.png`, picture({ size: 1024, ground: GROUNDS[g as keyof typeof GROUNDS] }));
+    write(`${assets}/glow-${g}.png`, glow(ink));
   }
 }
 
@@ -449,11 +419,11 @@ function faviconSvg(side = 64) {
 function web() {
   const sizes = [16, 32, 48].map((size) => ({
     size,
-    png: picture({ size, ...LOOKS.night, mark: BA, width: FAVICON_BA, drop: 0, corner: FAVICON_CORNER }),
+    png: picture({ size, ...NIGHT, mark: BA, width: FAVICON_BA, drop: 0, corner: FAVICON_CORNER }),
   }));
   write("public/favicon.ico", ico(sizes));
   write("public/favicon.svg", faviconSvg());
-  write("public/apple-touch-icon.png", picture({ size: 180, ...LOOKS.night }));
+  write("public/apple-touch-icon.png", picture({ size: 180, ...NIGHT }));
 }
 
 if (import.meta.main) {
