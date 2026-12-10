@@ -10,7 +10,7 @@
 //
 //   ahead of the live commit   deploy
 //   the live commit            recheck: skip the upload, check the site again
-//   behind it                  skip: a newer commit is live
+//   behind it                  skip: a newer commit is live, if it's still on main
 //   diverged, or no record     fail
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
@@ -66,6 +66,13 @@ export function order(sha: string, repo: string, run: Run): { action: Action; wh
   const live = liveCommit(run);
   const status = run("gh", ["api", `repos/${repo}/compare/${live}...${sha}`, "--jq", ".status"]).trim();
   const action = decide(sha, live, status);
+  // A newer commit is live; one main no longer holds (main was rewound) must not stay live unnoticed.
+  if (action === "skip") {
+    const onMain = run("gh", ["api", `repos/${repo}/compare/${live}...main`, "--jq", ".status"]).trim();
+    if (onMain !== "ahead" && onMain !== "identical") {
+      throw new OrderError(`the live ${live} isn't on main any more (main is ${onMain} of it); deploy ${sha} by hand`);
+    }
+  }
   const why = {
     deploy: `${sha} is ahead of the live ${live}: deploying it`,
     recheck: `${sha} is already live: checking the site again`,

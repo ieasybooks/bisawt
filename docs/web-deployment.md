@@ -87,7 +87,7 @@ The site only moves forward along main. Each deploy records its full commit SHA 
 | --- | --- |
 | Newer | It deploys. |
 | The same | Nothing uploads; the site is checked again, which is what re-running a deploy whose live check failed does. |
-| Older | It's skipped: a newer commit is live. |
+| Older | It's skipped: a newer commit is live. If main no longer holds the live commit (it was rewound), the run fails instead, so a commit taken off main doesn't stay live unnoticed. |
 | Diverged, or the live version records no commit, or traffic is split between versions | The run fails; sort the site out by hand first. |
 
 Deploys wait for each other in one queue (`queue: max`, up to 100) from reading the live commit to checking the site, so none can go live in between, and a commit that waited behind a newer one is skipped instead of putting the site back.

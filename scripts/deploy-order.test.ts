@@ -8,7 +8,8 @@ const VERSION = "c8e205e8-c070-4576-a42c-68498d6009ea";
 // Wrangler's and GitHub's answers, as these commands give them.
 function stand(
   // message: null for a version without one.
-  { versions = [{ version_id: VERSION, percentage: 100 }], message = LIVE as string | null, compare = "ahead" } = {},
+  // onMain: how main compares with the live commit.
+  { versions = [{ version_id: VERSION, percentage: 100 }], message = LIVE as string | null, compare = "ahead", onMain = "ahead" } = {},
 ) {
   const calls: string[] = [];
   const run: Run = (command, args) => {
@@ -20,7 +21,7 @@ function stand(
         annotations: message === null ? {} : { "workers/message": message, "workers/tag": LIVE.slice(0, 12) },
       });
     }
-    if (command === "gh") return `${compare}\n`;
+    if (command === "gh") return `${args[1]!.endsWith("...main") ? onMain : compare}\n`;
     throw new Error(`unexpected ${command} ${args.join(" ")}`);
   };
   return { run, calls };
@@ -49,6 +50,13 @@ describe("order", () => {
       action: "skip",
       why: `${NEXT} is behind the live ${LIVE}, a newer commit: not deploying it`,
     });
+  });
+
+  it("stops on a commit behind a live one that main no longer holds", () => {
+    for (const onMain of ["behind", "diverged"]) {
+      expect(() => order(NEXT, "r", stand({ compare: "behind", onMain }).run)).toThrow(`the live ${LIVE} isn't on main any more`);
+    }
+    expect(order(NEXT, "r", stand({ compare: "behind", onMain: "identical" }).run).action).toBe("skip");
   });
 
   it("stops on diverged history or an answer it doesn't know", () => {
