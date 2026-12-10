@@ -1488,3 +1488,239 @@ the furthest offset, and three comments.
   and the live check; the ayat page no longer imports `@bisawt/quran`, which
   only the blocks read; the pictures' scripts import `canvaskit.ts`,
   `pages.ts` and `sky.ts`, not the other way.
+
+# Run 2: the whole app
+
+The second of the three runs over the whole app before the car, with both
+additions, from `feat/v1` at `a06dbee` (run 1 merged). It took up what run 1
+left for want of the phones (the Mac's simulator and emulator were at hand
+this time), what an independent review of run 1 found, the special cases run
+1 left, and what three survey agents found across the screens, the site and
+scripts, and the packages. `scripts/catalog/` was left alone.
+
+## Baseline
+
+- `bun run check`: typecheck and 337 tests pass; prettier is clean.
+- Kotlin: 83 tests (the 64 shared cases, 6 catalog, 5 filling, 5 waiting, 3
+  staying lists).
+
+## The problems
+
+### Hidden links
+
+- Each phone kept its catalog and what stays through it in two files,
+  `catalog.json` and `staying.json`, written one after the other, and took a
+  refreshed catalog for the session whether or not it could keep it. Four
+  fixes (`70ab78f`, `bb2fbeb`, `7c95aac`, `d566aea`) ordered and retried the
+  writes, and the review found what was still open: once nobody stayed any
+  more, `staying.json` went first and a catalog the phone hadn't kept was
+  never tried again in the session (`Library.swift:110-113`,
+  `CatalogStore.kt:108-111`), so the next launch read the catalog before and
+  the downloads' tidy-up removed a reciter's new files (iOS) or fetched his
+  old ones again (Android). Writing the catalog first, as the review asked,
+  doesn't close it: either order leaves the next launch reading a catalog
+  other than the one played. A bug, below.
+- The downloads wrote "a downloaded reciter keeps the files of both
+  catalogs" by hand: iOS's tidy-up and its move of a stopped download into
+  the cache, Android's removal and its lookup of a download's surah.
+- `stopped.ts` told a link's move from the player's own by comparing the
+  address's reciter with the one playing, a copy of `useAddress`'s rule for
+  where a link sends the player that missed the voice standing in for an
+  unlisted reciter. A bug, below.
+- The web player made a second `Recordings` beside the player's own
+  (`index.web.ts:37-43`), with its own surah lookup and "the web streams
+  only", read only for the first state.
+- `PageName` and `ThemeName` were written beside `PAGES` and `THEMES`.
+- `DOCUMENT_START` lived in the Worker's request handler, and the release
+  imported it from there; a language's text direction was worked out in the
+  Worker and again in the app's layout.
+- The dial's lens points 6.37 and 0.5/0.51 were where `scaleAt` and the mark
+  turn, worked out by hand; its English names and the listen page's top bar
+  copied Inter's family and the buttons' 44 px.
+- The rules had branches no shared case reached, so a port could drop one and
+  pass: playing the surah already playing, a step on past An-Nas, a seek
+  while paused after a timer ran out, a surah's end with a timer running, a
+  kept place past its surah's last ayah (written three ways).
+- The alignment test's `locate.py`, `mp3quran_v4.py` and `qua_timings.py`
+  read the builder's cache as laid out on 9 December, which round 4 changed;
+  nothing said so.
+
+### Needless links
+
+- The web player told the screens of a new state by identity, the phones by
+  value: an interruption while paused, or the same sleep set again, saved
+  and drew again for nothing.
+
+### Surplus
+
+- `Section`, `PageText`, `Palette`, `Place`, `Day` and `StringKey` exported
+  for their own files; `api.ts`'s re-export of the rules' `Event` and
+  `State`; `pageAt`'s language for an unlisted reciter's address.
+
+### Special cases
+
+- Goes: Android's connection as a bare string compared in seven places; the
+  `stopping` set Android held in memory only (a bug, below); `staying.json`'s
+  own write, delete and retry (`keptJson`, `forget`); hiding a view written
+  four ways (the page under a sheet, a falling sheet, the top bar's faded
+  face, the dial under the ayat).
+- Kept, the system's: the web asking every five seconds for a surah's text
+  that didn't load (no other signal says the connection is back), now said
+  once to the console; the failed setting dropped from what is kept; the top
+  bar's buttons taking themselves out of the Tab order, which on Android also
+  rules a hardware keyboard, where a hidden view doesn't.
+
+### Comments
+
+- False: the text page's "title over a back arrow"; "Without Skia the web
+  keeps its plain text" said of the phones too; the alignment test's
+  scripts, by omission.
+
+### Tests
+
+- "A share put away copies nothing" looked for the note right after the tap,
+  before a copy could show it: it couldn't fail.
+
+## The fixes
+
+- **A phone keeps its catalog and who stays through it in one file, and takes
+  a catalog, or a change in who stays, only once it is written.** A refresh
+  it can't keep is fetched again when the connection comes back; a reciter
+  who can take his new files tries again as the next surah lands or the
+  player next starts. What the next launch reads is always what was last
+  played, so the write order, the retry and `keptJson` go.
+  - The two files, their order, `forget`, `keptJson`, and the review's
+    finding.
+- **The library and the catalog store give a reciter's recordings in both
+  catalogs** (`recordings`), and the downloads ask for them.
+- **Where a link sends the player is one function** (`playedAt`, beside the
+  address rules), which `useAddress` and the stop note both read.
+- **The web player compares states by value and gives the catalog as the
+  rules read it** (`recordingsOf`); the web side builds its source once.
+- **One `hidden()`** hides a view from screen readers everywhere, and on the
+  web from the keyboard and the mouse with `inert`; the dial no longer takes
+  itself out of the Tab order.
+- **Android's connection is an enum**, as on iOS.
+- **The lists give their types**; `DOCUMENT_START` sits in `site.ts`;
+  `dirOf` in `i18n.ts`; the dial's lens points are named beside its curves,
+  its font and the bar's height taken from `fonts.ts` and `BAR_BUTTON`.
+- **Five shared cases** for the uncovered branches; each fails with its
+  branch removed.
+- **Comments, docs and the share check** as listed.
+
+## Bugs the checks found
+
+Each in its own commit:
+
+- **A catalog the phone couldn't keep could cost a reciter his new files**
+  at the next launch (the review's finding), above.
+- **iOS could drop what a background download's wake waits on**: the
+  completion handler was stored on the downloads' queue after `Player.shared`
+  had made the sessions, which may deliver their events and finish first; it
+  was then never called. It is held as iOS hands it over, before the player
+  starts.
+- **Android carried on a download it had stopped** if the player ended
+  while the arrived surahs moved to the cache: the reciters stopping lived
+  in memory, and his arrived surahs still in Media3's index read as a
+  download to carry on, on mobile data too. They are kept with the downloads'
+  other settings before anything moves, and a cut-short move ends at the
+  next start.
+- **A link to a reciter the catalog doesn't list yet said its surah needed a
+  connection**, when the player was playing offline.
+- **The web stopped showing changes where the browser refuses the page its
+  storage**: the reads were guarded, the writes threw after the player had
+  taken the change, so a timer set while paused never showed. A Playwright
+  check refuses the storage; it fails without the fix.
+- **A failed setting of a surah failed for good** since run 1 dropped the
+  line that forgot it (`3520b18`).
+- **The listen page offline warned every five seconds** since run 1 gave the
+  head start the ayat page's retry.
+
+## Check: the phones
+
+On the Mac, against a local stand-in for the bucket (`serve-test/` in the
+Mac's folder) serving three catalogs that each give a downloaded reciter
+(Hudhaifi) one new file, refusing a file on request:
+
+- iOS Simulator, a Release build of this branch: Hudhaifi downloaded whole
+  (114 files); a new catalog kept him on his surahs, in one kept file, while
+  the server refused his new file three times; his new file landing while the
+  phone couldn't write (the folder made read-only) left him on his surahs and
+  both files on the phone, with "catalog not kept" logged; writable again,
+  the next launch took the new file and removed the old one. A third catalog
+  served while the phone couldn't write wasn't taken (none of its files was
+  asked for), and was at the next launch. The background wake couldn't be
+  shown: the simulator went on downloading after the app ended but didn't
+  wake it within minutes.
+- Android emulator, a Release build of this branch made debuggable to read
+  its files: the same walk through the three catalogs, read from Media3's
+  index and the kept file, came out the same, and an earlier install's
+  catalog.json in the old form was passed over for the bundled catalog. A
+  stop the player's end cut short, seeded as the kept mark over Hudhaifi's
+  114 finished surahs, ended at the next start: they left the index for the
+  2 GB of surahs played (881 MB moved), the mark cleared, and nothing was
+  fetched again. A reciter whose every file the server refused stopped after
+  Media3's retries, and his row offered the download again.
+
+## Left as they are, or for the owner
+
+- **Staying still takes four steps on each phone**, the library's overlay,
+  the downloads' tidy-up and failure exemption, and the player's settling,
+  as the requirement has four moments: what plays, what stays on the phone,
+  a new file that can't be fetched, and the last new file landing. Each now
+  reads the library's one answer (`recordings`, the kept file), and the
+  rules for who stays and which failure he stays through are the shared
+  cases'. The redesign run 1 noted, the download keeping what a reciter
+  plays, would move the overlay into each phone's downloads for no fewer
+  steps.
+- **Why the player stopped is still worked out by the screens**: the note
+  reads the move and the address, now through the address hook's own rule.
+  The rules saying why they didn't play would end the guessing and change
+  the contract on three ports.
+- **Two readers of a surah's address**: `pageAt` (the Worker, the titles)
+  answers 404 to what `surahPathOf` (the address hook) forgives on purpose,
+  an ayah the surah lacks or a reciter id the catalog's rule refuses, so a
+  hand-edited link still opens its surah on a phone. Both build on
+  `surahOfSlug` and `paths`; making them one would change one side.
+- **iOS's background wake is fixed by reading, not seen**: the simulator
+  didn't wake the app for the finished downloads within minutes. A reciter
+  removed while his downloads finished with the app closed leaves their
+  files until the next launch's tidy-up, as before this run.
+- **A phone with the two files from before** starts from the catalog the
+  app ships (today the bucket's) and fetches nothing new; a `staying.json`
+  left on a development phone is never read.
+- The checks still sleep where they wait for the dial's four seconds (they
+  say so) and the hosting check's one second for a link that mustn't be
+  rewritten; Playwright can't import `RETURN_MS`, which motion.ts keeps with
+  React Native.
+- The deploy's "message = full SHA" is the workflow's and the doc's to pass;
+  the Quran text and site scripts take `REPO` and `CATALOG_FILE` from the
+  builder's `paths.ts` (round 4's folder); the icons check loops over one
+  document; the web flag is written in seven files and `rtl={lang === "ar"}`
+  in five; search's fade passes its own 220 ms; `setSurah` is kept by surah
+  while it sets the blocks it's given.
+
+## Result
+
+- `bun run check`: typecheck and 344 tests pass (337 at the start); prettier
+  is clean; `bun run web:build` writes the same 12 pages, 2 not-found pages
+  and 303 files.
+- Playwright on the dev server: 44 runs pass and 8 are skipped (the new
+  storage check on both projects); the hosting checks: 20 pass, 2 are
+  skipped. The storage check and the share check each fail with the code
+  they guard put back.
+- Kotlin: 88 tests (the 69 shared cases and launches, 6 catalog, 5 filling,
+  5 waiting, 3 staying lists). Swift: 12 tests, the 64 rule cases and 5
+  launches among them. Each new case fails with its branch removed.
+- The phones, above.
+- Lines, all but the catalog builder (`.ts`, `.tsx`, `.swift`, `.kt`, `.py`
+  and the shared cases' JSON; tests are the unit, Swift, Kotlin and
+  Playwright files): code 13,679 before and 13,767 after, tests 3,685 and
+  3,760. Most of the code added is the fixes and what they say: Android's
+  kept stop (+23), the web's storage guard and the link rule; the tests
+  added are the five cases (38), the storage check (17) and the share
+  check's recorder.
+- The contract: `api.ts` no longer re-exports the rules' types (nothing read
+  them there); `cases.json` has five more cases and no changed rule; the
+  native module is unchanged. Each phone's `catalog.json` now holds the
+  catalog as a string with who stays through it.
