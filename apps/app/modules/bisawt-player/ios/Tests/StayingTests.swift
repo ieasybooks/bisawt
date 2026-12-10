@@ -33,6 +33,13 @@ private func on(_ files: String...) -> (SurahAudio) -> Bool { { files.contains($
   #expect(staying(["a"], played: played, fetched: [reciter("b", "b1", "b2-new")], onPhone: on("a1", "a2")).isEmpty)
 }
 
+@Test func aNewFileThatCantBeFetchedLeavesAStayingReciterOnHisAndAnyOtherFileStopsTheDownload() {
+  // `played` has a staying on a1 and a2 while a2-new comes.
+  #expect(newWhileStaying(played, reciter: "a", sha256: "a2-new"))
+  #expect(!newWhileStaying(played, reciter: "a", sha256: "a2"))
+  #expect(!newWhileStaying(played, reciter: "c", sha256: "c1"))
+}
+
 @Test func aStayingReciterKeepsHisSurahsInTheCatalogThePhonePlaysAndTheOthersTakeTheFetchedOnes() throws {
   let had = try Data(contentsOf: repo.appendingPathComponent("packages/catalog/catalog.json"))
   let reciters = try parseCatalog(had, surahs: surahs)

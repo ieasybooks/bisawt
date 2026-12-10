@@ -3,6 +3,8 @@ package com.bisawt.player.core
 import java.io.File
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StayingTest {
@@ -34,6 +36,14 @@ class StayingTest {
   fun `a reciter not downloaded, or one the fetched catalog no longer has, doesn't stay`() {
     assertEquals(emptySet<String>(), staying(setOf("b"), played, fetched, on("a1", "a2")))
     assertEquals(emptySet<String>(), staying(setOf("a"), played, Catalog(listOf(reciter("b", "b1", "b2-new"))), on("a1", "a2")))
+  }
+
+  @Test
+  fun `a new file that can't be fetched leaves a staying reciter on his, and any other file stops the download`() {
+    // `played` has a staying on a1 and a2 while a2-new comes.
+    assertTrue(newWhileStaying(played, "a", "a2-new"))
+    assertFalse(newWhileStaying(played, "a", "a2"))
+    assertFalse(newWhileStaying(played, "c", "c1"))
   }
 
   @Test

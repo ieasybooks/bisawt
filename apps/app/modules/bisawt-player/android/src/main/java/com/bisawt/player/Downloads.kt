@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Requirements
 import com.bisawt.player.core.Reciter
 import com.bisawt.player.core.SurahAudio
+import com.bisawt.player.core.newWhileStaying
 import com.bisawt.player.core.waiting
 import java.util.concurrent.Executors
 import org.json.JSONObject
@@ -26,7 +27,8 @@ import org.json.JSONObject
  * first, and a reciter asked to wait for Wi-Fi does. A lost connection only pauses a download;
  * one the server can't give stops, and the surahs that arrived move to the 2 GB of surahs
  * played. A downloaded reciter a refreshed catalog gives new files keeps the ones he has
- * until the new ones are in and checked (CatalogStore.take). Lives on the main thread.
+ * until the new ones are in and checked (CatalogStore.take); a new one the server can't give
+ * is asked for again when the player next starts. Lives on the main thread.
  */
 internal class Downloads(
   private val context: Context,
@@ -45,6 +47,8 @@ internal class Downloads(
   private val files = Executors.newSingleThreadExecutor()
   /** Surahs that came down as other bytes than the catalog's, by file. */
   private val mismatches = HashMap<String, Int>()
+  /** New surahs of reciters staying on the ones they have that the server couldn't give, by file, until the player next starts. */
+  private val later = HashSet<String>()
   /** Reciters whose download stopped, while their surahs move. */
   private val stopping = HashSet<String>()
   /** Surahs that came down and are being checked, by file. */
@@ -57,8 +61,9 @@ internal class Downloads(
       addListener(
         object : DownloadManager.Listener {
           override fun onInitialized(downloadManager: DownloadManager) {
-            // Downloads left unfinished go on when the player starts again.
-            if (currentDownloads.isNotEmpty()) carryOn()
+            // Downloads left unfinished go on when the player starts again, and the surahs a downloaded reciter lacks
+            // are asked for again, as a staying reciter's new ones the server couldn't give the last time.
+            if (addMissing() || currentDownloads.isNotEmpty()) carryOn()
             retry()
             arrange()
             refresh()
@@ -70,7 +75,7 @@ internal class Downloads(
             when (download.state) {
               // Media3 has tried it a few times by now. An HTTP error is the server's answer; anything else is the
               // connection, which can drop before Android says so, and the surah waits for it to come back.
-              Download.STATE_FAILED -> if (finalException is HttpDataSource.InvalidResponseCodeException) stop(download)
+              Download.STATE_FAILED -> if (finalException is HttpDataSource.InvalidResponseCodeException) failed(download)
               Download.STATE_COMPLETED -> check(download)
             }
             arrange()
@@ -92,6 +97,7 @@ internal class Downloads(
   fun start(reciter: Reciter, wifi: Boolean) {
     stopping -= reciter.id
     mismatches.clear()
+    later.clear()
     forWifi(reciter.id, wifi)
     add(reciter)
     arrange()
@@ -139,13 +145,16 @@ internal class Downloads(
         if (download.request.id !in files) manager.removeDownload(download.request.id)
       }
     }
-    if (asked.mapNotNull(catalog::fetchedReciter).filter { it.id !in stopping }.map(::add).any { it }) carryOn()
+    if (addMissing(asked)) carryOn()
     refresh()
   }
 
+  /** Adds the surahs each of the `asked` reciters lacks, as the fetched catalog has them; says whether there was any. */
+  private fun addMissing(asked: Set<String> = asked()) = asked.mapNotNull(catalog::fetchedReciter).filter { it.id !in stopping }.map(::add).any { it }
+
   /** Adds each surah not yet downloaded, named by its file and carrying its reciter for catalogChanged; says whether there was any. */
   private fun add(reciter: Reciter): Boolean {
-    val missing = reciter.surahs.filter { manager.downloadIndex.getDownload(it.file)?.state != Download.STATE_COMPLETED }
+    val missing = reciter.surahs.filter { it.file !in later && manager.downloadIndex.getDownload(it.file)?.state != Download.STATE_COMPLETED }
     for (audio in missing) {
       val uri = Uri.parse("${catalog.base}/${audio.file}")
       val request = DownloadRequest.Builder(audio.file, uri).setCustomCacheKey(audio.file).setData(reciter.id.encodeToByteArray()).build()
@@ -165,7 +174,7 @@ internal class Downloads(
     if (failed.isNotEmpty()) carryOn()
   }
 
-  /** A surah may come down as other bytes than the catalog's: it's fetched again, and the third time its reciter's download stops. */
+  /** A surah may come down as other bytes than the catalog's: it's fetched again, and the third time the server can't give it. */
   private fun check(download: Download) {
     val audio = surah(download) ?: return
     checking += audio.file
@@ -177,14 +186,25 @@ internal class Downloads(
         main.post {
           val times = (mismatches[audio.file] ?: 0) + 1
           mismatches[audio.file] = times
-          if (times >= 3) return@post stop(download)
           // What streamed of it may be the same bytes, which the download would copy again.
           storage.forgetStreamed(audio)
+          if (times >= 3) return@post failed(download)
           manager.removeDownload(audio.file)
           // Added while it's being removed, it downloads again once it is.
           manager.addDownload(download.request, held(download.request.data.decodeToString()))
         }
     }
+  }
+
+  /**
+   * The server can't give a surah as the catalog has it. A reciter a refreshed catalog gave it to, who stays on the
+   * surahs he has meanwhile (CatalogStore.take), keeps them, and it's asked for again when the player next starts; any
+   * other reciter's download stops.
+   */
+  private fun failed(download: Download) {
+    if (!newWhileStaying(catalog.catalog, download.request.data.decodeToString(), download.request.id)) return stop(download)
+    later += download.request.id
+    manager.removeDownload(download.request.id)
   }
 
   /** Stops the download of a reciter with a surah the server can't give. The surahs that arrived move to the 2 GB of surahs played. */

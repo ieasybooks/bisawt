@@ -16,6 +16,14 @@ fun staying(downloaded: Set<String>, played: Catalog, fetched: Catalog, onPhone:
     now != null && had != null && !now.surahs.all(onPhone) && had.surahs.all(onPhone)
   }
 
+/**
+ * Whether `file`, which `reciter`'s download couldn't fetch, is one of the new files a refreshed catalog gave him while
+ * he stays on the surahs he has (`played`): he keeps those, and the new one is fetched later, rather than his download
+ * stopping.
+ */
+fun newWhileStaying(played: Catalog, reciter: String, file: String): Boolean =
+  played.reciters.find { it.id == reciter }?.surahs?.none { it.file == file } == true
+
 /** The surahs of the reciters `ids` as a catalog's JSON gives them, by reciter. */
 fun surahsOf(json: String, ids: Set<String>): Map<String, JSONArray> {
   val reciters = JSONObject(json).getJSONArray("reciters")

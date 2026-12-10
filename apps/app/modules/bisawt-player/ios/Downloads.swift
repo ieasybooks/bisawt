@@ -7,7 +7,8 @@ import Foundation
 /// only pauses a download; one the server can't give stops, and the surahs that
 /// arrived stay in the cache, as if played. A downloaded reciter a refreshed catalog
 /// gives new files keeps the ones he has until the new ones are in and checked
-/// (Library.settle).
+/// (Library.settle); a new one the server can't give is asked for again at the next
+/// launch.
 final class Downloads: NSObject {
   enum When: String { case now, wifi }
 
@@ -29,7 +30,7 @@ final class Downloads: NSObject {
   /// By the file's sha256.
   private var tasks: [String: (task: URLSessionDownloadTask, when: When)] = [:]
   private var written: [String: Int64] = [:]
-  /// Answers that weren't the catalog's file: an HTTP error, or other bytes.
+  /// Answers that weren't the catalog's file, by sha256: an HTTP error, or other bytes. The third is the last.
   private var failures: [String: Int] = [:]
   /// Downloads a lost connection stopped, until it comes back.
   private var stalled: Set<String> = []
@@ -143,7 +144,7 @@ final class Downloads: NSObject {
       tasks[sha] = nil
       written[sha] = nil
     }
-    for (sha, file) in wanted where tasks[sha] == nil && !FileManager.default.fileExists(atPath: Files.downloaded(sha).path) {
+    for (sha, file) in wanted where tasks[sha] == nil && failures[sha, default: 0] < 3 && !FileManager.default.fileExists(atPath: Files.downloaded(sha).path) {
       // A surah kept as it streamed needn't be fetched again.
       if cache.take(sha, to: Files.downloaded(sha)) { continue }
       guard !stalled.contains(sha), let session = sessions[file.when] else { continue }
@@ -192,10 +193,15 @@ final class Downloads: NSObject {
     reciters.wrapped = Set(asked.keys)
   }
 
-  /// The server didn't give the catalog's file, which it may yet: three times, and the reciter's download stops.
+  /// The server didn't give the catalog's file, which it may yet: three times, and the reciter's download stops. A
+  /// reciter a refreshed catalog gave the file to, who stays on the surahs he has meanwhile (Library.settle), keeps them,
+  /// and the file is asked for again at the next launch.
   private func failed(_ sha: String) {
     failures[sha, default: 0] += 1
     guard failures[sha]! >= 3, let reciter = wanted()[sha]?.reciter else { return }
+    if newWhileStaying(library.reciters, reciter: reciter, sha256: sha) {
+      return log.error("\(sha, privacy: .public) can't be fetched: \(reciter, privacy: .public) stays on the surahs he has")
+    }
     log.error("download of \(reciter, privacy: .public) stopped: \(sha, privacy: .public) can't be fetched")
     asked[reciter] = nil
     save()

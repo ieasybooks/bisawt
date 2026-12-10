@@ -11,6 +11,14 @@ func staying(_ downloaded: Set<String>, played: [Reciter], fetched: [Reciter], o
   }
 }
 
+/// Whether the file `sha256`, which `reciter`'s download couldn't fetch, is one of the new files a refreshed catalog gave
+/// him while he stays on the surahs he has (`played`): he keeps those, and the new one is fetched later, rather than his
+/// download stopping.
+func newWhileStaying(_ played: [Reciter], reciter: String, sha256: String) -> Bool {
+  guard let had = played.first(where: { $0.id == reciter }) else { return false }
+  return !had.surahs.contains { $0.sha256 == sha256 }
+}
+
 /// The surahs of the reciters `ids` as a catalog's JSON gives them: a JSON object of them by reciter.
 func surahsOf(_ catalog: Data, _ ids: Set<String>) -> Data? {
   guard let reciters = (try? JSONSerialization.jsonObject(with: catalog) as? [String: Any])?["reciters"] as? [[String: Any]] else {
