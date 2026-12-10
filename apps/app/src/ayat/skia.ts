@@ -10,8 +10,7 @@ import {
   type SkTextStyle,
   type SkTypefaceFontProvider,
 } from "@shopify/react-native-skia";
-
-const FAMILY = "DigitalKhatt";
+import { MADINA, MADINA_FILE, MADINA_LINE } from "../ui/fonts";
 
 /** Wider than any line, so Skia never wraps one. */
 const LAYOUT_WIDTH = 1e5;
@@ -19,28 +18,22 @@ const LAYOUT_WIDTH = 1e5;
 /** A line ready for <Paragraph>, which also takes a y. */
 export type DrawnLine = { paragraph: SkParagraph; x: number; width: number };
 
-/** A line's height in ems: New Madina's own ascent and descent (1500 and 700 units of 1000). */
-const LINE_HEIGHT = 2.2;
-
-/** The font's file: a path on the web, an asset the phones resolve. */
-const FILE: string | number = require("@bisawt/justify/madina.otf");
-
 let madina: Promise<SkTypefaceFontProvider> | undefined;
 
 /** New Madina, loaded once for as long as the app runs. */
 function loadMadina(): Promise<SkTypefaceFontProvider> {
-  madina ??= Skia.Data.fromURI(typeof FILE === "string" ? FILE : Image.resolveAssetSource(FILE)!.uri).then((data) => {
+  madina ??= Skia.Data.fromURI(typeof MADINA_FILE === "string" ? MADINA_FILE : Image.resolveAssetSource(MADINA_FILE)!.uri).then((data) => {
     const typeface = Skia.Typeface.MakeFreeTypeFaceFromData(data);
     if (!typeface) throw new Error("New Madina didn't load");
     const fonts = Skia.TypefaceFontProvider.Make();
-    fonts.registerFont(typeface, FAMILY);
+    fonts.registerFont(typeface, MADINA);
     return fonts;
   });
   madina.catch(() => (madina = undefined));
   return madina;
 }
 
-export type SkiaText = ReturnType<typeof skiaText>;
+type SkiaText = ReturnType<typeof skiaText>;
 
 const texts = new Map<number, Promise<SkiaText>>();
 
@@ -59,8 +52,8 @@ function skiaText(fonts: SkTypefaceFontProvider, fontSize: number) {
   // React Native Skia's paragraph builders have no dispose(), so each is made once and reset.
   const measuring = Skia.ParagraphBuilder.Make({ textDirection: TextDirection.RTL }, fonts);
   const drawing = Skia.ParagraphBuilder.Make({ textDirection: TextDirection.RTL, textAlign: TextAlign.Left }, fonts);
-  const style: SkTextStyle = { fontFamilies: [FAMILY], fontSize };
-  const lineHeight = LINE_HEIGHT * fontSize;
+  const style: SkTextStyle = { fontFamilies: [MADINA], fontSize };
+  const lineHeight = MADINA_LINE * fontSize;
 
   const shaper: Shaper = {
     width(text, features) {
@@ -94,7 +87,7 @@ function skiaText(fonts: SkTypefaceFontProvider, fontSize: number) {
    */
   function paragraph(line: Line, color: SkColor): SkParagraph {
     drawing.reset();
-    const words = { ...style, color, heightMultiplier: LINE_HEIGHT };
+    const words = { ...style, color, heightMultiplier: MADINA_LINE };
     let start = 0;
     line.text.split(" ").forEach((word, i) => {
       if (i > 0) {

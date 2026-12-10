@@ -62,7 +62,6 @@ export function DotsIcon({ color }: Props) {
   );
 }
 
-/** Play points right in both languages: media controls aren't mirrored for right-to-left. */
 /** Play, pointing the way the page reads: to the left in Arabic. The lock screen's and the car's own controls point right in any language. */
 export function PlayIcon({ color, rtl }: Props & { rtl: boolean }) {
   const size = 24;

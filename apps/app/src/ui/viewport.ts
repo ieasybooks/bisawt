@@ -28,7 +28,7 @@ export function useHydrated(): boolean {
 }
 
 /** Where a view sits in the window, the page it is on being the window's height. */
-export type WindowPlace = { left: number; top: number; bottom: number; width: number; page: number };
+type WindowPlace = { left: number; top: number; bottom: number; width: number; page: number };
 
 /** Where the view given `ref` and `onLayout` sits in the window, once laid out. A taller or shorter window moves it without changing its own layout, so that measures it again. */
 export function useWindowPlace() {

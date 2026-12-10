@@ -4,6 +4,10 @@ import type { Lang } from "../i18n";
 
 /** New Madina: the ayat, and the surah names wherever they appear. */
 export const MADINA = "DigitalKhatt";
+/** Its file: a path on the web, an asset the phones resolve. */
+export const MADINA_FILE: string | number = require("@bisawt/justify/madina.otf");
+/** Its line, its ascent and descent (1500 and 700 units of 1000), in ems. */
+export const MADINA_LINE = 2.2;
 
 /** The fonts the app waits for before its first page. */
 export const FONTS = {
@@ -11,7 +15,7 @@ export const FONTS = {
   NotoKufiArabic_500Medium,
   Inter_400Regular,
   Inter_500Medium,
-  [MADINA]: require("@bisawt/justify/madina.otf"),
+  [MADINA]: MADINA_FILE,
 };
 
 /** The interface's font: Noto Kufi Arabic in Arabic, Inter in English, as in the mocks. */
@@ -32,9 +36,6 @@ export const captionSize = (lang: Lang) => (lang === "ar" ? 13 : 12);
 
 /** A surah's name for New Madina, whose own space is a tenth of an em: a name of two words («آل عمران») gets a quarter-em space. */
 export const madinaName = (name: string) => name.replace(/ /g, "\u2005");
-
-/** New Madina's line, its ascender and descender, in ems. */
-const MADINA_LINE = 2.2;
 
 /**
  * A surah's name in New Madina at `fontSize`, taking `room` points of height. Its letters reach far

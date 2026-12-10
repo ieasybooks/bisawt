@@ -68,7 +68,7 @@ export function litBlock(surah: number, ayah: number | null, timing: Timing | un
 /** A block broken into lines: its words, and where each line starts and ends. */
 type SetBlock = Block & { words: Words; breaks: [number, number][] };
 
-export type Setting = {
+type Setting = {
   /** How many lines block `i` takes. */
   lineCount(i: number): number;
   /** Block `i`'s lines, justified to the column (all but its last line). */

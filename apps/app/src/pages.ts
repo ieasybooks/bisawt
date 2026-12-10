@@ -68,7 +68,7 @@ export function titleOf(page: WebPage): string {
 }
 
 /** The tab's title for an address that names no page. */
-export const missingTitle = (lang: Lang) => `${t(lang, "notFound")} · ${t(lang, "appName")}`;
+const missingTitle = (lang: Lang) => `${t(lang, "notFound")} · ${t(lang, "appName")}`;
 
 function descriptionOf(page: WebPage): string {
   const { lang } = page;

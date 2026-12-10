@@ -4,7 +4,8 @@
 // stop, it goes back to the ayah being recited, gliding when it is near and
 // fading across when it is far. Tap an ayah to play from its first word.
 // With a screen reader the page stays where the reader takes it: each ayah is
-// a button that says its number and text, and the one recited is selected.
+// a button that says its number and text, and the one recited reads as the
+// chosen one, but on Android (Block).
 import { passes, type Pass, type Timing } from "@bisawt/catalog";
 import { keepAyahEnd } from "@bisawt/justify";
 import { loadAyat } from "@bisawt/quran";

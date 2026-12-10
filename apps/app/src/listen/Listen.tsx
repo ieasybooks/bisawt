@@ -31,13 +31,13 @@ import { SwipeBack } from "./SwipeBack";
 import { footPadding } from "./ringInks";
 
 /** True while `on`, and until its fade has run after it turns off. */
-function useLingering(on: boolean, ms = FADE_MS + 50): boolean {
+function useLingering(on: boolean): boolean {
   const [shown, setShown] = useState(on);
   useEffect(() => {
     if (on) return setShown(true);
-    const timer = setTimeout(() => setShown(false), ms);
+    const timer = setTimeout(() => setShown(false), FADE_MS + 50);
     return () => clearTimeout(timer);
-  }, [on, ms]);
+  }, [on]);
   return on || shown;
 }
 
