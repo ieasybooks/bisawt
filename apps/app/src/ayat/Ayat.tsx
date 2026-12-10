@@ -548,7 +548,9 @@ const Block = memo(function Block({
         // Not on Android, which says "unselected" over the recitation as the lit ayah moves on from the one in focus.
         {...(Platform.OS === "android" ? {} : chosen(state === "lit"))}
       >
-        {content}
+        {/* A touch is the button's, not its text's: a browser sends a touch's end to the element it began on, and the
+            drawing replacing the plain text, or a block coming near the screen, would take that away mid-tap. */}
+        <View pointerEvents="none">{content}</View>
       </Pressable>
     </Animated.View>
   );
