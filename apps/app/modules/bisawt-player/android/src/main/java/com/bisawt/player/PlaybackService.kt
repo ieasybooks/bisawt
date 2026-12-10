@@ -1,7 +1,6 @@
 package com.bisawt.player
 
 import android.app.PendingIntent
-import android.content.ComponentName
 import android.content.Context
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
@@ -32,15 +31,6 @@ class PlaybackService : MediaSessionService() {
   }
 }
 
-/**
- * What tapping the player's notifications does: open the app. It opens the activity behind the launcher's
- * alias, since a theme's icon turns that alias off (Icon.kt) while the notification stays.
- */
-internal fun openApp(context: Context): PendingIntent {
-  val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-  intent?.component?.let { alias ->
-    val activity = context.packageManager.getActivityInfo(alias, 0)
-    intent.component = ComponentName(context, activity.targetActivity ?: activity.name)
-  }
-  return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-}
+/** What tapping the player's notifications does: open the app. */
+internal fun openApp(context: Context): PendingIntent =
+  PendingIntent.getActivity(context, 0, context.packageManager.getLaunchIntentForPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE)

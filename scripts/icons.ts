@@ -8,9 +8,10 @@
 // - apps/app/assets/icon/ios: iOS's icons as Icon Composer documents: Sky's,
 //   the day sky in the light appearance and the night sky in the dark one, and
 //   the Light and Dark icons a listener's theme switches to.
-// - apps/app/assets/icon/android: Android's launcher icons as resources, the
-//   night sky's and Light's and Dark's, each an adaptive icon with the word in
-//   the middle 72 dp of its 108, sharing one monochrome layer for themed icons.
+// - apps/app/assets/icon/android: Android's launcher icon as resources, the
+//   night sky's, an adaptive icon with the word in the middle 72 dp of its 108
+//   and a monochrome layer for themed icons. Android keeps this one icon
+//   (modules/bisawt-player/plugin/icons.ts says why).
 // - apps/app/assets/launch.png and launch-dark.png: the launch screen's word.
 // - The media notification's small icon, in bisawt-player's resources.
 // - apps/app/public: the web's favicons and the home screen icon iOS takes.
@@ -264,7 +265,7 @@ function write(path: string, bytes: Uint8Array | string) {
   writeFileSync(file, bytes);
 }
 
-/** An adaptive icon's layers, all of them sharing one monochrome layer. */
+/** An adaptive icon's layers. */
 const adaptive = (name: string) => `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@mipmap/${name}_background"/>
@@ -273,11 +274,11 @@ const adaptive = (name: string) => `<?xml version="1.0" encoding="utf-8"?>
 </adaptive-icon>
 `;
 
-/** Android's launcher icons: the night sky's, Light's and Dark's, from API 26 adaptive, before it squares and circles. */
+/** Android's launcher icon: the night sky's, from API 26 adaptive, before it squares and circles. */
 function android() {
   const res = "assets/icon/android";
   rmSync(join(APP, res), { recursive: true, force: true });
-  const looks = { ic_launcher: LOOKS.night, ic_launcher_light: LOOKS.light, ic_launcher_dark: LOOKS.dark };
+  const looks = { ic_launcher: LOOKS.night };
   for (const [density, scale] of Object.entries(DENSITIES)) {
     const layer = 108 * scale;
     const frame = 72 * scale;

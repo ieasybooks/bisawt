@@ -28,7 +28,7 @@ export type NativePlayer = {
   getDownloads(): string;
   startDownload(reciter: string, when: "now" | "wifi"): void;
   removeDownload(reciter: string): void;
-  /** Gives the home screen the icon of a ThemeName, unless it shows it already (src/player/icon.ts). */
+  /** Gives the home screen the icon of a ThemeName, unless it shows it already (src/player/icon.ts). iOS only. */
   setIcon(theme: string): void;
   addListener(change: Change, listener: () => void): EventSubscription;
 };

@@ -60,9 +60,5 @@ class BisawtPlayerModule : Module() {
     Function("startDownload") { reciter: String, start: String -> playback.startDownload(reciter, wifi = start == "wifi") }
 
     Function("removeDownload") { reciter: String -> playback.removeDownload(reciter) }
-
-    Function("setIcon") { theme: String ->
-      Icon.show(appContext.reactContext ?: throw Exceptions.ReactContextLost(), appContext.currentActivity, theme)
-    }
   }
 }

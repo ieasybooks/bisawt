@@ -100,7 +100,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       .then((saved) => setStored(THEMES.includes(saved as ThemeName) ? (saved as ThemeName) : "sky"))
       .catch(() => setStored("sky"));
   }, []);
-  // The home screen shows the theme's icon: on a pick, and once as the app starts in case they disagree, as
+  // On iOS the home screen shows the theme's icon: on a pick, and once as the app starts in case they disagree, as
   // after a restore. The phone changes it only if it shows another.
   useEffect(() => {
     if (theme) showIcon(theme);
