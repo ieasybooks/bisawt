@@ -316,10 +316,11 @@ final class Player: NSObject {
   /// A reciter staying on the surahs he had through a refresh takes the new ones once they're all in, or once his
   /// download goes. The surah playing loads again only if it's one of them.
   private func settle() {
-    let playing = library.audio(state.reciter, state.surah)
-    guard library.settle(downloaded: downloads.reciters.wrapped) else { return }
-    if library.audio(state.reciter, state.surah) != playing { send(.refreshed) }
-    catalogChanged()
+    library.settle(downloaded: { [downloads] in downloads.reciters.wrapped }) { [weak self] replaced in
+      guard let self else { return }
+      if replaced(state.reciter, state.surah) { send(.refreshed) }
+      catalogChanged()
+    }
   }
 
   private func catalogChanged() {

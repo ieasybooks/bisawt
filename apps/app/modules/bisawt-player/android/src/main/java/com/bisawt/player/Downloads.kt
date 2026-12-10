@@ -28,7 +28,9 @@ import org.json.JSONObject
  * one the server can't give stops, and the surahs that arrived move to the 2 GB of surahs
  * played. A downloaded reciter a refreshed catalog gives new files keeps the ones he has
  * until the new ones are in and checked (CatalogStore.take); a new one the server can't give
- * is asked for again when the player next starts. Lives on the main thread.
+ * is asked for again when the player next starts. Lives on the main thread, but for `asked`
+ * and `has`, which the catalog's own thread asks too (CatalogStore.take): they read Media3's
+ * index of downloads, which any thread may.
  */
 internal class Downloads(
   private val context: Context,

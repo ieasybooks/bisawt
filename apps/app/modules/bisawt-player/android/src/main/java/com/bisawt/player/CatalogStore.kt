@@ -2,6 +2,8 @@ package com.bisawt.player
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import com.bisawt.player.core.Catalog
 import com.bisawt.player.core.Reciter
 import com.bisawt.player.core.SurahAudio
@@ -14,19 +16,27 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** Runs on the main thread once a catalog is taken (CatalogStore.take), told whether a reciter's surah is another recording now. */
+internal typealias Took = (replaced: (reciter: String, surah: Int) -> Boolean) -> Unit
 
 /**
  * The catalog the player plays from: the copy the app ships (build.gradle puts it in the
  * assets) at the first launch, then the last one refreshed from our storage, kept on the
  * phone either way, so new reciters and timing fixes need no app update. A downloaded
  * reciter it gives new files plays on from the surahs the phone has until they're on it
- * too (core/Staying.kt).
+ * too (core/Staying.kt). Its catalog is read from any thread; a catalog to take, and who
+ * stays through it, are worked out and kept on its own thread, and taken on the main thread.
  */
 internal class CatalogStore(context: Context) {
   /** A catalog's JSON, which the screens read too, and the catalog read from it. */
-  class Loaded(val json: String, val catalog: Catalog)
+  class Loaded(val json: String, val catalog: Catalog) {
+    fun recording(reciter: String, surah: Int) = catalog.reciters.find { it.id == reciter }?.surahs?.get(surah - 1)
+  }
 
   private val assets = context.assets
   /**
@@ -50,6 +60,13 @@ internal class CatalogStore(context: Context) {
 
   /** The surahs each staying reciter has, by reciter. */
   @Volatile private var staying: Map<String, JSONArray>
+
+  /**
+   * Where a catalog to take is worked out and kept (take), one at a time, each from the one before: the JSON passes that
+   * make the catalog played with a staying reciter held the main thread for over a second on an emulator.
+   */
+  private val worker = Executors.newSingleThreadExecutor { Thread(it, "catalog") }
+  private val main = Handler(Looper.getMainLooper())
 
   init {
     val record = runCatching { JSONObject(kept.readText()) }.getOrNull()
@@ -106,18 +123,34 @@ internal class CatalogStore(context: Context) {
    * Takes `next` as the fetched catalog, where each of the `downloaded` reciters it gives files that aren't on the phone
    * (`onPhone`) stays on the surahs he has (core/Staying.kt), once both are kept for the next launch: a launch that read
    * a catalog other than the one played, or nobody staying through it, would have the downloads' tidy-up remove the
-   * files the player came to rely on. Says whether it took anything new.
+   * files the player came to rely on. Worked out and kept on the catalog's own thread, then taken on the main thread,
+   * where the player reads it, and `took` runs there; `failed` runs on the catalog's thread if the phone can't keep it.
    */
-  fun take(next: Loaded, downloaded: Set<String>, onPhone: (SurahAudio) -> Boolean): Boolean {
-    val ids = staying(downloaded, loaded.catalog, next.catalog, onPhone)
+  fun take(next: Loaded, downloaded: () -> Set<String>, onPhone: (SurahAudio) -> Boolean, failed: () -> Unit, took: Took) =
+    worker.execute { if (!taking(next, downloaded(), onPhone, took)) failed() }
+
+  /** A staying reciter takes the fetched surahs once they're all on the phone, or once he isn't downloaded any more (take). */
+  fun settle(downloaded: () -> Set<String>, onPhone: (SurahAudio) -> Boolean, took: Took) =
+    worker.execute { if (staying.isNotEmpty()) taking(fetched, downloaded(), onPhone, took) }
+
+  /** The take, on the catalog's own thread; says whether it took anything new. */
+  private fun taking(next: Loaded, downloaded: Set<String>, onPhone: (SurahAudio) -> Boolean, took: Took): Boolean {
+    val played = loaded
+    val ids = staying(downloaded, played.catalog, next.catalog, onPhone)
     if (next === fetched && ids == staying.keys) return false
     // A reciter staying already has the surahs the phone plays.
-    val stay = if (ids.isEmpty()) emptyMap() else surahsOf(loaded.json, ids)
-    val played = if (stay.isEmpty()) next else read(withStaying(next.json, stay)) ?: next
+    val stay = if (ids.isEmpty()) emptyMap() else surahsOf(played.json, ids)
+    val playing = if (stay.isEmpty()) next else read(withStaying(next.json, stay)) ?: next
     if (!keep(next.json, stay)) return false
-    fetched = next
-    staying = stay
-    loaded = played
+    // Between the player's own steps. The next take waits for this one, so it starts from it.
+    val take = FutureTask<Unit> {
+      fetched = next
+      staying = stay
+      loaded = playing
+      took { reciter, surah -> played.recording(reciter, surah) != playing.recording(reciter, surah) }
+    }
+    main.post(take)
+    take.get()
     return true
   }
 
@@ -126,9 +159,6 @@ internal class CatalogStore(context: Context) {
     val text = JSONObject().put("catalog", catalog).put("staying", JSONObject(staying)).toString()
     return runCatching { File(kept.path + ".new").apply { writeText(text) }.renameTo(kept) }.getOrDefault(false)
   }
-
-  /** A staying reciter takes the fetched surahs once they're all on the phone, or once he isn't downloaded any more. Says whether the reciters staying changed. */
-  fun settle(downloaded: Set<String>, onPhone: (SurahAudio) -> Boolean) = staying.isNotEmpty() && take(fetched, downloaded, onPhone)
 
   private fun read(json: String) = runCatching { parseCatalog(json, surahs) }.getOrNull()?.let { Loaded(json, it) }
 

@@ -4,8 +4,8 @@ import Foundation
 /// the one last refreshed from our storage, kept on the phone either way, so the car has
 /// everything even with no connection. A downloaded reciter it gives new files
 /// plays on from the surahs the phone has until they're on it too
-/// (Core/Staying.swift). Its reciters and JSON are read from any thread; it takes a catalog, and
-/// settles who stays, on the main thread.
+/// (Core/Staying.swift). Its reciters and JSON are read from any thread; a catalog to take, and who stays
+/// through it, are worked out and kept on its own queue, and taken on the main thread.
 final class Library: @unchecked Sendable {
   /// Where the audio and the catalog are served, as Info.plist says (plugin/index.ts).
   static let base: URL = {
@@ -32,10 +32,13 @@ final class Library: @unchecked Sendable {
   private let fetched: Locked<Read>
   /// What the player plays: the fetched catalog, with the surahs each staying reciter has.
   private let current: Locked<Read>
-  /// The staying reciters. Main thread.
+  /// The staying reciters. Read on `queue`, which waits while the main thread changes them.
   private var stayingReciters: Set<String>
   /// Set while the catalog is fetched, and once a fetch has worked: one at a time, and none after.
   private let fetching = Locked(false)
+  /// Where a catalog to take is worked out and kept (take), one at a time, each from the one before: the JSON passes
+  /// that make the catalog played with a staying reciter held the main thread for a fifth of a second on a simulator.
+  private let queue = DispatchQueue(label: "bisawt.catalog")
 
   init() {
     surahs = try! JSONDecoder().decode([Surah].self, from: Data(contentsOf: Self.bundled("surahs")))
@@ -72,9 +75,9 @@ final class Library: @unchecked Sendable {
   func audio(_ reciter: String, _ surah: Int) -> SurahAudio { self.reciter(reciter)!.surahs[surah - 1] }
 
   /// Fetches the catalog from our storage, so new reciters and timing fixes need no release. A new one is
-  /// taken on the main thread, where the player reads it, with the reciters `downloaded` says are, and
-  /// `changed` runs there. A fetch that fails, or a catalog the phone can't keep, is tried again at the next
-  /// call, which the player makes when the connection comes back.
+  /// taken with the reciters `downloaded` says are (take), and `changed` runs on the main thread once it is. A fetch
+  /// that fails, or a catalog the phone can't keep, is tried again at the next call, which the player makes when the
+  /// connection comes back.
   func refresh(downloaded: @escaping () -> Set<String>, _ changed: @escaping () -> Void) {
     guard fetching.update({ busy in
       defer { busy = true }
@@ -85,38 +88,46 @@ final class Library: @unchecked Sendable {
         self.fetching.wrapped = false
         return log.info("catalog not refreshed: \(String(describing: error), privacy: .public)")
       }
-      guard String(decoding: data, as: UTF8.self) != self.fetched.wrapped.json, let read = Self.read(data, surahs: self.surahs) else { return }
-      DispatchQueue.main.async {
-        guard self.take(read, downloaded: downloaded()) else { return self.fetching.wrapped = false }
-        changed()
+      self.queue.async {
+        guard String(decoding: data, as: UTF8.self) != self.fetched.wrapped.json, let read = Self.read(data, surahs: self.surahs) else { return }
+        if !self.take(read, downloaded: downloaded(), { _ in changed() }) { self.fetching.wrapped = false }
       }
     }.resume()
   }
 
   /// A staying reciter takes the fetched surahs once they're all on the phone, or once he isn't downloaded any
-  /// more. Says whether the reciters staying changed. Main thread.
-  func settle(downloaded: Set<String>) -> Bool {
-    !stayingReciters.isEmpty && take(fetched.wrapped, downloaded: downloaded)
+  /// more (take). If the reciters staying change, `changed` runs on the main thread once they have, told whether a
+  /// reciter's surah is another recording now.
+  func settle(downloaded: @escaping () -> Set<String>, _ changed: @escaping (_ replaced: (_ reciter: String, _ surah: Int) -> Bool) -> Void) {
+    queue.async {
+      if !self.stayingReciters.isEmpty { self.take(self.fetched.wrapped, downloaded: downloaded(), changed) }
+    }
   }
 
   /// Takes `next` as the fetched catalog, where each of the `downloaded` reciters it gives files that aren't on the
   /// phone stays on the surahs he has, once both are kept for the next launch: a launch that read a catalog other than
   /// the one played, or nobody staying through it, would have the downloads' tidy-up remove the files the player came
-  /// to rely on. Says whether it took anything new. Main thread.
+  /// to rely on. Worked out and kept on `queue`, then taken on the main thread, where the player reads it, and
+  /// `changed` runs there, told whether a reciter's surah is another recording now. Says whether it took anything new.
   @discardableResult
-  private func take(_ next: Read, downloaded: Set<String>) -> Bool {
-    let ids = staying(downloaded, played: reciters, fetched: next.reciters, onPhone: Files.isDownloaded)
+  private func take(_ next: Read, downloaded: Set<String>, _ changed: (_ replaced: (String, Int) -> Bool) -> Void) -> Bool {
+    let played = current.wrapped
+    let ids = staying(downloaded, played: played.reciters, fetched: next.reciters, onPhone: Files.isDownloaded)
     if next.json == fetched.wrapped.json && ids == stayingReciters { return false }
     // A reciter staying already has the surahs the player plays.
-    let stay = ids.isEmpty ? nil : surahsOf(Data(json.utf8), ids)
-    let played = stay.flatMap { withStaying(Data(next.json.utf8), $0) }.flatMap { Self.read($0, surahs: surahs) } ?? next
+    let stay = ids.isEmpty ? nil : surahsOf(Data(played.json.utf8), ids)
+    let playing = stay.flatMap { withStaying(Data(next.json.utf8), $0) }.flatMap { Self.read($0, surahs: surahs) } ?? next
     guard Self.keep(next.json, staying: stay) else {
       log.error("catalog not kept: the phone may be full")
       return false
     }
-    fetched.wrapped = next
-    stayingReciters = stay == nil ? [] : ids
-    current.wrapped = played
+    // Between the player's own steps. The next take waits for this one, so it starts from it.
+    DispatchQueue.main.sync {
+      fetched.wrapped = next
+      stayingReciters = stay == nil ? [] : ids
+      current.wrapped = playing
+      changed { reciter, surah in played.byId[reciter]?.surahs[surah - 1] != playing.byId[reciter]?.surahs[surah - 1] }
+    }
     return true
   }
 

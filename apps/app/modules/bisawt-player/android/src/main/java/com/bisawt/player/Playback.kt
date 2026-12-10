@@ -357,9 +357,10 @@ class Playback private constructor(private val context: Context) {
         } ?: return@thread
       onMain {
         // One the phone can't keep is fetched again when the connection comes back.
-        if (!catalog.take(fresh, downloads.asked(), downloads::has)) return@onMain catalogFetch.set(false)
-        apply(Event.Refreshed)
-        catalogTaken()
+        catalog.take(fresh, downloads::asked, downloads::has, failed = { catalogFetch.set(false) }) {
+          apply(Event.Refreshed)
+          catalogTaken()
+        }
       }
     }
   }
@@ -368,12 +369,11 @@ class Playback private constructor(private val context: Context) {
    * A reciter staying on the surahs he had through a refresh takes the new ones once they're all in, or once his
    * download goes. The surah playing loads again only if it's one of them.
    */
-  private fun settleCatalog() {
-    val playing = catalog.recording(state.reciter, state.surah)
-    if (!catalog.settle(downloads.asked(), downloads::has)) return
-    if (catalog.recording(state.reciter, state.surah) != playing) apply(Event.Refreshed)
-    catalogTaken()
-  }
+  private fun settleCatalog() =
+    catalog.settle(downloads::asked, downloads::has) { replaced ->
+      if (replaced(state.reciter, state.surah)) apply(Event.Refreshed)
+      catalogTaken()
+    }
 
   private fun catalogTaken() {
     downloads.catalogChanged()
