@@ -94,13 +94,14 @@ export function launch(kept: Kept | null, recordings: Recordings): Step {
   };
 }
 
+/** Whether a sleep timer has run out: the first ayah to start after it isn't recited. */
+export const timerDone = (sleep: Sleep, now: number) => sleep.kind === "timer" && now >= sleep.endsAt;
+
 export function step(state: State, event: Event, recordings: Recordings): Step {
   const timing = (surah = state.surah) => recordings.timing(state.reciter, surah);
   const known = (reciter: string) => recordings.reciters.includes(reciter);
-  // A sleep timer ends at the end of an ayah: the first ayah to start after it runs out isn't recited.
-  const timerDone = (now: number) => state.sleep.kind === "timer" && now >= state.sleep.endsAt;
   // Starting to play after the timer ran out turns it off, so it never stops playback later.
-  const awake = (now: number): Sleep => (timerDone(now) ? { kind: "off" } : state.sleep);
+  const awake = (now: number): Sleep => (timerDone(state.sleep, now) ? { kind: "off" } : state.sleep);
 
   // A surah that can't play now, as with no connection, opens paused where it would have played, so play picks up
   // there once it can.
@@ -199,7 +200,7 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
     case "position": {
       const moved = at(state, state.surah, event.ms, recordings);
       if (moved.ayah === state.ayah) return { state, commands: [] };
-      if (timerDone(event.now) && state.playing) {
+      if (timerDone(state.sleep, event.now) && state.playing) {
         const back = seek(passStartAt(timing(), event.ms), false);
         return { state: { ...back.state, sleep: { kind: "off" } }, commands: [{ type: "pause" }, ...back.commands] };
       }
@@ -207,7 +208,7 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
     }
     case "ended": {
       // A surah's end is its last ayah's end too.
-      const asleep = state.sleep.kind === "surahEnd" || timerDone(event.now);
+      const asleep = state.sleep.kind === "surahEnd" || timerDone(state.sleep, event.now);
       const sleep: Sleep = asleep ? { kind: "off" } : state.sleep;
       if (state.surah === SURAHS.length) {
         const start = seek(0, false);

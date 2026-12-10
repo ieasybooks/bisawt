@@ -2,7 +2,7 @@
 // in place; Downloads (on the phones) and About open; Share hands the phone a
 // link to the surah, the reciter and the ayah being recited.
 import { SURAHS, type Reciter } from "@bisawt/catalog";
-import type { Sleep, State } from "@bisawt/player";
+import { timerDone, type Sleep, type State } from "@bisawt/player";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, Share, StyleSheet, Text, View, type TextInstance, type ViewInstance } from "react-native";
@@ -115,9 +115,11 @@ function SleepRow({ lang, state, setSleep }: { lang: Lang; state: State; setSlee
     setSleep(next);
   };
 
+  // A timer that has run out stops the player at the end of the ayah it's reciting; while paused it's off, as playing
+  // turns it off.
   let line: ReactNode = null;
   if (sleep.kind === "surahEnd") line = t(lang, "sleepAtEnd", { surah: SURAHS[state.surah - 1]![lang] });
-  else if (sleep.kind === "timer" && sleep.endsAt > now) {
+  else if (sleep.kind === "timer" && !timerDone(sleep, now)) {
     const [before, after] = t(lang, "sleepIn", { t: "\u0000" }).split("\u0000");
     line = (
       <>
@@ -126,7 +128,7 @@ function SleepRow({ lang, state, setSleep }: { lang: Lang; state: State; setSlee
         {after}
       </>
     );
-  } else if (sleep.kind === "timer" && state.playing) line = t(lang, "sleepAyahEnd");
+  } else if (timerDone(sleep, now) && state.playing) line = t(lang, "sleepAyahEnd");
 
   const set = line !== null;
   useEffect(() => {
