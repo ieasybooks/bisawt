@@ -1,7 +1,7 @@
 import Foundation
 
-/// The catalog the player plays from: the copy the app ships, or the one last
-/// refreshed from our storage, which is kept for the next launch, so the car has
+/// The catalog the player plays from: the copy the app ships at the first launch, then
+/// the one last refreshed from our storage, kept on the phone either way, so the car has
 /// everything even with no connection. A downloaded reciter it gives new files
 /// plays on from the surahs the phone has until they're on it too
 /// (Core/Staying.swift). Its reciters and JSON are read from any thread; it takes a catalog, and
@@ -14,9 +14,9 @@ final class Library: @unchecked Sendable {
     }
     return url
   }()
-  /// The catalog last fetched and the surahs each staying reciter has through it, in one file, so the next launch
-  /// never reads one without the other: `catalog` is its JSON as fetched, to tell a fetch with nothing new, and
-  /// `staying` the surahs by reciter.
+  /// The catalog last fetched, or shipped, and the surahs each staying reciter has through it, in one file, so the
+  /// next launch never reads one without the other: `catalog` is its JSON as fetched, to tell a fetch with nothing
+  /// new, and `staying` the surahs by reciter.
   private static let kept = Files.support.appendingPathComponent("catalog.json")
 
   /// A catalog's JSON, which the screens read with parseCatalog, and the reciters read from it.
@@ -45,8 +45,11 @@ final class Library: @unchecked Sendable {
     guard let read = catalog ?? Self.read(try! Data(contentsOf: Self.bundled("catalog")), surahs: surahs) else {
       fatalError("the catalog the app ships has no reciters")
     }
+    // Kept from the first launch on, so an app update that ships another catalog plays this one until our storage is
+    // reached: a downloaded reciter it gives new files then stays on the ones he has, rather than losing them.
+    if catalog == nil, !Self.keep(read.json, staying: nil) { log.error("catalog not kept: the phone may be full") }
     fetched = Locked(read)
-    let stay = kept?["staying"] as? [String: Any] ?? [:]
+    let stay: [String: Any] = catalog == nil ? [:] : kept?["staying"] as? [String: Any] ?? [:]
     let played = stay.isEmpty ? nil : (try? JSONSerialization.data(withJSONObject: stay)).flatMap { withStaying(Data(read.json.utf8), $0) }
       .flatMap { [surahs] in Self.read($0, surahs: surahs) }
     current = Locked(played ?? read)

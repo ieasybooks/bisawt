@@ -19,9 +19,10 @@ import org.json.JSONObject
 
 /**
  * The catalog the player plays from: the copy the app ships (build.gradle puts it in the
- * assets), or the last one refreshed from our storage and kept on the phone, so new
- * reciters and timing fixes need no app update. A downloaded reciter it gives new files
- * plays on from the surahs the phone has until they're on it too (core/Staying.kt).
+ * assets) at the first launch, then the last one refreshed from our storage, kept on the
+ * phone either way, so new reciters and timing fixes need no app update. A downloaded
+ * reciter it gives new files plays on from the surahs the phone has until they're on it
+ * too (core/Staying.kt).
  */
 internal class CatalogStore(context: Context) {
   /** A catalog's JSON, which the screens read too, and the catalog read from it. */
@@ -29,9 +30,9 @@ internal class CatalogStore(context: Context) {
 
   private val assets = context.assets
   /**
-   * The catalog last fetched and the surahs each staying reciter has through it, in one file, so the next launch never
-   * reads one without the other: `catalog` is its JSON as fetched, to tell a fetch with nothing new, and `staying` the
-   * surahs by reciter.
+   * The catalog last fetched, or shipped, and the surahs each staying reciter has through it, in one file, so the next
+   * launch never reads one without the other: `catalog` is its JSON as fetched, to tell a fetch with nothing new, and
+   * `staying` the surahs by reciter.
    */
   private val kept = File(context.filesDir, "catalog.json")
 
@@ -52,8 +53,13 @@ internal class CatalogStore(context: Context) {
 
   init {
     val record = runCatching { JSONObject(kept.readText()) }.getOrNull()
-    fetched = record?.optString("catalog")?.let(::read) ?: read(asset("catalog.json"))!!
-    staying = record?.optJSONObject("staying")?.let { all -> all.keys().asSequence().associateWith(all::getJSONArray) } ?: emptyMap()
+    val catalog = record?.optString("catalog")?.let(::read)
+    fetched = catalog ?: read(asset("catalog.json"))!!
+    val stay = record?.optJSONObject("staying")?.takeIf { catalog != null }
+    staying = stay?.let { all -> all.keys().asSequence().associateWith(all::getJSONArray) } ?: emptyMap()
+    // Kept from the first launch on, so an app update that ships another catalog plays this one until our storage is
+    // reached: a downloaded reciter it gives new files then stays on the ones he has, rather than losing them.
+    if (catalog == null) keep(fetched.json, staying)
   }
 
   /** What the player plays: the fetched catalog, with the surahs each staying reciter has. */
@@ -111,7 +117,7 @@ internal class CatalogStore(context: Context) {
     // A reciter staying already has the surahs the phone plays.
     val stay = if (ids.isEmpty()) emptyMap() else surahsOf(loaded.json, ids)
     val played = if (stay.isEmpty()) next else read(withStaying(next.json, stay)) ?: next
-    if (!keep(JSONObject().put("catalog", next.json).put("staying", JSONObject(stay)).toString())) return false
+    if (!keep(next.json, stay)) return false
     fetched = next
     staying = stay
     loaded = played
@@ -119,7 +125,10 @@ internal class CatalogStore(context: Context) {
   }
 
   /** Writes the kept file whole or not at all; says which. A full disk leaves it as it was rather than ending the player. */
-  private fun keep(text: String): Boolean = runCatching { File(kept.path + ".new").apply { writeText(text) }.renameTo(kept) }.getOrDefault(false)
+  private fun keep(catalog: String, staying: Map<String, JSONArray>): Boolean {
+    val text = JSONObject().put("catalog", catalog).put("staying", JSONObject(staying)).toString()
+    return runCatching { File(kept.path + ".new").apply { writeText(text) }.renameTo(kept) }.getOrDefault(false)
+  }
 
   /** A staying reciter takes the fetched surahs once they're all on the phone, or once he isn't downloaded any more. Says whether the reciters staying changed. */
   fun settle(downloaded: Set<String>, onPhone: (SurahAudio) -> Boolean) = staying.isNotEmpty() && take(fetched, downloaded, onPhone)
