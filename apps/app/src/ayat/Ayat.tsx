@@ -29,10 +29,11 @@ import { t, type Lang } from "../i18n";
 import type { Position } from "../player/api";
 import { useTheme } from "../theme";
 import { chosen, focusOn, useScreenReader } from "../ui/a11y";
-import { MADINA, MADINA_LINE } from "../ui/fonts";
+import { MADINA } from "../ui/fonts";
 import { ease, FADE_MS, RETURN_MS, useReduceMotion } from "../ui/motion";
 import { Faded } from "../ui/Faded";
-import { lineBreaks, litBlock, PITCH, useBlocks, type Block } from "./layout";
+import { lineBreaks, litBlock, useBlocks, type Block } from "./layout";
+import { blockHeight, PITCH } from "./pitch";
 import type { Drawing } from "./draw";
 import { useDrawing, type Drawn } from "./useDrawing";
 
@@ -558,18 +559,18 @@ const Block = memo(function Block({
 
 /**
  * The web's plain text while Skia loads, set as the drawing will be: its lines,
- * as tall and as far apart, each across the column but an ayah's last, which is
- * centred. When the drawing takes its place, only the spacing within its lines
- * changes, from wider spaces to the drawing's stretched letters.
+ * PITCH apart in a block as tall, each across the column but an ayah's last,
+ * which is centred. When the drawing takes its place, only the spacing within
+ * its lines changes, from wider spaces to the drawing's stretched letters.
  */
 function Plain({ text, widths, width, fontSize, ink }: { text: string; widths: Widths; width: number; fontSize: number; ink: string }) {
   const lines = useMemo(() => {
     const { words, breaks } = lineBreaks({ text, widths }, width, fontSize);
     return breaks.map(([start, end]) => words.text.slice(start, end).join(" "));
   }, [text, widths, width, fontSize]);
-  // The drawing's lines are New Madina's own height, PITCH apart: the first starts and the last ends half the difference further out.
+  // Centred, the lines sit as the drawing's do: each PITCH tall, in the middle of New Madina's own line.
   return (
-    <View style={{ paddingVertical: ((MADINA_LINE - PITCH) / 2) * fontSize }}>
+    <View style={{ height: blockHeight(lines.length, fontSize), justifyContent: "center" }}>
       {lines.map((line, n) => (
         <Text
           key={n}

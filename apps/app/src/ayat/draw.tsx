@@ -5,7 +5,8 @@
 import { AlphaType, Canvas, ColorType, Paragraph, Skia } from "@shopify/react-native-skia";
 import type { ReactNode } from "react";
 import { PixelRatio, Platform } from "react-native";
-import { PITCH, setSurah, type Block } from "./layout";
+import { setSurah, type Block } from "./layout";
+import { blockHeight, PITCH } from "./pitch";
 import { Raster } from "./Raster";
 import { textAt, type DrawnLine } from "./skia";
 
@@ -26,7 +27,7 @@ export async function prepare(surah: number, blocks: Block[], width: number, fon
   const color = Skia.Color(ink);
   const pitch = PITCH * fontSize;
   const drawn = new Map<number, DrawnLine[]>();
-  const height = (i: number) => (setting.lineCount(i) - 1) * pitch + text.lineHeight;
+  const height = (i: number) => blockHeight(setting.lineCount(i), fontSize);
   const paragraphs = (i: number) => {
     let made = drawn.get(i);
     if (!made) drawn.set(i, (made = setting.lines(i).map((line) => text.draw(line, color, width))));
@@ -60,9 +61,9 @@ export async function prepare(surah: number, blocks: Block[], width: number, fon
       for (let first = 0; first < all.length; first += CANVAS_LINES) {
         const part = all.slice(first, first + CANVAS_LINES);
         // Each canvas holds its last line whole; the next one starts where that line's pitch ends.
-        const overlap = first + part.length < all.length ? pitch - text.lineHeight : 0;
+        const overlap = first + part.length < all.length ? pitch - blockHeight(1, fontSize) : 0;
         canvases.push(
-          <Canvas key={first} style={{ width, height: (part.length - 1) * pitch + text.lineHeight, marginBottom: overlap }}>
+          <Canvas key={first} style={{ width, height: blockHeight(part.length, fontSize), marginBottom: overlap }}>
             {part.map((line, n) => (
               <Paragraph key={n} paragraph={line.paragraph} x={line.x} y={n * pitch} width={line.width} />
             ))}

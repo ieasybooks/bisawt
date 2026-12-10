@@ -16,9 +16,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
  */
 export type Block = { ayah: number; text: string; widths: Widths; spoken: string };
 
-/** Lines between a line's top and the next line's, in ems: a touch closer than New Madina's own 2.2, as in the mocks. */
-export const PITCH = 2;
-
 /**
  * The text as a screen reader gets it. DigitalKhatt writes a hamza or a mark
  * apart from its letter, behind a grapheme joiner («ا͏ٔ͏َ»), which keeps a

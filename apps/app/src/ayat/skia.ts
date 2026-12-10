@@ -104,7 +104,7 @@ function skiaText(fonts: SkTypefaceFontProvider, fontSize: number) {
     return built;
   }
 
-  return { shaper, draw, lineHeight };
+  return { shaper, draw };
 }
 
 /** Adds `text` in `style`, each character with its features (`features` indexes from `offset`). */
