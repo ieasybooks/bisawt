@@ -2123,3 +2123,289 @@ for the surah read it off the dial now.
   checks: 22 pass and 2 are skipped.
 - Kotlin: 88 tests. Swift: 12 tests.
 - The contract: `api.ts`, the native module and `cases.json` are unchanged.
+
+# Run 4: the ayat page's text
+
+The `untangle-codebase` skill with both additions (Comments and Tests), from
+`feat/v1` at `56abbbf`, on the code the ayat page's text touches, after the
+owner saw it restructure on the mobile web: `@bisawt/justify`, `@bisawt/quran`'s
+loading and its text files' widths, `scripts/quran/extract.ts`,
+`apps/app/src/ayat/`, the head start in the listen page, and their docs. The
+four commits before it (`9a4b574`, `8d113f5`, `81ad31f`, `56abbbf`) set the
+web's plain text in the lines the drawing will have, kept every ayah's word
+widths with the text, and swapped the drawing in within one frame; this run
+untangles what they left.
+
+## Baseline
+
+- `bun run check`: typecheck and 349 tests pass.
+- The lead's frame scripts against the dev server: every block as tall plain as
+  drawn and no plain line past the column, in Chromium and WebKit, for Al-Kahf
+  and Al-Baqarah at 390 px and Al-Kahf at 1440; the swap in one frame with no
+  blank or faded frame, the lit ayah moving 0 px in Chromium and 1 px in
+  WebKit. A variant that holds Skia back 4 s, so the reader is surely browsing
+  when it comes (the lead's browse case raced it once): the ayah in the middle
+  of the screen moves 0 px in Chromium, 1 px in WebKit.
+- Release builds with timing logs, in the Mac's copy only, on the iOS
+  Simulator and the Android emulator, and the same logs in desktop Chromium
+  (below).
+
+## The problems
+
+### Hidden links
+
+- The widths each surah's text file keeps were made in `extract.ts` (HarfBuzz
+  at 1000 px, `widthsOf`'s two lists), read by justify's `wordsAt` as a bare
+  pair of lists with a comment saying how the script made them, and typed
+  again in `@bisawt/quran` (`Widths` in `loader.ts`, with its own note on the
+  units).
+- Justifying started from those widths, HarfBuzz's scaled in doubles, and
+  measured each stretch with Skia, in 32-bit floats, and kept a stretch when
+  the word's width changed. A bug, below.
+- A block's height was written three ways: the drawing's `(lines - 1) * pitch +
+  lineHeight` (`draw.tsx:29`), its canvases' the same again (`:63-65`), and the
+  plain text's padding of `(MADINA_LINE - PITCH) / 2` em around lines `PITCH`
+  tall (`Ayat.tsx:570-572`). The two agreed because the sums did.
+- The page knew where its blocks lay from two sources: the drawing's heights,
+  and before it the browser's layout of the plain text, reported by each
+  block's `onLayout` into `laid` (`Ayat.tsx:149,157,503,540`). The plain text
+  is set in the drawing's lines and heights, so the two always agree; yet the
+  swap mapped the middle ayah from one to the other (`kept`, `:282-289`) and
+  placed the page again (`:274-279`).
+- Which lines are justified was decided twice: justify's `justifyLine` kept a
+  line of one word at its natural width, which the drawing centres, and the
+  plain text set every line but an ayah's last across. A bug, below.
+- A drawing's size was a string (`Drawn.size`) beside its text size, its width
+  not kept on its own; the page gave its blocks the window's column while a
+  drawing of another size still showed. A bug, below.
+
+### Needless links
+
+- `measureWords`, `UNITS_PER_EM` and `naturalLine` were exported from justify's
+  main entry, which the app bundles, for the script and the tests.
+- A block took its text and widths only so its plain text could break its own
+  lines, the lines the page now needs for its geometry.
+- `SetAhead` sat in the ayat's place on the listen page and repeated the
+  page's sizing (column, text size, ink) to fill the caches the page reads.
+  What it saves is New Madina loaded into Skia, which no size changes (below).
+
+### Surplus
+
+- The column passed as 0 until the page had a width (`useDrawing` draws
+  nothing without one); the drawing in the frame loop's check (the page has a
+  place for the lit ayah only with a drawing or the web's plain text); an
+  initial state always null; `size` in an effect's dependencies beside the two
+  numbers it was made of; `lineBreaks` exported for a test.
+
+### Special cases
+
+- Goes: the swap's `web && m.placed && was === null` branch and `kept()`;
+  `reach`'s `if (!drawing) return`, which made the swap call it; `onLayout`
+  passed only while the plain text shows; `justifyLine`'s own check for a line
+  of one word, now the rule both ask.
+- Kept, the platforms': the raster painted in a layout effect (the swap's one
+  frame needs it painted before the browser shows it); a touch kept the
+  button's; the plain text unhinted and unwrapped; the phones' old drawing kept
+  until it fades and the web's dropped at once; Skia's 0.01 px space.
+
+### Comments
+
+- `SetAhead`'s said it set the surah at its width, and `setSurah`'s that kept
+  settings spare another ink's justifying; measuring ended with the kept
+  widths. `useDrawing`'s said the phones always have Skia, of a catch that a
+  font failing to load would also reach.
+- `docs/plan.md` said the pages built ahead of time show the ayat as plain
+  text, in "the released DigitalKhatt font", that Skia loads only on the ayat
+  page, and that justifying was still to be timed in the app.
+
+### Tests
+
+- `extract.test.ts` checked justify's measuring again, kerning included, as
+  justify's tests do.
+- Justify's "measured once in the font's units are those measured at each
+  size" compared HarfBuzz's scaled sum with HarfBuzz's own: it could not fail.
+  What the app relies on, that Skia measures what the kept widths say, was
+  checked nowhere.
+- The layout test pinned the breaks both the plain text and the drawing share,
+  not the plain text's lines.
+
+## The fixes
+
+- **Justify keeps an ayah's word widths both ways**: `Widths` and `wordsAt`
+  beside each other, `widthsInUnits` (HarfBuzz, Node only) to make them; the
+  script calls it, `@bisawt/quran` types its text with it (a type dependency
+  on justify, the direction the data goes). `measureWords`, `UNITS_PER_EM` and
+  `naturalLine` leave the main entry. `bun run quran:extract` writes
+  `packages/quran/text/` byte for byte as before.
+  - The three spellings of the widths; the exports; the extract's duplicate
+    test.
+- **A block's height is written once** (`pitch.ts`: `PITCH`, `blockHeight`),
+  for the drawing, its canvases and the plain text, which centres its lines in
+  it. The same floats as before; every plain line within 0.003 px of where it
+  sat.
+  - The three heights.
+- **The page is placed by its lines' geometry, plain or drawn**: it works out
+  the plain text's lines itself (`plainLines`) and their heights as the
+  drawing's, so it knows where every block lies as soon as the text is there,
+  whichever shows. Only a drawing of another size (the phones', after the old
+  one fades) places the page again.
+  - `laid` and `onLayout`; `kept()` and the re-placing; `reach` doing nothing
+    before the drawing.
+- **Justify says which lines it justifies** (`justifies`); `setLines` and the
+  plain text both ask it.
+  - The plain text's copy of the rule.
+- **A drawing carries its column width and text size** (`Drawn`), and the page
+  is set at both while it shows.
+  - The size string; the blocks in the window's column under an old drawing.
+- **The head start loads only what it measurably buys** (`LoadAhead`): New
+  Madina on the phones, the surah's text on the web, through the page's own
+  loader. It no longer takes a place on the page or reads the theme.
+  - `SetAhead`'s copy of the page's sizing; its false comment.
+- **An ayah's block and its plain text have a file of their own**
+  (`Block.tsx`), moved as they were: `Ayat.tsx` (596 lines, 459 after) is the
+  page's motion.
+- **Comments, docs and tests** as listed: the extract's test now measures
+  Al-Kahf 1, 15 and 110 with CanvasKit, as `skia.ts` does, at 25, 28 and 50 px,
+  and expects the kept widths within a fiftieth of a pixel (they come within
+  0.005 px a word, 0.01 px a gap; scaling by a thousandth more fails it); the
+  layout test reads the plain text's lines.
+
+## Bugs the checks found
+
+Each in its own commit:
+
+- **The web painted every one-line ayah a pixel taller than its box**, and the
+  browser squeezed it back: at 25 px a line is 55 px, which floating point
+  makes 55.00000000000001, and the raster's size was rounded up (111 pixels for
+  110 at 2x, 166 for 165 at 3x). Rounded now; a Playwright check reads Al-
+  Ikhlas's rasters against their boxes and fails on the phone without the fix.
+- **Justifying left DigitalKhatt's rules in some lines** (from `81ad31f`): a
+  stretch that changed nothing counted as one, as the two engines' widths of
+  the same word differ in the last bits, and a word so marked was barred from
+  the other kinds of kashida. With a 32-bit shaper standing in for Skia, 34 of
+  2,904 lines of Al-Baqarah, Al-Kahf and Ya-Sin came out otherwise. A word now
+  takes the shaper's width before its first stretch; a test fails without it.
+  The first 17 lines of Al-Kahf justify in 7.4 to 7.6 ms in desktop Chromium
+  (6.4 to 7.1 before).
+- **The plain text set a lone word at the line's start**, the right edge, where
+  the drawing centres it, so it moved when the drawing came: on the web only in
+  a column under about 200 px (Al-Imran 17 first); at twice the text size on a
+  phone's column Al-Baqarah has 61 such lines, which the phones only draw.
+- **On a phone, a new size put the old drawing in a column of the new width**
+  for the 150 ms it fades out: off-centre, or past the edge. Argued from the
+  code; the web drops a drawing of another size at once.
+- **After a new size while the page was browsed, the ayat in view stayed
+  empty** on the web, until the next scroll or the return 4 s later: this
+  run's placing by the geometry had dropped the swap's call that worked out
+  which blocks are near the screen. It is worked out again whenever the
+  geometry changes; a Playwright check widens a phone's window while browsing
+  Al-Baqarah 100 and fails without the fix.
+
+## The lead's questions
+
+- **`SetAhead`**: measured in Release builds with timing logs. On the iOS
+  Simulator it loaded New Madina into Skia at launch, 63 to 103 ms of the JS
+  thread (11 to 18 ms reading the file), then Skia's text at the size, 5 to 9
+  ms, and broke Al-Baqarah's lines in 2 ms; on the Android emulator 13 ms, 3
+  and 1.4. The ayat page opened after it with all of that ready. So it still
+  buys the font, which no size changes, and 5 to 11 ms that depend on the
+  page's size; `LoadAhead` keeps the first and pays the second when the page
+  opens, no longer again with each surah the listen page plays on to.
+- **`measureWords` and the Skia shaper**: `measureWords` stays the definition
+  of an ayah's words (widths and kerned gaps); it is justify's own now, used by
+  `widthsInUnits` and the tests. The `Shaper` measures what justification
+  stretches, as its comment and `skia.ts`' say; it also measures a word before
+  its first stretch now (the bug above).
+- **`setSurah`'s kept settings**: still worth it, and the plan asks for it
+  ("keep the results"). The lines it keeps justified are what a new ink or the
+  page opened again would justify again: the first screen's 17 lines take 2.5
+  ms on the simulator, 3.7 on the emulator, 6 to 9 in desktop Chromium; with
+  the setting kept, 0 (a new ink then costs only painting, 4 to 8 ms).
+- **The swap's re-placing**: dead. With it skipped and only the blocks near
+  the screen worked out, the frame traces showed the swap in one frame, the lit
+  ayah and the middle ayah moving 0 px in both engines, browsing included, where
+  the re-placing moved them 1 px in WebKit. The page now places itself by the
+  lines' geometry, so there is nothing to re-place.
+- **`Ayat.tsx`**: the block and its plain text separate cleanly
+  (`Block.tsx`, 130 lines), as above.
+
+## Check: three reviews
+
+Two fresh subagents read the code after the first fixes, one on the packages
+and the script, one on the ayat page; a third read the round's diff after the
+second fixes. From them: the justification bug, the copied rule for justified
+lines (both found it), the test that couldn't fail, the plan's false
+sentences, the phones' resize, the narrower head start and the surplus above;
+from the third, the browsing regression, the plain text set again at every
+width of a wide window, the head start's unhandled font error, the size check
+written twice (`sameSize`) and two comments with the old rule. What they
+raised that stays is below.
+
+## Left as they are, or for the owner
+
+- **Which text an ayah's widths measure** (the ayah with its end mark, the
+  basmala without) is written in `extract.ts` and in `blocksOf`. A mismatch
+  would give NaN lines; the tests catch it (every ayah's word count, four
+  surahs' widths against the font, Al-Kahf's against Skia).
+- `useDrawing` decides that the web drops a drawing of another size and the
+  phones keep it; the page handles the phones' fade. One caller now; kept with
+  its comment.
+- `draw.tsx` branches on the platform (rasters on the web, canvases on the
+  phones) in one file rather than a `draw.web.tsx`; the two share the setting,
+  the paragraphs and the heights.
+- Vite warns on every test run about `text.ts`' dynamic import (the file's name
+  comes whole from `fileOf`); it loads fine. Quieting it means the loader
+  taking surah numbers.
+- `DrawnLine.width` (round 1's), `Line.width` read only by justify's tests,
+  `QuranText` exported with the function that takes it, Metro's `keys()` typed
+  but not called; `fileOf` beside `surahFile` and the unread `title` (run 1).
+- **A phone's size changed and back within the 150 ms fade** (the third
+  review's, from before this run): the old drawing's fade-out goes on to 0
+  after its effect is cleaned up, the drawing of the first size comes back at
+  once without a new shape, so nothing places the page or fades it in, and the
+  ayat stay invisible until the next surah or size. The fix stops the fade in
+  the cleanup and places the page again, which has to agree with the far
+  return's own fade on the same value; for the lead, with the phones at hand.
+- On the phones `LoadAhead` also works out the playing surah's blocks, which
+  are always at hand there (under a millisecond), to keep one loader; New
+  Madina failing to load there (it ships with the app) is told by the page
+  when it tries again.
+
+## Result
+
+- `bun run check`: typecheck and 351 tests pass (349 at the start), at every
+  commit; prettier is clean; `bun run web:build` writes the same 12 pages, 2
+  not-found pages and 303 files; `bun run quran:extract` writes
+  `packages/quran/text/` byte for byte as committed.
+- Playwright on the dev server: 51 runs pass and 9 are skipped, the three new
+  runs among them (the rasters on both projects, the browsing resize on the
+  phone); the hosting checks: 22 pass, 2 are skipped.
+- The lead's frame scripts and the held-back variant, at the start and at the
+  end:
+
+  | | before | after |
+  | --- | --- | --- |
+  | Blocks taller plain than drawn; plain lines past the column (both engines, Al-Kahf and Al-Baqarah at 390, Al-Kahf at 1440) | 0; 0 | 0; 0 |
+  | The swap | one frame, none blank or faded | the same |
+  | The lit ayah's move at the swap, Chromium / WebKit (top, deep) | 0 / 1 px | 0 / 0 px |
+  | The middle ayah's move while browsing, Skia held 4 s | 0 / 1 px | 0 / 0 px |
+  | One-line ayat painted a pixel taller than their box (Al-Kahf at 2x, Al-Ikhlas at 3x) | 4 of 10, 5 of 5 | 0 |
+
+- The phones: Release builds of the final code on the iOS Simulator and the
+  Android emulator. Al-Baqarah's ayat page, opened from the listen page, is
+  pixel for pixel the shot taken before the round, below the status bar (no
+  pixel differs by more than 40 of 255); scrolled, the blocks coming into view
+  are drawn. Not seen on a device: the phones' resize fix (the emulator didn't
+  apply a new system text size to the running app).
+- Lines (code / tests): justify 473 / 129 to 506 / 133; `@bisawt/quran`'s
+  loading 84 / 30 to 79 / 30; the extract 129 / 74 to 120 / 101;
+  `apps/app/src/ayat` 1,032 / 44 to 1,044 / 58 (`Ayat.tsx` 596 to 459,
+  `Block.tsx` 132, `pitch.ts` 9); `web.spec.ts` 530 to 556. In all, code 1,718
+  to 1,749 (the stretch fix, `justifies`, `pitch.ts` and what they say),
+  tests 807 to 878 (the Skia check, the 32-bit shaper's, the three Playwright
+  checks).
+- The import graph: `@bisawt/quran` imports justify's `Widths` type, the
+  direction its data goes; the ayat page imports `pitch.ts`, which imports
+  `ui/fonts`; `Block.tsx` imports `pitch.ts` and the drawing's type, not the
+  page. Nothing imports anything more volatile than itself.
+- The contract, `packages/catalog/catalog.json` and the audio are unchanged.
