@@ -32,9 +32,9 @@ internal class CatalogStore(context: Context) {
   /**
    * The catalog last fetched, or shipped, and the surahs each staying reciter has through it, in one file, so the next
    * launch never reads one without the other: `catalog` is its JSON as fetched, to tell a fetch with nothing new, and
-   * `staying` the surahs by reciter.
+   * `staying` the surahs by reciter. Out of backups, as on iOS, beside the surahs it says are on this phone.
    */
-  private val kept = File(context.filesDir, "catalog.json")
+  private val kept = File(context.noBackupFilesDir, "catalog.json")
 
   /** Where the audio and the catalog are served, as the app's manifest says (plugin/index.ts). */
   @Suppress("DEPRECATION")
