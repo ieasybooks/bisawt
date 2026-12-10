@@ -299,5 +299,12 @@
     "recitation": "ibrahim-dosari/r2",
     "name": { "ar": "إبراهيم الدوسري", "en": "Ibrahim Al-Dosari" },
     "style": "murattal"
-  }
+  },
+  {
+    "id": "hassan-saleh",
+    "qua": "hassan_mohammed_saleh_way2quran",
+    "name": { "ar": "حسن صالح", "en": "Hassan Saleh" },
+    "style": "murattal"
+  },
+  { "id": "daghistani", "recitation": "zaki-daghistani/r1", "name": { "ar": "زكي داغستاني", "en": "Zaki Daghistani" }, "style": "murattal" }
 ]

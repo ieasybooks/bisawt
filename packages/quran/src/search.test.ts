@@ -153,6 +153,10 @@ test("a reciter is found by either name and common spellings", () => {
       ...["Ibrahim Al-Dosari", "Ibraheem Al-Dossary", "Ibrahim Aldosari", "Ibrahim Al-Dawsari", "إبراهيم الدوسري", "ابراهيم الدوسري"].map(
         (q) => [q, "ibrahim-dosari"] as const,
       ),
+      ...["Hassan Saleh", "Hasan Saleh", "Hassan Salih", "Hassan Mohammed Saleh", "حسن صالح", "حسن محمد صالح"].map(
+        (q) => [q, "hassan-saleh"] as const,
+      ),
+      ...["Daghistani", "Daghestani", "Dagestani", "Zaki Dagistani", "داغستاني", "زكي داغستاني"].map((q) => [q, "daghistani"] as const),
     ].map(([q, id]) => [q, reciter(id)]),
   );
 });
