@@ -32,6 +32,8 @@ final class Library: @unchecked Sendable {
   private let current: Locked<Read>
   /// The staying reciters. Main thread.
   private var stayingReciters: Set<String>
+  /// The catalog the next launch starts from: the one kept on the phone, or the one the app ships. Main thread.
+  private var keptJson: String
   /// Set while the catalog is fetched, and once a fetch has worked: one at a time, and none after.
   private let fetching = Locked(false)
 
@@ -43,6 +45,7 @@ final class Library: @unchecked Sendable {
       fatalError("the catalog the app ships has no reciters")
     }
     fetched = Locked(read)
+    keptJson = read.json
     let stay = try? Data(contentsOf: Self.keptStaying)
     let played = stay.flatMap { withStaying(Data(read.json.utf8), $0) }.flatMap { [surahs] in Self.read($0, surahs: surahs) }
     current = Locked(played ?? read)
@@ -105,7 +108,8 @@ final class Library: @unchecked Sendable {
     // with the surahs these reciters stay on, which is what it played.
     let stayKept = stay.map { (try? $0.write(to: Self.keptStaying, options: .atomic)) != nil } ?? Self.forget(Self.keptStaying)
     // Without it, the catalog isn't kept either: the next launch plays the one before and fetches this one again.
-    if stayKept && next.json != fetched.wrapped.json { try? Data(next.json.utf8).write(to: Self.kept, options: .atomic) }
+    // One that couldn't be kept is kept when the reciters staying change, as this session plays it.
+    if stayKept && next.json != keptJson, (try? Data(next.json.utf8).write(to: Self.kept, options: .atomic)) != nil { keptJson = next.json }
     fetched.wrapped = next
     stayingReciters = stay == nil ? [] : ids
     current.wrapped = played

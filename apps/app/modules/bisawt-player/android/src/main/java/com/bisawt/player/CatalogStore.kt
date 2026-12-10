@@ -48,6 +48,9 @@ internal class CatalogStore(context: Context) {
   private var staying: Map<String, JSONArray> =
     runCatching { JSONObject(keptStaying.readText()) }.getOrNull()?.let { all -> all.keys().asSequence().associateWith(all::getJSONArray) } ?: emptyMap()
 
+  /** The catalog the next launch starts from: the one kept on the phone, or the one the app ships. */
+  @Volatile private var keptJson = fetched.json
+
   /** What the player plays: the fetched catalog, with the surahs each staying reciter has. */
   @Volatile private var loaded = if (staying.isEmpty()) fetched else read(withStaying(fetched.json, staying)) ?: fetched
 
@@ -104,7 +107,8 @@ internal class CatalogStore(context: Context) {
     // with the surahs these reciters stay on, which is what it played.
     val stayKept = if (stay.isEmpty()) keptStaying.delete() || !keptStaying.exists() else keep(keptStaying, JSONObject(stay).toString())
     // Without it, the catalog isn't kept either: the next launch plays the one before and fetches this one again.
-    if (next !== fetched && stayKept) keep(kept, next.json)
+    // One that couldn't be kept is kept when the reciters staying change, as this session plays it.
+    if (stayKept && next.json != keptJson && keep(kept, next.json)) keptJson = next.json
     fetched = next
     staying = stay
     loaded = played
