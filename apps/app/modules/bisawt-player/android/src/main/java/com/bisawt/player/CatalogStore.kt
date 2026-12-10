@@ -65,7 +65,7 @@ internal class CatalogStore(context: Context) {
    * Where a catalog to take is worked out and kept (take), one at a time, each from the one before: the JSON passes that
    * make the catalog played with a staying reciter held the main thread for over a second on an emulator.
    */
-  private val worker = Executors.newSingleThreadExecutor { Thread(it, "catalog") }
+  private val worker = Executors.newSingleThreadExecutor { Thread(it, "catalog-take") }
   private val main = Handler(Looper.getMainLooper())
 
   init {
