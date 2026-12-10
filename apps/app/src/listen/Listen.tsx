@@ -132,8 +132,8 @@ export function Listen() {
   useEffect(() => {
     const was = before.current;
     before.current = state;
-    if (stoppedOffline(was, state, pathname, playable)) cantPlay(state.surah);
-  }, [state, playable, cantPlay, pathname]);
+    if (stoppedOffline(was, state, pathname, reciters, playable)) cantPlay(state.surah);
+  }, [state, playable, cantPlay, pathname, reciters]);
   // On a wide screen the ayat are open already, and the address follows them once it is a surah's.
   const open = useCallback(() => {
     if (!isSurahPath(pathname)) router.push(paths.surah(lang, state.reciter, state.surah));

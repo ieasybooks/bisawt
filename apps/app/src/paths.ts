@@ -43,6 +43,21 @@ export function surahPathOf(pathname: string): { reciter: string; slug: string; 
 
 export const isSurahPath = (pathname: string) => surahPathOf(pathname) !== null;
 
+/**
+ * Where a surah's address sends the player: its surah, in its reciter, or in the one `playing` while the catalog
+ * doesn't list him yet (listen/address.ts). Null for an address that names no surah.
+ */
+export function playedAt(
+  pathname: string,
+  reciters: readonly { id: string }[],
+  playing: string,
+): { reciter: string; surah: number } | null {
+  const address = surahPathOf(pathname);
+  const surah = address && surahOfSlug(address.slug);
+  if (!surah) return null;
+  return { reciter: reciters.some((r) => r.id === address.reciter) ? address.reciter : playing, surah };
+}
+
 /** Whether an address is the listen page's, /<lang>, in either language. */
 export const isListenPath = (pathname: string) => langOfPath(pathname) !== null && pathname.split("/").filter(Boolean).length === 1;
 

@@ -11,7 +11,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import type { Lang } from "../i18n";
 import { takeRestoredPage } from "../page";
-import { paths, surahOfSlug, surahPathOf, surahSlug } from "../paths";
+import { paths, playedAt, surahOfSlug, surahPathOf, surahSlug } from "../paths";
 import { useHydrated } from "../ui/viewport";
 
 /** A surah address's own parts, to tell whether it is still the one last handled. */
@@ -53,13 +53,12 @@ export function useAddress({
     if (settled.current === key) return;
     settled.current = key;
     if (restored) return;
-    const surah = surahOfSlug(address.slug);
-    if (!surah) return router.replace(paths.listen(lang));
-    const reciter = reciters.find((r) => r.id === address.reciter);
-    waiting.current = reciter ? null : { reciter: address.reciter, instead: state.reciter };
-    const target = { reciter: reciter?.id ?? state.reciter, surah };
-    if (target.reciter !== state.reciter || target.surah !== state.surah) opening.current = target;
-    if (reciter && reciter.id !== state.reciter) send({ type: "switchReciter", reciter: reciter.id });
+    const target = playedAt(path, reciters, state.reciter);
+    if (!target) return router.replace(paths.listen(lang));
+    const { surah } = target;
+    waiting.current = target.reciter === address.reciter ? null : { reciter: address.reciter, instead: state.reciter };
+    if (target.reciter !== state.reciter || surah !== state.surah) opening.current = target;
+    if (target.reciter !== state.reciter) send({ type: "switchReciter", reciter: target.reciter });
     // The rules open a link paused, on the phones as in a browser, which won't play a page nobody has touched.
     const ayah = Number(address.ayah);
     send({ type: "open", surah, ayah: Number.isInteger(ayah) ? ayah : null });
