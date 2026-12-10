@@ -4,8 +4,8 @@
 // over each glyph's outline, so every size is drawn from the font itself, with
 // Skia's WebAssembly build, as scripts/surah-art.ts draws the surahs' pictures.
 // The looks are the approved sketches' (night, day and tinted). The icon
-// doesn't follow the app's theme (modules/bisawt-player/plugin/icons.ts says
-// why); iOS switches its day and night looks with the phone's appearance.
+// doesn't follow the app's theme (apps/app/plugins/android.ts says why); iOS
+// switches its day and night looks with the phone's appearance.
 //
 // - apps/app/assets/icon/ios/AppIcon.icon: iOS's icon as an Icon Composer
 //   document, the day sky in the light appearance and the night sky in the
@@ -20,13 +20,12 @@
 //   bun scripts/icons.ts
 import { glyphOutlines } from "@bisawt/justify/harfbuzz";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { SKIES } from "../apps/app/src/theme/sky.ts";
+import { loadCanvasKit } from "./canvaskit.ts";
 
 const APP = join(import.meta.dirname, "../apps/app");
-const skia = createRequire(join(APP, "package.json")).resolve("@shopify/react-native-skia/package.json");
-const canvaskit = createRequire(skia).resolve("canvaskit-wasm/bin/full/canvaskit.js");
-const CK = await createRequire(skia)(canvaskit)({ locateFile: (file: string) => join(dirname(canvaskit), file) });
+const CK = await loadCanvasKit();
 
 const WORD = "بصوت";
 /** The word's ink, as a share of the icon's width, and how far below the middle it sits (the sketches' 640 and 10 of 1024 px). */
@@ -63,13 +62,13 @@ const GROUNDS = {
     ],
     grain: 0.22,
   },
-  /** The duha sky (SKIES.duha in apps/app/src/theme/sky.ts). */
+  /** The duha sky's colours, its horizon lower down the square than down a page. */
   day: {
     stops: [
-      [0, "#7fa7d1"],
-      [0.5, "#b5cde3"],
-      [0.82, "#e3eaec"],
-      [1, "#eef1ef"],
+      [0, SKIES.duha.t],
+      [0.5, SKIES.duha.m],
+      [0.82, SKIES.duha.l],
+      [1, SKIES.duha.h],
     ],
     grain: 0.22,
   },
@@ -276,6 +275,8 @@ function android() {
 
 /** A colour as an Icon Composer document writes it. */
 const srgb = ([r, g, b, a]: Rgba) => `srgb:${[r / 255, g / 255, b / 255, a].map((v) => v.toFixed(5)).join(",")}`;
+/** A grey as an Icon Composer document writes it, from its red. */
+const gray = ([r, , , a]: Rgba) => `extended-gray:${(r / 255).toFixed(5)},${a.toFixed(5)}`;
 /** A property's value in every appearance, then the appearances that differ. */
 const specialized = (value: unknown, by: Record<string, unknown> = {}) => [
   { value },
@@ -308,7 +309,7 @@ function iconDocument({ light, dark }: Appearances) {
             name: "Dot",
             "image-name": "dot.svg",
             "glass-specializations": glass,
-            "fill-specializations": both((a) => ({ solid: srgb(a.ink.dot) }), { solid: "extended-gray:1.00000,1.00000" }),
+            "fill-specializations": both((a) => ({ solid: srgb(a.ink.dot) }), { solid: gray(INKS.tinted.dot) }),
           },
           {
             name: "Glow",
@@ -320,9 +321,7 @@ function iconDocument({ light, dark }: Appearances) {
             name: "Word",
             "image-name": "word.svg",
             "glass-specializations": glass,
-            "fill-specializations": both((a) => ({ solid: srgb(a.ink.body) }), {
-              solid: `extended-gray:${(INKS.tinted.body[0] / 255).toFixed(5)},1.00000`,
-            }),
+            "fill-specializations": both((a) => ({ solid: srgb(a.ink.body) }), { solid: gray(INKS.tinted.body) }),
           },
         ],
       },

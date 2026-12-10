@@ -84,7 +84,8 @@ function descriptionOf(page: WebPage): string {
 
 /** A surah's picture, its name in New Madina on the sky (scripts/surah-art.ts), which the site serves for link previews. */
 export const surahPicture = (surah: number) => `/surahs/${String(surah).padStart(3, "0")}.png`;
-const PICTURE_SIZE = 600;
+/** Its side, in px. */
+export const PICTURE_SIZE = 600;
 
 const LOCALES: Record<Lang, string> = { ar: "ar_AR", en: "en_US" };
 

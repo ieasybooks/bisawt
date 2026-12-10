@@ -1,17 +1,16 @@
-// Draws the 114 pictures the lock screen and the car show: each surah's name
-// in New Madina on the Sky theme's morning sky (the mocks' Sky), with Skia's
-// WebAssembly build, the engine the app draws its ayat with. They go to
-// apps/app/assets/surahs/<surah, 3 digits>.png, for the native players to
-// bundle.
+// Draws the 114 pictures of the surahs that link previews show (src/pages.ts):
+// each surah's name in New Madina on the Sky theme's morning sky (the mocks'
+// Sky), with Skia's WebAssembly build, the engine the app draws its ayat with.
+// They go to apps/app/assets, where the web release takes them.
 //   bun scripts/surah-art.ts
 import { SURAHS } from "@bisawt/catalog";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { PICTURE_SIZE as SIZE, surahPicture } from "../apps/app/src/pages.ts";
 import { SKIES, STOPS, gradientOf } from "../apps/app/src/theme/sky.ts";
+import { loadCanvasKit } from "./canvaskit.ts";
 
-/** A square big enough for the largest lock-screen and car artwork. */
-const SIZE = 600;
 /** The name's widest, as a share of the picture. */
 const WIDTH = 0.62;
 /** The largest the name is set, for short names such as «ق». */
@@ -19,12 +18,9 @@ const MAX_FONT = 170;
 /** A name of two words («آل عمران») gets a quarter-em space; New Madina's own is a tenth. */
 const SPACE = 0.25;
 
-const app = new URL("../apps/app/", import.meta.url);
-const require = createRequire(new URL("package.json", app));
-const skia = require.resolve("@shopify/react-native-skia/package.json");
-const canvaskit = createRequire(skia).resolve("canvaskit-wasm/bin/full/canvaskit.js");
-const CanvasKitInit = createRequire(skia)(canvaskit);
-const CK = await CanvasKitInit({ locateFile: (file: string) => join(dirname(canvaskit), file) });
+const APP = join(import.meta.dirname, "../apps/app");
+const require = createRequire(join(APP, "package.json"));
+const CK = await loadCanvasKit();
 
 const font = readFileSync(require.resolve("@bisawt/justify/madina.otf"));
 const fonts = CK.TypefaceFontProvider.Make();
@@ -84,7 +80,9 @@ function picture(name: string): Uint8Array {
   return png;
 }
 
-const out = new URL("assets/surahs/", app);
-mkdirSync(out, { recursive: true });
-SURAHS.forEach((surah, i) => writeFileSync(new URL(`${String(i + 1).padStart(3, "0")}.png`, out), picture(surah.ar)));
+SURAHS.forEach((surah, i) => {
+  const file = join(APP, "assets", surahPicture(i + 1));
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, picture(surah.ar));
+});
 console.log(`${SURAHS.length} pictures in apps/app/assets/surahs`);
