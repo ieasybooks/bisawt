@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { harfbuzzShaper, widthsInUnits } from "./harfbuzz.ts";
 import { naturalLine, type Line } from "./justify.ts";
 import { breakLines, setLines, withAyahEnd } from "./lines.ts";
-import { measureWords, wordsAt } from "./measure.ts";
+import { measureWords, wordsAt, type Shaper, type Words } from "./measure.ts";
 
 // DigitalKhatt's text of 1:7, 2:6 and 2:255.
 const AYAT = [
@@ -80,6 +80,19 @@ describe("setLines", () => {
       expect(drawnWidth(last, size)).toBeCloseTo(last.width, 2);
     }
   });
+});
+
+test("a stretch is told from the shaper's own measure, whatever measured the words", () => {
+  // Skia measures in 32-bit floats; the words come with HarfBuzz's widths, scaled in doubles.
+  for (const { size, width, text, lines } of layouts) {
+    const skia: Shaper = { width: (part, features) => Math.fround(shapers.get(size)!.width(part, features)) };
+    const kept = wordsAt(text, widthsInUnits(text), size);
+    const own = measureWords(text, skia);
+    const breaks = breakLines(kept, width);
+    expect(breaks).toHaveLength(lines.length);
+    const features = (words: Words) => setLines(words, breaks, width, skia).map((line) => [...line.features]);
+    expect(features(kept)).toEqual(features(own));
+  }
 });
 
 test("natural gaps keep the font's kerning between words", () => {

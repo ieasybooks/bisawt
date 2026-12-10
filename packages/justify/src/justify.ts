@@ -66,7 +66,9 @@ type Word = {
   /** Index of the word's first character in the line. */
   start: number;
   subwords: Subword[];
+  /** Its width: the shaper's, with its features, from its first stretch on; till then the one it came with. */
   width: number;
+  shaped: boolean;
   /** The pair each kind of kashida stretched: subword and index in its base. */
   kashidas: Map<Stretch, [number, number]>;
 };
@@ -114,7 +116,7 @@ export function justifyLine(words: Words, start: number, end: number, width: num
   const state: State = { text: natural.text, words: [], features: new Map(), width: natural.width, desired: width, shaper };
   for (let i = start, at = 0; i < end; at += words.text[i]!.length + 1, i++) {
     const text = words.text[i]!;
-    state.words.push({ text, start: at, subwords: subwords(text), width: words.widths[i]!, kashidas: new Map() });
+    state.words.push({ text, start: at, subwords: subwords(text), width: words.widths[i]!, shaped: false, kashidas: new Map() });
   }
   // DigitalKhatt caps this first widening at min(0.1 em, space); New Madina's space is 0.1 em.
   state.width += Math.min(width - state.width, words.space * count);
@@ -299,6 +301,14 @@ function setFatha(text: string, features: Map<number, Feature[]>, index: number,
 /** Keeps `features` if the reshaped word changes width and the line stays short of the width it is justified to. */
 function tryFeatures(state: State, w: number, features: Map<number, Feature[]>): Result {
   const word = state.words[w]!;
+  if (!word.shaped) {
+    // The width a word comes with can be another engine's (the text's kept widths are HarfBuzz's), a hair off the
+    // shaper's: a stretch is told from the shaper's own, or one that changes nothing would count as a stretch.
+    const own = state.shaper.width(word.text);
+    state.width += own - word.width;
+    word.width = own;
+    word.shaped = true;
+  }
   const own = new Map<number, Feature[]>();
   for (let i = 0; i < word.text.length; i++) {
     const set = features.get(word.start + i);
