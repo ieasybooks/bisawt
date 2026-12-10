@@ -10,7 +10,7 @@ import { t, type Lang } from "../i18n";
 import { ayahReached, useNote, usePlayable } from "../listen/recitation";
 import { useFavourites } from "../player";
 import { SECONDARY, useTheme } from "../theme";
-import { chosen } from "../ui/a11y";
+import { announce, chosen } from "../ui/a11y";
 import { captionSize, uiFont } from "../ui/fonts";
 import { StarIcon } from "../ui/icons";
 import { list, ListHeading } from "../ui/List";
@@ -82,7 +82,11 @@ export function Reciters({
       why={said === reciter.id}
       onPick={() => onPick(reciter.id)}
       onDimmed={() => say(reciter.id)}
-      onStar={() => toggle(reciter.id)}
+      onStar={() => {
+        toggle(reciter.id);
+        // A screen reader doesn't read the star's new label again by itself.
+        announce(t(lang, favourites.includes(reciter.id) ? "unfavourited" : "favourited"));
+      }}
       onLayout={
         reciter.id === state.reciter && section === "all"
           ? (y) => {

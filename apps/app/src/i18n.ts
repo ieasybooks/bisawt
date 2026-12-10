@@ -83,6 +83,8 @@ const ar = {
   needsNet: "تحتاج إلى اتصال",
   playsSurah: "تشغيل هذه السورة",
   opensAyat: "فتح آيات هذه السورة",
+  favourited: "أُضيف إلى المفضّلة",
+  unfavourited: "أُزيل من المفضّلة",
 } as const;
 
 export type StringKey = keyof typeof ar;
@@ -166,6 +168,8 @@ const en: Record<StringKey, string> = {
   needsNet: "needs a connection",
   playsSurah: "Plays this surah",
   opensAyat: "Opens this surah's ayat",
+  favourited: "Added to favourites",
+  unfavourited: "Removed from favourites",
 };
 
 const STRINGS: Record<Lang, Record<StringKey, string>> = { ar, en };
