@@ -7,8 +7,8 @@ import { SITE } from "../paths";
 /** Where listeners write to us: support, mistakes in a text or a timing, privacy requests. */
 const CONTACT = "easybooksdev@gmail.com";
 
-export type PageName = "about" | "support" | "privacy" | "terms";
-export const PAGES: readonly PageName[] = ["about", "support", "privacy", "terms"];
+export const PAGES = ["about", "support", "privacy", "terms"] as const;
+export type PageName = (typeof PAGES)[number];
 
 /** A part of a page. A paragraph links with [its words](address): a page of Bisawt's ("/privacy"), a mailto: or an https: address. */
 type Section = { title: string; body: string[] };

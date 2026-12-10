@@ -6,8 +6,8 @@ import { createContext, use, useEffect, useMemo, useState, type ReactNode } from
 import { AppState, Platform } from "react-native";
 import { placeOf, rgb, sheetOf, skyAt, STATIC_SKY, type Sky } from "./sky";
 
-export type ThemeName = "sky" | "dark" | "light";
-export const THEMES: readonly ThemeName[] = ["sky", "dark", "light"];
+export const THEMES = ["sky", "dark", "light"] as const;
+export type ThemeName = (typeof THEMES)[number];
 
 type Palette = Sky & {
   /** A sheet's ground, rising from the bottom of the page. */
