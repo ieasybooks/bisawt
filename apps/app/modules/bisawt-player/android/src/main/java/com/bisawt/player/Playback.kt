@@ -23,6 +23,7 @@ import com.bisawt.player.core.Event
 import com.bisawt.player.core.Kept
 import com.bisawt.player.core.Recordings
 import com.bisawt.player.core.State
+import com.bisawt.player.core.SurahAudio
 import com.bisawt.player.core.keptFrom
 import com.bisawt.player.core.launch
 import com.bisawt.player.core.step
@@ -112,10 +113,7 @@ class Playback private constructor(private val context: Context) {
 
       override fun timing(reciter: String, surah: Int) = catalog.timing(reciter, surah)
 
-      override fun playable(reciter: String, surah: Int): Boolean {
-        val audio = catalog.recording(reciter, surah)
-        return connection.kind != "offline" || storage.onPhone(audio) || audio.file == held
-      }
+      override fun playable(reciter: String, surah: Int) = connection.kind != "offline" || playsOffline(catalog.recording(reciter, surah))
     }
 
   fun send(event: Event) = onMain { apply(event) }
@@ -186,6 +184,9 @@ class Playback private constructor(private val context: Context) {
       Command.Pause -> player.pause()
     }
   }
+
+  /** Whether a surah plays with no connection: whole on the phone, or the one the player holds. */
+  private fun playsOffline(audio: SurahAudio) = storage.onPhone(audio) || audio.file == held
 
   /** The surah in hand plays with no connection, so the screens hear when it changes. */
   private fun hold(file: String?) {
@@ -304,7 +305,7 @@ class Playback private constructor(private val context: Context) {
 
   /** The surahs of `reciter` that play with no connection. */
   fun onPhone(reciter: String): List<Int> =
-    catalog.reciter(reciter)?.surahs?.withIndex()?.filter { storage.onPhone(it.value) || it.value.file == held }?.map { it.index + 1 } ?: emptyList()
+    catalog.reciter(reciter)?.surahs?.withIndex()?.filter { playsOffline(it.value) }?.map { it.index + 1 } ?: emptyList()
 
   /**
    * A surah fills in a piece at a time, and downloads report each second, so the screens, which read a reciter's
@@ -315,7 +316,7 @@ class Playback private constructor(private val context: Context) {
       main.postDelayed(
         {
           onPhonePending.set(false)
-          val files = catalog.catalog.reciters.flatMap { it.surahs }.filter { storage.onPhone(it) || it.file == held }.mapTo(HashSet()) { it.file }
+          val files = catalog.catalog.reciters.flatMap { it.surahs }.filter(::playsOffline).mapTo(HashSet()) { it.file }
           if (files != onPhoneFiles) {
             onPhoneFiles = files
             changed(Change.OnPhone)
