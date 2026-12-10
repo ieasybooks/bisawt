@@ -10,7 +10,7 @@ public class BackgroundDownloads: ExpoAppDelegateSubscriber {
     // Expo answers iOS once every subscriber has, so another module's session is answered for at once.
     guard Downloads.owns(identifier) else { return completionHandler() }
     Downloads.handleEvents(of: identifier, then: completionHandler)
-    // The player makes the sessions, which hand their events to the downloads.
+    // The player makes the sessions, which hand their events to the downloads, if the app's module hasn't already.
     _ = Player.shared
   }
 }

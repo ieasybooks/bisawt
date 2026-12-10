@@ -20,8 +20,9 @@ final class Downloads: NSObject {
   var onChange: (_ onPhone: Bool) -> Void = { _ in }
 
   private static let key = "bisawt.downloads"
-  /// What iOS waits on after waking the app for a session's events, by the session's identifier.
-  private static let finishing = Locked<[String: () -> Void]>([:])
+  /// What iOS waits on after waking the app for a session's events, by the session's identifier, and the sessions whose
+  /// events were all handled before iOS handed it over.
+  private static let finishing = Locked((waiting: [String: () -> Void](), done: Set<String>()))
   private let library: Library
   private let connection: Connection
   private let cache: AudioCache
@@ -114,10 +115,15 @@ final class Downloads: NSObject {
   /// Whether a background session's identifier is one of the downloads'.
   static func owns(_ session: String) -> Bool { [When.now, .wifi].contains { Self.session($0) == session } }
 
-  /// Holds `done`, which tells iOS the events of a session it woke the app for are handled, until they are. Held
-  /// before the player starts and makes its sessions, which may hand the events over at once.
+  /// Holds `done`, which tells iOS the events of a session it woke the app for are handled, until they are, or calls it
+  /// at once if they are already: the player may have started, and made its sessions, before iOS hands it over.
   static func handleEvents(of session: String, then done: @escaping () -> Void) {
-    finishing.update { $0[session] = done }
+    let handled = finishing.update { finishing -> Bool in
+      if finishing.done.remove(session) != nil { return true }
+      finishing.waiting[session] = done
+      return false
+    }
+    if handled { DispatchQueue.main.async(execute: done) }
   }
 
   private static func session(_ when: When) -> String { "\(Bundle.main.bundleIdentifier ?? "bisawt").downloads.\(when.rawValue)" }
@@ -216,9 +222,14 @@ final class Downloads: NSObject {
 
 extension Downloads: URLSessionDownloadDelegate {
   func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
-    guard let id = session.configuration.identifier, let done = Self.finishing.update({ $0.removeValue(forKey: id) }) else { return }
+    guard let id = session.configuration.identifier else { return }
+    let done = Self.finishing.update { finishing -> (() -> Void)? in
+      if let done = finishing.waiting.removeValue(forKey: id) { return done }
+      finishing.done.insert(id)
+      return nil
+    }
     // As Apple asks: on the main thread, once the events are handled.
-    DispatchQueue.main.async(execute: done)
+    if let done { DispatchQueue.main.async(execute: done) }
   }
 
   func urlSession(
