@@ -9,14 +9,13 @@ import {
 } from "expo/config-plugins";
 import { createRequire } from "node:module";
 import path from "node:path";
-import withIcons from "./icons.ts";
 
 /**
  * What the app's iOS and Android projects carry for the player, which runs with no JavaScript (the lock screen,
- * the car), and for the module's other work: the icons a theme switches to.
+ * the car), and for the module's other work: the page Android brings back.
  */
 const withPlayer: ConfigPlugin<{ audioBase: string }> = (config, { audioBase }) =>
-  withIcons(withTextSize(withLateLink(withPageBack(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase)))))));
+  withPageBack(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase))));
 
 /**
  * Where the audio and the catalog are served. Both players read it from their app's own manifest under this
@@ -97,46 +96,6 @@ const withPageBack: ConfigPlugin = (config) =>
       `${indent}${line}`,
     );
     config.modResults.contents = lines.join("\n");
-    return config;
-  });
-
-/**
- * A link that comes while Android has the app closed in the background reaches an activity it makes again
- * from the last one, before the screens are up to take it, and was lost. MainActivity keeps it as its
- * intent, which the screens read once they are. A launch with no link, as from the home screen, keeps the
- * intent it has, which may bring back the page that was open (withPageBack).
- */
-const withLateLink: ConfigPlugin = (config) =>
-  withMainActivity(config, (config) => {
-    const lines = config.modResults.contents.split("\n");
-    if (lines.some((l) => l.includes("override fun onNewIntent("))) return config;
-    const end = lines.findLastIndex((l) => l === "}");
-    const at = lines.findIndex((l) => l.startsWith("import "));
-    if (end < 0 || at < 0) throw new Error("withLateLink: MainActivity isn't the class it expects");
-    lines.splice(
-      end,
-      0,
-      "",
-      "  override fun onNewIntent(intent: Intent) {",
-      "    super.onNewIntent(intent)",
-      "    if (intent.data != null) setIntent(intent)",
-      "  }",
-    );
-    lines.splice(at, 0, "import android.content.Intent");
-    config.modResults.contents = lines.join("\n");
-    return config;
-  });
-
-/**
- * A new text size in Android's settings reaches the app in place, as on iOS: React Native takes it up as
- * the app comes back, and the ayat page fades to the new size at the ayah it was on. Left to Android, the
- * activity was made again: a blank screen for two seconds, then the listen page in place of the ayat.
- */
-const withTextSize: ConfigPlugin = (config) =>
-  withAndroidManifest(config, (config) => {
-    const activity = AndroidConfig.Manifest.getMainActivityOrThrow(config.modResults);
-    const changes = (activity.$["android:configChanges"] ?? "").split("|").filter(Boolean);
-    if (!changes.includes("fontScale")) activity.$["android:configChanges"] = [...changes, "fontScale"].join("|");
     return config;
   });
 

@@ -13,7 +13,8 @@
     "playwright.hosting.config.ts",
     "apps/app/app.config.ts",
     "apps/app/worker/**/*.ts",
-    "apps/app/modules/*/plugin/**/*.ts"
+    "apps/app/modules/*/plugin/**/*.ts",
+    "apps/app/plugins/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }
