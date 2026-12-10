@@ -80,6 +80,22 @@ describe("surahTimings", () => {
     });
   });
 
+  it("goes on with that ayah only where the next entry starts 2 s or more after the return", () => {
+    const after = (next: number): AyahTiming[] => [
+      [1, 1000, 5000],
+      [2, 6000, 20000],
+      [1, 12000, 14000],
+      [3, next, 25000],
+    ];
+    expect(surahTimings(after(16000), AL_KAWTHAR, FILE_MS)).toMatchObject({
+      again: [
+        [1, 12000],
+        [2, 14000],
+      ],
+    });
+    expect(surahTimings(after(15999), AL_KAWTHAR, FILE_MS)).toMatchObject({ again: [[1, 12000]] });
+  });
+
   it("doesn't go on with the ayah a return is timed inside when the next entry follows the return at once", () => {
     const list: AyahTiming[] = [
       [1, 1000, 5000],

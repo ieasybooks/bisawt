@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { compare, mapTime, repeatedPasses, unshared } from "./sameRecording.ts";
+import { compare, mapping, mapTime, repeatedPasses, unshared, voiced } from "./sameRecording.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "same-recording-"));
 afterAll(() => rmSync(dir, { recursive: true }));
@@ -34,10 +34,59 @@ describe("compare", () => {
   });
 });
 
+describe("mapping", () => {
+  /** Where a copy was found at three places, 1,000 s apart, and how well it matched at each. */
+  const at = (offsets: number[], ncc = [0.9, 0.9, 0.9]) => offsets.map((offset, i) => ({ at: i * 1_000_000, offset, ncc: ncc[i]! }));
+
+  it("takes a copy that matches at 0.5 everywhere, and no less", () => {
+    expect(mapping(at([0, 0, 0], [0.9, 0.5, 0.9]), 2000).problems).toEqual([]);
+    expect(mapping(at([0, 0, 0], [0.9, 0.499, 0.9]), 2000).problems).toEqual([
+      "not the same recording: at 1000 s the copy matches only 0.50, under 0.5",
+    ]);
+  });
+
+  it("takes places 15 ms off their line, and no further", () => {
+    // The line through 0, r and 0 ms sits r/3 up: the middle place is 2r/3 off it.
+    expect(mapping(at([0, 22.5, 0]), 2000).problems).toEqual([]);
+    expect(mapping(at([0, 22.53, 0]), 2000).problems).toEqual([
+      "not one timeline: the copy sits 0 ms at 0 s, 23 ms at 1000 s, 0 ms at 2000 s from the original",
+    ]);
+  });
+
+  it("takes a line leaning 20 ppm, and more only where that moves no time by over 15 ms", () => {
+    const leaning = (ppm: number, seconds: number) =>
+      mapping(
+        [0, 0.5, 1].map((share) => ({ at: share * seconds * 1000, offset: (ppm * share * seconds) / 1000, ncc: 0.9 })),
+        seconds,
+      );
+    expect(leaning(20, 3600)).toEqual({ offset: 0, drift: 20, problems: [] });
+    expect(leaning(20.1, 3600).problems).toEqual([
+      "not one timeline: the copy sits 0 ms at 0 s, 36 ms at 1800 s, 72 ms at 3600 s from the original",
+    ]);
+    // 100 ppm over 100 s moves the timings 10 ms.
+    expect(leaning(100, 100).problems).toEqual([]);
+  });
+});
+
+describe("voiced", () => {
+  /** 10 s of speech at -10 dB, then `ms` of `db`; each level 10 ms. */
+  const file = (db: number, ms: number) => Float32Array.from([...Array<number>(1000).fill(-10), ...Array<number>(ms / 10).fill(db)]);
+
+  it("hears voice beyond a file's end where it is less than 20 dB below its speech", () => {
+    expect(voiced(file(-30, 1000), 10_000, 11_000)).toBe(false);
+    expect(voiced(file(-29.9, 1000), 10_000, 11_000)).toBe(true);
+  });
+
+  it("hears nothing in 50 ms, the encoder's delay and padding, and voice in 60", () => {
+    expect(voiced(file(-10, 50), 10_000, 10_050)).toBe(false);
+    expect(voiced(file(-10, 60), 10_000, 10_060)).toBe(true);
+  });
+});
+
 describe("mapTime", () => {
   it("moves a time by the offset, and by the drift the further in it is", () => {
     expect(mapTime(1000, { offset: -100, drift: 0 })).toBe(900);
-    // 9 parts per million: 87 ms more by the end of a 2 h 41 min Al-Baqarah.
+    // 9 parts per million: 87 ms more 2 h 41 min in.
     expect(mapTime(9_690_000, { offset: -100, drift: -9 })).toBe(9_689_813);
   });
 });

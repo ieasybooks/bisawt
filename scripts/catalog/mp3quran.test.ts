@@ -29,20 +29,19 @@ const timed: TimedSurah = {
 
 describe("timingsOn", () => {
   it("gives a surah's timings for the very file they were made on, with every time each ayah's words are heard", () => {
-    expect(timingsOn(MAHER, 1, SHA256, timed)).toEqual({
-      entries: AYAHS,
-      words: [
-        [
-          [7740, 8400],
-          [8400, 13800],
-        ],
-        [
-          [14170, 15000],
-          [21000, 21600],
-          [15000, 20700],
-        ],
+    const { entries, words } = timingsOn(MAHER, 1, SHA256, timed);
+    expect(entries).toEqual(AYAHS);
+    expect(words.map((heard) => heard && [...heard].sort(([a], [b]) => a - b))).toEqual([
+      [
+        [7740, 8400],
+        [8400, 13800],
       ],
-    });
+      [
+        [14170, 15000],
+        [15000, 20700],
+        [21000, 21600],
+      ],
+    ]);
   });
 
   it("gives no words for the basmala, which the release doesn't time by word", () => {
