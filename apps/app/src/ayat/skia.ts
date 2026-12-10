@@ -71,7 +71,7 @@ function skiaText(fonts: SkTypefaceFontProvider, fontSize: number) {
 
   /**
    * A line `lineHeight` tall, placed in a column `column` wide: a justified
-   * line from edge to edge, an ayah's last line centred.
+   * line from edge to edge, any other centred.
    */
   function draw(line: Line, color: SkColor, column: number): DrawnLine {
     const built = paragraph(line, color);

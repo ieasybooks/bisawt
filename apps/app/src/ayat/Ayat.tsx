@@ -32,7 +32,7 @@ import { Block } from "./Block";
 import { litBlock, plainLines, useBlocks, type Block as BlockText } from "./layout";
 import { blockHeight } from "./pitch";
 import { loadDraw } from "./loadDraw";
-import { useDrawing, type Drawn } from "./useDrawing";
+import { sameSize, useDrawing, type Drawn } from "./useDrawing";
 
 const web = Platform.OS === "web";
 /** The text size the mocks read at, before the phone's own text size. */
@@ -72,7 +72,10 @@ const columnWidth = (width: number) => Math.min(MAX_COLUMN, width - 2 * MARGIN);
 export function LoadAhead({ surah }: { surah: number }) {
   useBlocks(surah);
   useEffect(() => {
-    if (!web) void loadDraw().then((draw) => draw.loadMadina());
+    if (!web)
+      loadDraw()
+        .then((draw) => draw.loadMadina())
+        .catch((error: unknown) => console.warn("New Madina didn't load", error));
   }, []);
   return null;
 }
@@ -140,10 +143,11 @@ export function Ayat({
   const gap = set.fontSize * 0.8;
   /** Room above the first block and below the last, so either can come to the middle. */
   const pad = box.height * 0.45;
+  const laidOut = box.width > 0;
   /** The web's plain text until Skia draws, in the lines the drawing will have. */
   const plain = useMemo(
-    () => (web && loaded && box.width > 0 ? loaded.map((block) => plainLines(block, column, fontSize)) : null),
-    [loaded, box.width, column, fontSize],
+    () => (web && loaded && laidOut ? loaded.map((block) => plainLines(block, column, fontSize)) : null),
+    [loaded, laidOut, column, fontSize],
   );
   /** Block `i`'s height on the page, drawn or plain: the same lines, so the same height. */
   const heightOf = useMemo(
@@ -256,7 +260,7 @@ export function Ayat({
   useEffect(() => {
     if (drawn === shown) return;
     const onPage = shown?.surah === drawn?.surah ? shown : null;
-    if (!drawn || !onPage || !m.placed || (onPage.width === drawn.width && onPage.fontSize === drawn.fontSize)) return setShown(drawn);
+    if (!drawn || !onPage || !m.placed || sameSize(onPage, drawn)) return setShown(drawn);
     let live = true;
     // Swapped even if the far return's fade cut this one short, as that one ends shown.
     Animated.timing(fade, { toValue: 0, duration: reduce ? 0 : 150, useNativeDriver: !web }).start(() => live && setShown(drawn));

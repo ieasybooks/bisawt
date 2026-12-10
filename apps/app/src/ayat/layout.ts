@@ -88,7 +88,7 @@ export function plainLines(block: Pick<Block, "text" | "widths">, width: number,
 type Setting = {
   /** How many lines block `i` takes. */
   lineCount(i: number): number;
-  /** Block `i`'s lines, justified to the column (all but its last line). */
+  /** Block `i`'s lines, justified to the column where `justifies` says. */
   lines(i: number): Line[];
 };
 

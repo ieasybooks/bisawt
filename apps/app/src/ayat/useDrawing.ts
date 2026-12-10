@@ -7,6 +7,9 @@ import { loadDraw } from "./loadDraw";
 /** A surah's drawing, and the column width and text size it is set at. */
 export type Drawn = { drawing: Drawing; surah: number; width: number; fontSize: number };
 
+type Size = Pick<Drawn, "width" | "fontSize">;
+export const sameSize = (a: Size, b: Size) => a.width === b.width && a.fontSize === b.fontSize;
+
 /**
  * The Skia drawing of `surah`, its `blocks` set in a column `width` wide at
  * `fontSize`, once it is ready; until then null, and the web shows plain text
@@ -35,5 +38,5 @@ export function useDrawing(surah: number, blocks: Block[] | null, width: number,
     };
   }, [surah, blocks, width, fontSize, ink]);
   if (drawn?.surah !== surah) return null;
-  return (drawn.width === width && drawn.fontSize === fontSize) || Platform.OS !== "web" ? drawn : null;
+  return sameSize(drawn, { width, fontSize }) || Platform.OS !== "web" ? drawn : null;
 }
