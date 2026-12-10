@@ -9,7 +9,7 @@
 import { passes, type Pass, type Timing } from "@bisawt/catalog";
 import { keepAyahEnd } from "@bisawt/justify";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   Animated,
   Platform,
@@ -173,6 +173,8 @@ export function Ayat({
     offset: 0,
     fading: false,
     placed: false,
+    /** The lines the page is set in: a drawing's surah and size, or null for the web's plain text. */
+    shape: null as string | null,
     /** The focus is to go to the lit ayah once it is placed. */
     focusing: false,
     /** The page itself moved the focus, which isn't the keyboard taking the page over. */
@@ -247,12 +249,12 @@ export function Ayat({
     laid.current = [];
     fade.setValue(0);
   }, [surah, fade, m]);
-  // A drawing waits for what the page shows to fade out: the web's plain text, or the drawing at another
-  // size. The same lines in another ink take its place at once, as does a drawing while nothing is placed.
+  // A drawing of a new size waits for the old to fade out. Any other takes the page's place at once: the
+  // drawing of the web's plain text, set in the same font, or the same lines in another ink.
   useEffect(() => {
     if (drawn === shown) return;
     const onPage = shown?.surah === drawn?.surah ? shown : null;
-    if (!drawn || !m.placed || onPage?.size === drawn.size) return setShown(drawn);
+    if (!drawn || !onPage || !m.placed || onPage.size === drawn.size) return setShown(drawn);
     let live = true;
     // Swapped even if the far return's fade cut this one short, as that one ends shown.
     Animated.timing(fade, { toValue: 0, duration: reduce ? 0 : 150, useNativeDriver: !web }).start(() => live && setShown(drawn));
@@ -260,12 +262,32 @@ export function Ayat({
       live = false;
     };
   }, [drawn, shown, fade, m, reduce]);
-  // New lines on the page: the lit ayah is placed again among them, which fades them in. Not before they
-  // are there, so the old ones are never placed again.
+  // New lines on the page. In place of the web's plain text, the page keeps what it showed in the frame they
+  // come in: the lit ayah while it follows the recitation, else the ayah in the middle of the screen. Otherwise
+  // the lit ayah is placed among them, which fades them in; not before they are there, so the old lines are
+  // never placed again.
   const drawnShape = drawing ? `${surah}|${shown!.size}` : null;
-  useEffect(() => {
-    if (drawnShape) m.placed = false;
-  }, [drawnShape, m]);
+  useLayoutEffect(() => {
+    const was = m.shape;
+    m.shape = drawnShape;
+    if (!drawnShape || drawnShape === was) return;
+    const y = web && m.placed && was === null ? (m.follow ? goal(clock()) : kept()) : null;
+    if (y === null) return void (m.placed = false);
+    m.y = m.g = y;
+    m.v = m.gv = 0;
+    setScroll(y);
+    reach(y);
+
+    /** Where the page's top goes for the ayah in the middle of the screen to stay there. */
+    function kept(): number | null {
+      const middle = m.offset + box.height / 2;
+      const at = laid.current.findIndex((g) => g && middle < g.top + g.height + gap);
+      const i = at < 0 ? blocks.length - 1 : at;
+      const [before, after] = [laid.current[i], geometry(i)];
+      if (!before || !after) return null;
+      return after.top + Math.min(1, Math.max(0, (middle - before.top) / before.height)) * after.height - box.height / 2;
+    }
+  }, [drawnShape, m, goal, clock, setScroll, reach, box.height, gap, blocks.length, geometry]);
 
   useEffect(() => {
     if (!active || box.height === 0) return;

@@ -1,12 +1,13 @@
 // A block of ayat painted by Skia's software renderer into a plain 2D canvas:
 // the web's way to show many blocks at once, since each Skia <Canvas> would
 // take one of the page's few WebGL contexts.
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { View } from "react-native";
 
 export function Raster({ pixels, width, height }: { pixels: () => ImageData; width: number; height: number }) {
   const host = useRef<HTMLElement>(null);
-  useEffect(() => {
+  // Painted before the browser shows the block, which is never seen empty.
+  useLayoutEffect(() => {
     const data = pixels();
     const canvas = document.createElement("canvas");
     canvas.width = data.width;
