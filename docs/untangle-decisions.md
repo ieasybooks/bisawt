@@ -934,3 +934,240 @@ sizes and the smaller surplus. What they raised that stays is below.
 - A new size while the ayat page is open is fixed on the phones: the old
   drawing stays until it has faded out, then the new one is placed and fades
   in. The web keeps its plain text meanwhile, as before.
+
+# Round 4: the catalog builder
+
+The `untangle-codebase` skill on the catalog builder, with both additions
+(Comments and Tests), from `c1f0d86`: `scripts/catalog`, `scripts/upload-audio.ts`
+and `scripts/dev-audio.ts`, and `docs/catalog.md`. It grew in two days through
+several agents in a row (second opinions, re-encodes and better copies, QUA as
+a second source, every pass, our own alignment, repairs, the lost-place and
+light checks, the 64 kbps floor, a file repeating itself turned from a refusal
+into a note) with no round after it. `packages/catalog` (the format and the
+readers the apps use), the players and the app were out of scope.
+
+## Baseline and invariant
+
+- `bun run check`: typecheck and 255 tests pass (97 of them the builder's).
+  The two test files that encode and decode audio with ffmpeg failed on a busy
+  machine on vitest's five seconds alone (the first commit gives them a minute).
+- The seven reciters whose audio is still here (Hassan Saleh, Zaki Daghistani,
+  Islam Sobhi, Bandar Baleela, Nabil Al-Rifai, Abdulwadood Haneef, Ibrahim
+  Al-Dosari) rebuild `catalog.json` byte for byte as committed, twice, with the
+  same reports both times. The others' audio is in the bucket only; a build
+  keeps their entries.
+- The invariant: the same build writes `catalog.json` byte for byte, and
+  reports with the same verdicts and numbers, after every step.
+
+## The problems
+
+### Hidden links
+
+- The pause check's two gates were in two modules, `build.ts:72` (no second
+  opinion) and `secondOpinion.ts:230` (with one), each with its own copy of the
+  shift rule (1.5 s, 98% agreed); the choice between them (`OPINIONS_TIME`) was
+  in `build.ts:93,445`; `build.ts:96` copied the opinions' 98% as a literal
+  for a surah taken from QUA, saying in a comment that it was that share.
+- Who judges a surah taken from QUA (the other opinions and the aligner's own
+  timings) was written twice: as the 98% check's notion of "confirmed", by
+  hand, and as the pause check's choice of opinions after. `agreement().offset`
+  took an index into one of three opinion lists.
+- An opinion's name was read back out of its `source` by `split(" (")[0]`
+  (`build.ts:255,256,500,502,522`), the format `secondOpinion.ts` wrote it in.
+- The report's wording was spread: two `percent`s that differed without saying
+  why (`build.ts:574` to a tenth, `secondOpinion.ts:251` to a hundredth under
+  1%), `seconds` twice, surah names written by hand in four places.
+- The catalog's path was spelled in `build.ts:55`, `upload-audio.ts:136` and
+  `dev-audio.ts:7`; mp3quran's CDN address twice in `secondOpinion.ts`; the
+  refusal of a recording that isn't Hafs in `build.ts:211` and `survey.ts:75`,
+  worded differently.
+- An aligner's timeline (entries with the words heard in each) was typed three
+  ways (`serve.ts:19`, `secondOpinion.ts:28`, `timingsOn`'s own).
+- The rule for which files to re-encode was in `build.ts:201` for QUA and
+  `serve.ts:35` for mp3quran, and the floor (never re-encode below it) in
+  `serve.ts`, which scanned every file again for it and took any file not
+  named `.mp3` for other audio.
+- `repairs` found an entry on the served file by finding the same object
+  among the timed file's entries (`m.raw.indexOf(entry)`); `lightAgainst`
+  shaped the timings again, saying nothing where they couldn't be.
+- `serve.ts:55` kept `sameRecording.ts`'s verdicts by marks only that module
+  defines.
+
+### Needless links
+
+- `AyahTiming`, the builder's own vocabulary, was defined in `mp3quran.ts`,
+  the module that changes with mp3quran's API; QUA's source, the light and
+  lost-place checks, the repairs and the opinions imported mp3quran for it.
+  `quaSource.ts` and `secondOpinion.ts` imported each other, and the opinions
+  loaded the YouTube downloader for `quaEntries`.
+- `build.ts:198` wrote a QUA recording's report line from its catalog's
+  internals.
+- The uploader would have needed the builder for the catalog's path; the tests
+  imported the gate, the notes and the catalog writer from the orchestrator.
+
+### Surplus
+
+- `files.ts:22` `keepChecked` and `build.ts:624`: relinking an mp3quran
+  download into `files/` for a reciter kept from an earlier build, the step
+  that filled that folder when it began. Every file the catalog names has
+  been through a build since, the bucket holds them all, and the uploader
+  checks each, here or in the bucket. What was left was a line for each of 48
+  reciters saying to build him again: gigabytes of downloads for nothing.
+- `build.ts:353` `if (opinions.length >= 2)`: `agreedStart` already takes
+  nothing from fewer than two.
+- `qua.ts:86` `quaStarts`' `offsets`: no caller passed any. `catalogEntry`'s
+  `recitation: _`: the schema drops what it doesn't name.
+- Exported for nobody: `buildReciter`, `Built`, the opinions' own builders,
+  `OFFSET_SURAHS`, `LEAD_MS`, `RESUME_MS`, `HEARD_MS`, `RECITERS_FILE` and
+  others.
+- `upload-audio.ts:113` a copy of `download.ts`'s `retry`, with a `.catch`
+  that faked a response.
+
+### Special cases
+
+- Go: `build.ts:232` `code ? secondOpinions(code) : []`, the mp3quran-only
+  opinions by a null code; `serve.ts:33` `encodeAs`, a parameter for QUA's
+  caller, a `Partial` with a cast; `build.ts:625` `source.recitation ?
+  audioFile(…) : ""`; the casts reading `again` and `Timing` off a map of
+  unions (`build.ts:377,380`); `confirmed!` four times (`build.ts:298-330`);
+  `sameRecording.ts:186` a decode that failed silently, read as a short file,
+  so as another recording, and kept as one in `matches/`.
+- Kept, the rules': a surah taken from QUA keeps "timings it can't give" out
+  of its lost lines (they are among the problems already); no offset without
+  three other surahs; opinion repairs only on first recitations; `movedTimings`
+  clamps at the file's start and `movedOpinion` doesn't (an opinion's start is
+  compared, never served); the survey's second request past a long ID3 tag;
+  yt-dlp tried three times (YouTube turns some requests away as a bot's).
+
+### Decisions without tests
+
+Which surahs are taken whole from QUA (the reasons not to, the 98%), which gate
+holds a reciter, the 10 s light mark: a hundred lines inside `buildReciter`.
+Every rule change of the two days touched `build.ts`; `85c7c41` touched
+nothing else.
+
+### dev-audio.ts
+
+The phones play from the bucket now. The server has one use left: the apps
+take the catalog at their audio address over the one they bundle, so a catalog
+built here (a new reciter, a timing fix) can be tried on a phone or the web
+before it is uploaded only from a server like this. It served only the files
+kept here, a few reciters' since the bucket (404 for the rest), and the catalog
+as it was when it started.
+
+### Comments
+
+- `build.ts:1-7` described the build before QUA, the opinions and the repairs.
+- `timings.ts:99` said the ayat page lights one start per ayah through a
+  return; `timings.ts:17` that an ayah's voice came back within 0.4 s of every
+  return (17 of 21, docs/catalog.md); `quaSource.ts:7` that every QUA file is
+  re-encoded at 192 kbps; `reencode.ts:39` that the key names LAME's version;
+  `sameRecording.ts:31` that a line may lean more where it moves no time by an
+  MP3 frame (15 ms); several said "mp3quran" of any aligner.
+- `docs/catalog.md` read as a log in places ("Until 9 December…", three dated
+  sections of builds), said nothing is uploaded yet, and that kept reciters'
+  files are relinked; its table of reciters passing by the opinions showed two
+  as out who are in.
+
+### Tests
+
+- No test at the edge of most marks: the gates' 90%, 3%, 98%, 0.37%, half
+  timed, 1.5 s and 98% agreed; 98% for a taken surah; 60 s lost, 10 s light,
+  2.5 s heard, 2 s resume, 200 ms pause, the voice within a second, the speech
+  less 10 dB, three minutes for the depth, a quarter and 3 s for a shift, 250 ms
+  between opinions; 64 kbps, 22.05 kHz, 100 ms of junk or padding; 0.5, 15 ms,
+  20 ppm, 20 dB and 50 ms for a copy (inside `compare` and `unshared`, behind
+  decoding); the survey's 100 ms and 0.01%.
+- `light.test.ts:6` passed on any short stretch; `reencode.test.ts:31` checked
+  the bitrate against `reencoding` itself; `repairs.test.ts:25` copied the
+  pause check's numbers; `mp3quran.test.ts:30` pinned the order words come in.
+
+## The fixes
+
+- **A recording is one kind of thing** (`recording.ts`): an mp3quran one
+  (`mp3quranSource.ts`) or a QUA one (`quaSource.ts`) gives each surah's audio
+  as its aligner timed it, and what the catalog serves in its place (a better
+  copy or a re-encode), each by its own rule. `served()` takes the decision;
+  `reencoding()` refuses a source below the floor itself. `timedHafs()` and
+  QUA's riwayah refuse a recording that isn't Hafs, the same way for both (all
+  four QUA reciters are). `opinionsOn()` says which opinions there are.
+  - The mp3quran source inline in `build.ts`; `encodeAs`; `code ?`; QUA's rule
+    in `build.ts`; the floor and the `.mp3` guess in `serve.ts`; the two Hafs
+    refusals.
+- **An aligner's timeline is named once** (`timings.ts`: `AyahTiming`,
+  `Words`, `Timeline`; `recording.ts`: `Timed`), and QUA's rows become one in
+  `qua.ts`, mp3quran's CDN address lives with its API.
+- **The pause check is one module** (`pauseCheck.ts`): the starts
+  (`startsIn`), what is confirmed and what is an error, one tally for the gate
+  and the report, both gates, the choice between them and one shift rule.
+  `CONFIRMED.share` is the one 98% a taken surah is held to too.
+- **The repair stage is one function** (`repairs.ts`'s `repaired`): both
+  repairs, and who judges a start after them. `lostSurah` decides one surah
+  from plain values, tested; opinions carry their `name`; `offset` takes the
+  opinion; `lostPlaces` gives indexes; `lightAgainst` takes the timings.
+- **Shares, times and surahs are written one way** (`format.ts`), the finer
+  percentage named for the mark it shows.
+- **The catalog's path is named once** (`paths.ts`), and the relinking goes.
+- **sameRecording.ts keeps its own verdicts**, keyed as before; its judging
+  (`mapping`, `voiced`) is apart from the decoding; a failed decode is an error.
+- **The dev server stands in for the bucket**: the catalog as last built, the
+  files kept here, a redirect to the bucket for the rest, paths held inside
+  `files/` by where they resolve.
+- **A QUA reciter's report names QUA's files**, not "mp3quran's", where it
+  lists the re-encodes: the one change to the reports' wording.
+- **Comments and tests** as listed: every mark above has a test at its edge;
+  `lostSurah` is tested whole; the weak and self-checking tests check
+  behaviour. `docs/catalog.md` states each rule as it is, with the numbers it
+  rests on, and one list of who is left out and why in place of the dated logs.
+
+## Check: two independent reviews
+
+Two subagents read the builder as it stood after the first fixes, without this
+log: one for hidden and needless links, surplus and special cases, one for the
+comments and the tests. From them: the repair stage in one function and who
+judges a taken surah, one tally, the floor in `reencoding`, QUA's riwayah,
+`quaEntries` in `qua.ts`, the failed decode, the uploader's retry, the edge
+tests for the copy check and the survey, and most of the false comments above.
+
+## Left as they are, or for the owner
+
+- **The kept verdicts' keys don't cover the measuring.** `matches/` is keyed
+  by the two checksums and `SAME` and `ENDS`, not `RATE`, `SEARCH_S` and the
+  rest, and `levels/` by four of the decode's settings, not its arguments.
+  Widening them re-matches every copy and re-decodes every file, and a match
+  measured with today's ffmpeg could differ in its last bits from the one kept,
+  moving a timing by a millisecond: the time for it is the next change to the
+  measuring, which needs a new key anyway. `sameRecording.ts` says so.
+- **The pause-check line names the second opinion where the pause gate held
+  the reciter.** Hassan Saleh's (our alignment of 22 surahs) says "99.6%
+  confirmed with the second opinion"; it is true, but the gate that held him is
+  the pause check. It also says "QUA's" where the report says "QUA v5.1.0".
+  Changing either changes those lines' wording, and the survey shows them.
+- `movedTimings` clamps at the file's start and `movedOpinion` doesn't; one
+  mover for both could move an opinion's start near 0 and change a decision.
+- `Recording.timed` and `inPlace` are two calls, the second taking the
+  first's result: the order is the data's.
+- The dev server's bucket address copies the app's default `AUDIO_BASE`, which
+  the scripts can't import without the app's `EXPO_PUBLIC_AUDIO_BASE` pointing
+  it at the server itself.
+- `ourAlignment`'s test reads the real `catalog/aligned.json`.
+- `repeatedPasses`' 0.5 is `SAME.ncc`, tested at its edge in `mapping`, not on
+  audio.
+
+## Result
+
+- `bun run check`: typecheck and 280 tests pass (120 of them the builder's).
+  Prettier is clean.
+- The seven reciters rebuild `catalog.json` byte for byte after each step, and
+  their reports are identical but for Hassan Saleh's and Islam Sobhi's lines
+  that name QUA's re-encoded files (above).
+- `scripts/catalog`, `upload-audio.ts` and `dev-audio.ts`: 2,874 lines of code
+  and 1,163 of tests before, 2,985 and 1,484 after; `build.ts` from 632 to
+  357. The added code is mostly the rules' own comments in the new modules
+  and the repair decision moved out of `buildReciter`.
+- The import graph has no cycles. Only `build.ts` reads the stages together,
+  and only its test imports it. `repairs.ts` reads the opinions,
+  `pauseCheck.ts`, `light.ts` and `lostPlace.ts`; the sources read the APIs
+  (`mp3quran.ts`, `qua.ts`) and the copies' modules; the core (`timings.ts`,
+  `pauses.ts`, `mp3.ts`, `format.ts`) reads nothing of the sources, the
+  opinions or the repairs.
