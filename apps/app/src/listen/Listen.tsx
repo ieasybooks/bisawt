@@ -16,7 +16,7 @@ import { clock, t } from "../i18n";
 import { useLang, web } from "../lang";
 import { pageAt, titleOf, type WebPage } from "../pages";
 import { goBack, isListenPath, isSurahPath, paths } from "../paths";
-import { useDownloads, usePlayer, usePosition, useReciters } from "../player";
+import { usePlayer, usePosition, useReciters } from "../player";
 import { announce, focusOn, hidden } from "../ui/a11y";
 import { FADE_MS, useFade } from "../ui/motion";
 import { BAR_TOP, Page } from "../ui/Page";
@@ -81,7 +81,6 @@ export function Listen() {
   useEffect(() => {
     if (reading) swipe.setValue(0);
   }, [reading, swipe]);
-  const downloads = useDownloads();
   const [sheet, setSheet] = useState<"menu" | "reciters" | "downloads" | "search" | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
   /** The button that opened the sheet or search: a screen reader's focus goes back to it as they close. */
@@ -275,7 +274,7 @@ export function Listen() {
           </>
         )}
       </View>
-      {downloads && <Downloads open={sheet === "downloads"} onClose={closeSheet} lang={lang} reciters={reciters} downloads={downloads} />}
+      <Downloads open={sheet === "downloads"} onClose={closeSheet} lang={lang} reciters={reciters} />
       <Search open={sheet === "search"} onClose={closeSheet} lang={lang} state={state} reciters={reciters} onChoose={choose} />
       <Reciters
         open={sheet === "reciters"}
@@ -295,7 +294,7 @@ export function Listen() {
         state={state}
         reciter={reciter}
         setSleep={(sleep) => send({ type: "setSleep", sleep })}
-        onDownloads={downloads ? () => setSheet("downloads") : undefined}
+        onDownloads={() => setSheet("downloads")}
         onAbout={() => {
           // About covers the page, so the focus stays on it.
           opener.current = null;

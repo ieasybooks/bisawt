@@ -10,6 +10,7 @@ import { clock, t, type Lang } from "../i18n";
 import { TEXTS } from "../about/texts";
 import { ayahReached } from "../listen/recitation";
 import { paths, SITE } from "../paths";
+import { useDownloads } from "../player";
 import { FLAT, SECONDARY, THEMES, useTheme, type ThemeName } from "../theme";
 import { SKIES } from "../theme/sky";
 import { announce, focusOn, spoken } from "../ui/a11y";
@@ -51,11 +52,11 @@ export function Menu({
   state: State;
   reciter: Reciter | undefined;
   setSleep(sleep: Sleep): void;
-  /** None on the web, which streams only. */
-  onDownloads?: () => void;
+  onDownloads(): void;
   onAbout(): void;
 }) {
   const { theme, setTheme } = useTheme();
+  const downloadable = useDownloads() !== null;
   const share = shareOf(state, reciter, lang);
   const [copied, setCopied] = useState(false);
 
@@ -78,7 +79,7 @@ export function Menu({
       <Group label={t(lang, "sleep")} lang={lang} first>
         <SleepRow lang={lang} state={state} setSleep={setSleep} />
       </Group>
-      {onDownloads && <Item label={t(lang, "downloads")} lang={lang} onPress={onDownloads} />}
+      {downloadable && <Item label={t(lang, "downloads")} lang={lang} onPress={onDownloads} />}
       <Item label={t(lang, "share")} note={copied ? t(lang, "linkCopied") : share.text} lang={lang} onPress={send} />
       <Group label={t(lang, "theme")} lang={lang}>
         <View style={styles.chips}>

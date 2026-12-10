@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View, type TextInstance } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { size, t, type Lang } from "../i18n";
-import { useConnection } from "../player";
+import { useConnection, useDownloads } from "../player";
 import type { Download, Downloads as Store } from "../player/api";
 import { MUTED, SECONDARY, useTheme } from "../theme";
 import { announce, focusOn, spoken } from "../ui/a11y";
@@ -24,19 +24,15 @@ const DRAIN_MS = 1200;
 
 const bytesOf = (reciter: Reciter) => reciter.surahs.reduce((sum, surah) => sum + surah.bytes, 0);
 
-export function Downloads({
-  open,
-  onClose,
-  lang,
-  reciters,
-  downloads,
-}: {
-  open: boolean;
-  onClose(): void;
-  lang: Lang;
-  reciters: readonly Reciter[];
-  downloads: Store;
-}) {
+type Props = { open: boolean; onClose(): void; lang: Lang; reciters: readonly Reciter[] };
+
+/** The sheet, where the phone downloads: it alone hears each download's progress. */
+export function Downloads(props: Props) {
+  const downloads = useDownloads();
+  return downloads && <DownloadsSheet {...props} downloads={downloads} />;
+}
+
+function DownloadsSheet({ open, onClose, lang, reciters, downloads }: Props & { downloads: Store }) {
   const { palette } = useTheme();
   const connection = useConnection();
   const [asking, setAsking] = useState<string | null>(null);
