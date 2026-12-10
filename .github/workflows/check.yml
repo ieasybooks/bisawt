@@ -31,6 +31,9 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      # The catalog builder's tests make, re-encode and compare audio with it.
+      - name: Install ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
       - run: bun run check
       - run: bun run web:build
 
