@@ -3,6 +3,7 @@ package com.bisawt.player
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
@@ -17,6 +18,8 @@ class PlaybackService : MediaSessionService() {
   override fun onCreate() {
     super.onCreate()
     session = MediaSession.Builder(this, Playback.get(this).sessionPlayer).setSessionActivity(openApp(this)).build()
+    // The ب with its dot as the notification's small icon (scripts/icons.ts), where Media3 shows its play symbol.
+    setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.bisawt_notification) })
   }
 
   override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session

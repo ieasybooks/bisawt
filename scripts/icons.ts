@@ -12,6 +12,7 @@
 //   night sky's and Light's and Dark's, each an adaptive icon with the word in
 //   the middle 72 dp of its 108, sharing one monochrome layer for themed icons.
 // - apps/app/assets/launch.png and launch-dark.png: the launch screen's word.
+// - The media notification's small icon, in bisawt-player's resources.
 //
 //   bun scripts/icons.ts
 import { glyphOutlines } from "@bisawt/justify/harfbuzz";
@@ -379,9 +380,26 @@ function launch() {
   write("assets/launch-dark.png", picture({ size: 1024, ink: INKS.night, width: LAUNCH_WORD, drop: 0 }));
 }
 
+/** The ب with its dot, for where the whole word is too small to read. */
+const BA = outlines("ب");
+
+/**
+ * The media notification's small icon, a shape the phone colours: the ب with its dot in 20 of its 24 dp,
+ * as the status bar's icons are. The whole word, 22 dp wide, is a smudge 7 dp tall.
+ */
+function notification() {
+  const res = "modules/bisawt-player/android/src/main/res";
+  for (const [density, scale] of Object.entries(DENSITIES))
+    write(
+      `${res}/drawable-${density}/bisawt_notification.png`,
+      picture({ size: 24 * scale, ink: INKS.shape, mark: BA, width: 20 / 24, drop: 0 }),
+    );
+}
+
 if (import.meta.main) {
   ios();
   android();
   launch();
+  notification();
   console.log("icons drawn");
 }
