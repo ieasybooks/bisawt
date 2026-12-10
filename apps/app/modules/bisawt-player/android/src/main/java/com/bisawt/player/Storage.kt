@@ -23,6 +23,7 @@ import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import com.bisawt.player.core.PIECE
 import com.bisawt.player.core.SurahAudio
+import com.bisawt.player.core.startsFrom
 import java.io.File
 import java.security.MessageDigest
 
@@ -73,6 +74,10 @@ internal class Storage(context: Context, changed: () -> Unit) {
 
   /** Whether a surah plays with no connection. */
   fun onPhone(audio: SurahAudio) = downloaded.isCached(audio.file, 0, audio.bytes) || streamed.isCached(audio.file, 0, audio.bytes)
+
+  /** Whether a surah can start at `ms` with no connection from the part of it that came, though it isn't whole on the phone. */
+  fun startsOnPhone(audio: SurahAudio, ms: Long) =
+    startsFrom(audio, ms) { from, length -> downloaded.isCached(audio.file, from, length) || streamed.isCached(audio.file, from, length) }
 
   /** A downloaded surah's checksum, to hold against the catalog's. Blocks. */
   fun downloadedSha256(audio: SurahAudio): String {

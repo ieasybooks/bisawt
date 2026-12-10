@@ -28,6 +28,17 @@ class FillingTest {
   }
 
   @Test
+  fun `a surah starts from the phone with its first piece and the piece where it starts`() {
+    // Streamed from its beginning to the middle.
+    val streamed: (Long, Long) -> Boolean = { from, length -> from + length <= 500_000 }
+    assertTrue(startsFrom(audio, 0, streamed))
+    assertTrue(startsFrom(audio, 20_000, streamed))
+    assertFalse(startsFrom(audio, 40_000, streamed))
+    // Streamed from the middle on, as from a surah's place, without its beginning.
+    assertFalse(startsFrom(audio, 40_000) { from, _ -> from >= 500_000 })
+  }
+
+  @Test
   fun `a fill starts again behind it or past the piece it's writing`() {
     assertFalse(reaches(from = 100, filled = 5_000, at = 99))
     assertFalse(reaches(from = 100, filled = 5_000, at = 5_000 + PIECE))

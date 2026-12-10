@@ -99,8 +99,8 @@ class Playback private constructor(private val context: Context) {
   private var resumeAfterFocus = false
 
   /**
-   * The file of the surah the player holds, ready to play, whole or in part: with no connection it plays on from what
-   * it has, though the surah isn't whole on the phone.
+   * The file of the surah in hand when it plays with no connection from what the phone has of it, though it isn't whole
+   * there: ready in the player, or, not yet prepared, as when opened paused at launch, starting with what streamed of it.
    */
   @Volatile private var held: String? = null
 
@@ -157,13 +157,20 @@ class Playback private constructor(private val context: Context) {
     when (command) {
       // The fill comes first, so the player reads what it writes rather than fetch the same bytes.
       is Command.Load -> {
-        if (command.play) filler.fill(catalog.recording(command.reciter, command.surah), command.ms) else filler.stop()
+        val audio = catalog.recording(command.reciter, command.surah)
+        if (command.play) filler.fill(audio, command.ms) else filler.stop()
         player.setMediaItem(mediaItem(command.reciter, command.surah), command.ms)
         // Opened paused before anything has played, as at launch, a surah isn't fetched
         // or shown on the lock screen until it plays; nor is one that can't play now, as
-        // with no connection, which would only fail: it's prepared when it plays.
-        if (command.play || (player.playbackState != Player.STATE_IDLE && recordings.playable(command.reciter, command.surah))) player.prepare()
-        else player.stop()
+        // with no connection, which would only fail: it's prepared when it plays, and
+        // meanwhile plays with no connection if it starts with what streamed of it.
+        if (command.play || (player.playbackState != Player.STATE_IDLE && recordings.playable(command.reciter, command.surah))) {
+          player.prepare()
+          hold(null)
+        } else {
+          player.stop()
+          hold(audio.file.takeIf { storage.startsOnPhone(audio, command.ms) })
+        }
         player.playWhenReady = command.play
       }
       is Command.Seek -> {
@@ -178,6 +185,13 @@ class Playback private constructor(private val context: Context) {
       }
       Command.Pause -> player.pause()
     }
+  }
+
+  /** The surah in hand plays with no connection, so the screens hear when it changes. */
+  private fun hold(file: String?) {
+    if (file == held) return
+    held = file
+    onPhoneChanged()
   }
 
   private fun mediaItem(reciter: String, surah: Int): MediaItem {
@@ -211,11 +225,7 @@ class Playback private constructor(private val context: Context) {
       }
 
       override fun onPlaybackStateChanged(playbackState: Int) {
-        val holding = player.currentMediaItem?.mediaId?.takeIf { playbackState == Player.STATE_READY }
-        if (holding != held) {
-          held = holding
-          onPhoneChanged()
-        }
+        if (playbackState == Player.STATE_READY) hold(player.currentMediaItem?.mediaId)
         if (playbackState == Player.STATE_ENDED) apply(Event.Ended(now()))
       }
 
@@ -237,6 +247,7 @@ class Playback private constructor(private val context: Context) {
 
       // A surah that can't be fetched stops playback like an interruption; playing again retries it.
       override fun onPlayerError(error: PlaybackException) {
+        hold(null)
         if (state.playing) apply(Event.Interrupted)
         player.pause()
       }
