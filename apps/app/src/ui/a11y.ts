@@ -1,8 +1,20 @@
-// What screen readers get beyond each control's own label, role and state.
-import { AccessibilityInfo, Platform } from "react-native";
+// What screen readers get beyond each control's own label, role and state:
+// where their focus goes, and what is said without moving it.
+import { AccessibilityInfo, Platform, type HostInstance } from "react-native";
 import type { Lang } from "../i18n";
 
 const web = Platform.OS === "web";
+
+/**
+ * Moves a screen reader's focus to `target`, and on the web the keyboard's
+ * too. TalkBack is told a finger came onto it: told it took the input focus,
+ * it reads it out for that and again as its own focus gets there.
+ */
+export function focusOn(target: HostInstance | null | undefined) {
+  if (!target) return;
+  if (web) (target as unknown as HTMLElement).focus({ preventScroll: true });
+  else AccessibilityInfo.sendAccessibilityEvent(target, Platform.OS === "android" ? "viewHoverEnter" : "focus");
+}
 
 let region: HTMLElement | null = null;
 

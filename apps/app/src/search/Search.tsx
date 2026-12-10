@@ -49,7 +49,13 @@ export function Search({
   const rtl = lang === "ar";
   const ink = palette.ink;
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { opacity: shown }]}>
+    // A page of its own over the listen page: VoiceOver's two-finger scrub puts it away, as Cancel does.
+    <Animated.View
+      style={[StyleSheet.absoluteFill, { opacity: shown }]}
+      accessibilityViewIsModal
+      onAccessibilityEscape={onClose}
+      {...(web ? { role: "dialog", "aria-modal": true, "aria-label": t(lang, "search") } : {})}
+    >
       <Page style={{ paddingTop: insets.top + 12 }}>
         <View style={styles.bar}>
           <View style={[styles.field, { backgroundColor: palette.fill }]}>

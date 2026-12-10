@@ -87,8 +87,11 @@ export function Downloads({
   );
 
   return (
-    <Sheet open={open} onClose={onClose} lang={lang} tall>
-      <Text style={[styles.title, { fontFamily: uiFont(lang, "medium"), color: palette.ink }]}>{t(lang, "downloads")}</Text>
+    <Sheet open={open} onClose={onClose} lang={lang} label={t(lang, "downloads")} tall>
+      {/* The sheet says its name already. */}
+      <Text style={[styles.title, { fontFamily: uiFont(lang, "medium"), color: palette.ink }]} aria-hidden>
+        {t(lang, "downloads")}
+      </Text>
       <ScrollView style={list.scroll} contentContainerStyle={list.content} showsVerticalScrollIndicator={false}>
         {onPhone.length > 0 && <ListHeading label={t(lang, "onPhone")} lang={lang} />}
         {onPhone.map(row)}

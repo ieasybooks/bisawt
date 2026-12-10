@@ -72,7 +72,7 @@ export function Menu({
   };
 
   return (
-    <Sheet open={open} onClose={onClose} lang={lang}>
+    <Sheet open={open} onClose={onClose} lang={lang} label={t(lang, "more")}>
       <Group label={t(lang, "sleep")} lang={lang} first>
         <SleepRow lang={lang} state={state} setSleep={setSleep} />
       </Group>

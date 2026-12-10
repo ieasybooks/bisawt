@@ -94,7 +94,14 @@ export function Reciters({
   );
 
   return (
-    <Sheet open={open} onClose={onClose} lang={lang} tall ready={placed || !reciters.some((r) => r.id === state.reciter)}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      lang={lang}
+      label={t(lang, "chooseReciter")}
+      tall
+      ready={placed || !reciters.some((r) => r.id === state.reciter)}
+    >
       <Text style={[styles.hint, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink }]}>{hint}</Text>
       <ScrollView ref={setScroll} style={list.scroll} contentContainerStyle={list.content} showsVerticalScrollIndicator={false}>
         {favoured.length > 0 && <ListHeading label={t(lang, "favourites")} lang={lang} />}

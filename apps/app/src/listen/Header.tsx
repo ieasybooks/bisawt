@@ -2,7 +2,8 @@
 // On the ayat page it turns into the surah's name over the reciter's, with a
 // back arrow that closes the page, and keeps ⋯ in its corner.
 import { SURAHS, type Reciter } from "@bisawt/catalog";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { useRef } from "react";
+import { Animated, Pressable, StyleSheet, Text, View, type ViewInstance } from "react-native";
 import { t, type Lang } from "../i18n";
 import { SECONDARY, useTheme } from "../theme";
 import { captionSize, madinaName, madinaText, uiFont } from "../ui/fonts";
@@ -26,15 +27,17 @@ export function Header({
   reading: boolean;
   /** The ayat page's 1 to the listen page's 0, as the page fades or a finger swipes it back. */
   shown: Animated.Value;
-  onSearch(): void;
-  onReciter(): void;
-  onMenu(): void;
+  /** Each is given the button pressed, which a screen reader's focus goes back to. */
+  onSearch(from: ViewInstance | null): void;
+  onReciter(from: ViewInstance | null): void;
+  onMenu(from: ViewInstance | null): void;
   onClose(): void;
 }) {
   const { palette } = useTheme();
   const ink = palette.ink;
   const name = reciter?.name[lang] ?? "";
   const under = [styles.under, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: ink }];
+  const who = useRef<ViewInstance>(null);
   // Only the bar in view can be reached: the faded one is hidden from screen readers and the keyboard.
   return (
     <View style={styles.bar}>
@@ -47,7 +50,8 @@ export function Header({
           <SearchIcon color={ink} />
         </Button>
         <Pressable
-          onPress={onReciter}
+          ref={who}
+          onPress={() => onReciter(who.current)}
           tabIndex={reading ? -1 : 0}
           style={styles.who}
           accessibilityRole="button"
@@ -98,13 +102,15 @@ function Button({
   children,
 }: {
   label: string;
-  onPress(): void;
+  onPress(from: ViewInstance | null): void;
   reachable: boolean;
   children: React.ReactNode;
 }) {
+  const ref = useRef<ViewInstance>(null);
   return (
     <Pressable
-      onPress={onPress}
+      ref={ref}
+      onPress={() => onPress(ref.current)}
       tabIndex={reachable ? 0 : -1}
       accessibilityRole="button"
       accessibilityLabel={label}

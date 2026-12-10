@@ -323,6 +323,23 @@ test("only the top bar in view can be reached, and the dial only when it shows",
   await expect(page.getByRole("button", { name: "Back" })).toBeFocused();
 });
 
+test("a sheet takes the focus as it opens, hides the page under it, and gives the focus back to its button", async ({ page }) => {
+  await open(page, "/en");
+  const more = page.getByRole("button", { name: "More" });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "More" })).toBeFocused();
+  await expect(dial(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Play" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+  await page.getByRole("button", { name: /^Choose the reciter/ }).click();
+  await expect(page.getByRole("dialog", { name: "Choose the reciter" })).toBeFocused();
+  await page.getByRole("button", { name: /^Mishary Alafasy/ }).click();
+  await expect(page.getByRole("button", { name: /^Choose the reciter: Mishary Alafasy/ })).toBeFocused();
+});
+
 test("Escape puts search away, even from its field", async ({ page }) => {
   await open(page, "/en");
   await page.getByRole("button", { name: "Search" }).click();

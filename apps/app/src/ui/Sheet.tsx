@@ -1,11 +1,24 @@
 // A sheet that rises from the bottom over a dimmed page, in the colour of the
 // sky's horizon, as in the mocks. Drag its grip down, tap the page, press
-// Escape or the back button to put it away.
+// Escape or the back button, or scrub with two fingers in VoiceOver, to put it
+// away. A screen reader's focus moves into it as it opens, onto its name; the
+// page that opens it hides what is behind it.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  Animated,
+  Easing,
+  PanResponder,
+  Platform,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ViewInstance,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
+import { focusOn } from "./a11y";
 import { useDismiss } from "./dismiss";
 import { useReduceMotion } from "./motion";
 import { Grain } from "./Grain";
@@ -21,6 +34,7 @@ export function Sheet({
   open,
   onClose,
   lang,
+  label,
   tall,
   ready = true,
   children,
@@ -28,6 +42,8 @@ export function Sheet({
   open: boolean;
   onClose(): void;
   lang: Lang;
+  /** Its name, said as it opens. */
+  label: string;
   /** A list that takes the page down to just under the top. */
   tall?: boolean;
   /** False while its contents still settle, such as a list scrolling to a row. It rises once they have. */
@@ -46,6 +62,8 @@ export function Sheet({
   const [height, setHeight] = useState<number | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  /** What a screen reader's focus moves to as it opens: the panel on the web, its grip, named, on the phones. */
+  const start = useRef<ViewInstance>(null);
 
   // It rises only once it is laid out with its contents in place, so no part of the rise happens
   // before there is anything to see. It falls from wherever a finger let it go.
@@ -59,8 +77,10 @@ export function Sheet({
       easing: PACE,
       useNativeDriver: !web,
     });
+    // Risen, it takes a screen reader's focus: TalkBack passes over what is still below the screen.
     animation.start(({ finished }) => {
-      if (!finished || open) return;
+      if (!finished) return;
+      if (open) return focusOn(start.current);
       setMounted(false);
       setHeight(null);
     });
@@ -84,21 +104,42 @@ export function Sheet({
   const below = (height ?? screen) + 40;
   const translateY = Animated.add(shown.interpolate({ inputRange: [0, 1], outputRange: [below, 0] }), drag);
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents={open ? "auto" : "none"}>
+    // Falling, it is gone for screen readers already.
+    <View
+      style={StyleSheet.absoluteFill}
+      pointerEvents={open ? "auto" : "none"}
+      aria-hidden={!open}
+      accessibilityViewIsModal={open}
+      onAccessibilityEscape={onClose}
+    >
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim, opacity: shown }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={t(lang, "close")} />
+        {/* On the web the keyboard and screen readers have Escape, and the dialog holds them in it. */}
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={t(lang, "close")}
+          {...(web ? { "aria-hidden": true, tabIndex: -1 } : {})}
+        />
       </Animated.View>
       <Animated.View
+        ref={web ? start : undefined}
         onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
-        accessibilityViewIsModal
+        {...(web ? { role: "dialog", "aria-modal": true, "aria-label": label, tabIndex: -1 } : {})}
         style={[
           styles.sheet,
           { backgroundColor: palette.sheet, paddingBottom: tall ? 0 : Math.max(insets.bottom, 16) + 20, transform: [{ translateY }] },
           tall && { top: insets.top + 10 },
+          web && NO_OUTLINE,
         ]}
       >
         <Grain />
-        <View {...pan.panHandlers} style={styles.grip}>
+        <View
+          ref={web ? undefined : start}
+          {...pan.panHandlers}
+          style={styles.grip}
+          {...(web ? {} : { accessible: true, accessibilityRole: "header", accessibilityLabel: label })}
+        >
           <View style={[styles.handle, { backgroundColor: palette.ink }]} />
         </View>
         {children}
@@ -106,6 +147,9 @@ export function Sheet({
     </View>
   );
 }
+
+/** The panel takes the keyboard's focus only to hand it on; the controls in it show theirs. */
+const NO_OUTLINE = { outlineStyle: "none" } as object;
 
 const styles = StyleSheet.create({
   sheet: {

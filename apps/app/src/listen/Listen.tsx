@@ -4,7 +4,7 @@ import { SURAHS } from "@bisawt/catalog";
 import type { Match } from "@bisawt/quran";
 import { usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, BackHandler, Platform, StyleSheet, View } from "react-native";
+import { Animated, BackHandler, Platform, StyleSheet, View, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ayat, SetAhead } from "../ayat/Ayat";
 import { Downloads } from "../sheets/Downloads";
@@ -16,7 +16,7 @@ import { useLang, web } from "../lang";
 import { pageAt, titleOf, type WebPage } from "../pages";
 import { goBack, isListenPath, isSurahPath, paths } from "../paths";
 import { useDownloads, usePlayer, usePosition, useReciters } from "../player";
-import { announce } from "../ui/a11y";
+import { announce, focusOn } from "../ui/a11y";
 import { FADE_MS, useFade } from "../ui/motion";
 import { BAR_TOP, Page } from "../ui/Page";
 import { useTitle } from "../ui/title";
@@ -70,6 +70,17 @@ export function Listen() {
   const downloads = useDownloads();
   const [sheet, setSheet] = useState<"menu" | "reciters" | "downloads" | "search" | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
+  /** The button that opened the sheet or search: a screen reader's focus goes back to it as they close. */
+  const opener = useRef<ViewInstance | null>(null);
+  const openFrom = (which: "menu" | "reciters" | "search") => (from: ViewInstance | null) => {
+    opener.current = from;
+    setSheet(which);
+  };
+  useEffect(() => {
+    if (sheet || !opener.current) return;
+    focusOn(opener.current);
+    opener.current = null;
+  }, [sheet]);
 
   const audio = reciter?.surahs[state.surah - 1];
   const duration = audio?.duration ?? position.duration;
@@ -126,9 +137,9 @@ export function Listen() {
         surah={state.surah}
         reading={reading}
         shown={shown}
-        onSearch={() => setSheet("search")}
-        onReciter={() => setSheet("reciters")}
-        onMenu={() => setSheet("menu")}
+        onSearch={openFrom("search")}
+        onReciter={openFrom("reciters")}
+        onMenu={openFrom("menu")}
         onClose={close}
       />
     </View>
@@ -174,44 +185,47 @@ export function Listen() {
 
   return (
     <Page>
-      {header}
-      {wide ? (
-        <View style={styles.wide}>
-          <View style={styles.tuner}>
-            <View style={styles.middle}>{dial}</View>
-            {ring}
+      {/* Under a sheet or search the page is hidden from screen readers, and on the web from the keyboard. */}
+      <View style={styles.fill} aria-hidden={sheet !== null} {...(web ? { inert: sheet !== null } : {})}>
+        {header}
+        {wide ? (
+          <View style={styles.wide}>
+            <View style={styles.tuner}>
+              <View style={styles.middle}>{dial}</View>
+              {ring}
+            </View>
+            <View style={styles.reading}>{ayat}</View>
           </View>
-          <View style={styles.reading}>{ayat}</View>
-        </View>
-      ) : (
-        <>
-          <View style={styles.middle}>
-            <Animated.View
-              style={[
-                styles.fill,
-                {
-                  opacity: shown.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-                  transform: [{ scale: shown.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] }) }],
-                },
-              ]}
-            >
-              {dial}
-            </Animated.View>
-            {ayatShown ? (
+        ) : (
+          <>
+            <View style={styles.middle}>
               <Animated.View
-                style={[StyleSheet.absoluteFill, styles.read, { opacity: shown, transform: [{ translateX: swipe }] }]}
-                pointerEvents={reading ? "auto" : "none"}
+                style={[
+                  styles.fill,
+                  {
+                    opacity: shown.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+                    transform: [{ scale: shown.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] }) }],
+                  },
+                ]}
               >
-                {ayat}
+                {dial}
               </Animated.View>
-            ) : (
-              <SetAhead surah={state.surah} />
-            )}
-            {Platform.OS === "ios" && reading && <SwipeBack rtl={lang === "ar"} shown={shown} swipe={swipe} onBack={close} />}
-          </View>
-          {ring}
-        </>
-      )}
+              {ayatShown ? (
+                <Animated.View
+                  style={[StyleSheet.absoluteFill, styles.read, { opacity: shown, transform: [{ translateX: swipe }] }]}
+                  pointerEvents={reading ? "auto" : "none"}
+                >
+                  {ayat}
+                </Animated.View>
+              ) : (
+                <SetAhead surah={state.surah} />
+              )}
+              {Platform.OS === "ios" && reading && <SwipeBack rtl={lang === "ar"} shown={shown} swipe={swipe} onBack={close} />}
+            </View>
+            {ring}
+          </>
+        )}
+      </View>
       {downloads && <Downloads open={sheet === "downloads"} onClose={closeSheet} lang={lang} reciters={reciters} downloads={downloads} />}
       <Search open={sheet === "search"} onClose={closeSheet} lang={lang} state={state} reciters={reciters} onChoose={choose} />
       <Reciters
@@ -234,6 +248,8 @@ export function Listen() {
         setSleep={(sleep) => send({ type: "setSleep", sleep })}
         onDownloads={downloads ? () => setSheet("downloads") : undefined}
         onAbout={() => {
+          // About covers the page, so the focus stays on it.
+          opener.current = null;
           setSheet(null);
           router.push(paths.about(lang));
         }}
