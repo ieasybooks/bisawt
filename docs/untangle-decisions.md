@@ -2035,3 +2035,91 @@ is build A with `b` as its shipped catalog, installed over A.
 - The contract: `api.ts`, the native module and `cases.json` are unchanged;
   `@bisawt/player` exports `timerDone`. A phone's `catalog.json` is now
   written at its first launch.
+
+# After run 3: the staying take off the main thread, and the ring's basmala
+
+A short round from `feat/v1` at `826c6a3` on what run 3 left for the lead and
+the small items of its review. No rule and no case changed.
+
+## The staying take
+
+Run 3 measured the main thread held for a second on the Android emulator when
+a refreshed catalog changes a downloaded reciter's files, and proposed working
+out who stays on the main thread and the rest on the catalog's own thread,
+taken only if nothing was taken meanwhile. Done a step further:
+
+- **Each phone's catalog has a thread of its own** (`Library.queue`,
+  `CatalogStore.worker`). A take works out who stays, builds the catalog played
+  and writes the record there, then swaps the catalog in on the main thread,
+  where the player reacts as before. The thread waits for the swap before its
+  next take, so each take starts from the one before: nothing can be taken
+  meanwhile, and no record is written from a catalog already replaced, which a
+  dropped take would have left on the phone.
+- **Who stays is worked out there too**: on Android it reads Media3's index of
+  downloads, a lookup per surah, which run 3's proposal would have kept on the
+  main thread (4 to 16 ms on the emulator).
+- The guarantees hold as before: the record is written whole before the swap;
+  a failed write swaps nothing; two takes never overlap; a reciter removed
+  mid-stay is read as removed when his take runs; the overlay, and with it the
+  timings of the surahs he stays on, is unchanged. Between the write and the
+  swap, the downloads' tidy-up reads the catalog before, which keeps more
+  files, not fewer.
+
+Measured as run 3 did (Release builds with timing logs in the Mac's copy only,
+Hudhaifi downloaded, the stand-in bucket giving him Alafasy's Al-Fatiha and
+back), two runs each, the main thread held by the take (0 is under a
+millisecond):
+
+| | to start staying | to stop |
+| --- | --- | --- |
+| iOS Simulator, before | 205, 215 ms | 30, 31 ms |
+| iOS Simulator, after | 0, 0 ms | 0, 0 ms |
+| Android emulator, before | 1,039, 1,120 ms | 108, 99 ms |
+| Android emulator, after | 0, 0 ms | 0, 0 ms |
+
+The player's own reaction to a new catalog (the surah in hand loaded again if
+its recording changed, the downloads and the screens told), which followed the
+take before too, took 3 to 42 ms. Off the main thread the take now takes 0.2 to
+0.3 s on the simulator and 1.5 to 2.3 s on the emulator, longer than on the
+main thread while the app is starting.
+
+On both phones, with the new file refused: the kept record had Hudhaifi
+staying, he played his old Al-Fatiha from the phone (1:02 long), and his
+download didn't stop. With the file let through: the record had nobody
+staying, his old file was gone, and Al-Fatiha, in hand, was the new one (0:51
+long), which iOS played from the phone. Screenshots: `~/.cache/bisawt/shots/polish/`.
+
+## The ring and the page before a surah's first word
+
+The ring's line said "Ayah 1" at a surah's start while the ayat page lit the
+basmala, for the many recordings whose basmala starts a few milliseconds in.
+As the lead asked, the line follows the page: it names the block `litBlock`
+lights, so before the recitation reaches anything it says the basmala where the
+recording says one, and ayah 1 where it doesn't, in both languages and to
+screen readers. The checks that took the ring's ayah count at a surah's start
+for the surah read it off the dial now.
+
+## Small items
+
+- The ⋯ sheet asks the platform whether to offer Downloads, rather than
+  `useDownloads`, which drew it again with each progress report.
+- The hosting check's Bun child loads no `.env` file and stops after 30 s.
+- Android tells the screens at once when the player starts holding a surah to
+  play offline, as iOS does; a tap on one of its ayat was refused for up to
+  half a second.
+
+## Left
+
+- A launch still reads the kept catalog, and builds the one played with a
+  staying reciter, on the thread that starts the player; that is the launch's
+  cost, not a refresh's.
+
+## Result
+
+- `bun run check`: typecheck and 345 tests pass, at every commit; prettier is
+  clean; `bun run web:build` writes the same 12 pages, 2 not-found pages and
+  303 files.
+- Playwright on the dev server: 46 runs pass and 8 are skipped; the hosting
+  checks: 22 pass and 2 are skipped.
+- Kotlin: 88 tests. Swift: 12 tests.
+- The contract: `api.ts`, the native module and `cases.json` are unchanged.
