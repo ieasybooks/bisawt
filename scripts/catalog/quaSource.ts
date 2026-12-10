@@ -29,6 +29,10 @@ export async function quaRecording(slug: string): Promise<Recording | { refused:
   const recording = (await quaCatalog()).find((r) => r.slug === slug);
   if (!recording) throw new Error(`QUA ${QUA_RELEASE} has no recording ${slug}`);
   if (recording.riwayah !== "hafs_an_asim") return { refused: `${slug} is ${recording.riwayah}, not Hafs` };
+  // The catalog serves a surah's file whole, so a file holding several surahs (one video of many) would play the ones
+  // before it and keep its last ayah lit through the ones after.
+  const urls = Object.values(recording.audio.chapter_urls);
+  if (new Set(urls).size < urls.length) return { refused: `${slug} has several surahs in one file` };
   const { rows, specials } = await quaTimings(slug);
   const length = new Map(rows.filter((r) => r[3]).map(([ref, start, end]) => [ref, end - start]));
   const extra = rows.filter((r) => !r[3]);
@@ -59,7 +63,8 @@ export async function quaRecording(slug: string): Promise<Recording | { refused:
 /** Downloads a surah's audio once: a direct file as it is, anything else by yt-dlp. */
 async function fetchAudio(url: string, folder: string, name: string): Promise<string> {
   mkdirSync(folder, { recursive: true });
-  const have = () => readdirSync(folder).find((f) => f.startsWith(`${name}.`) && !f.endsWith(".part"));
+  // Only a finished file: an interrupted download leaves `.part` and yt-dlp's `.ytdl` beside it.
+  const have = () => readdirSync(folder).find((f) => new RegExp(`^${name}\\.(mp3|m4a|ogg|opus|flac|wav|webm|mp4)$`).test(f));
   if (have()) return join(folder, have()!);
   if (/\.(mp3|m4a|ogg|opus|flac|wav)$/.test(new URL(url).pathname)) {
     const file = join(folder, `${name}${new URL(url).pathname.slice(new URL(url).pathname.lastIndexOf("."))}`);
