@@ -56,7 +56,7 @@ class Playback private constructor(private val context: Context) {
 
   private val main = Handler(Looper.getMainLooper())
   private val listeners = CopyOnWriteArraySet<(Change) -> Unit>()
-  private val saved = context.getSharedPreferences("bisawt-player", Context.MODE_PRIVATE)
+  private val saved = settings(context)
   // Set before the storage, which calls back from its own threads.
   private val onPhonePending = AtomicBoolean()
   // Main thread: the files the screens last heard were on the phone.

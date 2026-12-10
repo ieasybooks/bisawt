@@ -39,7 +39,7 @@ internal class Downloads(
   /** A surah came in and was checked, or a reciter's download went. */
   private val settled: () -> Unit,
 ) {
-  private val saved = context.getSharedPreferences("bisawt-player", Context.MODE_PRIVATE)
+  private val saved = settings(context)
   private val main = Handler(Looper.getMainLooper())
   // DownloadManager doesn't tell of progress, so the bytes are read again each second.
   private val poll = Runnable { refresh() }
@@ -82,7 +82,7 @@ internal class Downloads(
           }
 
           override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) {
-            stopped(download.request.data.decodeToString())
+            stopped(download.request.reciter)
             refresh()
             settled()
           }
@@ -115,7 +115,7 @@ internal class Downloads(
   fun asked(): Set<String> {
     val asked = HashSet<String>()
     manager.downloadIndex.getDownloads().use {
-      while (it.moveToNext()) if (it.download.state != Download.STATE_REMOVING) asked += it.download.request.data.decodeToString()
+      while (it.moveToNext()) if (it.download.state != Download.STATE_REMOVING) asked += it.download.request.reciter
     }
     return asked
   }
@@ -131,17 +131,16 @@ internal class Downloads(
 
   /**
    * A refreshed catalog may replace a downloaded reciter's files, or take him out: his new files download, and the
-   * files neither it nor the catalog the player plays names go.
+   * files of his that neither it nor the catalog the player plays names go.
    */
   fun catalogChanged() {
-    val files = catalog.files()
     val asked = HashSet<String>()
     manager.downloadIndex.getDownloads().use {
       while (it.moveToNext()) {
         val download = it.download
         if (download.state == Download.STATE_REMOVING) continue
-        asked += download.request.data.decodeToString()
-        if (download.request.id !in files) manager.removeDownload(download.request.id)
+        asked += download.request.reciter
+        if (surah(download) == null) manager.removeDownload(download.request.id)
       }
     }
     if (addMissing(asked)) carryOn()
@@ -154,7 +153,7 @@ internal class Downloads(
     return asked.mapNotNull(catalog::fetchedReciter).filter { it.id !in stopping }.map(::add).any { it }
   }
 
-  /** Adds each surah not yet downloaded, named by its file and carrying its reciter for catalogChanged; says whether there was any. */
+  /** Adds each surah not yet downloaded, named by its file and carrying its reciter (`reciter`); says whether there was any. */
   private fun add(reciter: Reciter): Boolean {
     val missing = reciter.surahs.filter { it.file !in later && manager.downloadIndex.getDownload(it.file)?.state != Download.STATE_COMPLETED }
     for (audio in missing) {
@@ -180,9 +179,9 @@ internal class Downloads(
     val stopping = stopping()
     val failed = ArrayList<DownloadRequest>()
     manager.downloadIndex.getDownloads(Download.STATE_FAILED).use {
-      while (it.moveToNext()) if (it.download.request.data.decodeToString() !in stopping) failed += it.download.request
+      while (it.moveToNext()) if (it.download.request.reciter !in stopping) failed += it.download.request
     }
-    failed.forEach { manager.addDownload(it, held(it.data.decodeToString())) }
+    failed.forEach { manager.addDownload(it, held(it.reciter)) }
     if (failed.isNotEmpty()) carryOn()
   }
 
@@ -201,7 +200,7 @@ internal class Downloads(
         main.post {
           // Removed while it was being checked, or its reciter's download stopped: its bytes are gone, not wrong.
           val now = manager.downloadIndex.getDownload(audio.file)
-          if (now == null || now.state == Download.STATE_REMOVING || download.request.data.decodeToString() in stopping()) return@post
+          if (now == null || now.state == Download.STATE_REMOVING || download.request.reciter in stopping()) return@post
           val times = (mismatches[audio.file] ?: 0) + 1
           mismatches[audio.file] = times
           // What streamed of it may be the same bytes, which the download would copy again.
@@ -209,7 +208,7 @@ internal class Downloads(
           if (times >= 3) return@post failed(download)
           manager.removeDownload(audio.file)
           // Added while it's being removed, it downloads again once it is.
-          manager.addDownload(download.request, held(download.request.data.decodeToString()))
+          manager.addDownload(download.request, held(download.request.reciter))
         }
     }
   }
@@ -220,14 +219,14 @@ internal class Downloads(
    * other reciter's download stops.
    */
   private fun failed(download: Download) {
-    if (!newWhileStaying(catalog.catalog, download.request.data.decodeToString(), download.request.id)) return stop(download)
+    if (!newWhileStaying(catalog.catalog, download.request.reciter, download.request.id)) return stop(download)
     later += download.request.id
     manager.removeDownload(download.request.id)
   }
 
   /** Stops the download of a reciter with a surah the server can't give. */
   private fun stop(failed: Download) {
-    val reciter = failed.request.data.decodeToString()
+    val reciter = failed.request.reciter
     if (reciter in stopping()) return
     stopping(reciter, true)
     forWifi(reciter, false)
@@ -240,7 +239,7 @@ internal class Downloads(
     manager.downloadIndex.getDownloads().use {
       while (it.moveToNext()) {
         val download = it.download
-        if (download.request.data.decodeToString() != reciter) continue
+        if (download.request.reciter != reciter) continue
         if (download.state == Download.STATE_COMPLETED && download.request.id != failed) arrived += download
         else manager.removeDownload(download.request.id)
       }
@@ -264,7 +263,7 @@ internal class Downloads(
   private fun arrange() {
     val unfinished = HashMap<String, MutableList<Download>>()
     for (download in manager.currentDownloads) {
-      if (download.state != Download.STATE_REMOVING) unfinished.getOrPut(download.request.data.decodeToString(), ::ArrayList) += download
+      if (download.state != Download.STATE_REMOVING) unfinished.getOrPut(download.request.reciter, ::ArrayList) += download
     }
     val waiting = waiting(unfinished.keys, forWifi(), connection.kind == Connection.Kind.Wifi)
     fun hold(held: Boolean) {
@@ -303,7 +302,7 @@ internal class Downloads(
   }
 
   /** A download's surah. */
-  private fun surah(download: Download): SurahAudio? = catalog.recordings(download.request.data.decodeToString()).find { it.file == download.request.id }
+  private fun surah(download: Download): SurahAudio? = catalog.recordings(download.request.reciter).find { it.file == download.request.id }
 
   /** Says every reciter with a download, as the screens' Download type has it, in JSON. */
   private fun refresh() {
@@ -330,6 +329,10 @@ internal class Downloads(
     main.removeCallbacks(poll)
     if (downloads.values.any { it.state == Download.STATE_DOWNLOADING }) main.postDelayed(poll, 1000)
   }
+
+  /** The reciter a surah's download is for, which add() gives it. */
+  private val DownloadRequest.reciter
+    get() = data.decodeToString()
 
   private companion object {
     const val WIFI = "downloadsForWifi"

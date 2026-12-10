@@ -5,7 +5,7 @@ import org.json.JSONArray
 
 /** The favourite reciters, in the order they were chosen, kept on the phone where Android Auto can list them too. */
 internal class Favourites(context: Context, private val changed: () -> Unit) {
-  private val saved = context.getSharedPreferences("bisawt-player", Context.MODE_PRIVATE)
+  private val saved = settings(context)
 
   @Volatile
   var list: List<String> = saved.getString(FAVOURITES, null)?.let { JSONArray(it) }?.let { json -> List(json.length()) { json.getString(it) } } ?: emptyList()

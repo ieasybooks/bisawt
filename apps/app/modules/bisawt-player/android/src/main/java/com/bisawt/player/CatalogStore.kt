@@ -76,9 +76,6 @@ internal class CatalogStore(context: Context) {
   /** A reciter's surahs as the fetched catalog has them and as the player plays them: what his download keeps. */
   fun recordings(reciter: String): List<SurahAudio> = listOfNotNull(fetchedReciter(reciter), reciter(reciter)).flatMap { it.surahs }
 
-  /** Every file the fetched catalog or the played one names: what downloads keep. */
-  fun files(): Set<String> = (fetched.catalog.reciters + catalog.reciters).flatMapTo(HashSet()) { reciter -> reciter.surahs.map { it.file } }
-
   val reciters: List<String>
     get() = catalog.reciters.map { it.id }
 
