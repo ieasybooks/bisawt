@@ -277,8 +277,9 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     final.set(m.surah, m.entries);
     if (!wordless.length && !astray.length && !shapeless.length) continue;
     const why = [...wordless, ...astray, ...shapeless];
-    // Its timeline goes on the aligner's reference, by its own difference from it in the other surahs.
-    const by = opinion.offset(followerAt, m.surah);
+    // Its timeline goes on the aligner's reference, by its own difference from it in the other surahs. Where no
+    // opinion times every pass (Muhammad Al-Muhaisni), there is none to take, nor a difference to measure.
+    const by = timeline ? opinion.offset(followerAt, m.surah) : null;
     const taken = timeline && by !== null ? onAlignersReference(timeline.entries, by) : null;
     // Who lost its place: the other opinions' word, where the two part.
     const within = [
