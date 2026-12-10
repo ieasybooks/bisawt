@@ -28,6 +28,8 @@ test("a link opens its surah paused whatever the connection", () => {
 
 test("a link to a reciter the catalog doesn't list yet opens its surah paused in the voice playing, whatever the connection", () => {
   expect(stoppedOffline(playing, next, paths.surah("ar", "new", 3), listed, offline)).toBe(false);
+  // Another voice, while that link's surah plays.
+  expect(stoppedOffline(playing, { ...playing, reciter: "b", playing: false }, paths.surah("ar", "new", 2), listed, offline)).toBe(true);
 });
 
 test("a surah that can play, or a player that wasn't playing, says nothing", () => {

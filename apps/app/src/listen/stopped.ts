@@ -19,6 +19,7 @@ export function stoppedOffline(
   const moved = was.surah !== state.surah || was.reciter !== state.reciter;
   if (!was.playing || state.playing || !moved || playable(state.surah)) return false;
   const slept = was.sleep.kind !== "off" && state.sleep.kind === "off";
-  const linked = playedAt(path, reciters, state.reciter);
+  // A link to a reciter the catalog doesn't list plays in the voice that was playing.
+  const linked = playedAt(path, reciters, was.reciter);
   return !slept && !(linked?.reciter === state.reciter && linked.surah === state.surah);
 }
