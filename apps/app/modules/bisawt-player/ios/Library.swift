@@ -105,8 +105,7 @@ final class Library: @unchecked Sendable {
   /// to rely on. Says whether it took anything new. Main thread.
   @discardableResult
   private func take(_ next: Read, downloaded: Set<String>) -> Bool {
-    let onPhone = { (audio: SurahAudio) in FileManager.default.fileExists(atPath: Files.downloaded(audio.sha256).path) }
-    let ids = staying(downloaded, played: reciters, fetched: next.reciters, onPhone: onPhone)
+    let ids = staying(downloaded, played: reciters, fetched: next.reciters, onPhone: Files.isDownloaded)
     if next.json == fetched.wrapped.json && ids == stayingReciters { return false }
     // A reciter staying already has the surahs the player plays.
     let stay = ids.isEmpty ? nil : surahsOf(Data(json.utf8), ids)

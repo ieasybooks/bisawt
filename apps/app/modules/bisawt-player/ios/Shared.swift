@@ -36,8 +36,15 @@ enum Files {
 
   static func downloaded(_ sha256: String) -> URL { downloads.appendingPathComponent(name(sha256)) }
   static func cached(_ sha256: String) -> URL { cache.appendingPathComponent(name(sha256)) }
+  /// A surah still streaming into the cache, and the byte ranges of it there.
+  static func part(_ sha256: String) -> URL { cache.appendingPathComponent("\(sha256).part") }
+  static func ranges(_ sha256: String) -> URL { cache.appendingPathComponent("\(sha256).ranges") }
   /// A surah's file name, the same in either folder.
   static func name(_ sha256: String) -> String { "\(sha256).mp3" }
+  /// The checksum of the surah a file in either folder is named by, whole or in part.
+  static func sha256(named file: URL) -> String { file.deletingPathExtension().lastPathComponent }
+
+  static func isDownloaded(_ audio: SurahAudio) -> Bool { FileManager.default.fileExists(atPath: downloaded(audio.sha256).path) }
 
   /// The surah's whole file, if it's on the phone.
   static func onPhone(_ audio: SurahAudio) -> URL? {

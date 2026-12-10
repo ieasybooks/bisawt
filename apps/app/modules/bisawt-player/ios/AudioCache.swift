@@ -191,7 +191,7 @@ final class AudioCache: NSObject {
     var surahs: [String: (bytes: Int64, played: Date, files: [URL])] = [:]
     for file in files {
       let values = try? file.resourceValues(forKeys: keys)
-      let sha = file.deletingPathExtension().lastPathComponent
+      let sha = Files.sha256(named: file)
       let entry = surahs[sha] ?? (0, .distantPast, [])
       let played = values?.contentModificationDate ?? .distantPast
       surahs[sha] = (entry.bytes + Int64(values?.totalFileAllocatedSize ?? 0), max(entry.played, played), entry.files + [file])
@@ -296,8 +296,8 @@ private final class Stream {
 
   init(_ audio: SurahAudio) {
     self.audio = audio
-    part = Files.cache.appendingPathComponent("\(audio.sha256).part")
-    rangesFile = Files.cache.appendingPathComponent("\(audio.sha256).ranges")
+    part = Files.part(audio.sha256)
+    rangesFile = Files.ranges(audio.sha256)
     let saved = (try? Data(contentsOf: rangesFile)).flatMap { try? JSONDecoder().decode(Ranges.self, from: $0) }
     if let saved, FileManager.default.fileExists(atPath: part.path) {
       have = saved

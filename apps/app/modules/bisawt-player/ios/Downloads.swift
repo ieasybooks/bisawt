@@ -20,6 +20,8 @@ final class Downloads: NSObject {
   var onChange: (_ onPhone: Bool) -> Void = { _ in }
 
   private static let key = "bisawt.downloads"
+  /// The answers that aren't the catalog's file a surah may have before its reciter's download stops (`failed`).
+  private static let tries = 3
   /// What iOS waits on after waking the app for a session's events, by the session's identifier, and the sessions whose
   /// events were all handled before iOS handed it over.
   private static let finishing = Locked((waiting: [String: () -> Void](), done: Set<String>()))
@@ -151,7 +153,7 @@ final class Downloads: NSObject {
       tasks[sha] = nil
       written[sha] = nil
     }
-    for (sha, file) in wanted where tasks[sha] == nil && failures[sha, default: 0] < 3 && !FileManager.default.fileExists(atPath: Files.downloaded(sha).path) {
+    for (sha, file) in wanted where tasks[sha] == nil && failures[sha, default: 0] < Self.tries && !Files.isDownloaded(file.audio) {
       // A surah kept as it streamed needn't be fetched again.
       if cache.take(sha, to: Files.downloaded(sha)) {
         onPhone = true
@@ -168,7 +170,7 @@ final class Downloads: NSObject {
     // A removed reciter's files, and files a refreshed catalog replaced once the reciter no longer stays on them.
     let kept = Set(asked.keys.flatMap { library.recordings(of: $0).map(\.sha256) })
     for file in (try? FileManager.default.contentsOfDirectory(at: Files.downloads, includingPropertiesForKeys: nil)) ?? []
-    where !kept.contains(file.deletingPathExtension().lastPathComponent) {
+    where !kept.contains(Files.sha256(named: file)) {
       try? FileManager.default.removeItem(at: file)
       onPhone = true
     }
@@ -180,7 +182,7 @@ final class Downloads: NSObject {
     var downloads: [String: [String: Any]] = [:]
     for (reciter, when) in asked {
       guard let surahs = library.reciter(reciter)?.surahs else { continue }
-      let kept = surahs.filter { FileManager.default.fileExists(atPath: Files.downloaded($0.sha256).path) }
+      let kept = surahs.filter(Files.isDownloaded)
       if kept.count == surahs.count {
         downloads[reciter] = ["kind": "kept"]
       } else if when == .wifi && connection.value.wrapped != .wifi {
@@ -203,12 +205,12 @@ final class Downloads: NSObject {
     reciters.wrapped = Set(asked.keys)
   }
 
-  /// The server didn't give the catalog's file, which it may yet: three times, and the reciter's download stops. A
+  /// The server didn't give the catalog's file, which it may yet: `tries` times, and the reciter's download stops. A
   /// reciter a refreshed catalog gave the file to, who stays on the surahs he has meanwhile (Library.settle), keeps them,
   /// and the file is asked for again at the next launch.
   private func failed(_ sha: String) {
     failures[sha, default: 0] += 1
-    guard failures[sha]! >= 3, let reciter = wanted()[sha]?.reciter else { return }
+    guard failures[sha]! >= Self.tries, let reciter = wanted()[sha]?.reciter else { return }
     if newWhileStaying(library.reciters, reciter: reciter, sha256: sha) {
       return log.error("\(sha, privacy: .public) can't be fetched: \(reciter, privacy: .public) stays on the surahs he has")
     }
