@@ -14,7 +14,7 @@ import { FLAT, SECONDARY, THEMES, useTheme, type ThemeName } from "../theme";
 import { SKIES } from "../theme/sky";
 import { announce, focusOn, spoken } from "../ui/a11y";
 import { Chip } from "../ui/Chip";
-import { captionSize, uiFont } from "../ui/fonts";
+import { captionSize, FIXED_SCALE, uiFont } from "../ui/fonts";
 import { Sheet } from "../ui/Sheet";
 
 const MINUTE = 60_000;
@@ -137,7 +137,12 @@ function SleepRow({ lang, state, setSleep }: { lang: Lang; state: State; setSlee
   if (line)
     return (
       <View style={styles.sleeping}>
-        <Text ref={said} style={[styles.sleepText, text]} {...(Platform.OS === "web" ? { tabIndex: -1 } : {})}>
+        <Text
+          ref={said}
+          style={[styles.sleepText, text]}
+          maxFontSizeMultiplier={FIXED_SCALE}
+          {...(Platform.OS === "web" ? { tabIndex: -1 } : {})}
+        >
           {line}
         </Text>
         <Chip label={t(lang, "cancel")} lang={lang} quiet onPress={() => pick({ kind: "off" })} />

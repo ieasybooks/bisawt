@@ -7,7 +7,7 @@ import { Animated, Pressable, StyleSheet, Text, View, type ViewInstance } from "
 import { t, type Lang } from "../i18n";
 import { SECONDARY, useTheme } from "../theme";
 import { spoken } from "../ui/a11y";
-import { captionSize, madinaName, madinaText, uiFont } from "../ui/fonts";
+import { captionSize, FIXED_SCALE, madinaName, madinaText, uiFont } from "../ui/fonts";
 import { BackIcon, ChevronIcon, DotsIcon, SearchIcon } from "../ui/icons";
 import { BAR_BUTTON, GUTTER } from "../ui/Page";
 
@@ -59,10 +59,16 @@ export function Header({
           accessibilityLabel={`${t(lang, "chooseReciter")}: ${spoken(lang, name, reciter && t(lang, reciter.style))}`}
         >
           <View>
-            <Text style={[styles.name, { fontFamily: uiFont(lang, "medium"), color: ink }]} numberOfLines={1}>
+            <Text
+              style={[styles.name, { fontFamily: uiFont(lang, "medium"), color: ink }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={FIXED_SCALE}
+            >
               {name}
             </Text>
-            <Text style={under}>{reciter && t(lang, reciter.style)}</Text>
+            <Text style={under} maxFontSizeMultiplier={FIXED_SCALE}>
+              {reciter && t(lang, reciter.style)}
+            </Text>
           </View>
           <ChevronIcon color={ink} />
         </Pressable>
@@ -76,15 +82,19 @@ export function Header({
         </Button>
         <View style={styles.title} accessible accessibilityRole="header" accessibilityLabel={spoken(lang, SURAHS[surah - 1]![lang], name)}>
           {lang === "ar" ? (
-            <Text style={[styles.surah, { color: ink }]} numberOfLines={1}>
+            <Text style={[styles.surah, { color: ink }]} numberOfLines={1} maxFontSizeMultiplier={FIXED_SCALE}>
               {madinaName(SURAHS[surah - 1]!.ar)}
             </Text>
           ) : (
-            <Text style={[styles.name, { fontFamily: uiFont(lang, "medium"), color: ink }]} numberOfLines={1}>
+            <Text
+              style={[styles.name, { fontFamily: uiFont(lang, "medium"), color: ink }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={FIXED_SCALE}
+            >
               {SURAHS[surah - 1]!.en}
             </Text>
           )}
-          <Text style={under} numberOfLines={1}>
+          <Text style={under} numberOfLines={1} maxFontSizeMultiplier={FIXED_SCALE}>
             {name}
           </Text>
         </View>

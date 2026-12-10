@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewInstance, t
 import type { Lang } from "../i18n";
 import { useTheme } from "../theme";
 import { chosen } from "./a11y";
-import { uiFont } from "./fonts";
+import { FIXED_SCALE, uiFont } from "./fonts";
 
 /** The mocks' pill: filled, outlined in ink when chosen, or a quiet outline for Cancel. */
 export function Chip({
@@ -44,7 +44,11 @@ export function Chip({
       ]}
     >
       {children}
-      <Text style={{ fontFamily: uiFont(lang), color: palette.ink, fontSize: lang === "ar" ? 14 : 13 }} numberOfLines={1}>
+      <Text
+        style={{ fontFamily: uiFont(lang), color: palette.ink, fontSize: lang === "ar" ? 14 : 13 }}
+        numberOfLines={1}
+        maxFontSizeMultiplier={FIXED_SCALE}
+      >
         {label}
       </Text>
     </Box>

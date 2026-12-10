@@ -4,7 +4,7 @@ import { t, type Lang } from "../i18n";
 import { lineOf, MUTED, SECONDARY, useTheme } from "../theme";
 import { spoken } from "../ui/a11y";
 import { Arc } from "../ui/Arc";
-import { captionSize, uiFont } from "../ui/fonts";
+import { captionSize, FIXED_SCALE, uiFont } from "../ui/fonts";
 import { PauseIcon, PlayIcon } from "../ui/icons";
 import { useWindowPlace } from "../ui/viewport";
 import { BOX, BUTTON, GAP, LINE, RADIUS, ringInks, STROKE } from "./ringInks";
@@ -56,12 +56,12 @@ export function Ring({
       <View style={styles.under}>
         {note ? (
           <View style={[styles.note, { backgroundColor: lineOf(ink) }]}>
-            <Text style={[font, styles.noteText]} numberOfLines={1}>
+            <Text style={[font, styles.noteText]} numberOfLines={1} maxFontSizeMultiplier={FIXED_SCALE}>
               {note}
             </Text>
           </View>
         ) : (
-          <Text style={[styles.line, font]} numberOfLines={1} nativeID={LINE_ID} aria-hidden>
+          <Text style={[styles.line, font]} numberOfLines={1} nativeID={LINE_ID} aria-hidden maxFontSizeMultiplier={FIXED_SCALE}>
             <Text style={{ opacity: SECONDARY }}>{line[0]}</Text>
             <Text style={{ opacity: MUTED }}>{`  ·  ${line[1]}`}</Text>
           </Text>

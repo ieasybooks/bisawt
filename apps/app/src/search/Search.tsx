@@ -11,7 +11,7 @@ import { digits, t, type Lang } from "../i18n";
 import { ayahReached } from "../listen/recitation";
 import { alpha, MUTED, SECONDARY, useTheme } from "../theme";
 import { announce, spoken } from "../ui/a11y";
-import { captionSize, madinaName, madinaText, uiFont } from "../ui/fonts";
+import { captionSize, FIXED_SCALE, madinaName, madinaText, uiFont } from "../ui/fonts";
 import { useDismiss } from "../ui/dismiss";
 import { SearchIcon } from "../ui/icons";
 import { useFade } from "../ui/motion";
@@ -77,11 +77,14 @@ export function Search({
               autoCapitalize="none"
               onSubmitEditing={() => matches[0] && onChoose(matches[0])}
               accessibilityLabel={t(lang, "search")}
+              maxFontSizeMultiplier={FIXED_SCALE}
               style={[styles.input, { color: ink, fontFamily: uiFont(lang), textAlign: rtl ? "right" : "left" }, web && NO_OUTLINE]}
             />
           </View>
           <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button">
-            <Text style={[styles.cancel, { fontFamily: uiFont(lang), color: ink }]}>{t(lang, "cancel")}</Text>
+            <Text style={[styles.cancel, { fontFamily: uiFont(lang), color: ink }]} maxFontSizeMultiplier={FIXED_SCALE}>
+              {t(lang, "cancel")}
+            </Text>
           </Pressable>
         </View>
         <ScrollView style={styles.list} contentContainerStyle={styles.results} keyboardShouldPersistTaps="handled">

@@ -20,6 +20,13 @@ export function uiFont(lang: Lang, weight: "regular" | "medium" = "regular"): st
   return weight === "medium" ? "Inter_500Medium" : "Inter_400Regular";
 }
 
+/**
+ * The most the phone's text size grows the words in a box of fixed height (the top bars, the pills,
+ * the line under the ring, the search field), which past it cut their letters off. Lists and pages
+ * grow with it.
+ */
+export const FIXED_SCALE = 1.3;
+
 /** Captions, notes and the line under the ring. Arabic reads smaller than Latin at the same size, so it never goes under 13. */
 export const captionSize = (lang: Lang) => (lang === "ar" ? 13 : 12);
 
