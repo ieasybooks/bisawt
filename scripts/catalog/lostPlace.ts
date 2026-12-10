@@ -29,12 +29,12 @@ export function wordless([, start, end]: AyahTiming, words: Words): number {
  */
 export const LOST_MS = 60_000;
 
-/** The entries in which the aligner lost its place, with how long each holds none of its words; `words` are those
- *  heard in each entry, null where the aligner times none, as mp3quran's basmala. */
-export function lostPlaces(entries: AyahTiming[], words: (Words | null)[]): { entry: AyahTiming; wordless: number }[] {
-  return entries.flatMap((entry, i) => {
-    const heard = words[i];
+/** The entries in which the aligner lost its place, by their index, with how long each holds none of its words;
+ *  `words` are those heard in each entry, null where the aligner times none, as mp3quran's basmala. */
+export function lostPlaces(entries: AyahTiming[], words: (Words | null)[]): { index: number; entry: AyahTiming; wordless: number }[] {
+  return entries.flatMap((entry, index) => {
+    const heard = words[index];
     const longest = heard ? wordless(entry, heard) : 0;
-    return longest > LOST_MS ? [{ entry, wordless: longest }] : [];
+    return longest > LOST_MS ? [{ index, entry, wordless: longest }] : [];
   });
 }

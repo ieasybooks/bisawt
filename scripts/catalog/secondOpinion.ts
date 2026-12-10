@@ -185,7 +185,7 @@ export function agreement(
 ): {
   agrees: (surah: number, ayah: number, voice: number) => boolean | null;
   heard: (surah: number, ayah: number) => number[][];
-  offset: (opinion: number, surah: number) => number | null;
+  offset: (opinion: Opinion, surah: number) => number | null;
 } {
   const bySurah = opinions.map(({ starts }) => {
     const medians = new Map<number, number>();
@@ -198,13 +198,13 @@ export function agreement(
     }
     return medians;
   });
-  const offset = (opinion: number, surah: number) => {
-    const others = [...bySurah[opinion]!].filter(([s]) => s !== surah).map(([, difference]) => difference);
+  const offset = (opinion: Opinion, surah: number) => {
+    const others = [...bySurah[opinions.indexOf(opinion)]!].filter(([s]) => s !== surah).map(([, difference]) => difference);
     return others.length >= OFFSET_SURAHS ? median(others) : null;
   };
   const heard = (surah: number, ayah: number) =>
     opinions.map(({ starts, timelines }, i) => {
-      const by = offset(i, surah);
+      const by = offset(opinions[i]!, surah);
       if (by === null) return [];
       const passes = timelines?.get(surah)?.entries.filter(([n]) => n === ayah);
       const ats = passes?.length ? passes.map(([, at]) => at) : [starts.get(surah)?.get(ayah)].filter((at) => at !== undefined);

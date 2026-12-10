@@ -35,6 +35,12 @@ describe("agreement", () => {
     expect([1, 2, 3, 4, 5].map((ayah) => agrees(1, ayah, first(ayah)))).toEqual([true, true, true, false, true]);
   });
 
+  it("agrees at 250 ms, and no further", () => {
+    // Every start 120 ms early but ayah 4's, which is 250 ms (then 251 ms) late of that.
+    expect(agreement([opinion(surah(880, 4880, 8880, 13_130, 16_880))], v4).agrees(1, 4, first(4))).toBe(true);
+    expect(agreement([opinion(surah(880, 4880, 8880, 13_131, 16_880))], v4).agrees(1, 4, first(4))).toBe(false);
+  });
+
   it("takes any opinion's agreement, and has none for an ayah no opinion times", () => {
     const qua = opinion(surah(1000, 5000, 9000, 13600));
     const other = opinion(surah(1040, 5040, 9040, 13040, 17040));
@@ -54,10 +60,11 @@ describe("agreement", () => {
     const alone = agreement([ours([99])], early([99], 99));
     expect(truth.map((at, i) => alone.agrees(99, i + 1, at - 3000))).toEqual(truth.map(() => null));
     // Timing it among other surahs it measures the opinion's way (120 ms late) on those, and the shift shows.
-    const among = agreement([ours([96, 97, 98, 99])], early([96, 97, 98, 99], 99));
+    const fourSurahs = ours([96, 97, 98, 99]);
+    const among = agreement([fourSurahs], early([96, 97, 98, 99], 99));
     expect(truth.map((at, i) => among.agrees(99, i + 1, at - 3000))).toEqual(truth.map(() => false));
     expect(truth.map((at, i) => among.agrees(98, i + 1, at))).toEqual(truth.map(() => true));
-    expect(among.offset(0, 99)).toBe(120);
+    expect(among.offset(fourSurahs, 99)).toBe(120);
     // With only two others, one of them could set it.
     expect(agreement([ours([97, 98, 99])], early([97, 98, 99], 99)).agrees(99, 1, 2000)).toBeNull();
   });

@@ -1,12 +1,98 @@
 // Mending what an aligner got wrong, from what other aligners agree on: a start
 // off a pause, or a surah where it lost its place. See docs/catalog.md
 // ("Repairs").
-import { clock, percent, seconds, surahName } from "./format.ts";
+import { ayahName, clock, percent, seconds, surahName } from "./format.ts";
 import { LIGHT_MS, lightAgainst } from "./light.ts";
 import { lostPlaces } from "./lostPlace.ts";
-import { CONFIRMED } from "./pauseCheck.ts";
-import { NEAR_MS } from "./pauses.ts";
+import { CONFIRMED, isConfirmed } from "./pauseCheck.ts";
+import { NEAR_MS, type Verdict } from "./pauses.ts";
+import { agreement, voiceStarts, type Opinion } from "./secondOpinion.ts";
 import { passesOf, surahTimings, type AyahTiming, type Timeline, type TimedPass, type Words } from "./timings.ts";
+
+/** A surah as the recording's aligner timed it: its entries on the file it timed (`raw`) with the words it heard in
+ *  each, and the same entries on the file served. */
+export type AlignedSurah = { surah: number; raw: AyahTiming[]; words: (Words | null)[]; entries: AyahTiming[]; duration: number };
+
+/**
+ * A recording's surahs after the repairs: each one's entries, a surah taken
+ * whole from the follower (the opinion that times every pass, QUA) where the
+ * aligner lost its place in it (lostSurah), and elsewhere a start off a pause
+ * taken from the opinions where they all hear it elsewhere, in a pause
+ * (opinionStarts); the report's lines for each; and the opinions' word on a
+ * start as the pause check takes it (`agrees`). A surah taken from the
+ * follower is judged by the others: the other opinions, and the aligner's own
+ * timings, which lose their place in a stretch, not all through (Al-Jalil's
+ * An-Naml: v4 times the second pass of 65 to 93 as QUA does).
+ */
+export function repaired(
+  aligner: string,
+  surahs: AlignedSurah[],
+  opinions: Opinion[],
+  follower: Opinion | undefined,
+  verdictIn: (surah: number) => (at: number) => Verdict,
+): {
+  entries: Map<number, AyahTiming[]>;
+  fromFollower: Set<number>;
+  lost: string[];
+  takenSurahs: string[];
+  takenStarts: string[];
+  agrees: (surah: number, ayah: number, voice: number) => boolean | null;
+} {
+  const voices = new Map(surahs.map((s) => [s.surah, voiceStarts(s.entries)]));
+  const all = agreement(opinions, voices);
+  const thirdOpinions = opinions.filter((o) => o !== follower);
+  const thirds = agreement(thirdOpinions, voices);
+  const own: Opinion = {
+    name: aligner,
+    source: aligner,
+    starts: voices,
+    timelines: new Map(surahs.map((s) => [s.surah, { entries: s.entries, words: [] }])),
+  };
+  const others = agreement([...thirdOpinions, own], voices);
+
+  const entries = new Map(surahs.map((s) => [s.surah, s.entries]));
+  const fromFollower = new Set<number>();
+  const lost: string[] = [];
+  const takenSurahs: string[] = [];
+  for (const s of surahs) {
+    const found = lostSurah(
+      s.surah,
+      { name: aligner, ...s },
+      {
+        name: follower?.name ?? "an opinion that times every pass",
+        source: follower?.source ?? "",
+        timeline: follower?.timelines?.get(s.surah),
+        offset: follower ? all.offset(follower, s.surah) : null,
+      },
+      { names: thirdOpinions.map((o) => o.name), heard: (ayah) => thirds.heard(s.surah, ayah) },
+      (p) => isConfirmed({ verdict: verdictIn(s.surah)(p.at), agreed: others.agrees(s.surah, p.ayah, p.voice) }),
+    );
+    if (!found) continue;
+    if ("lost" in found) lost.push(...found.lost);
+    else {
+      entries.set(s.surah, found.taken);
+      fromFollower.add(s.surah);
+      takenSurahs.push(found.note);
+    }
+  }
+
+  const takenStarts: string[] = [];
+  for (const { surah } of surahs) {
+    if (fromFollower.has(surah)) continue;
+    const mended = opinionStarts(entries.get(surah)!, {
+      verdict: verdictIn(surah),
+      agrees: (ayah, voice) => all.agrees(surah, ayah, voice),
+      heard: (ayah) => all.heard(surah, ayah),
+    });
+    entries.set(surah, mended.entries);
+    for (const { ayah, from, to } of mended.taken)
+      takenStarts.push(
+        `${ayahName(surah, ayah)}: ${aligner}'s voice at ${clock(from)} is off a pause; the opinions hear it begin ${seconds(Math.abs(to - from))} ${to > from ? "later" : "earlier"}, in a pause`,
+      );
+  }
+  const agrees = (surah: number, ayah: number, voice: number) => (fromFollower.has(surah) ? others : all).agrees(surah, ayah, voice);
+  return { entries, fromFollower, lost, takenSurahs, takenStarts, agrees };
+}
 
 /** Where the opinions hear an ayah first begin, when there are at least two and they agree with each other: within
  *  NEAR_MS, each less its own way of placing a start. Their mean, or null. */
@@ -29,7 +115,7 @@ export function agreedStart(heard: number[][]): number | null {
 export function opinionStarts(
   entries: AyahTiming[],
   check: {
-    verdict: (at: number) => "pause" | "joined" | "off";
+    verdict: (at: number) => Verdict;
     agrees: (ayah: number, voice: number) => boolean | null;
     heard: (ayah: number) => number[][];
   },
@@ -44,7 +130,6 @@ export function opinionStarts(
     const voice = agreedStart(check.heard(pass.ayah));
     const i = mended.findIndex(([ayah]) => ayah === pass.ayah);
     if (voice === null || i < 0) continue;
-    // Still between the entries either side of it.
     if (voice <= (mended[i - 1]?.[1] ?? -Infinity) || voice >= (mended[i + 1]?.[1] ?? Infinity)) continue;
     const tried = mended.with(i, [pass.ayah, voice, Math.max(voice, mended[i]![2])]);
     const start = passesOf(tried).find((p) => p.ayah === pass.ayah)!.at;
@@ -139,19 +224,19 @@ export function lostSurah(
     ({ entry: [ayah, start, end], wordless }) =>
       `${aligner.name} lost its place: ayah ${ayah}'s entry runs ${seconds(end - start)} from ${clock(start)}, with none of its words for ${seconds(wordless)}`,
   );
-  const stretches = timeline ? lightAgainst(aligner.entries, timeline, surah, aligner.duration).filter((d) => d.ms > LIGHT_MS) : [];
+  const own = surahTimings(aligner.entries, surah, aligner.duration);
+  const stretches = timeline && "ayat" in own ? lightAgainst(own, timeline, aligner.duration).filter((d) => d.ms > LIGHT_MS) : [];
   const astray = stretches.map(
     (d) => `the light differs from ${follower.name}'s for ${seconds(d.ms)} from ${clock(d.start)}, ayah ${d.ours} against ${d.theirs}`,
   );
-  const own = surahTimings(aligner.entries, surah, aligner.duration);
   const shapeless = "problems" in own ? own.problems.map((p) => `${aligner.name}'s timings: ${p}`) : [];
   if (!wordless.length && !astray.length && !shapeless.length) return null;
   // Where no opinion times every pass (Muhammad Al-Muhaisni), there is no timeline to take, nor a difference to measure.
   const by = timeline ? follower.offset : null;
   const taken = timeline && by !== null ? onAlignersReference(timeline.entries, by) : null;
   const within = [
-    ...lostEntries.map(({ entry }): [number, number] => {
-      const [, start, end] = aligner.entries[aligner.raw.indexOf(entry)]!;
+    ...lostEntries.map(({ index }): [number, number] => {
+      const [, start, end] = aligner.entries[index]!;
       return [start, end];
     }),
     ...stretches.map((d): [number, number] => [d.start, d.start + d.ms]),

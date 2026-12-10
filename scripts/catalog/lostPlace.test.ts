@@ -46,7 +46,12 @@ describe("lostPlaces", () => {
         [1_250_000, 1_274_000],
       ],
     ];
-    expect(lostPlaces(entries, words)).toEqual([{ entry: entries[1], wordless: 1_149_217 - 912_454 }]);
+    expect(lostPlaces(entries, words)).toEqual([{ index: 1, entry: entries[1], wordless: 1_149_217 - 912_454 }]);
+  });
+
+  it("finds an entry lost where it holds none of its words for over 60 s, and not at 60 s", () => {
+    expect(lostPlaces([[5, 0, 61_000]], [[[0, 1000]]])).toEqual([]);
+    expect(lostPlaces([[5, 0, 61_001]], [[[0, 1000]]])).toEqual([{ index: 0, entry: [5, 0, 61_001], wordless: 60_001 }]);
   });
 
   it("passes a long ayah heard all through, and an entry the aligner times no words for", () => {

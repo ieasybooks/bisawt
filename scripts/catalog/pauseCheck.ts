@@ -43,9 +43,25 @@ export function startsIn(
 }
 
 /** In a pause, or agreed on by an opinion. */
-export const isConfirmed = (s: Start) => s.verdict === "pause" || s.agreed === true;
+export const isConfirmed = (s: Pick<Start, "verdict" | "agreed">) => s.verdict === "pause" || s.agreed === true;
 /** Off a pause, and no opinion agrees on it: a start a listener would see lit early or late. */
 export const isError = (s: Start) => s.verdict === "off" && !isConfirmed(s);
+
+/** How many of these starts are each thing the check counts; `agreed`, those an opinion agrees on. */
+export function tally(starts: Start[]) {
+  const count = (which: (s: Start) => boolean) => starts.filter(which).length;
+  return {
+    total: starts.length,
+    inPause: count((s) => s.verdict === "pause"),
+    joined: count((s) => s.verdict === "joined"),
+    off: count((s) => s.verdict === "off"),
+    control: count((s) => s.control),
+    timedByOpinion: count((s) => s.agreed !== null),
+    agreed: count((s) => s.agreed === true),
+    confirmed: count(isConfirmed),
+    errors: count(isError),
+  };
+}
 
 /** A surah whose starts all fit the pauses better moved by `shift` ms (betterShift), and how many of its `of` starts
  *  the opinions agree on as they are. */
@@ -73,15 +89,13 @@ const SHIFT = { ms: 1500, agreed: 0.98 };
 
 /** What keeps a recording's timings out of the catalog, by the pause check, from its starts and its shifted surahs. */
 export function pauseCheckProblems(starts: Start[], shifts: Shift[]): string[] {
-  const total = starts.length;
+  const { total, inPause, off, timedByOpinion, confirmed, errors } = tally(starts);
   if (!total) return [];
-  const count = (which: (s: Start) => boolean) => starts.filter(which).length;
   const shifted = shifts.filter(({ shift, agreed, of }) => Math.abs(shift) > SHIFT.ms && agreed < SHIFT.agreed * of);
   const fits = ({ surah, shift }: Shift) =>
     `pause check: ${surahName(surah)} fits better with every start ${seconds(Math.abs(shift))} ${shift > 0 ? "later" : "earlier"}`;
   const problems: string[] = [];
-  if (count((s) => s.agreed !== null) >= OPINIONS_TIME * total) {
-    const [confirmed, errors] = [count(isConfirmed), count(isError)];
+  if (timedByOpinion >= OPINIONS_TIME * total) {
     if (confirmed < CONFIRMED.share * total)
       problems.push(`pause check: ${finePercent(confirmed / total)} of starts confirmed, under ${finePercent(CONFIRMED.share)}`);
     if (errors > CONFIRMED.errors * total)
@@ -90,7 +104,6 @@ export function pauseCheckProblems(starts: Start[], shifts: Shift[]): string[] {
       );
     for (const s of shifted) problems.push(`${fits(s)}, and the second opinion agrees on only ${s.agreed} of its ${s.of} starts`);
   } else {
-    const [inPause, off] = [count((s) => s.verdict === "pause"), count((s) => s.verdict === "off")];
     if (inPause < PAUSED.inPause * total)
       problems.push(`pause check: ${percent(inPause / total)} of starts in a pause, under ${percent(PAUSED.inPause)}`);
     if (off > PAUSED.off * total) problems.push(`pause check: ${percent(off / total)} of starts off a pause, over ${percent(PAUSED.off)}`);

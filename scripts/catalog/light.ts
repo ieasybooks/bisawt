@@ -4,8 +4,8 @@
 // our very bytes, it says what should be lit all through a surah. A long
 // stretch lit differently is one aligner lost, which no check of the starts
 // can see where the starts it lacks simply aren't there. See docs/catalog.md.
-import { passes } from "@bisawt/catalog";
-import { surahTimings, type AyahTiming, type Timeline } from "./timings.ts";
+import { passes, type Timing } from "@bisawt/catalog";
+import type { AyahTiming, Timeline } from "./timings.ts";
 
 /** From `start`, the ayah lit (0 for the basmala) until the next one, or nothing (null). */
 type Lit = { ayah: number | null; start: number };
@@ -56,13 +56,9 @@ export function lightDifferences(ours: Lit[], theirs: Lit[], end: number): Diffe
   return differences;
 }
 
-/** Where the light the catalog gives a surah's entries differs from an opinion's timeline of the same file; nothing
- *  where the entries can't be put in the catalog's shape. */
-export function lightAgainst(entries: AyahTiming[], timeline: Timeline, surah: number, duration: number): Difference[] {
-  const ours = surahTimings(entries, surah, duration);
-  if (!("ayat" in ours)) return [];
-  return lightDifferences(passes(ours), entriesLight(timeline.entries), duration);
-}
+/** Where the light a surah's timings give differs from an opinion's timeline of the same file. */
+export const lightAgainst = (timing: Timing, timeline: Timeline, duration: number): Difference[] =>
+  lightDifferences(passes(timing), entriesLight(timeline.entries), duration);
 
 /**
  * How long the light may differ from the opinion's at a stretch. Set on 9
