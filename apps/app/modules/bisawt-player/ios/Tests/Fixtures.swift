@@ -39,8 +39,30 @@ enum JSON: Codable, Equatable, Sendable {
 }
 
 extension JSON {
-  /// The value with a JSON Patch operation's replace (`value`) or remove (nil) done at `path`.
-  func patched(_ path: some Collection<Substring>, _ value: JSON?) -> JSON {
+  /// A JSON Patch operation, with paths that need no escapes: an add or a replace puts its value at the path, JSON's
+  /// null too, and a remove takes out what's there.
+  struct Operation: Decodable, Sendable {
+    let op: String
+    let path: String
+    /// Nil for a remove, which has none.
+    let value: JSON?
+
+    private enum Keys: String, CodingKey { case op, path, value }
+
+    init(from decoder: Decoder) throws {
+      let json = try decoder.container(keyedBy: Keys.self)
+      op = try json.decode(String.self, forKey: .op)
+      path = try json.decode(String.self, forKey: .path)
+      value = json.contains(.value) ? try json.decode(JSON.self, forKey: .value) : nil
+    }
+  }
+
+  func applying(_ operation: Operation) -> JSON {
+    patched(operation.path.split(separator: "/"), operation.op == "remove" ? nil : operation.value)
+  }
+
+  /// The value with `value` put at `path`, or what's there taken out for nil.
+  private func patched(_ path: some Collection<Substring>, _ value: JSON?) -> JSON {
     guard let key = path.first.map(String.init) else { fatalError("an empty path") }
     let rest = path.dropFirst()
     switch self {

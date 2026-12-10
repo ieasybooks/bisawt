@@ -12,23 +12,8 @@ struct CatalogCases: Decodable, Sendable {
     var testDescription: String { name }
   }
   struct Patched: Decodable, Sendable, CustomTestStringConvertible {
-    struct Operation: Decodable, Sendable {
-      let op: String
-      let path: String
-      /// What an add or a replace puts there, JSON's null too; nil for a remove, which has none.
-      let value: JSON?
-
-      private enum Keys: String, CodingKey { case op, path, value }
-
-      init(from decoder: Decoder) throws {
-        let json = try decoder.container(keyedBy: Keys.self)
-        op = try json.decode(String.self, forKey: .op)
-        path = try json.decode(String.self, forKey: .path)
-        value = json.contains(.value) ? try json.decode(JSON.self, forKey: .value) : nil
-      }
-    }
     let name: String
-    let patch: [Operation]
+    let patch: [JSON.Operation]
     var testDescription: String { name }
   }
   struct Passes: Decodable, Sendable, CustomTestStringConvertible {
@@ -81,7 +66,7 @@ private func patched(_ c: CatalogCases.Patched) throws -> Data {
   guard case .object(var catalog) = try JSONDecoder().decode(JSON.self, from: bundled), case .array(var reciters) = catalog["reciters"]
   else { fatalError("catalog.json isn't a catalog") }
   for operation in c.patch {
-    reciters[0] = reciters[0].patched(operation.path.split(separator: "/"), operation.op == "remove" ? nil : operation.value)
+    reciters[0] = reciters[0].applying(operation)
   }
   catalog["reciters"] = .array(reciters)
   return try JSONEncoder().encode(JSON.object(catalog))

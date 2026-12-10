@@ -24,7 +24,7 @@ struct StayingCases: Decodable, Sendable {
   }
   struct Overlay: Decodable, Sendable, CustomTestStringConvertible {
     let name: String
-    let patch: [CatalogCases.Patched.Operation]
+    let patch: [JSON.Operation]
     let stay: [Int]
     var testDescription: String { name }
   }
@@ -61,7 +61,7 @@ func staysForANewFileOrStopsTheDownload(_ c: StayingCases.New) {
 func playsTheStayingReciterSurahsAndTheFetchedOnesOfTheRest(_ c: StayingCases.Overlay) throws {
   let had = try Data(contentsOf: repo.appendingPathComponent("packages/catalog/catalog.json"))
   var fresh = try JSONDecoder().decode(JSON.self, from: had)
-  for operation in c.patch { fresh = fresh.patched(operation.path.split(separator: "/"), operation.value) }
+  for operation in c.patch { fresh = fresh.applying(operation) }
   let fetched = try JSONEncoder().encode(fresh)
   let before = try parseCatalog(had, surahs: surahs)
   let ids = Set(c.stay.map { before[$0].id })
