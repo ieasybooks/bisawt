@@ -123,8 +123,8 @@ internal class Downloads(
   /** Whether a surah came down whole and checked. */
   fun has(audio: SurahAudio) = manager.downloadIndex.getDownload(audio.file)?.state == Download.STATE_COMPLETED && storage.checked(audio)
 
-  fun connectionChanged(kind: String) {
-    if (kind != "offline") retry()
+  fun connectionChanged(kind: Connection.Kind) {
+    if (kind != Connection.Kind.Offline) retry()
     arrange()
     refresh()
   }
@@ -252,7 +252,7 @@ internal class Downloads(
     for (download in manager.currentDownloads) {
       if (download.state != Download.STATE_REMOVING) unfinished.getOrPut(download.request.data.decodeToString(), ::ArrayList) += download
     }
-    val waiting = waiting(unfinished.keys, forWifi(), connection.kind == "wifi")
+    val waiting = waiting(unfinished.keys, forWifi(), connection.kind == Connection.Kind.Wifi)
     fun hold(held: Boolean) {
       for ((reciter, downloads) in unfinished) {
         if ((reciter in waiting.held) != held) continue
@@ -266,7 +266,7 @@ internal class Downloads(
   }
 
   /** How a reciter's surahs are added: held when he waits for Wi-Fi, until arrange() says otherwise. */
-  private fun held(reciter: String) = if (reciter in forWifi() && connection.kind != "wifi") FOR_WIFI else Download.STOP_REASON_NONE
+  private fun held(reciter: String) = if (reciter in forWifi() && connection.kind != Connection.Kind.Wifi) FOR_WIFI else Download.STOP_REASON_NONE
 
   /** The reciters asked to wait for Wi-Fi. */
   private fun forWifi(): Set<String> = saved.getStringSet(WIFI, null) ?: emptySet()
@@ -284,7 +284,7 @@ internal class Downloads(
     val downloads = HashMap<String, Download>()
     manager.downloadIndex.getDownloads().use { while (it.moveToNext()) downloads[it.download.request.id] = it.download }
     manager.currentDownloads.forEach { downloads[it.request.id] = it }
-    val waitingForWifi = forWifi().takeIf { connection.kind != "wifi" } ?: emptySet()
+    val waitingForWifi = forWifi().takeIf { connection.kind != Connection.Kind.Wifi } ?: emptySet()
     val json = JSONObject()
     for (reciter in catalog.catalog.reciters) {
       if (reciter.id in stopping) continue

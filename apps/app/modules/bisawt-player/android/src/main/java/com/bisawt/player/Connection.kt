@@ -5,8 +5,15 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 
-/** Whether the phone is online, and whether its connection is metered: "offline", "wifi" or "cellular", as the screens take it. */
-internal class Connection(context: Context, private val changed: (String) -> Unit) {
+/** Whether the phone is online, and whether its connection is metered. */
+internal class Connection(context: Context, private val changed: (Kind) -> Unit) {
+  /** Named as the screens take it. */
+  enum class Kind(val value: String) {
+    Offline("offline"),
+    Wifi("wifi"),
+    Cellular("cellular"),
+  }
+
   private val manager = context.getSystemService(ConnectivityManager::class.java)
 
   @Volatile
@@ -23,17 +30,17 @@ internal class Connection(context: Context, private val changed: (String) -> Uni
     )
   }
 
-  private fun update(next: String) {
+  private fun update(next: Kind) {
     if (next == kind) return
     kind = next
     changed(next)
   }
 
-  // Downloads wait for an unmetered network on "wifi", so Ethernet counts, and a metered hotspot doesn't.
+  // Downloads wait for an unmetered network on Wi-Fi, so Ethernet counts, and a metered hotspot doesn't.
   private fun kind(capabilities: NetworkCapabilities?) =
     when {
-      capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true -> "offline"
-      capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) -> "wifi"
-      else -> "cellular"
+      capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true -> Kind.Offline
+      capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) -> Kind.Wifi
+      else -> Kind.Cellular
     }
 }

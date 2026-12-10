@@ -113,7 +113,7 @@ class Playback private constructor(private val context: Context) {
 
       override fun timing(reciter: String, surah: Int) = catalog.timing(reciter, surah)
 
-      override fun playable(reciter: String, surah: Int) = connection.kind != "offline" || playsOffline(catalog.recording(reciter, surah))
+      override fun playable(reciter: String, surah: Int) = connection.kind != Connection.Kind.Offline || playsOffline(catalog.recording(reciter, surah))
     }
 
   fun send(event: Event) = onMain { apply(event) }
@@ -326,13 +326,13 @@ class Playback private constructor(private val context: Context) {
       )
   }
 
-  private fun connectionChanged(kind: String) {
+  private fun connectionChanged(kind: Connection.Kind) {
     changed(Change.Connection)
     onMain {
       downloads.connectionChanged(kind)
-      if (kind != "offline") filler.follow(player.currentPosition)
+      if (kind != Connection.Kind.Offline) filler.follow(player.currentPosition)
     }
-    if (kind != "offline") refreshCatalog()
+    if (kind != Connection.Kind.Offline) refreshCatalog()
   }
 
   private fun refreshCatalog() {

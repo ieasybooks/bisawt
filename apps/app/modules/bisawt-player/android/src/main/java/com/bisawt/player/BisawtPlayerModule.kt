@@ -51,7 +51,7 @@ class BisawtPlayerModule : Module() {
 
     Function("toggleFavourite") { reciter: String -> playback.favourites.toggle(reciter) }
 
-    Function("getConnection") { playback.connection.kind }
+    Function("getConnection") { playback.connection.kind.value }
 
     Function("getOnPhone") { reciter: String -> playback.onPhone(reciter) }
 
