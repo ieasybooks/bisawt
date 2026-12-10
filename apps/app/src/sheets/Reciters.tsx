@@ -10,6 +10,7 @@ import { t, type Lang } from "../i18n";
 import { ayahReached, useNote, usePlayable } from "../listen/recitation";
 import { useFavourites } from "../player";
 import { SECONDARY, useTheme } from "../theme";
+import { chosen } from "../ui/a11y";
 import { captionSize, uiFont } from "../ui/fonts";
 import { StarIcon } from "../ui/icons";
 import { list, ListHeading } from "../ui/List";
@@ -152,7 +153,7 @@ function Row({
         onPress={dim ? onDimmed : onPick}
         style={styles.who}
         accessibilityRole="button"
-        accessibilityState={{ selected: current }}
+        {...chosen(current)}
         // A screen reader hears why at once, as it can't see the row dim.
         accessibilityLabel={[name, t(lang, reciter.style), ...(dim ? [reason] : [])].join(comma)}
       >

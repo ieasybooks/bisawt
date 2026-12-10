@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import type { Lang } from "../i18n";
 import { useTheme } from "../theme";
+import { chosen } from "./a11y";
 import { uiFont } from "./fonts";
 
 /** The mocks' pill: filled, outlined in ink when chosen, or a quiet outline for Cancel. */
@@ -29,7 +30,7 @@ export function Chip({
     <Box
       onPress={onPress}
       accessibilityRole={onPress ? "button" : undefined}
-      accessibilityState={on === undefined || !onPress ? undefined : { selected: on }}
+      {...(on === undefined || !onPress ? {} : chosen(on))}
       style={[
         styles.chip,
         {
