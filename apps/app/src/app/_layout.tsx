@@ -1,6 +1,7 @@
 import { useFonts } from "expo-font";
 import { LocaleProvider, Stack, usePathname } from "expo-router";
 import { useEffect } from "react";
+import { dirOf } from "../i18n";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useLang, web } from "../lang";
 import { useKeptPage } from "../page";
@@ -25,7 +26,7 @@ export default function RootLayout() {
 function Root() {
   const lang = useLang();
   const { palette } = useTheme();
-  const dir = lang === "ar" ? "rtl" : "ltr";
+  const dir = dirOf(lang);
   // The web's checks wait for this before they touch a page rendered ahead of time.
   const hydrated = useHydrated();
   const screenOptions = useScreenOptions();

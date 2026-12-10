@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { DOCUMENT_START, preferredLang, serve, withHead } from "./serve";
-import { WORKER_DIR, type Site } from "./site";
+import { preferredLang, serve, withHead } from "./serve";
+import { DOCUMENT_START, WORKER_DIR, type Site } from "./site";
 
 const site: Site = {
   reciters: [{ id: "alafasy", name: { ar: "مشاري العفاسي", en: "Mishary Alafasy" }, style: "murattal" }],

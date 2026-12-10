@@ -19,6 +19,9 @@ export type Site = {
 };
 export const SITE_FILE = `/${WORKER_DIR}/site.json`;
 
+/** How every page the export renders starts (app/+html.tsx); the Worker writes a page's head right after, ahead of its styles. */
+export const DOCUMENT_START = '<!DOCTYPE html><html><head><meta charSet="utf-8"/>';
+
 /** The pages the export renders that the Worker serves, in each language: the listen page, a surah's, and each text page. */
 export type Shell = "listen" | "surah" | PageName;
 export const shellPath = (lang: Lang, shell: Shell) => `/${WORKER_DIR}/${lang}/${shell}.html`;

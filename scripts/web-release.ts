@@ -39,8 +39,8 @@ import { iconTags, missingTags, surahPicture } from "../apps/app/src/pages";
 import { paths, SITE } from "../apps/app/src/paths";
 import { AUDIO_BASE } from "../apps/app/src/player/config";
 import { gradientOf, STATIC_SKY, STOPS } from "../apps/app/src/theme/sky";
-import { DOCUMENT_START } from "../apps/app/worker/serve";
 import {
+  DOCUMENT_START,
   HASH,
   HASHED_DIRS,
   IMMUTABLE,

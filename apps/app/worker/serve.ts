@@ -14,24 +14,20 @@
 //   browser's language, as the app does.
 //
 // See docs/web-deployment.md.
-import type { Lang } from "../src/i18n";
+import { dirOf, type Lang } from "../src/i18n";
 import { headTags, pageAt, unlistedTags, type WebPage } from "../src/pages";
 import { langOfPath, paths } from "../src/paths";
-import { missingPath, REVALIDATE, shellPath, SITE_FILE, type Shell, type Site } from "./site";
+import { DOCUMENT_START, missingPath, REVALIDATE, shellPath, SITE_FILE, type Shell, type Site } from "./site";
 
 /** Workers' static assets, apps/app/dist. */
 export type Assets = { fetch(request: Request | string): Promise<Response> };
 
 const shellOf = (page: WebPage): Shell => (page.kind === "listen" ? "listen" : page.kind === "text" ? page.name : "surah");
 
-/** How every page the export renders starts (app/+html.tsx); its head goes right after, ahead of its styles. */
-export const DOCUMENT_START = '<!DOCTYPE html><html><head><meta charSet="utf-8"/>';
-
 /** A page the export rendered, in its language and direction, with `head` written in. */
 export function withHead(html: string, lang: Lang, head: string): string {
   if (!html.startsWith(DOCUMENT_START)) throw new Error("the page doesn't start as app/+html.tsx writes it");
-  const dir = lang === "ar" ? "rtl" : "ltr";
-  return `<!DOCTYPE html><html lang="${lang}" dir="${dir}"><head><meta charSet="utf-8"/>${head}${html.slice(DOCUMENT_START.length)}`;
+  return `<!DOCTYPE html><html lang="${lang}" dir="${dirOf(lang)}"><head><meta charSet="utf-8"/>${head}${html.slice(DOCUMENT_START.length)}`;
 }
 
 /**

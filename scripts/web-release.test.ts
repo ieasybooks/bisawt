@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { afterEach, expect, test } from "vitest";
-import { DOCUMENT_START } from "../apps/app/worker/serve";
+import { DOCUMENT_START } from "../apps/app/worker/site";
 import { encodedAssetAddresses, headersFor, inlineScripts, limitProblems, missingPage, sitemap, takePages } from "./web-release.ts";
 
 const dirs: string[] = [];

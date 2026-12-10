@@ -3,6 +3,8 @@
 export const LANGS = ["ar", "en"] as const;
 export type Lang = (typeof LANGS)[number];
 export const isLang = (value: unknown): value is Lang => LANGS.includes(value as Lang);
+/** Which way a language's text runs, for the page's dir. */
+export const dirOf = (lang: Lang) => (lang === "ar" ? "rtl" : "ltr");
 
 const ar = {
   appName: "بصوت",
