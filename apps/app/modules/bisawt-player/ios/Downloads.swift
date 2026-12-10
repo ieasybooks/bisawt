@@ -146,7 +146,10 @@ final class Downloads: NSObject {
     }
     for (sha, file) in wanted where tasks[sha] == nil && failures[sha, default: 0] < 3 && !FileManager.default.fileExists(atPath: Files.downloaded(sha).path) {
       // A surah kept as it streamed needn't be fetched again.
-      if cache.take(sha, to: Files.downloaded(sha)) { continue }
+      if cache.take(sha, to: Files.downloaded(sha)) {
+        onPhone = true
+        continue
+      }
       guard !stalled.contains(sha), let session = sessions[file.when] else { continue }
       let task =
         resumeData.removeValue(forKey: sha).map(session.downloadTask(withResumeData:))
@@ -238,8 +241,12 @@ extension Downloads: URLSessionDownloadDelegate {
     do {
       try FileManager.default.moveItem(at: location, to: Files.downloaded(sha))
     } catch {
-      log.error("download \(sha, privacy: .public): \(error, privacy: .public)")
+      return log.error("download \(sha, privacy: .public): \(error, privacy: .public)")
     }
+    // Said as it lands, also when iOS woke the app for it before the tasks running are known: the last of a staying
+    // reciter's new files lets him take them (Player.settle).
+    written[sha] = nil
+    publish(onPhone: true)
   }
 
   func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
@@ -252,6 +259,5 @@ extension Downloads: URLSessionDownloadDelegate {
       resumeData[sha] = (error as? URLError)?.downloadTaskResumeData
     }
     sync()
-    if error == nil { publish(onPhone: true) }
   }
 }
