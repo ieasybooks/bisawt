@@ -85,6 +85,7 @@ const ar = {
   opensAyat: "فتح آيات هذه السورة",
   favourited: "أُضيف إلى المفضّلة",
   unfavourited: "أُزيل من المفضّلة",
+  confirmRemove: "اضغط مرة أخرى لحذف تنزيل {reciter}",
 } as const;
 
 export type StringKey = keyof typeof ar;
@@ -170,6 +171,7 @@ const en: Record<StringKey, string> = {
   opensAyat: "Opens this surah's ayat",
   favourited: "Added to favourites",
   unfavourited: "Removed from favourites",
+  confirmRemove: "Tap again to remove {reciter}'s download",
 };
 
 const STRINGS: Record<Lang, Record<StringKey, string>> = { ar, en };

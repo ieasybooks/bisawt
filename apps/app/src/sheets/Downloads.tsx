@@ -5,12 +5,13 @@
 // mobile data the row itself asks: now, or on Wi-Fi.
 import type { Reciter } from "@bisawt/catalog";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View, type TextInstance } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { size, t, type Lang } from "../i18n";
 import { useConnection } from "../player";
 import type { Download, Downloads as Store } from "../player/api";
 import { MUTED, SECONDARY, useTheme } from "../theme";
+import { announce, focusOn, spoken } from "../ui/a11y";
 import { Arc } from "../ui/Arc";
 import { Chip } from "../ui/Chip";
 import { captionSize, uiFont } from "../ui/fonts";
@@ -57,7 +58,11 @@ export function Downloads({
     const kind = status(id).kind;
     setAsking(null);
     if (kind === "kept") {
-      if (confirming !== id) return setConfirming(id);
+      if (confirming !== id) {
+        // The row asks for a second tap aloud: a screen reader doesn't read its new label again by itself.
+        announce(t(lang, "confirmRemove", { reciter: reciter.name[lang] }));
+        return setConfirming(id);
+      }
       setConfirming(null);
       setDraining((d) => new Set(d).add(id));
       setTimeout(() => setDraining((d) => new Set([...d].filter((x) => x !== id))), DRAIN_MS);
@@ -125,6 +130,11 @@ function Row({
   onStart(when: "now" | "wifi"): void;
 }) {
   const { palette } = useTheme();
+  // On mobile data the row asks below it: a screen reader's focus goes to the question.
+  const question = useRef<TextInstance>(null);
+  useEffect(() => {
+    if (asking) focusOn(question.current);
+  }, [asking]);
   const total = bytesOf(reciter);
   const name = reciter.name[lang];
   const style = t(lang, reciter.style);
@@ -135,7 +145,7 @@ function Row({
     line = `${style} · ${t(lang, "removing")}`;
     icon = <Drain />;
   } else if (download.kind === "kept") {
-    label = t(lang, "removeDownload", { reciter: name });
+    label = t(lang, confirming ? "confirmRemove" : "removeDownload", { reciter: name });
     icon = confirming ? <Chip label={t(lang, "remove")} lang={lang} on style={styles.remove} /> : <KeptIcon />;
   } else if (download.kind === "downloading") {
     const p = Math.min(1, download.bytes / total);
@@ -152,7 +162,8 @@ function Row({
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        // What a tap does, then what the row shows: the style tells a reciter's two recordings apart.
+        accessibilityLabel={spoken(lang, label, line)}
         style={[list.row, styles.row, { borderBottomColor: palette.sep }, draining && styles.gone]}
       >
         <View style={styles.who}>
@@ -163,7 +174,11 @@ function Row({
       </Pressable>
       {asking && (
         <View style={[styles.ask, { borderBottomColor: palette.sep }]}>
-          <Text style={[styles.askText, { fontFamily: uiFont(lang), color: palette.ink }]}>
+          <Text
+            ref={question}
+            style={[styles.askText, { fontFamily: uiFont(lang), color: palette.ink }]}
+            {...(Platform.OS === "web" ? { tabIndex: -1 } : {})}
+          >
             {t(lang, "onCellular", { size: size(total, lang) })}
           </Text>
           <View style={styles.chips}>
