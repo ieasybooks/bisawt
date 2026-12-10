@@ -34,6 +34,10 @@ async function still(page: Page) {
 
 const ring = (page: Page) => page.getByText(/^(الآية|Ayah|البسملة|Basmala)/).last();
 
+/** Checks the player holds `surah`, as the dial says it to a screen reader: at a surah's start the ring says only "Basmala". */
+const inHand = (page: Page, surah: string) =>
+  expect(dial(page)).toHaveAttribute("aria-valuetext", new RegExp(`^${surah}, Surah \\d+, (playing|paused)`));
+
 /** A listener who left off at `ayah` of a surah, in a reciter's voice: they followed its link (`/en/<reciter>/<surah>/<ayah>`). */
 async function leftOff(page: Page, path: string, ayah: number) {
   await open(page, path);
@@ -60,7 +64,7 @@ test("opens on the last surah, and a tap on another surah takes the dial there",
   await expect(ring(page)).toHaveText("Ayah 45 of 110");
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
   await row(page, "Maryam").click();
-  await expect(ring(page)).toContainText("of 98");
+  await inHand(page, "Maryam");
 });
 
 test("the dial is one control to screen readers and the keyboard, which turn it a surah at a time and play the one in the middle", async ({
@@ -77,7 +81,6 @@ test("the dial is one control to screen readers and the keyboard, which turn it 
   await page.waitForTimeout(6000);
   await expect(dial(page)).toHaveAttribute("aria-valuetext", "Ali 'Imran, Surah 3");
   await page.keyboard.press("Enter");
-  await expect(ring(page)).toContainText("of 200");
   await expect(dial(page)).toHaveAttribute("aria-valuetext", "Ali 'Imran, Surah 3, paused");
   // Its 114 rows aren't in the way: the next stop is the ring.
   await page.keyboard.press("Tab");
@@ -140,13 +143,14 @@ test("on a wide screen another surah from a link's page starts at its own place,
   await row(page, "Ali 'Imran").click();
   await expect(page).toHaveURL(/\/en\/alafasy\/ali-imran$/);
   await page.waitForTimeout(1000);
-  await expect(ring(page)).toHaveText(/^Ayah 1 of 200/);
+  // Before Alafasy's basmala, which starts 133 ms in.
+  await expect(ring(page)).toHaveText("Basmala");
 });
 
 test("a link to a reciter the catalog lacks opens the surah, and the address follows from there", async ({ page, isMobile }) => {
   test.skip(isMobile, "phones cover the dial with the ayat");
   await open(page, "/en/nobody/al-kahf");
-  await expect(ring(page)).toHaveText(/ of 110/);
+  await inHand(page, "Al-Kahf");
   await row(page, "Maryam").click();
   await expect(page).toHaveURL(/\/en\/muaiqly\/maryam$/);
 });
@@ -173,10 +177,11 @@ test("going forward to a surah's ayat opens that surah, though another played si
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(/\/en$/);
   await row(page, "Maryam").click();
-  await expect(ring(page)).toContainText("of 98");
+  await inHand(page, "Maryam");
   await page.goForward();
   await expect(page).toHaveURL(/\/al-kahf$/);
-  await expect(ring(page)).toContainText("of 110");
+  // The ayat cover the dial; their title names the surah in hand.
+  await expect(page.getByRole("heading", { name: /^Al-Kahf, / })).toBeVisible();
 });
 
 test("a shared link opens the surah, in that voice, at that ayah, paused", async ({ page }) => {
@@ -186,6 +191,19 @@ test("a shared link opens the surah, in that voice, at that ayah, paused", async
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
   await expect(page.getByText("Mishary Alafasy", { exact: true }).first()).toBeVisible();
   await expect(page).toHaveTitle("Al-Kahf · Mishary Alafasy · Bisawt");
+});
+
+test("before the recitation reaches an ayah, the ring says what the ayat page lights, to screen readers too", async ({ page }) => {
+  // A link opens Al-Kahf at its start, before Alafasy's basmala, which starts 85 ms in.
+  await open(page, "/en/alafasy/al-kahf");
+  await expect(ring(page)).toHaveText("Basmala");
+  await expect(page.getByRole("button", { name: "Play" })).toHaveAccessibleDescription(/^Basmala /);
+  await expect(page.getByRole("button", { name: /^بِسْمِ/ })).toHaveAttribute("aria-current", "true");
+  // Al-Banna starts Al-Baqarah with no basmala: the page lights ayah 1, and the ring says so.
+  await open(page, "/ar/banna/al-baqarah");
+  await expect(ring(page)).toHaveText("الآية ١ من ٢٨٦");
+  await expect(page.getByRole("button", { name: "تشغيل" })).toHaveAccessibleDescription(/^الآية ١ من ٢٨٦ /);
+  await expect(page.getByRole("button", { name: /^الآية ١:/ })).toHaveAttribute("aria-current", "true");
 });
 
 test("a link's ayah leaves the address once opened, so a reload resumes where the listener got to", async ({ page }) => {
@@ -336,7 +354,7 @@ test("search finds a surah by any spelling, and Return plays the top one", async
   await field.fill("yaseen");
   await expect(page.getByText("36 · Mishary Alafasy")).toBeVisible();
   await field.press("Enter");
-  await expect(ring(page)).toContainText("of 83");
+  await inHand(page, "Ya-Sin");
 });
 
 test("a sleep timer counts from when it is set", async ({ page }) => {

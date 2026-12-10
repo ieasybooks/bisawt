@@ -168,7 +168,7 @@ test("pages run under their Content-Security-Policy, Skia's ayat included, with 
 test("a surah's link opens that surah, though the page was rendered with another", async ({ page, isMobile }) => {
   test.skip(isMobile, "the same on phones, where the ayat cover the dial");
   await visit(page, "/ar/muaiqly/al-baqarah");
-  await expect(page.getByText(/^الآية/).last()).toHaveText("الآية ١ من ٢٨٦");
+  await expect(page.getByRole("slider", { name: "السور" })).toHaveAttribute("aria-valuetext", /^البقرة،/);
   await page.waitForTimeout(1000);
   await expect(page).toHaveURL(/\/ar\/muaiqly\/al-baqarah$/);
 });

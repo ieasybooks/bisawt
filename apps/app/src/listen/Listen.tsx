@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, BackHandler, Platform, StyleSheet, View, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ayat, SetAhead } from "../ayat/Ayat";
+import { litBlock } from "../ayat/layout";
 import { Downloads } from "../sheets/Downloads";
 import { Menu } from "../sheets/Menu";
 import { Reciters } from "../sheets/Reciters";
@@ -98,8 +99,10 @@ export function Listen() {
   const audio = reciter?.surahs[state.surah - 1];
   const duration = audio?.duration ?? position.duration;
   const ms = Math.min(position.ms, duration);
+  // The line names the block the ayat page lights, so the two agree before the recitation reaches an ayah.
+  const lit = litBlock(state.surah, state.ayah, audio);
   const line: [string, string] = [
-    state.ayah === 0 ? t(lang, "basmala") : t(lang, "ayahOf", { n: state.ayah ?? 1, count: SURAHS[state.surah - 1]!.ayat }),
+    lit === 0 ? t(lang, "basmala") : t(lang, "ayahOf", { n: lit, count: SURAHS[state.surah - 1]!.ayat }),
     t(lang, "timeOf", { t: clock(ms, lang), d: clock(duration, lang) }),
   ];
 
