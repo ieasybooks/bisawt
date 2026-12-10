@@ -17,7 +17,7 @@
 import type { ReciterInfo } from "@bisawt/catalog";
 import type { PageName } from "../src/about/texts";
 import type { Lang } from "../src/i18n";
-import { headTags, pageAt, unlistedSurahAt, unlistedTags, type WebPage } from "../src/pages";
+import { headTags, pageAt, unlistedTags, type WebPage } from "../src/pages";
 import { langOfPath, paths } from "../src/paths";
 
 /** Workers' static assets, apps/app/dist. */
@@ -126,21 +126,20 @@ export function serve(assets: Assets) {
     if (page && "redirect" in page) {
       return new Response(null, { status: 308, headers: { Location: page.redirect + url.search, "Cache-Control": REVALIDATE } });
     }
-    const unlisted = page ? null : unlistedSurahAt(url.pathname, known.reciters);
     // An address without a language is missing in the browser's.
-    const named = page?.lang ?? unlisted?.lang ?? langOfPath(url.pathname);
+    const named = langOfPath(url.pathname);
     const lang = named ?? preferredLang(request.headers.get("accept-language"));
-    const html = page
-      ? withHead(await read(url, shellPath(lang, shellOf(page))), lang, headTags(page))
-      : unlisted
-        ? withHead(await read(url, shellPath(lang, "surah")), lang, unlistedTags(lang, unlisted.surah))
-        : await read(url, missingPath(lang));
+    const html = !page
+      ? await read(url, missingPath(lang))
+      : "unlisted" in page
+        ? withHead(await read(url, shellPath(lang, "surah")), lang, unlistedTags(lang, page.unlisted.surah))
+        : withHead(await read(url, shellPath(lang, shellOf(page))), lang, headTags(page));
     const headers = {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": REVALIDATE,
       ...securityHeaders(known),
       ...(named ? {} : { Vary: "Accept-Language" }),
     };
-    return new Response(request.method === "HEAD" ? null : html, { status: page || unlisted ? 200 : 404, headers });
+    return new Response(request.method === "HEAD" ? null : html, { status: page ? 200 : 404, headers });
   };
 }

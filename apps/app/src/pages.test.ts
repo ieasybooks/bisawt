@@ -24,7 +24,6 @@ test("an unknown reciter, surah or ayah is no page, nor is any other address", (
   for (const path of [
     "/",
     "/fr",
-    "/ar/nobody/al-kahf",
     "/ar/alafasy/al-kahaf",
     "/ar/alafasy/115",
     "/ar/alafasy/al-kahf/111",
@@ -38,6 +37,12 @@ test("an unknown reciter, surah or ayah is no page, nor is any other address", (
     "/ar//al-kahf",
   ])
     expect(at(path), path).toBeNull();
+});
+
+test("a surah's address for a reciter the build doesn't list is that surah's, unlisted, while his id could be one", () => {
+  expect(at("/ar/nobody/al-kahf")).toEqual({ unlisted: { lang: "ar", surah: 18 } });
+  expect(at("/en/nobody/al-kahf/110")).toEqual({ unlisted: { lang: "en", surah: 18 } });
+  for (const path of ["/ar/No_body/al-kahf", "/ar/nobody/al-kahf/111", "/ar/nobody/al-kahaf"]) expect(at(path), path).toBeNull();
 });
 
 test("an address with a trailing slash, or a surah by its number, moves to the page's own", () => {

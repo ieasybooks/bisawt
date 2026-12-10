@@ -3,7 +3,7 @@
 // Worker (apps/app/worker) writes each address's head into the page the export
 // rendered for its kind, and the app titles the browser's tab with the same
 // words. See docs/web-deployment.md.
-import { SURAHS, type ReciterInfo } from "@bisawt/catalog";
+import { ReciterInfo, SURAHS } from "@bisawt/catalog";
 import { PAGES, TEXTS, type PageName } from "./about/texts";
 import { isLang, t, type Lang } from "./i18n";
 import { paths, SITE, surahOfSlug, surahSlug } from "./paths";
@@ -16,9 +16,15 @@ export type WebPage =
 
 /**
  * The page at `pathname`, or the address it lives at now: without a trailing slash, and a surah by its name
- * rather than its number. Null where there is none: an unknown reciter, surah or ayah, or any other address.
+ * rather than its number. A surah's address for a reciter the build's catalog doesn't list is `unlisted`: the
+ * apps and the web take new reciters from the catalog in our storage before the site is deployed again, and
+ * share their links, and the page waits for the refreshed catalog (listen/address.ts). Null where there is no
+ * page: an unknown surah or ayah, or any other address.
  */
-export function pageAt(pathname: string, reciters: readonly ReciterInfo[]): WebPage | { redirect: string } | null {
+export function pageAt(
+  pathname: string,
+  reciters: readonly ReciterInfo[],
+): WebPage | { redirect: string } | { unlisted: { lang: Lang; surah: number } } | null {
   // Slashes at the start go too: "//elsewhere.example/" kept them would send the browser off the site.
   if (pathname.length > 1 && pathname.endsWith("/")) return { redirect: `/${pathname.replace(/^\/+|\/+$/g, "")}` };
   const [lang, ...rest] = pathname.split("/").slice(1);
@@ -28,31 +34,19 @@ export function pageAt(pathname: string, reciters: readonly ReciterInfo[]): WebP
     const name = PAGES.find((page) => page === rest[0]);
     return name ? { kind: "text", lang, name } : null;
   }
-  const [id, slug = "", ayahPart, ...more] = rest;
-  const reciter = reciters.find((r) => r.id === id);
+  const [id = "", slug = "", ayahPart, ...more] = rest;
   const surah = surahOfSlug(slug);
-  if (!reciter || !surah || more.length) return null;
+  if (!surah || more.length) return null;
   let ayah: number | null = null;
   if (ayahPart !== undefined) {
     if (!/^[1-9]\d*$/.test(ayahPart) || Number(ayahPart) > SURAHS[surah - 1]!.ayat) return null;
     ayah = Number(ayahPart);
   }
-  if (slug !== surahSlug(surah)) return { redirect: paths.surah(lang, reciter.id, surah, ayah ?? undefined) };
+  const reciter = reciters.find((r) => r.id === id);
+  const canonical = slug === surahSlug(surah);
+  if (!reciter) return canonical && ReciterInfo.shape.id.safeParse(id).success ? { unlisted: { lang, surah } } : null;
+  if (!canonical) return { redirect: paths.surah(lang, reciter.id, surah, ayah ?? undefined) };
   return { kind: "surah", lang, reciter, surah, ayah };
-}
-
-/**
- * A surah's address whose reciter the build's catalog doesn't list: the apps and the web take new reciters from
- * the catalog in our storage before the site is deployed again, and share their links. The page waits for the
- * refreshed catalog (listen/address.ts). Null for any other address.
- */
-export function unlistedSurahAt(pathname: string, reciters: readonly ReciterInfo[]): { lang: Lang; surah: number } | null {
-  const [lang, id = "", slug = "", ayahPart, ...more] = pathname.split("/").slice(1);
-  if (!isLang(lang) || more.length || !/^[a-z0-9-]+$/.test(id) || reciters.some((r) => r.id === id)) return null;
-  const surah = surahOfSlug(slug);
-  if (!surah || slug !== surahSlug(surah)) return null;
-  if (ayahPart !== undefined && (!/^[1-9]\d*$/.test(ayahPart) || Number(ayahPart) > SURAHS[surah - 1]!.ayat)) return null;
-  return { lang, surah };
 }
 
 /** A page's address in a language: an ayah's page in another language is that ayah's. */
