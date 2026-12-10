@@ -62,6 +62,9 @@ final class Library: @unchecked Sendable {
   /// A reciter as the fetched catalog has him, which may differ from the one the player plays while he stays.
   func fetchedReciter(_ id: String) -> Reciter? { fetched.wrapped.byId[id] }
 
+  /// A reciter's surahs as the player plays them and as the fetched catalog has them: what his download keeps.
+  func recordings(of id: String) -> [SurahAudio] { (reciter(id)?.surahs ?? []) + (fetchedReciter(id)?.surahs ?? []) }
+
   /// A surah of the player's reciter, whom the rules keep in the catalog.
   func audio(_ reciter: String, _ surah: Int) -> SurahAudio { self.reciter(reciter)!.surahs[surah - 1] }
 

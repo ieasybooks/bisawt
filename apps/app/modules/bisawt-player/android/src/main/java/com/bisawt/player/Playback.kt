@@ -301,7 +301,7 @@ class Playback private constructor(private val context: Context) {
   fun startDownload(reciter: String, wifi: Boolean) = onMain { catalog.fetchedReciter(reciter)?.let { downloads.start(it, wifi) } }
 
   /** Stops a reciter's download, or removes a kept one. */
-  fun removeDownload(reciter: String) = onMain { catalog.reciter(reciter)?.let { downloads.remove(it) } }
+  fun removeDownload(reciter: String) = onMain { downloads.remove(reciter) }
 
   /** The surahs of `reciter` that play with no connection. */
   fun onPhone(reciter: String): List<Int> =

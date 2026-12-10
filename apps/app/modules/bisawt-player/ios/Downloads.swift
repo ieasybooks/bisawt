@@ -160,9 +160,9 @@ final class Downloads: NSObject {
       task.resume()
     }
     // A removed reciter's files, and files a refreshed catalog replaced once the reciter no longer stays on them.
-    let staying = Set(asked.keys.flatMap { library.reciter($0)?.surahs.map(\.sha256) ?? [] })
+    let kept = Set(asked.keys.flatMap { library.recordings(of: $0).map(\.sha256) })
     for file in (try? FileManager.default.contentsOfDirectory(at: Files.downloads, includingPropertiesForKeys: nil)) ?? []
-    where wanted[file.deletingPathExtension().lastPathComponent] == nil && !staying.contains(file.deletingPathExtension().lastPathComponent) {
+    where !kept.contains(file.deletingPathExtension().lastPathComponent) {
       try? FileManager.default.removeItem(at: file)
       onPhone = true
     }
@@ -209,7 +209,7 @@ final class Downloads: NSObject {
     log.error("download of \(reciter, privacy: .public) stopped: \(sha, privacy: .public) can't be fetched")
     asked[reciter] = nil
     save()
-    cache.give((library.reciter(reciter)?.surahs ?? []) + (library.fetchedReciter(reciter)?.surahs ?? []))
+    cache.give(library.recordings(of: reciter))
     sync()
   }
 }

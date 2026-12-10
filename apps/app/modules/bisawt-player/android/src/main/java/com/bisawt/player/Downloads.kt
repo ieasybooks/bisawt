@@ -105,10 +105,9 @@ internal class Downloads(
     DownloadService.startForeground(context, DownloadsService::class.java)
   }
 
-  fun remove(reciter: Reciter) {
-    forWifi(reciter.id, false)
-    // The surahs he stays on, and the new ones coming.
-    (reciter.surahs + (catalog.fetchedReciter(reciter.id)?.surahs ?: emptyList())).forEach { manager.removeDownload(it.file) }
+  fun remove(reciter: String) {
+    forWifi(reciter, false)
+    catalog.recordings(reciter).forEach { manager.removeDownload(it.file) }
   }
 
   /** The reciters with a download, whole or not. */
@@ -294,11 +293,8 @@ internal class Downloads(
     if ((reciter in stopping()) != on) saved.edit().putStringSet(STOPPING, if (on) stopping() + reciter else stopping() - reciter).commit()
   }
 
-  /** A download's surah, as the fetched catalog has it, or as a reciter staying on his has it. */
-  private fun surah(download: Download): SurahAudio? {
-    val reciter = download.request.data.decodeToString()
-    return listOfNotNull(catalog.fetchedReciter(reciter), catalog.reciter(reciter)).firstNotNullOfOrNull { r -> r.surahs.find { it.file == download.request.id } }
-  }
+  /** A download's surah. */
+  private fun surah(download: Download): SurahAudio? = catalog.recordings(download.request.data.decodeToString()).find { it.file == download.request.id }
 
   /** Says every reciter with a download, as the screens' Download type has it, in JSON. */
   private fun refresh() {
