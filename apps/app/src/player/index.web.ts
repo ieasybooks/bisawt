@@ -62,7 +62,9 @@ const player: WebPlayer | null = browser
         },
       },
       kept(),
-      new Audio(),
+      // Paused at the surah it opens on, a page would otherwise buffer megabytes of a recording nobody may play
+      // (6.5 MB of Al-Baqarah in its first 15 seconds); it reads the file's header until a tap plays it.
+      Object.assign(new Audio(), { preload: "metadata" }),
       (state) => {
         localStorage.setItem(SAVED, JSON.stringify({ reciter: state.reciter, surah: state.surah, places: state.places }));
         changed();
