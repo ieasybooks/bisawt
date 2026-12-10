@@ -31,10 +31,16 @@ const REACH = 7;
 
 /** A row's size at `d` rows from the middle, as the mocks' 40 px name at the middle over a 24 px one. */
 const scaleAt = (d: number) => (d <= 1 ? 40 - 16.2 * d : Math.max(12, 26 - 2.2 * d)) / 24;
+/** Where scaleAt reaches its smallest. */
+const SMALLEST_AT = (26 - 12) / 2.2;
+/** How near the middle a playing surah's row shows no mark under it. */
+const MARKED_PAST = 0.5;
 const opacityAt = (d: number, playing: boolean) => (playing ? Math.max(0.92, 1 - 0.21 * d) : Math.max(0.07, 1 - 0.21 * d));
 /** On the web, rows snap to the middle with CSS (snapToInterval is the phones'). */
 const SNAP = { scrollSnapAlign: "center" } as object;
-const DISTANCES = [-REACH, -6.37, -6, -5, -4, -3, -2, -1, -0.51, -0.5, 0, 0.5, 0.51, 1, 2, 3, 4, 5, 6, 6.37, REACH];
+/** The lens's points, in rows either side of the middle: each row, and either side of where scaleAt and the mark turn. */
+const SIDE = [MARKED_PAST, MARKED_PAST + 0.01, 1, 2, 3, 4, 5, 6, SMALLEST_AT, REACH];
+const DISTANCES = [...SIDE.map((d) => -d).reverse(), 0, ...SIDE];
 /** A screen reader's swipes turn the dial; on Android it has to be told they can. iOS asks for no list. */
 const ACTIONS = Platform.OS === "android" ? [{ name: "increment" }, { name: "decrement" }, { name: "activate" }] : [];
 /** The keyboard turns it as it looks: down the list to the surahs after. */
@@ -342,7 +348,7 @@ const Row = memo(function Row({
       scale: by(scaleAt),
       opacity: by((d) => opacityAt(Math.min(d, REACH), playing)),
       number: by((d) => Math.min(1, d) * 0.6),
-      mark: by((d) => (playing && d > 0.5 ? 1 : 0)),
+      mark: by((d) => (playing && d > MARKED_PAST ? 1 : 0)),
     };
   }, [n, y, row, playing]);
   return (
@@ -390,7 +396,7 @@ const styles = StyleSheet.create({
   names: { flex: 1, alignItems: "center" },
   name: { alignItems: "center" },
   arabic: madinaText(24, 40),
-  english: { fontFamily: "Inter_400Regular", fontSize: 17, lineHeight: 22 },
+  english: { fontFamily: uiFont("en"), fontSize: 17, lineHeight: 22 },
   under: { ...madinaText(13, 22), opacity: 0.75 },
   mark: { position: "absolute", left: 0, right: 0, bottom: 1, height: 1 },
   dim: { opacity: 0.3 },

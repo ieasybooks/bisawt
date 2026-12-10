@@ -134,7 +134,7 @@ function Button({
 }
 
 const styles = StyleSheet.create({
-  bar: { height: 44 },
+  bar: { height: BAR_BUTTON.height },
   head: {
     ...StyleSheet.absoluteFill,
     flexDirection: "row",
