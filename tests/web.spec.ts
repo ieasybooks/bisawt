@@ -354,6 +354,35 @@ test("a sheet takes the focus as it opens, hides the page under it, and gives th
   await expect(page.getByRole("button", { name: /^Choose the reciter: Mishary Alafasy/ })).toBeFocused();
 });
 
+test("screen readers get each control's name and state in Arabic, and hear what a tap changed out of sight", async ({ page }) => {
+  await leftOff(page, "/en/alafasy/al-baqarah/250", 250);
+  await open(page, "/ar");
+  await expect(page.getByRole("button", { name: "اختر القارئ: مشاري العفاسي، مرتّل" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "تشغيل" })).toHaveAccessibleDescription(/^الآية ٢٥٠ من ٢٨٦ · /);
+
+  await page.getByRole("button", { name: "المزيد" }).click();
+  await expect(page.getByRole("button", { name: "السماء" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("button", { name: "داكن" })).toHaveAttribute("aria-current", "false");
+  await page.getByRole("button", { name: "ربع ساعة" }).click();
+  await expect(page.getByText(/^تتوقف التلاوة بعد/)).toBeFocused();
+  await page.getByRole("button", { name: "إلغاء" }).click();
+  await expect(page.getByRole("button", { name: "آخر السورة" })).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: /^اختر القارئ/ }).click();
+  await expect(page.getByRole("button", { name: "مشاري العفاسي، مرتّل" })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("button", { name: "أضف إلى المفضّلة: مشاري العفاسي" }).click();
+  const said = page.locator('[aria-live="polite"]');
+  await expect(said).toHaveText("أُضيف إلى المفضّلة");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "بحث" }).click();
+  await page.getByRole("textbox").fill("يس");
+  await expect(page.getByRole("button", { name: "يس، السورة ٣٦، بصوت مشاري العفاسي" })).toBeVisible();
+  await page.getByRole("textbox").fill("zzzzqx");
+  await expect(said).toHaveText("لا سورة ولا قارئ بهذا الاسم");
+});
+
 test("Escape puts search away, even from its field", async ({ page }) => {
   await open(page, "/en");
   await page.getByRole("button", { name: "Search" }).click();
