@@ -49,8 +49,6 @@ internal class Downloads(
   private val mismatches = HashMap<String, Int>()
   /** New surahs of reciters staying on the ones they have that the server couldn't give, by file, until a download next starts or the player does. */
   private val later = HashSet<String>()
-  /** Reciters whose download stopped, while their surahs move. */
-  private val stopping = HashSet<String>()
 
   val manager =
     DownloadManager(context, storage.database, storage.downloaded, storage.downloading, Runnable::run).apply {
@@ -59,6 +57,8 @@ internal class Downloads(
       addListener(
         object : DownloadManager.Listener {
           override fun onInitialized(downloadManager: DownloadManager) {
+            // A stop the player's end cut short ends now, rather than the reciter's surahs being asked for again.
+            stopping().forEach { moveOut(it) }
             // Downloads left unfinished go on when the player starts again, and the surahs a downloaded reciter lacks
             // are asked for again, as a staying reciter's new ones the server couldn't give the last time.
             if (addMissing() || currentDownloads.isNotEmpty()) carryOn()
@@ -94,7 +94,7 @@ internal class Downloads(
 
   /** "wifi" waits for an unmetered network, which a Wi-Fi hotspot on mobile data isn't. */
   fun start(reciter: Reciter, wifi: Boolean) {
-    stopping -= reciter.id
+    stopping(reciter.id, false)
     mismatches.clear()
     later.clear()
     forWifi(reciter.id, wifi)
@@ -149,7 +149,10 @@ internal class Downloads(
   }
 
   /** Adds the surahs each of the `asked` reciters lacks, as the fetched catalog has them; says whether there was any. */
-  private fun addMissing(asked: Set<String> = asked()) = asked.mapNotNull(catalog::fetchedReciter).filter { it.id !in stopping }.map(::add).any { it }
+  private fun addMissing(asked: Set<String> = asked()): Boolean {
+    val stopping = stopping()
+    return asked.mapNotNull(catalog::fetchedReciter).filter { it.id !in stopping }.map(::add).any { it }
+  }
 
   /** Adds each surah not yet downloaded, named by its file and carrying its reciter for catalogChanged; says whether there was any. */
   private fun add(reciter: Reciter): Boolean {
@@ -219,17 +222,23 @@ internal class Downloads(
     manager.removeDownload(download.request.id)
   }
 
-  /** Stops the download of a reciter with a surah the server can't give. The surahs that arrived move to the 2 GB of surahs played. */
+  /** Stops the download of a reciter with a surah the server can't give. */
   private fun stop(failed: Download) {
     val reciter = failed.request.data.decodeToString()
-    if (!stopping.add(reciter)) return
+    if (reciter in stopping()) return
+    stopping(reciter, true)
     forWifi(reciter, false)
+    moveOut(reciter, failed.request.id)
+  }
+
+  /** The surahs that arrived of a stopped reciter's download, but `failed`, move to the 2 GB of surahs played; the rest go. */
+  private fun moveOut(reciter: String, failed: String? = null) {
     val arrived = ArrayList<Download>()
     manager.downloadIndex.getDownloads().use {
       while (it.moveToNext()) {
         val download = it.download
         if (download.request.data.decodeToString() != reciter) continue
-        if (download.state == Download.STATE_COMPLETED && download.request.id != failed.request.id) arrived += download
+        if (download.state == Download.STATE_COMPLETED && download.request.id != failed) arrived += download
         else manager.removeDownload(download.request.id)
       }
     }
@@ -237,7 +246,9 @@ internal class Downloads(
       for (download in arrived) surah(download)?.let { audio -> runCatching { storage.keepDownloaded(audio) } }
       main.post {
         // Unless it was asked for again meanwhile.
-        if (stopping.remove(reciter)) arrived.forEach { manager.removeDownload(it.request.id) }
+        if (reciter !in stopping()) return@post
+        stopping(reciter, false)
+        arrived.forEach { manager.removeDownload(it.request.id) }
       }
     }
     refresh()
@@ -273,6 +284,16 @@ internal class Downloads(
 
   private fun forWifi(reciter: String, wifi: Boolean) = saved.edit().putStringSet(WIFI, if (wifi) forWifi() + reciter else forWifi() - reciter).apply()
 
+  /**
+   * Reciters whose download stopped, while their surahs move: kept on the phone before any goes, as the player's end
+   * would otherwise leave the surahs that arrived looking like a download to carry on.
+   */
+  private fun stopping(): Set<String> = saved.getStringSet(STOPPING, null) ?: emptySet()
+
+  private fun stopping(reciter: String, on: Boolean) {
+    if ((reciter in stopping()) != on) saved.edit().putStringSet(STOPPING, if (on) stopping() + reciter else stopping() - reciter).commit()
+  }
+
   /** A download's surah, as the fetched catalog has it, or as a reciter staying on his has it. */
   private fun surah(download: Download): SurahAudio? {
     val reciter = download.request.data.decodeToString()
@@ -285,6 +306,7 @@ internal class Downloads(
     manager.downloadIndex.getDownloads().use { while (it.moveToNext()) downloads[it.download.request.id] = it.download }
     manager.currentDownloads.forEach { downloads[it.request.id] = it }
     val waitingForWifi = forWifi().takeIf { connection.kind != Connection.Kind.Wifi } ?: emptySet()
+    val stopping = stopping()
     val json = JSONObject()
     for (reciter in catalog.catalog.reciters) {
       if (reciter.id in stopping) continue
@@ -306,6 +328,7 @@ internal class Downloads(
 
   private companion object {
     const val WIFI = "downloadsForWifi"
+    const val STOPPING = "downloadsStopping"
     const val FOR_WIFI = 1
   }
 }
