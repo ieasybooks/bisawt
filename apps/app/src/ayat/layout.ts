@@ -20,21 +20,29 @@ function blocksOf(surah: number, text: readonly string[]): Block[] {
   return hasBasmala(surah) ? [{ ayah: 0, text: BASMALA, spoken: BASMALA }, ...blocks] : blocks;
 }
 
+/** How long the web waits to ask again for a surah's text that didn't load, as with a connection that dropped. */
+const RETRY_MS = 5000;
+
 /** A surah's blocks, at once where its text is at hand (always on the phones); on the web null until it loads. */
 export function useBlocks(surah: number): Block[] | null {
-  const [, loaded] = useState(0);
+  const [tries, setTries] = useState(0);
   const text = ayat(surah);
   useEffect(() => {
     if (text) return;
     let live = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     loadAyat(surah).then(
-      () => live && loaded((n) => n + 1),
-      (error: unknown) => console.warn(`Surah ${surah}'s text didn't load`, error),
+      () => live && setTries((n) => n + 1),
+      (error: unknown) => {
+        console.warn(`Surah ${surah}'s text didn't load`, error);
+        if (live) retry = setTimeout(() => setTries((n) => n + 1), RETRY_MS);
+      },
     );
     return () => {
       live = false;
+      clearTimeout(retry);
     };
-  }, [surah, text]);
+  }, [surah, text, tries]);
   return useMemo(() => (text ? blocksOf(surah, text) : null), [surah, text]);
 }
 
