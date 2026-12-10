@@ -41,6 +41,20 @@ export function pageAt(pathname: string, reciters: readonly ReciterInfo[]): WebP
   return { kind: "surah", lang, reciter, surah, ayah };
 }
 
+/**
+ * A surah's address whose reciter the build's catalog doesn't list: the apps and the web take new reciters from
+ * the catalog in our storage before the site is deployed again, and share their links. The page waits for the
+ * refreshed catalog (listen/address.ts). Null for any other address.
+ */
+export function unlistedSurahAt(pathname: string, reciters: readonly ReciterInfo[]): { lang: Lang; surah: number } | null {
+  const [lang, id = "", slug = "", ayahPart, ...more] = pathname.split("/").slice(1);
+  if (!isLang(lang) || more.length || !/^[a-z0-9-]+$/.test(id) || reciters.some((r) => r.id === id)) return null;
+  const surah = surahOfSlug(slug);
+  if (!surah || slug !== surahSlug(surah)) return null;
+  if (ayahPart !== undefined && (!/^[1-9]\d*$/.test(ayahPart) || Number(ayahPart) > SURAHS[surah - 1]!.ayat)) return null;
+  return { lang, surah };
+}
+
 /** A page's address in a language: an ayah's page in another language is that ayah's. */
 function pathOf(page: WebPage, lang = page.lang): string {
   if (page.kind === "listen") return paths.listen(lang);
@@ -123,6 +137,10 @@ export function headTags(page: WebPage): string {
   tags.push(meta("name", "twitter:card", "summary"));
   return tags.join("");
 }
+
+/** The head of a surah's page for a reciter the site doesn't list yet: the surah's name, kept out of search. */
+export const unlistedTags = (lang: Lang, surah: number) =>
+  `<title>${escape(`${SURAHS[surah - 1]![lang]} · ${t(lang, "appName")}`)}</title>${meta("name", "robots", "noindex")}`;
 
 /** The head of the page for an address that names none, which search engines leave out. */
 export const missingTags = (lang: Lang) => `<title>${escape(missingTitle(lang))}</title>${meta("name", "robots", "noindex")}`;

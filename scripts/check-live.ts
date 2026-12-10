@@ -10,7 +10,7 @@
 // - The sitemap and robots.txt are this build's, byte for byte.
 // - A page of each kind, in both languages, answers with itself, in its
 //   language, under its own title and address and the Content-Security-Policy,
-//   revalidated on each visit; an unknown reciter's address is a 404, and a
+//   revalidated on each visit; an unknown surah's address is a 404, and a
 //   hashed script is cached as immutable.
 // - The sampled surah's recording plays from our storage as the site's player
 //   asks for it: a ranged request from the site's origin, answered with its
@@ -83,8 +83,8 @@ export async function liveProblems(site: string, dist: string, fetchFn: Fetch): 
     if (response.headers.get("cache-control") !== REVALIDATE)
       problems.push(`${path} is cached as ${response.headers.get("cache-control")}`);
   }
-  const missing = await get(`/ar/nobody/al-kahf`);
-  if (missing.status !== 404) problems.push(`an unknown reciter's address answers HTTP ${missing.status}, not 404`);
+  const missing = await get(`/ar/nobody/no-such-surah`);
+  if (missing.status !== 404) problems.push(`an unknown surah's address answers HTTP ${missing.status}, not 404`);
   const script = scriptsOf(readFileSync(join(dist, "_worker/ar/listen.html"), "utf8"))[0];
   const cached = script && (await get(script)).headers.get("cache-control");
   if (cached !== IMMUTABLE) problems.push(`${script} is cached as ${cached}`);

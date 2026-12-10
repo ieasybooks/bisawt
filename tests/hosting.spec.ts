@@ -47,9 +47,8 @@ test("each kind of address answers with its page, in its language, under its own
   }
 });
 
-test("an unknown reciter, surah or ayah is a 404 page in its language, and so is any other address", async ({ request }) => {
+test("an unknown surah or ayah is a 404 page in its language, and so is any other address", async ({ request }) => {
   for (const [path, lang] of [
-    ["/ar/nobody/al-kahf", "ar"],
     ["/en/alafasy/al-kahaf", "en"],
     ["/en/alafasy/al-kahf/111", "en"],
     ["/ar/listen", "ar"],
@@ -61,6 +60,13 @@ test("an unknown reciter, surah or ayah is a 404 page in its language, and so is
     expect((await html(r)).lang, path).toBe(lang);
     expect(await r.text(), path).toContain('<meta name="robots" content="noindex"/>');
   }
+});
+
+test("a reciter the site doesn't list yet gets the surah's page, kept out of search", async ({ request }) => {
+  const r = await request.get("/ar/newcomer/al-kahf");
+  expect(r.status()).toBe(200);
+  expect(await html(r)).toMatchObject({ lang: "ar", title: "الكهف · بصوت" });
+  expect(await r.text()).toContain('<meta name="robots" content="noindex"/>');
 });
 
 test("the bare domain goes to the listen page in the browser's language, and a moved address to its page", async ({ request }) => {

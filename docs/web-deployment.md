@@ -12,7 +12,8 @@ bisawt.ieasybooks.com is the Expo app's web export, served by the `bisawt-web` W
 | `/ar/<reciter>/<surah>/<ayah>` | the same page, from that ayah, as Share links it | 200 |
 | `/` | to the listen page in the browser's language (Arabic if it asks for Arabic first, English otherwise, as the app picks) | 302 |
 | a trailing slash, a surah by its number (`/en/alafasy/18`) | to the page's own address | 308 |
-| an unknown reciter, surah or ayah, or anything else | the not-found page, in the address's language, or the browser's | 404 |
+| `/ar/<reciter>/<surah>` for a reciter the site doesn't list yet | the surah's page, its head naming the surah and kept out of search | 200 |
+| an unknown surah or ayah, or anything else | the not-found page, in the address's language, or the browser's | 404 |
 
 `apps/app/src/pages.ts` says which page an address is, from the catalog's reciters and the surahs, and writes its head: the title the browser's tab also shows; a description composed in each language, a surah's naming its reciter and his style («استمع إلى سورة الكهف مرتّلةً بصوت مشاري العفاسي، وتابع آياتها وهي تُتلى.»); its canonical address and its address in each language (`hreflang`, English for other languages, as the app picks); and its Open Graph card. A surah's card shows the surah's picture, its name in New Madina on the sky (`apps/app/assets/surahs/`, the pictures the lock screen shows), served at `/surahs/018.png`; the other pages have none. An ayah's page names the ayah in its title and description, and its surah's address as canonical, as it is that page from another ayah. The Worker also sets `lang` and `dir` on `<html>`, which the app used to set only once it ran.
 
@@ -22,7 +23,7 @@ Expo renders a page per route and language. The app reads its address only once 
 
 The not-found page is a page of its own (`scripts/web-release.ts`), without the app's scripts: the app reads an unknown reciter's address as a surah's, and would turn the page into one. It shows a line and a way to the listen page on the morning sky, in the system's font.
 
-An address names a reciter only if the site's catalog lists him. The apps, and the dev server, open a link to a reciter their catalog doesn't list yet with the reciter at hand, until the refreshed catalog has him; the site deploys with every catalog change on main, so it answers such an address with a 404.
+The apps and the web take new reciters from the catalog in our storage, which can list them before the site deploys again, and share links to them. They open a link to a reciter their catalog doesn't list yet with the reciter at hand, until the refreshed catalog has him. So the site answers a surah's address for a reciter it doesn't list (an id of lower-case letters, digits and hyphens) with the surah's page, under a head that names only the surah and keeps it out of search, rather than a 404.
 
 ## Builds
 
@@ -77,7 +78,7 @@ Each commit pushed to main deploys once its checks pass, as in Shawared. `.githu
 1. gets `BISAWT_WEB_DEPLOY_TOKEN` from the vault, a token that can deploy the `bisawt-web` Worker and nothing else;
 2. compares the commit with the one live (`scripts/deploy-order.ts`);
 3. builds the release and deploys it with `wrangler deploy --message <commit> --tag <its first 12 digits>`;
-4. runs `scripts/check-live.ts`: the listen page loads this build's scripts (it waits while locations catch up), the sitemap and `robots.txt` are this build's, a page of each kind in both languages answers with its head, policy and caching, an unknown reciter's address is a 404, a hashed script is immutable, and the first reciter's Al-Kahf answers a ranged request from the site's origin with its bytes and CORS for the site.
+4. runs `scripts/check-live.ts`: the listen page loads this build's scripts (it waits while locations catch up), the sitemap and `robots.txt` are this build's, a page of each kind in both languages answers with its head, policy and caching, an unknown surah's address is a 404, a hashed script is immutable, and the first reciter's Al-Kahf answers a ranged request from the site's origin with its bytes and CORS for the site.
 
 `release-please.yml` has that name because the apps' releases join it at launch, as in Shawared: release-please's release pull request, and `release.yml` releasing the apps to the stores from the commit it tags. Until then it checks and deploys the site.
 

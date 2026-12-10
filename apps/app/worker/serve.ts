@@ -6,15 +6,18 @@
 //   language, with its own head written in (src/pages.ts). Every surah's page
 //   renders the same, and an ayah's address is its surah's page, so one page
 //   in each language serves every surah's and ayah's address.
-// - An unknown reciter, surah or ayah, or any other address, gets the
-//   not-found page in its language, as a 404; the bare domain goes to the
-//   listen page in the browser's language, as the app does.
+// - A surah's address for a reciter the build doesn't list gets the surah's
+//   page, kept out of search: the catalog in our storage can list reciters
+//   before the site is deployed again, and the page waits for it.
+// - An unknown surah or ayah, or any other address, gets the not-found page
+//   in its language, as a 404; the bare domain goes to the listen page in the
+//   browser's language, as the app does.
 //
 // See docs/web-deployment.md.
 import type { ReciterInfo } from "@bisawt/catalog";
 import type { PageName } from "../src/about/texts";
 import type { Lang } from "../src/i18n";
-import { headTags, pageAt, type WebPage } from "../src/pages";
+import { headTags, pageAt, unlistedSurahAt, unlistedTags, type WebPage } from "../src/pages";
 import { langOfPath, paths } from "../src/paths";
 
 /** Workers' static assets, apps/app/dist. */
@@ -123,18 +126,21 @@ export function serve(assets: Assets) {
     if (page && "redirect" in page) {
       return new Response(null, { status: 308, headers: { Location: page.redirect + url.search, "Cache-Control": REVALIDATE } });
     }
+    const unlisted = page ? null : unlistedSurahAt(url.pathname, known.reciters);
     // An address without a language is missing in the browser's.
-    const named = page?.lang ?? langOfPath(url.pathname);
+    const named = page?.lang ?? unlisted?.lang ?? langOfPath(url.pathname);
     const lang = named ?? preferredLang(request.headers.get("accept-language"));
     const html = page
       ? withHead(await read(url, shellPath(lang, shellOf(page))), lang, headTags(page))
-      : await read(url, missingPath(lang));
+      : unlisted
+        ? withHead(await read(url, shellPath(lang, "surah")), lang, unlistedTags(lang, unlisted.surah))
+        : await read(url, missingPath(lang));
     const headers = {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": REVALIDATE,
       ...securityHeaders(known),
       ...(named ? {} : { Vary: "Accept-Language" }),
     };
-    return new Response(request.method === "HEAD" ? null : html, { status: page ? 200 : 404, headers });
+    return new Response(request.method === "HEAD" ? null : html, { status: page || unlisted ? 200 : 404, headers });
   };
 }

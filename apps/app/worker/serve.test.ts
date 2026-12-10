@@ -44,9 +44,24 @@ test("a page's address gets its kind's page in its language, with its head", asy
   expect(await (await get("/en/about")).text()).toContain("<title>About Bisawt · Bisawt</title>");
 });
 
-test("an unknown reciter, surah or ayah is a 404 in the address's language, and any other address in the browser's", async () => {
+test("a reciter the build doesn't list yet gets the surah's page, kept out of search", async () => {
   const { get } = worker();
-  for (const path of ["/ar/nobody/al-kahf", "/ar/alafasy/al-kahf/111", "/ar/help"]) {
+  for (const path of ["/ar/newcomer/al-kahf", "/ar/newcomer/al-kahf/10"]) {
+    const response = await get(path);
+    expect(response.status, path).toBe(200);
+    const html = await response.text();
+    expect(html, path).toContain('<html lang="ar" dir="rtl"><head><meta charSet="utf-8"/><title>الكهف · بصوت</title>');
+    expect(html, path).toContain('<meta name="robots" content="noindex"/>');
+    expect(html, path).toContain("ar surah");
+  }
+  for (const path of ["/ar/New_comer/al-kahf", "/ar/newcomer/18", "/ar/newcomer/al-kahf/111", "/ar/newcomer/al-kahf/1/2"]) {
+    expect((await get(path)).status, path).toBe(404);
+  }
+});
+
+test("an unknown surah or ayah is a 404 in the address's language, and any other address in the browser's", async () => {
+  const { get } = worker();
+  for (const path of ["/ar/alafasy/al-kahaf", "/ar/alafasy/al-kahf/111", "/ar/help"]) {
     const response = await get(path, { headers: { "Accept-Language": "en" } });
     expect(response.status, path).toBe(404);
     expect(await response.text(), path).toBe("ar missing");
@@ -65,6 +80,10 @@ test("the bare domain goes to the listen page in the browser's language; a moved
   const moved = await get("/en/alafasy/18/");
   expect([moved.status, moved.headers.get("location")]).toEqual([308, "/en/alafasy/18"]);
   expect((await get("/en/alafasy/18")).headers.get("location")).toBe("/en/alafasy/al-kahf");
+  // A trailing slash's redirect never leaves the site.
+  for (const path of ["//elsewhere.example/", "///elsewhere.example/", "/\\elsewhere.example/"]) {
+    expect((await get(path)).headers.get("location"), path).toBe("/elsewhere.example");
+  }
 });
 
 test("pages allow only the site's scripts, its pages' inline ones, and our storage's audio", async () => {
@@ -80,10 +99,6 @@ test("pages allow only the site's scripts, its pages' inline ones, and our stora
 test("HEAD has the page's headers without its body, and nothing else is answered", async () => {
   const { get } = worker();
   const head = await get("/en", { method: "HEAD" });
-  // A trailing slash's redirect never leaves the site.
-  for (const path of ["//elsewhere.example/", "///elsewhere.example/", "/\\elsewhere.example/"]) {
-    expect((await get(path)).headers.get("location"), path).toBe("/elsewhere.example");
-  }
   expect(head.status).toBe(200);
   expect(await head.text()).toBe("");
   const post = await get("/en", { method: "POST" });
