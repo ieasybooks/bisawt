@@ -11,6 +11,7 @@
 // - apps/app/assets/icon/android: Android's launcher icons as resources, the
 //   night sky's and Light's and Dark's, each an adaptive icon with the word in
 //   the middle 72 dp of its 108, sharing one monochrome layer for themed icons.
+// - apps/app/assets/launch.png and launch-dark.png: the launch screen's word.
 //
 //   bun scripts/icons.ts
 import { glyphOutlines } from "@bisawt/justify/harfbuzz";
@@ -368,8 +369,19 @@ function ios() {
   }
 }
 
+/**
+ * The launch screen's word, on its square of the launch colours: dark ink on the duha sky's, light on the
+ * isha sky's (app.config.ts). The word takes most of the square, which app.config.ts sizes.
+ */
+const LAUNCH_WORD = 0.8;
+function launch() {
+  write("assets/launch.png", picture({ size: 1024, ink: INKS.day, width: LAUNCH_WORD, drop: 0 }));
+  write("assets/launch-dark.png", picture({ size: 1024, ink: INKS.night, width: LAUNCH_WORD, drop: 0 }));
+}
+
 if (import.meta.main) {
   ios();
   android();
+  launch();
   console.log("icons drawn");
 }

@@ -10,9 +10,10 @@ import { AUDIO_BASE } from "./src/player/config.ts";
 // it (1.2.3 builds as 1002003), as in Shawared. The native players get the
 // screens' audio address through their plugin. The launch screen takes the
 // middle of the duha sky, or of the isha sky when the phone is dark (SKIES in
-// src/theme/sky.ts, whose zones the config can't load), and fades into the
-// page's own sky. Its image is empty until Bisawt has its mark: the plugin
-// sets the colour only along with an image. The web gets the MD5 of the
+// src/theme/sky.ts, whose zones the config can't load), with the word in its
+// ink there, and fades into the page's own sky. The word is 120 pt wide, about
+// as wide as the dial's lit surah, on a square it fills four fifths of
+// (scripts/icons.ts). The web gets the MD5 of the
 // catalog it ships, which is the ETag our storage gives the same catalog
 // (scripts/upload-audio.ts), to skip downloading it again.
 export default ({ config }: ConfigContext): ExpoConfig =>
@@ -32,7 +33,15 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       android: { ...config.android, versionCode: buildNumber(version) },
       plugins: [
         ...(config.plugins ?? []),
-        ["expo-splash-screen", { image: "./assets/launch.png", backgroundColor: "#b5cde3", dark: { backgroundColor: "#0c1226" } }],
+        [
+          "expo-splash-screen",
+          {
+            image: "./assets/launch.png",
+            imageWidth: 150,
+            backgroundColor: "#b5cde3",
+            dark: { image: "./assets/launch-dark.png", backgroundColor: "#0c1226" },
+          },
+        ],
       ],
     },
     { audioBase: AUDIO_BASE },
