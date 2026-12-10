@@ -10,6 +10,8 @@ import { blockHeight, PITCH } from "./pitch";
 import { Raster } from "./Raster";
 import { textAt, type DrawnLine } from "./skia";
 
+export { loadMadina } from "./skia";
+
 /** How the page draws a surah's blocks once they are set. */
 export type Drawing = {
   /** Block `i`'s height. */

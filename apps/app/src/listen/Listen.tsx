@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, BackHandler, Platform, StyleSheet, View, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ayat, SetAhead } from "../ayat/Ayat";
+import { Ayat, LoadAhead } from "../ayat/Ayat";
 import { litBlock } from "../ayat/layout";
 import { Downloads } from "../sheets/Downloads";
 import { Menu } from "../sheets/Menu";
@@ -269,7 +269,7 @@ export function Listen() {
                   {ayat}
                 </Animated.View>
               ) : (
-                <SetAhead surah={state.surah} />
+                <LoadAhead surah={state.surah} />
               )}
               {Platform.OS === "ios" && reading && <SwipeBack rtl={lang === "ar"} shown={shown} swipe={swipe} onBack={close} />}
             </View>

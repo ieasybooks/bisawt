@@ -31,6 +31,7 @@ import { Faded } from "../ui/Faded";
 import { Block } from "./Block";
 import { litBlock, plainLines, useBlocks, type Block as BlockText } from "./layout";
 import { blockHeight } from "./pitch";
+import { loadDraw } from "./loadDraw";
 import { useDrawing, type Drawn } from "./useDrawing";
 
 const web = Platform.OS === "web";
@@ -63,18 +64,17 @@ function useTextSize(column: number): number {
 const columnWidth = (width: number) => Math.min(MAX_COLUMN, width - 2 * MARGIN);
 
 /**
- * Sets the playing surah ahead, so its ayat open at once: on the phones it
- * loads New Madina into Skia, the slow part of a first drawing, at the text
- * size the ayat will have in the place they take; the web, which loads Skia's
- * 3 MB only to show the ayat, loads the surah's text.
+ * Loads what the playing surah's ayat need while the listen page shows, so
+ * they open at once: the phones load New Madina into Skia, the slow part of a
+ * first drawing; the web, which loads Skia's 3 MB only to show the ayat, loads
+ * the surah's text.
  */
-export function SetAhead({ surah }: { surah: number }) {
-  const [width, setWidth] = useState(0);
-  const column = columnWidth(width);
-  const fontSize = useTextSize(column);
-  const { palette } = useTheme();
-  useDrawing(surah, useBlocks(surah), web ? 0 : column, fontSize, palette.ink);
-  return <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} />;
+export function LoadAhead({ surah }: { surah: number }) {
+  useBlocks(surah);
+  useEffect(() => {
+    if (!web) void loadDraw().then((draw) => draw.loadMadina());
+  }, []);
+  return null;
 }
 
 /** Where the recitation is, between the player's few updates a second: the ayat page scrolls by it. */

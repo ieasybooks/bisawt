@@ -21,7 +21,7 @@ export type DrawnLine = { paragraph: SkParagraph; x: number; width: number };
 let madina: Promise<SkTypefaceFontProvider> | undefined;
 
 /** New Madina, loaded once for as long as the app runs. */
-function loadMadina(): Promise<SkTypefaceFontProvider> {
+export function loadMadina(): Promise<SkTypefaceFontProvider> {
   madina ??= Skia.Data.fromURI(typeof MADINA_FILE === "string" ? MADINA_FILE : Image.resolveAssetSource(MADINA_FILE)!.uri).then((data) => {
     const typeface = Skia.Typeface.MakeFreeTypeFaceFromData(data);
     if (!typeface) throw new Error("New Madina didn't load");
