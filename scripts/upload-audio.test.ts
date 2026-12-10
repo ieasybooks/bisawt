@@ -66,6 +66,16 @@ describe("uploadCatalog", () => {
     expect(puts).not.toContain("catalog.json");
   });
 
+  it("takes a file deleted here as there while the bucket has it, and stops the catalog when it hasn't", async () => {
+    const gone = async (key: string) => (key.startsWith("b/") ? null : local[key]!);
+    const kept = memoryBucket({ "b/001.000000000003.mp3": local["b/001.000000000003.mp3"]! });
+    expect(await uploadCatalog(catalog, catalogBytes, kept.bucket, gone)).toEqual({ uploaded: 2, present: 1 });
+    expect(kept.puts.at(-1)).toBe("catalog.json");
+    const lost = memoryBucket();
+    await expect(uploadCatalog(catalog, catalogBytes, lost.bucket, gone)).rejects.toThrow("neither here nor in the bucket");
+    expect(lost.puts).not.toContain("catalog.json");
+  });
+
   it("fails when the bucket's copy doesn't match after uploading", async () => {
     const { bucket } = memoryBucket({}, true);
     await expect(uploadCatalog(catalog, catalogBytes, bucket, read, { only: ["a"] })).rejects.toThrow("doesn't match");

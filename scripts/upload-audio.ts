@@ -4,7 +4,8 @@
 // catalog.json itself, which the apps fetch, once every file it names is there.
 // Each file is checked against the catalog's sha256 before it goes, and the
 // bucket's copy against the file's MD5 after, so the bucket holds exactly the
-// bytes the catalog names. A copy already there that matches is left alone.
+// bytes the catalog names. A copy already there that matches is left alone, and
+// a file deleted here once its copy was checked needs only to be there still.
 //
 // Run it with the bucket's upload keys from the vault, from an
 // ieasybooks/infrastructure checkout next to this one:
@@ -14,6 +15,7 @@
 //
 // Naming reciters uploads only their files and leaves the bucket's catalog as it is.
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { FILES } from "./catalog/files.ts";
@@ -51,7 +53,7 @@ export async function uploadCatalog(
   catalog: Catalog,
   catalogBytes: Uint8Array,
   bucket: Bucket,
-  read: (key: string) => Promise<Uint8Array>,
+  read: (key: string) => Promise<Uint8Array | null>,
   { only = [] as string[], jobs = 6, log = (() => {}) as Progress } = {},
 ): Promise<{ uploaded: number; present: number }> {
   const unknown = only.filter((id) => !catalog.reciters.some((reciter) => reciter.id === id));
@@ -63,6 +65,12 @@ export async function uploadCatalog(
     const worker = async () => {
       for (let file = queue.shift(); file; file = queue.shift()) {
         const bytes = await read(file.file);
+        if (!bytes) {
+          // Uploaded, checked and deleted here before: its size in the bucket is enough to know it is still there.
+          if ((await bucket.stat(file.file))?.size !== file.bytes) throw new Error(`${file.file}: neither here nor in the bucket`);
+          counts.present++;
+          continue;
+        }
         if (bytes.length !== file.bytes || digest("sha256", bytes) !== file.sha256) {
           throw new Error(`${file.file}: the local file isn't the one the catalog names`);
         }
@@ -127,7 +135,10 @@ if (import.meta.main) {
   }
   const catalogBytes = await readFile(join(REPO, "packages/catalog/catalog.json"));
   const catalog: Catalog = JSON.parse(catalogBytes.toString("utf8"));
-  const read = async (key: string) => new Uint8Array(await readFile(join(FILES, key)));
+  const read = async (key: string) => {
+    const path = join(FILES, key);
+    return existsSync(path) ? new Uint8Array(await readFile(path)) : null;
+  };
   const only = process.argv.slice(2);
   const totals = await uploadCatalog(catalog, catalogBytes, r2Bucket(id, secret), read, { only, log: (line) => console.log(line) });
   console.log(`${totals.uploaded} files uploaded, ${totals.present} already there`);
