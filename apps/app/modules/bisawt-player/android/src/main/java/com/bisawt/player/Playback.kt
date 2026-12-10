@@ -347,7 +347,8 @@ class Playback private constructor(private val context: Context) {
           return@thread
         } ?: return@thread
       onMain {
-        catalog.take(fresh, downloads.asked(), downloads::has)
+        // One the phone can't keep is fetched again when the connection comes back.
+        if (!catalog.take(fresh, downloads.asked(), downloads::has)) return@onMain catalogFetch.set(false)
         apply(Event.Refreshed)
         catalogTaken()
       }

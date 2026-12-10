@@ -14,9 +14,10 @@ final class Library: @unchecked Sendable {
     }
     return url
   }()
+  /// The catalog last fetched and the surahs each staying reciter has through it, in one file, so the next launch
+  /// never reads one without the other: `catalog` is its JSON as fetched, to tell a fetch with nothing new, and
+  /// `staying` the surahs by reciter.
   private static let kept = Files.support.appendingPathComponent("catalog.json")
-  /// The surahs each staying reciter has, by reciter, as JSON.
-  private static let keptStaying = Files.support.appendingPathComponent("staying.json")
 
   /// A catalog's JSON, which the screens read with parseCatalog, and the reciters read from it.
   private struct Read {
@@ -33,24 +34,23 @@ final class Library: @unchecked Sendable {
   private let current: Locked<Read>
   /// The staying reciters. Main thread.
   private var stayingReciters: Set<String>
-  /// The catalog the next launch starts from: the one kept on the phone, or the one the app ships. Main thread.
-  private var keptJson: String
   /// Set while the catalog is fetched, and once a fetch has worked: one at a time, and none after.
   private let fetching = Locked(false)
 
   init() {
     surahs = try! JSONDecoder().decode([Surah].self, from: Data(contentsOf: Self.bundled("surahs")))
     precondition(surahs.count == surahCount, "surahs.json has \(surahs.count) surahs")
-    let kept = (try? Data(contentsOf: Self.kept)).flatMap { [surahs] in Self.read($0, surahs: surahs) }
-    guard let read = kept ?? Self.read(try! Data(contentsOf: Self.bundled("catalog")), surahs: surahs) else {
+    let kept = (try? Data(contentsOf: Self.kept)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    let catalog = (kept?["catalog"] as? String).flatMap { [surahs] in Self.read(Data($0.utf8), surahs: surahs) }
+    guard let read = catalog ?? Self.read(try! Data(contentsOf: Self.bundled("catalog")), surahs: surahs) else {
       fatalError("the catalog the app ships has no reciters")
     }
     fetched = Locked(read)
-    keptJson = read.json
-    let stay = try? Data(contentsOf: Self.keptStaying)
-    let played = stay.flatMap { withStaying(Data(read.json.utf8), $0) }.flatMap { [surahs] in Self.read($0, surahs: surahs) }
+    let stay = kept?["staying"] as? [String: Any] ?? [:]
+    let played = stay.isEmpty ? nil : (try? JSONSerialization.data(withJSONObject: stay)).flatMap { withStaying(Data(read.json.utf8), $0) }
+      .flatMap { [surahs] in Self.read($0, surahs: surahs) }
     current = Locked(played ?? read)
-    stayingReciters = played == nil ? [] : Set((stay.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]).keys)
+    stayingReciters = played == nil ? [] : Set(stay.keys)
   }
 
   var json: String { current.wrapped.json }
@@ -67,8 +67,8 @@ final class Library: @unchecked Sendable {
 
   /// Fetches the catalog from our storage, so new reciters and timing fixes need no release. A new one is
   /// taken on the main thread, where the player reads it, with the reciters `downloaded` says are, and
-  /// `changed` runs there. A fetch that fails is tried again at the next call, which the player makes when
-  /// the connection comes back.
+  /// `changed` runs there. A fetch that fails, or a catalog the phone can't keep, is tried again at the next
+  /// call, which the player makes when the connection comes back.
   func refresh(downloaded: @escaping () -> Set<String>, _ changed: @escaping () -> Void) {
     guard fetching.update({ busy in
       defer { busy = true }
@@ -81,21 +81,22 @@ final class Library: @unchecked Sendable {
       }
       guard String(decoding: data, as: UTF8.self) != self.fetched.wrapped.json, let read = Self.read(data, surahs: self.surahs) else { return }
       DispatchQueue.main.async {
-        self.take(read, downloaded: downloaded())
+        guard self.take(read, downloaded: downloaded()) else { return self.fetching.wrapped = false }
         changed()
       }
     }.resume()
   }
 
   /// A staying reciter takes the fetched surahs once they're all on the phone, or once he isn't downloaded any
-  /// more. Says whether what the player plays changed. Main thread.
+  /// more. Says whether the reciters staying changed. Main thread.
   func settle(downloaded: Set<String>) -> Bool {
     !stayingReciters.isEmpty && take(fetched.wrapped, downloaded: downloaded)
   }
 
-  /// Takes `next` as the fetched catalog, kept for the next launch, where each of the `downloaded` reciters it gives
-  /// files that aren't on the phone stays on the surahs he has. Says whether what the player plays changed. Main
-  /// thread.
+  /// Takes `next` as the fetched catalog, where each of the `downloaded` reciters it gives files that aren't on the
+  /// phone stays on the surahs he has, once both are kept for the next launch: a launch that read a catalog other than
+  /// the one played, or nobody staying through it, would have the downloads' tidy-up remove the files the player came
+  /// to rely on. Says whether it took anything new. Main thread.
   @discardableResult
   private func take(_ next: Read, downloaded: Set<String>) -> Bool {
     let onPhone = { (audio: SurahAudio) in FileManager.default.fileExists(atPath: Files.downloaded(audio.sha256).path) }
@@ -104,22 +105,22 @@ final class Library: @unchecked Sendable {
     // A reciter staying already has the surahs the player plays.
     let stay = ids.isEmpty ? nil : surahsOf(Data(json.utf8), ids)
     let played = stay.flatMap { withStaying(Data(next.json.utf8), $0) }.flatMap { Self.read($0, surahs: surahs) } ?? next
-    let changed = played.json != json
-    // What stays is kept before the catalog it stays through: ended in between, the phone plays the catalog before
-    // with the surahs these reciters stay on, which is what it played.
-    let stayKept = stay.map { (try? $0.write(to: Self.keptStaying, options: .atomic)) != nil } ?? Self.forget(Self.keptStaying)
-    // Without it, the catalog isn't kept either: the next launch plays the one before and fetches this one again.
-    // One that couldn't be kept is kept when the reciters staying change, as this session plays it.
-    if stayKept && next.json != keptJson, (try? Data(next.json.utf8).write(to: Self.kept, options: .atomic)) != nil { keptJson = next.json }
+    guard Self.keep(next.json, staying: stay) else {
+      log.error("catalog not kept: the phone may be full")
+      return false
+    }
     fetched.wrapped = next
     stayingReciters = stay == nil ? [] : ids
     current.wrapped = played
-    return changed
+    return true
   }
 
-  /// Removes a file, if it's there; says whether it's gone.
-  private static func forget(_ file: URL) -> Bool {
-    (try? FileManager.default.removeItem(at: file)) != nil || !FileManager.default.fileExists(atPath: file.path)
+  /// Writes the kept file whole or not at all; says which.
+  private static func keep(_ catalog: String, staying: Data?) -> Bool {
+    var kept: [String: Any] = ["catalog": catalog]
+    if let staying { kept["staying"] = try? JSONSerialization.jsonObject(with: staying) }
+    guard let data = try? JSONSerialization.data(withJSONObject: kept) else { return false }
+    return (try? data.write(to: Self.kept, options: .atomic)) != nil
   }
 
   private static func read(_ data: Data, surahs: [Surah]) -> Read? {

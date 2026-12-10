@@ -28,9 +28,12 @@ internal class CatalogStore(context: Context) {
   class Loaded(val json: String, val catalog: Catalog)
 
   private val assets = context.assets
+  /**
+   * The catalog last fetched and the surahs each staying reciter has through it, in one file, so the next launch never
+   * reads one without the other: `catalog` is its JSON as fetched, to tell a fetch with nothing new, and `staying` the
+   * surahs by reciter.
+   */
   private val kept = File(context.filesDir, "catalog.json")
-  /** The surahs each staying reciter has, by reciter, as JSON. */
-  private val keptStaying = File(context.filesDir, "staying.json")
 
   /** Where the audio and the catalog are served, as the app's manifest says (plugin/index.ts). */
   @Suppress("DEPRECATION")
@@ -42,14 +45,16 @@ internal class CatalogStore(context: Context) {
   val surahs = parseSurahs(asset("surahs.json"))
 
   /** The catalog last fetched, which downloads fetch from. */
-  @Volatile private var fetched = kept.takeIf { it.exists() }?.let { read(it.readText()) } ?: read(asset("catalog.json"))!!
+  @Volatile private var fetched: Loaded
 
-  @Volatile
-  private var staying: Map<String, JSONArray> =
-    runCatching { JSONObject(keptStaying.readText()) }.getOrNull()?.let { all -> all.keys().asSequence().associateWith(all::getJSONArray) } ?: emptyMap()
+  /** The surahs each staying reciter has, by reciter. */
+  @Volatile private var staying: Map<String, JSONArray>
 
-  /** The catalog the next launch starts from: the one kept on the phone, or the one the app ships. */
-  @Volatile private var keptJson = fetched.json
+  init {
+    val record = runCatching { JSONObject(kept.readText()) }.getOrNull()
+    fetched = record?.optString("catalog")?.let(::read) ?: read(asset("catalog.json"))!!
+    staying = record?.optJSONObject("staying")?.let { all -> all.keys().asSequence().associateWith(all::getJSONArray) } ?: emptyMap()
+  }
 
   /** What the player plays: the fetched catalog, with the surahs each staying reciter has. */
   @Volatile private var loaded = if (staying.isEmpty()) fetched else read(withStaying(fetched.json, staying)) ?: fetched
@@ -92,9 +97,10 @@ internal class CatalogStore(context: Context) {
   }
 
   /**
-   * Takes `next` as the fetched catalog, kept for the next launch, where each of the `downloaded` reciters it gives
-   * files that aren't on the phone (`onPhone`) stays on the surahs he has (core/Staying.kt). Says whether what the
-   * player plays changed.
+   * Takes `next` as the fetched catalog, where each of the `downloaded` reciters it gives files that aren't on the phone
+   * (`onPhone`) stays on the surahs he has (core/Staying.kt), once both are kept for the next launch: a launch that read
+   * a catalog other than the one played, or nobody staying through it, would have the downloads' tidy-up remove the
+   * files the player came to rely on. Says whether it took anything new.
    */
   fun take(next: Loaded, downloaded: Set<String>, onPhone: (SurahAudio) -> Boolean): Boolean {
     val ids = staying(downloaded, loaded.catalog, next.catalog, onPhone)
@@ -102,24 +108,17 @@ internal class CatalogStore(context: Context) {
     // A reciter staying already has the surahs the phone plays.
     val stay = if (ids.isEmpty()) emptyMap() else surahsOf(loaded.json, ids)
     val played = if (stay.isEmpty()) next else read(withStaying(next.json, stay)) ?: next
-    val changed = played.json != loaded.json
-    // What stays is kept before the catalog it stays through: ended in between, the phone plays the catalog before
-    // with the surahs these reciters stay on, which is what it played.
-    val stayKept = if (stay.isEmpty()) keptStaying.delete() || !keptStaying.exists() else keep(keptStaying, JSONObject(stay).toString())
-    // Without it, the catalog isn't kept either: the next launch plays the one before and fetches this one again.
-    // One that couldn't be kept is kept when the reciters staying change, as this session plays it.
-    if (stayKept && next.json != keptJson && keep(kept, next.json)) keptJson = next.json
+    if (!keep(JSONObject().put("catalog", next.json).put("staying", JSONObject(stay)).toString())) return false
     fetched = next
     staying = stay
     loaded = played
-    return changed
+    return true
   }
 
-  /** Writes `text` whole or not at all; says which. A full disk leaves the file as it was rather than ending the player. */
-  private fun keep(file: File, text: String): Boolean =
-    runCatching { File(file.path + ".new").apply { writeText(text) }.renameTo(file) }.getOrDefault(false)
+  /** Writes the kept file whole or not at all; says which. A full disk leaves it as it was rather than ending the player. */
+  private fun keep(text: String): Boolean = runCatching { File(kept.path + ".new").apply { writeText(text) }.renameTo(kept) }.getOrDefault(false)
 
-  /** A staying reciter takes the fetched surahs once they're all on the phone, or once he isn't downloaded any more. */
+  /** A staying reciter takes the fetched surahs once they're all on the phone, or once he isn't downloaded any more. Says whether the reciters staying changed. */
   fun settle(downloaded: Set<String>, onPhone: (SurahAudio) -> Boolean) = staying.isNotEmpty() && take(fetched, downloaded, onPhone)
 
   private fun read(json: String) = runCatching { parseCatalog(json, surahs) }.getOrNull()?.let { Loaded(json, it) }
