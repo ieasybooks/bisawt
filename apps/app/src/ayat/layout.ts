@@ -4,7 +4,7 @@
 // as for the web's plain text before it. A line is justified only when it is
 // first drawn. The web loads a surah's text only when it is shown.
 import { hasBasmala, type Timing } from "@bisawt/catalog";
-import { breakLines, setLines, withAyahEnd, wordsAt, type Line, type Shaper, type Widths, type Words } from "@bisawt/justify";
+import { breakLines, justifies, setLines, withAyahEnd, wordsAt, type Line, type Shaper, type Widths, type Words } from "@bisawt/justify";
 import { BASMALA, BASMALA_WIDTHS, loadSurahText, surahText, type SurahText } from "@bisawt/quran";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -71,19 +71,18 @@ export function litBlock(surah: number, ayah: number | null, timing: Timing | un
 }
 
 /** A block's words at `fontSize`, and where its lines start and end in a column `width` wide. */
-export function lineBreaks(
-  block: Pick<Block, "text" | "widths">,
-  width: number,
-  fontSize: number,
-): { words: Words; breaks: [number, number][] } {
+function lineBreaks(block: Pick<Block, "text" | "widths">, width: number, fontSize: number): { words: Words; breaks: [number, number][] } {
   const words = wordsAt(block.text, block.widths, fontSize);
   return { words, breaks: breakLines(words, width) };
 }
 
-/** A block's lines as text, for the web's plain text before the drawing: the lines the drawing has. */
-export function plainLines(block: Pick<Block, "text" | "widths">, width: number, fontSize: number): string[] {
+/** A line of the web's plain text: a line of the drawing, and whether it is justified across the column. */
+export type PlainLine = { text: string; justified: boolean };
+
+/** A block's lines as the web's plain text sets them before the drawing: as the drawing does. */
+export function plainLines(block: Pick<Block, "text" | "widths">, width: number, fontSize: number): PlainLine[] {
   const { words, breaks } = lineBreaks(block, width, fontSize);
-  return breaks.map(([start, end]) => words.text.slice(start, end).join(" "));
+  return breaks.map(([start, end], i) => ({ text: words.text.slice(start, end).join(" "), justified: justifies(words, breaks, i, width) }));
 }
 
 type Setting = {

@@ -8,6 +8,7 @@ import { chosen } from "../ui/a11y";
 import { MADINA } from "../ui/fonts";
 import { ease, useReduceMotion } from "../ui/motion";
 import type { Drawing } from "./draw";
+import type { PlainLine } from "./layout";
 import { blockHeight, PITCH } from "./pitch";
 
 const web = Platform.OS === "web";
@@ -32,7 +33,7 @@ export const Block = memo(function Block({
 }: {
   i: number;
   /** Its lines, while the web's plain text stands in for the drawing. */
-  plain: readonly string[] | undefined;
+  plain: readonly PlainLine[] | undefined;
   label: string;
   state: "lit" | "dim" | "browsing";
   width: number;
@@ -98,20 +99,20 @@ export const Block = memo(function Block({
 
 /**
  * The web's plain text while Skia loads, set as the drawing will be: its lines,
- * PITCH apart in a block as tall, each across the column but an ayah's last,
- * which is centred. When the drawing takes its place, only the spacing within
- * its lines changes, from wider spaces to the drawing's stretched letters.
+ * PITCH apart in a block as tall, each justified across the column or centred
+ * as drawn. When the drawing takes its place, only the spacing within its
+ * lines changes, from wider spaces to the drawing's stretched letters.
  */
-function Plain({ lines, width, fontSize, ink }: { lines: readonly string[]; width: number; fontSize: number; ink: string }) {
+function Plain({ lines, width, fontSize, ink }: { lines: readonly PlainLine[]; width: number; fontSize: number; ink: string }) {
   // Centred, the lines sit as the drawing's do: each PITCH tall, in the middle of New Madina's own line.
   return (
     <View style={{ height: blockHeight(lines.length, fontSize), justifyContent: "center" }}>
       {lines.map((line, n) => (
         <Text
           key={n}
-          style={[styles.plain, { width, fontSize, lineHeight: PITCH * fontSize, color: ink }, n < lines.length - 1 && styles.across]}
+          style={[styles.plain, { width, fontSize, lineHeight: PITCH * fontSize, color: ink }, line.justified && styles.across]}
         >
-          {line}
+          {line.text}
         </Text>
       ))}
     </View>

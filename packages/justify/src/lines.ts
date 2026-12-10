@@ -28,9 +28,19 @@ export function breakLines(words: Words, width: number): [number, number][] {
   return lines;
 }
 
-/** The lines `breakLines` gave, set in `width`: every line justified but an ayah's last, which keeps its natural width. */
+/**
+ * Whether line `i` of the lines `breakLines` gave is justified to `width`: all
+ * but an ayah's last, which keeps its natural width, as does a line of one word
+ * or one already as wide.
+ */
+export function justifies(words: Words, lines: readonly [number, number][], i: number, width: number): boolean {
+  const [start, end] = lines[i]!;
+  return i < lines.length - 1 && end - start > 1 && naturalLine(words, start, end).width < width;
+}
+
+/** The lines `breakLines` gave, set in `width`, justified where `justifies` says. */
 export function setLines(words: Words, lines: [number, number][], width: number, shaper: Shaper): Line[] {
   return lines.map(([start, end], i) =>
-    i < lines.length - 1 ? justifyLine(words, start, end, width, shaper) : naturalLine(words, start, end),
+    justifies(words, lines, i, width) ? justifyLine(words, start, end, width, shaper) : naturalLine(words, start, end),
   );
 }

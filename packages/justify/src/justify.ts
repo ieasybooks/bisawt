@@ -106,13 +106,12 @@ const STEPS: ((state: State) => boolean)[] = [
 
 /**
  * Justifies words `start` to `end` to `width`: the gaps first widen by up to a
- * space each, then letters stretch, then the gaps share what is left. The
- * words must fit at their natural spacing, as `breakLines` gives them.
+ * space each, then letters stretch, then the gaps share what is left. They are
+ * two or more and short of `width` at their natural spacing (`justifies`).
  */
 export function justifyLine(words: Words, start: number, end: number, width: number, shaper: Shaper): Line {
   const natural = naturalLine(words, start, end);
   const count = end - start - 1;
-  if (natural.width >= width || count === 0) return natural;
   const state: State = { text: natural.text, words: [], features: new Map(), width: natural.width, desired: width, shaper };
   for (let i = start, at = 0; i < end; at += words.text[i]!.length + 1, i++) {
     const text = words.text[i]!;

@@ -1,6 +1,6 @@
 import { loadSurahText } from "@bisawt/quran";
 import { expect, test } from "vitest";
-import { blocksOf, lineBreaks, litBlock } from "./layout";
+import { blocksOf, litBlock, plainLines } from "./layout";
 
 const timing = (basmala: number | null) => ({ basmala, ayat: [641, 10049] });
 
@@ -34,11 +34,25 @@ test("a screen reader gets no hamza where the drawing has a madd sign on an alef
   expect(fatihah.at(-1)!.spoken.normalize("NFC")).toBe(fatihah.at(-1)!.spoken);
 });
 
-test("an ayah's lines break where the drawing breaks them: Al-Kahf 15 on a phone, eight words, eight, then two and the end mark", async () => {
+/** Each line of a block's plain text: its words, and whether it is justified across the column. */
+const plainOf = (...[block, width, fontSize]: Parameters<typeof plainLines>) =>
+  plainLines(block, width, fontSize).map(({ text, justified }) => [text.split(" ").length, justified]);
+
+test("the plain text has the drawing's lines: Al-Kahf 15 on a phone, eight words across, eight, then two and the end mark centred", async () => {
   const block = blocksOf(18, await loadSurahText(18))[15]!;
-  expect(lineBreaks(block, 334, 25).breaks).toEqual([
-    [0, 8],
-    [8, 16],
-    [16, 19],
+  expect(plainOf(block, 334, 25)).toEqual([
+    [8, true],
+    [8, true],
+    [3, false],
+  ]);
+});
+
+test("the plain text centres a line of one word, as the drawing does, though it isn't the ayah's last", async () => {
+  // Al-Baqarah 191 at twice the text size: its second line is one word.
+  const block = blocksOf(2, await loadSurahText(2)).find(({ ayah }) => ayah === 191)!;
+  expect(plainOf(block, 334, 50).slice(0, 3)).toEqual([
+    [2, true],
+    [1, false],
+    [3, true],
   ]);
 });
