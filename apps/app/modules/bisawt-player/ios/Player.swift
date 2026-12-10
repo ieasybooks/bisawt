@@ -324,7 +324,6 @@ final class Player: NSObject {
 
   private func catalogChanged() {
     emit(.catalog)
-    emit(.onPhone)
     downloads.catalogChanged()
   }
 
