@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AyahTiming } from "./mp3quran.ts";
-import { passesOf, returns, surahTimings } from "./timings.ts";
+import { passesOf, returns, surahTimings, type AyahTiming } from "./timings.ts";
 
 const AL_FATIHAH = 1; // 7 ayat, the basmala the first
 const AT_TAWBAH = 9; // no basmala

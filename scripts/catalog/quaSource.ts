@@ -13,12 +13,11 @@ import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { hasBasmala } from "@bisawt/catalog";
 import { download, retry } from "./download.ts";
-import type { AyahTiming } from "./mp3quran.ts";
 import { CACHE, surahNumber } from "./paths.ts";
 import { QUA_RELEASE, quaCatalog, quaTimings, type QuaRecording, type QuaRow, type QuaSpecials, type QuaWord } from "./qua.ts";
-import type { Timeline } from "./secondOpinion.ts";
+import type { Timed } from "./recording.ts";
 import type { Encoding } from "./reencode.ts";
-import type { Timed } from "./serve.ts";
+import type { AyahTiming, Timeline } from "./timings.ts";
 
 /** What QUA aligned: its sources re-encoded to 192 kbps CBR at 44.1 kHz, keeping their channels. */
 export const QUA_ENCODING: Omit<Encoding, "channels"> = { kbps: 192, sampleRate: 44_100 };

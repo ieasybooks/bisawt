@@ -4,7 +4,7 @@
 // our very bytes, it says what should be lit all through a surah. A long
 // stretch lit differently is one aligner lost, which no check of the starts
 // can see where the starts it lacks simply aren't there. See docs/catalog.md.
-import type { AyahTiming } from "./mp3quran.ts";
+import type { AyahTiming } from "./timings.ts";
 
 /** From `start`, the ayah lit (0 for the basmala) until the next one, or nothing (null). */
 export type Lit = { ayah: number | null; start: number };

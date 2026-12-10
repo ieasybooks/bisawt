@@ -15,17 +15,14 @@ import { SURAHS } from "@bisawt/catalog";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { download, inParallel, retry } from "./download.ts";
-import type { AyahTiming } from "./mp3quran.ts";
 import { CACHE, REPO, surahNumber } from "./paths.ts";
 import { NEAR_MS } from "./pauses.ts";
-import type { Words } from "./lostPlace.ts";
 import { QUA_CUT, QUA_RELEASE, quaCatalog, quaStarts, quaTimings } from "./qua.ts";
 import { quaEntries } from "./quaSource.ts";
+import type { AyahTiming, Timeline } from "./timings.ts";
 
 /** By surah, where each ayah's voice begins, in milliseconds from the start of our file. */
 export type Starts = Map<number, Map<number, number>>;
-/** A surah as an opinion times every pass of it: its entries in time order, the basmala as ayah 0, and the words heard in each. */
-export type Timeline = { entries: AyahTiming[]; words: (Words | null)[] };
 /** An opinion: where it hears each ayah first begin (its canonical take), and, where it times every pass, each surah's timeline. */
 export type Opinion = { source: string; starts: Starts; timelines?: Map<number, Timeline> };
 /** What the build knows of each file: its surah, size and checksum. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { RELEASE, requireAccepted, timingsOn, type AyahTiming, type TimedSurah } from "./mp3quran.ts";
+import { RELEASE, requireAccepted, timingsOn, type TimedSurah } from "./mp3quran.ts";
+import type { AyahTiming } from "./timings.ts";
 
 const MAHER = "maher-muaiqly/r3";
 const SHA256 = "82cba81f14ee7b0be369823a7048b9e7500b194e35b91c70b811f4f621df09d7";

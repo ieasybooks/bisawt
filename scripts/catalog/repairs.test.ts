@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { AyahTiming } from "./mp3quran.ts";
 import { agreedStart, onAlignersReference, opinionStarts, sides, whoLost } from "./repairs.ts";
-import { passesOf } from "./timings.ts";
+import { passesOf, type AyahTiming } from "./timings.ts";
 
 describe("agreedStart", () => {
   it("takes the mean where every opinion, at least two, hears the ayah begin within 250 ms", () => {

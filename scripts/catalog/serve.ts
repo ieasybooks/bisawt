@@ -10,13 +10,9 @@ import { floorProblems, scanMp3 } from "./mp3.ts";
 import type { ReciterSource } from "./reciters.ts";
 import { reencoded, reencoding, type Encoding } from "./reencode.ts";
 import { replacement } from "./replace.ts";
-import type { Words } from "./lostPlace.ts";
-import type { AyahTiming } from "./mp3quran.ts";
+import type { Timed } from "./recording.ts";
+import type { AyahTiming } from "./timings.ts";
 import { compare, ENDS, mapTime, SAME, unshared, type Mapping } from "./sameRecording.ts";
-
-/** A surah's audio as it was timed, and its timings, ayah 0 the basmala, in ms from the start of that audio, with the
- *  words the aligner heard in each entry, null where it times none (lostPlace.ts). */
-export type Timed = { file: string; data: Buffer; sha256: string; entries: AyahTiming[]; words: (Words | null)[] };
 
 export type Served = {
   path: string;

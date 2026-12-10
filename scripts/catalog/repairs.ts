@@ -1,8 +1,7 @@
 // Mending what an aligner got wrong, from what two others agree on. See
 // docs/catalog.md ("Repairs").
-import type { AyahTiming } from "./mp3quran.ts";
 import { NEAR_MS } from "./pauses.ts";
-import { passesOf } from "./timings.ts";
+import { passesOf, type AyahTiming } from "./timings.ts";
 
 /** Where the opinions hear an ayah first begin, when there are at least two and they agree with each other: within
  *  NEAR_MS, each less its own way of placing a start. Their mean, or null. */

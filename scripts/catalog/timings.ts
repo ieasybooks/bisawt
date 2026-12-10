@@ -1,5 +1,15 @@
 import { hasBasmala, SURAHS } from "@bisawt/catalog";
-import type { AyahTiming } from "./mp3quran.ts";
+
+/** When an ayah is recited, as an aligner times it: [ayah, start, end] in milliseconds, at its voice. Ayah 0 is the
+ *  basmala; an ayah recited twice is listed twice. */
+export type AyahTiming = [ayah: number, start: number, end: number];
+
+/** Where words were heard: `[start, end]` in milliseconds. */
+export type Words = [start: number, end: number][];
+
+/** A surah as an aligner times every pass of it: its entries in time order, and the words it heard in each, null
+ *  where it times none (mp3quran's basmala). */
+export type Timeline = { entries: AyahTiming[]; words: (Words | null)[] };
 
 /** How far ahead of its voice an ayah starts. mp3quran's starts sit at the
  *  voice, so a tap there could clip the first consonant; this puts the start

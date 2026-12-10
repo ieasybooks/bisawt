@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { retry } from "./download.ts";
 import { CACHE, surahNumber } from "./paths.ts";
+import type { AyahTiming, Timeline } from "./timings.ts";
 
 const API = "https://api.mp3quran.net/v4";
 /** The timings the catalog is built from. A release never changes; mp3quran
@@ -23,10 +24,6 @@ export type Recitation = {
   coverage: { surahs: number[] };
   audio: { base: string; files: { original: string } };
 };
-
-/** When an ayah is recited: [ayah, start, end] in milliseconds, at its voice.
- *  Ayah 0 is the basmala; an ayah recited twice is listed twice. */
-export type AyahTiming = [ayah: number, start: number, end: number];
 
 /** A surah in the release: the file it was timed on, its playing time in
  *  milliseconds as mp3quran decoded it, and its ayat, in the order recited. */
@@ -87,12 +84,7 @@ export function requireAccepted(code: string, verdicts: Map<number, string>, sur
 /** A surah's timings, only if the release timed this very file. A file
  *  mp3quran has replaced since would put every start in the wrong place, so
  *  any other file stops the build. */
-export function timingsOn(
-  code: string,
-  surah: number,
-  sha256: string,
-  timed: TimedSurah | undefined,
-): { entries: AyahTiming[]; words: ([number, number][] | null)[] } {
+export function timingsOn(code: string, surah: number, sha256: string, timed: TimedSurah | undefined): Timeline {
   if (!timed) throw new Error(`${code}: release ${RELEASE} has no timings for surah ${surah}`);
   const expected = timed.word_timings.audio.sha256;
   if (sha256 !== expected)

@@ -31,8 +31,7 @@ import { audioFile, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.t
 import { betterShift, findPauses, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict, type Verdict } from "./pauses.ts";
 import { loadReciters, originOf, type ReciterSource } from "./reciters.ts";
 import { entriesLight, lightDifferences, LIGHT_MS, type Difference } from "./light.ts";
-import { LOST_MS, lostPlaces, type Words } from "./lostPlace.ts";
-import type { AyahTiming } from "./mp3quran.ts";
+import { LOST_MS, lostPlaces } from "./lostPlace.ts";
 import { onAlignersReference, opinionStarts, sides, whoLost } from "./repairs.ts";
 import { mapTime, repeatedPasses, type Repeat } from "./sameRecording.ts";
 import {
@@ -44,13 +43,13 @@ import {
   voiceStarts,
   type FileId,
   type Opinion,
-  type Timeline,
 } from "./secondOpinion.ts";
 import { QUA_RELEASE } from "./qua.ts";
 import { QUA_ENCODING, quaRecording } from "./quaSource.ts";
 import { reencoding, type Encoding } from "./reencode.ts";
-import { movedTimings, served, type Served, type Timed } from "./serve.ts";
-import { passesOf, returns, surahTimings, type TimedPass } from "./timings.ts";
+import type { Timed } from "./recording.ts";
+import { movedTimings, served, type Served } from "./serve.ts";
+import { passesOf, returns, surahTimings, type AyahTiming, type Timeline, type TimedPass, type Words } from "./timings.ts";
 
 export const CATALOG_FILE = join(REPO, "packages", "catalog", "catalog.json");
 /** Moving every start this far should leave few in a pause: how much the check proves for a recording. */

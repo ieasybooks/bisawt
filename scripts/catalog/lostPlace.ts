@@ -5,10 +5,7 @@
 // passes, because the starts it lacks simply aren't there. Its own word
 // timings give it away: they find the ayah's words at its two ends, and none
 // between. See docs/catalog.md.
-import type { AyahTiming } from "./mp3quran.ts";
-
-/** Where words were heard: `[start, end]` in milliseconds. */
-export type Words = [start: number, end: number][];
+import type { AyahTiming, Words } from "./timings.ts";
 
 /** The longest stretch of an entry that holds none of these words. */
 export function wordless([, start, end]: AyahTiming, words: Words): number {
