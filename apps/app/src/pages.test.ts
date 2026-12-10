@@ -40,8 +40,8 @@ test("an unknown reciter, surah or ayah is no page, nor is any other address", (
 });
 
 test("a surah's address for a reciter the build doesn't list is that surah's, unlisted, while his id could be one", () => {
-  expect(at("/ar/nobody/al-kahf")).toEqual({ unlisted: { lang: "ar", surah: 18 } });
-  expect(at("/en/nobody/al-kahf/110")).toEqual({ unlisted: { lang: "en", surah: 18 } });
+  expect(at("/ar/nobody/al-kahf")).toEqual({ unlisted: { surah: 18 } });
+  expect(at("/en/nobody/al-kahf/110")).toEqual({ unlisted: { surah: 18 } });
   for (const path of ["/ar/No_body/al-kahf", "/ar/nobody/al-kahf/111", "/ar/nobody/al-kahaf"]) expect(at(path), path).toBeNull();
 });
 

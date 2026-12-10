@@ -11,8 +11,8 @@ export type PageName = "about" | "support" | "privacy" | "terms";
 export const PAGES: readonly PageName[] = ["about", "support", "privacy", "terms"];
 
 /** A part of a page. A paragraph links with [its words](address): a page of Bisawt's ("/privacy"), a mailto: or an https: address. */
-export type Section = { title: string; body: string[] };
-export type PageText = { title: string; description: string; lead: string; sections: Section[] };
+type Section = { title: string; body: string[] };
+type PageText = { title: string; description: string; lead: string; sections: Section[] };
 
 /** A paragraph's runs of text, each a link when it has an address or names one of these pages. */
 export function runs(paragraph: string): { text: string; href?: string; page?: PageName }[] {

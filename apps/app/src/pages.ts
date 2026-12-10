@@ -24,7 +24,7 @@ export type WebPage =
 export function pageAt(
   pathname: string,
   reciters: readonly ReciterInfo[],
-): WebPage | { redirect: string } | { unlisted: { lang: Lang; surah: number } } | null {
+): WebPage | { redirect: string } | { unlisted: { surah: number } } | null {
   // Slashes at the start go too: "//elsewhere.example/" kept them would send the browser off the site.
   if (pathname.length > 1 && pathname.endsWith("/")) return { redirect: `/${pathname.replace(/^\/+|\/+$/g, "")}` };
   const [lang, ...rest] = pathname.split("/").slice(1);
@@ -44,7 +44,7 @@ export function pageAt(
   }
   const reciter = reciters.find((r) => r.id === id);
   const canonical = slug === surahSlug(surah);
-  if (!reciter) return canonical && ReciterInfo.shape.id.safeParse(id).success ? { unlisted: { lang, surah } } : null;
+  if (!reciter) return canonical && ReciterInfo.shape.id.safeParse(id).success ? { unlisted: { surah } } : null;
   if (!canonical) return { redirect: paths.surah(lang, reciter.id, surah, ayah ?? undefined) };
   return { kind: "surah", lang, reciter, surah, ayah };
 }

@@ -88,7 +88,7 @@ const ar = {
   confirmRemove: "اضغط مرة أخرى لحذف تنزيل {reciter}",
 } as const;
 
-export type StringKey = keyof typeof ar;
+type StringKey = keyof typeof ar;
 
 const en: Record<StringKey, string> = {
   appName: "Bisawt",

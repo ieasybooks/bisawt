@@ -18,7 +18,7 @@ export const SKIES = {
 /** The sky pages are rendered with ahead of time, before a browser knows its clock. */
 export const STATIC_SKY = SKIES.duha;
 
-export type Place = { lat: number; lon: number };
+type Place = { lat: number; lon: number };
 
 /** Where a time zone is, near enough for the sun. A zone the table lacks is put on its meridian. */
 export function placeOf(zone: string | undefined, offsetMinutes: number): Place {
@@ -32,7 +32,7 @@ const DAY = 24 * HOUR;
 const rad = Math.PI / 180;
 
 /** The prayer times that shape a day's sky, in epoch milliseconds. */
-export type Day = { fajr: number; sunrise: number; dhuhr: number; asr: number; maghrib: number; isha: number };
+type Day = { fajr: number; sunrise: number; dhuhr: number; asr: number; maghrib: number; isha: number };
 
 /**
  * The date whose 00:00 UTC is `midnight`, at `place`, by the usual prayer-times

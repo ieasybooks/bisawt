@@ -6,8 +6,6 @@
 import type { Reciter } from "@bisawt/catalog";
 import type { Event, State } from "@bisawt/player";
 
-export type { Event, State };
-
 /** Where the player is in the surah's file, for the ring. */
 export type Position = { ms: number; duration: number };
 

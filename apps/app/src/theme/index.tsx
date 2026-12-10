@@ -9,7 +9,7 @@ import { placeOf, rgb, sheetOf, skyAt, STATIC_SKY, type Sky } from "./sky";
 export type ThemeName = "sky" | "dark" | "light";
 export const THEMES: readonly ThemeName[] = ["sky", "dark", "light"];
 
-export type Palette = Sky & {
+type Palette = Sky & {
   /** A sheet's ground, rising from the bottom of the page. */
   sheet: string;
   /** What dims the page under a sheet. */
