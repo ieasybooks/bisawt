@@ -99,7 +99,8 @@ const kept = new Map<string, Setting>();
 /**
  * `surah`, its `blocks`, set in `width` at `fontSize` and justified with
  * `shaper`, which measures at that size. Settings are kept for the last few
- * surahs and sizes, so a drawing in another ink doesn't justify their lines again.
+ * surahs and sizes with the lines justified so far, so the ayat page opened
+ * again, or drawn in another ink, doesn't justify them again.
  */
 export function setSurah(surah: number, blocks: Block[], width: number, fontSize: number, shaper: Shaper): Setting {
   const id = `${surah}|${width}|${fontSize}`;

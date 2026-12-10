@@ -70,8 +70,9 @@ const columnWidth = (width: number) => Math.min(MAX_COLUMN, width - 2 * MARGIN);
 
 /**
  * Sets the playing surah ahead, so its ayat open at once: on the phones it
- * takes the place the ayat will, to set them at their width; the web, which
- * loads Skia's 3 MB only to show the ayat, loads the surah's text.
+ * loads New Madina into Skia, the slow part of a first drawing, at the text
+ * size the ayat will have in the place they take; the web, which loads Skia's
+ * 3 MB only to show the ayat, loads the surah's text.
  */
 export function SetAhead({ surah }: { surah: number }) {
   const [width, setWidth] = useState(0);
