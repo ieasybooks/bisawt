@@ -122,6 +122,11 @@ class Model:
 # ---------- the text, as each model wants it
 
 
+def quran_text(name):
+    """DigitalKhatt's text in packages/quran: a surah's file (001 to 114), or the basmala."""
+    return json.load(open(os.path.join(REPO, "packages", "quran", "text", f"{name}.json"), encoding="utf-8"))
+
+
 def model_text(model_dir):
     """The quran model's own text: 'surah|ayah|text' per line, in the simple script with marks."""
     text = {}
@@ -334,7 +339,6 @@ def main():
     started = time.time()
     model = Model(a.model, a.device)
     loaded = time.time() - started
-    quran = json.load(open(os.path.join(REPO, "packages", "quran", "text.json")))
     uroman = None
     if a.model == "quran":
         texts = model_text(model._snapshot())
@@ -343,8 +347,8 @@ def main():
         import uroman as ur
 
         uroman = ur.Uroman()
-        texts = {i + 1: s["ayat"] for i, s in enumerate(quran["surahs"])}
-        BASMALA["mms"] = quran["basmala"]
+        texts = {surah: quran_text(f"{surah:03d}")["ayat"] for surah in range(1, 115)}
+        BASMALA["mms"] = quran_text("basmala")
     out_path = a.out or os.path.join(ROOT, "aligned", f"{a.read}-{a.model}.json")
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     result = json.load(open(out_path)) if os.path.exists(out_path) else {}
