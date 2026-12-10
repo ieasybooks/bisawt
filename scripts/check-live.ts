@@ -8,10 +8,11 @@
 //   to reach every location, and until it has the page is another build's, so
 //   it asks again every 10 seconds, for up to two minutes.
 // - The sitemap and robots.txt are this build's, byte for byte.
-// - A page of each kind, in both languages, answers with itself, in its
-//   language, under its own title and address and the Content-Security-Policy,
-//   revalidated on each visit; an unknown surah's address is a 404, and a
-//   hashed script is cached as immutable.
+// - A page of each kind (the listen page, a text page, a surah's and an
+//   ayah's, in one language or the other) answers with itself, in its
+//   language, naming its own address, under the build's Content-Security-
+//   Policy, revalidated on each visit; an unknown surah's address is a 404,
+//   and a hashed script is cached as immutable.
 // - The sampled surah's recording plays from our storage as the site's player
 //   asks for it: a ranged request from the site's origin, answered with its
 //   first bytes and CORS for the site.
@@ -20,14 +21,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SITE } from "../apps/app/src/paths";
 import { AUDIO_BASE } from "../apps/app/src/player/config";
-import { REPO } from "./catalog/paths.ts";
+import { IMMUTABLE, REVALIDATE, shellPath, SITE_FILE, type Site } from "../apps/app/worker/site";
+import { CATALOG_FILE } from "./catalog/paths.ts";
 import { DIST } from "./web-release.ts";
 
 export class LiveError extends Error {}
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
-const REVALIDATE = "public, max-age=0, must-revalidate";
-const IMMUTABLE = "public, max-age=31536000, immutable";
 
 /** The build's scripts, as a page loads them. */
 export const scriptsOf = (html: string) => [...new Set([...html.matchAll(/src="(\/_expo\/static\/[^"]+)"/g)].map((m) => m[1]!))].sort();
@@ -63,7 +63,8 @@ export async function liveProblems(site: string, dist: string, fetchFn: Fetch): 
     const response = await get(`/${file}`);
     if ((await response.text()) !== readFileSync(join(dist, file), "utf8")) problems.push(`/${file} isn't this build's`);
   }
-  const { reciters } = parseCatalog(JSON.parse(readFileSync(join(REPO, "packages/catalog/catalog.json"), "utf8")));
+  const { reciters } = parseCatalog(JSON.parse(readFileSync(CATALOG_FILE, "utf8")));
+  const built = JSON.parse(readFileSync(join(dist, SITE_FILE), "utf8")) as Site;
   const reciter = reciters[0]!;
   const pages: [path: string, lang: string, canonical: string][] = [
     ["/ar", "ar", "/ar"],
@@ -78,14 +79,14 @@ export async function liveProblems(site: string, dist: string, fetchFn: Fetch): 
     if (!html.startsWith(`<!DOCTYPE html><html lang="${lang}"`)) problems.push(`${path} isn't in ${lang}`);
     if (!html.includes(`<link rel="canonical" href="${SITE}${canonical}"/>`))
       problems.push(`${path} doesn't name ${canonical} as its address`);
-    if (!response.headers.get("content-security-policy")?.includes(`media-src 'self' ${AUDIO_BASE}`))
+    if (!response.headers.get("content-security-policy")?.includes(`media-src 'self' ${built.audio}`))
       problems.push(`${path} has no Content-Security-Policy for our storage`);
     if (response.headers.get("cache-control") !== REVALIDATE)
       problems.push(`${path} is cached as ${response.headers.get("cache-control")}`);
   }
   const missing = await get(`/ar/nobody/no-such-surah`);
   if (missing.status !== 404) problems.push(`an unknown surah's address answers HTTP ${missing.status}, not 404`);
-  const script = scriptsOf(readFileSync(join(dist, "_worker/ar/listen.html"), "utf8"))[0];
+  const script = scriptsOf(readFileSync(join(dist, shellPath("ar", "listen")), "utf8"))[0];
   const cached = script && (await get(script)).headers.get("cache-control");
   if (cached !== IMMUTABLE) problems.push(`${script} is cached as ${cached}`);
 
@@ -100,7 +101,7 @@ export async function liveProblems(site: string, dist: string, fetchFn: Fetch): 
 if (import.meta.main) {
   const site = process.argv[2] ?? SITE;
   try {
-    await waitForBuild(site, scriptsOf(readFileSync(join(DIST, "_worker/ar/listen.html"), "utf8")), fetch);
+    await waitForBuild(site, scriptsOf(readFileSync(join(DIST, shellPath("ar", "listen")), "utf8")), fetch);
     const problems = await liveProblems(site, DIST, fetch);
     if (problems.length)
       throw new LiveError(`${site} doesn't serve this build as it should:\n${problems.map((p) => `  - ${p}`).join("\n")}`);

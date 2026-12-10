@@ -14,33 +14,15 @@
 //   browser's language, as the app does.
 //
 // See docs/web-deployment.md.
-import type { ReciterInfo } from "@bisawt/catalog";
-import type { PageName } from "../src/about/texts";
 import type { Lang } from "../src/i18n";
 import { headTags, pageAt, unlistedTags, type WebPage } from "../src/pages";
 import { langOfPath, paths } from "../src/paths";
+import { missingPath, REVALIDATE, shellPath, SITE_FILE, type Shell, type Site } from "./site";
 
 /** Workers' static assets, apps/app/dist. */
 export type Assets = { fetch(request: Request | string): Promise<Response> };
 
-/** What scripts/web-release.ts tells the Worker about the build, in _worker/site.json. */
-export type Site = {
-  /** The catalog's reciters, as the build ships them. */
-  reciters: ReciterInfo[];
-  /** The inline scripts of the pages, as Content-Security-Policy hashes ('sha256-…'). */
-  scripts: string[];
-  /** Where the app plays recitations and refreshes its catalog from. */
-  audio: string;
-};
-
-/** The pages the export renders that the Worker serves, in each language: the listen page, a surah's, and each text page. */
-export type Shell = "listen" | "surah" | PageName;
 const shellOf = (page: WebPage): Shell => (page.kind === "listen" ? "listen" : page.kind === "text" ? page.name : "surah");
-
-/** Where the build keeps them for the Worker, with the not-found pages and what it says of itself: under _worker/, which no address serves as it is. */
-export const shellPath = (lang: Lang, shell: Shell) => `/_worker/${lang}/${shell}.html`;
-export const missingPath = (lang: Lang) => `/_worker/${lang}/404.html`;
-export const SITE_FILE = "/_worker/site.json";
 
 /** How every page the export renders starts (app/+html.tsx); its head goes right after, ahead of its styles. */
 export const DOCUMENT_START = '<!DOCTYPE html><html><head><meta charSet="utf-8"/>';
@@ -51,9 +33,6 @@ export function withHead(html: string, lang: Lang, head: string): string {
   const dir = lang === "ar" ? "rtl" : "ltr";
   return `<!DOCTYPE html><html lang="${lang}" dir="${dir}"><head><meta charSet="utf-8"/>${head}${html.slice(DOCUMENT_START.length)}`;
 }
-
-/** Pages are checked again on each visit, so a deploy shows at once. */
-const REVALIDATE = "public, max-age=0, must-revalidate";
 
 /**
  * A page's security headers. Scripts are the site's own, and its pages' inline ones by their hashes; Skia

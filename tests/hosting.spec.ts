@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { AUDIO_BASE } from "../apps/app/src/player/config.ts";
+import { SITE_FILE, type Site } from "../apps/app/worker/site.ts";
 
 // The release as Cloudflare serves it (playwright.hosting.config.ts): each
 // kind of address, its head and its 404, how each kind of file is cached, the
@@ -12,7 +13,7 @@ const REVALIDATE = "public, max-age=0, must-revalidate";
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const DIST = join(import.meta.dirname, "../apps/app/dist");
 const SITE = "https://bisawt.ieasybooks.com";
-const reciters = (JSON.parse(readFileSync(join(DIST, "_worker/site.json"), "utf8")) as { reciters: unknown[] }).reciters.length;
+const reciters = (JSON.parse(readFileSync(join(DIST, SITE_FILE), "utf8")) as Site).reciters.length;
 
 const header = (r: APIResponse, name: string) => r.headers()[name];
 const html = async (r: APIResponse) => {

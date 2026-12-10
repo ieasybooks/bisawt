@@ -39,7 +39,18 @@ import { iconTags, missingTags, surahPicture } from "../apps/app/src/pages";
 import { paths, SITE } from "../apps/app/src/paths";
 import { AUDIO_BASE } from "../apps/app/src/player/config";
 import { gradientOf, STATIC_SKY, STOPS } from "../apps/app/src/theme/sky";
-import { DOCUMENT_START, missingPath, shellPath, SITE_FILE, type Shell, type Site } from "../apps/app/worker/serve";
+import { DOCUMENT_START } from "../apps/app/worker/serve";
+import {
+  HASH,
+  HASHED_DIRS,
+  IMMUTABLE,
+  missingPath,
+  shellPath,
+  SITE_FILE,
+  WORKER_DIR,
+  type Shell,
+  type Site,
+} from "../apps/app/worker/site";
 import { REPO } from "./catalog/paths.ts";
 
 const APP = join(REPO, "apps/app");
@@ -48,9 +59,6 @@ export const DIST = join(APP, "dist");
 /** Workers' static assets: at most this many files in a version, each at most this large. */
 const MAX_FILES = 20_000;
 const MAX_FILE_BYTES = 25 * 2 ** 20;
-const HASHED_DIRS = ["_expo/static", "assets"];
-const HASH = /[0-9a-f]{32}/;
-const IMMUTABLE = "public, max-age=31536000, immutable";
 
 function* files(dir: string): Generator<string> {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -88,7 +96,7 @@ export function takePages(dist: string) {
     }
   }
   for (const file of [...files(dist)]) {
-    if (file.endsWith(".html") && relative(dist, file).split(sep)[0] !== "_worker") rmSync(file);
+    if (file.endsWith(".html") && relative(dist, file).split(sep)[0] !== WORKER_DIR) rmSync(file);
   }
   for (const dir of [...LANGS, "[lang]"]) if (existsSync(join(dist, dir))) rmSync(join(dist, dir), { recursive: true });
 }
@@ -201,7 +209,7 @@ export function limitProblems(dist: string): string[] {
 
 if (import.meta.main) {
   if (!existsSync(join(DIST, "_expo"))) throw new Error(`${DIST} isn't a web export: run bun run web:build`);
-  if (existsSync(join(DIST, "_worker"))) throw new Error(`${DIST} is finished already: run bun run web:build`);
+  if (existsSync(join(DIST, WORKER_DIR))) throw new Error(`${DIST} is finished already: run bun run web:build`);
   const encoded = encodedAssetAddresses(DIST);
   if (encoded.length) {
     throw new Error(

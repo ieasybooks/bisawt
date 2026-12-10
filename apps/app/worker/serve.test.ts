@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { DOCUMENT_START, preferredLang, serve, withHead, type Site } from "./serve";
+import { DOCUMENT_START, preferredLang, serve, withHead } from "./serve";
+import { WORKER_DIR, type Site } from "./site";
 
 const site: Site = {
   reciters: [{ id: "alafasy", name: { ar: "مشاري العفاسي", en: "Mishary Alafasy" }, style: "murattal" }],
@@ -126,4 +128,9 @@ test("the browser's language is Arabic only when it asks for Arabic before anyth
   expect(preferredLang("fr;q=0.5, ar;q=0.8")).toBe("ar");
   expect(preferredLang("ar;q=0, en")).toBe("en");
   expect(preferredLang(null)).toBe("en");
+});
+
+test("Workers' static assets leave what the release keeps for the Worker to it", () => {
+  const config = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+  expect(config).toMatch(new RegExp(`"run_worker_first": \\[[^\\]]*"/${WORKER_DIR}/\\*"`));
 });
