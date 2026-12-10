@@ -44,17 +44,8 @@ it("refuses a source below the floor rather than re-encode it up past it, as the
   const data = readFileSync(source);
   const sha256 = createHash("sha256").update(data).digest("hex");
   const timed = { file: source, data, sha256, entries: [], words: [] };
-  const reciter = {
-    id: "low",
-    name: { ar: "منخفض", en: "Low" },
-    style: "murattal" as const,
-    recitation: "low/r1",
-    reencode: true as const,
-  };
-  // Listed to re-encode, as an mp3quran file, or given an encoding, as a QUA source with a file problem is.
-  for (const encodeAs of [undefined, reencoding(scanMp3(data))]) {
-    const got = await served(reciter, 1, timed, encodeAs);
-    expect(got).toMatchObject({ path: source, sha256, copy: null });
-    expect(fileProblems(scanMp3(got.data))).toEqual(["48 kbps, under 64"]);
-  }
+  // As a reciter listed to re-encode, or a QUA source whose file fails the file checks, would be.
+  const got = await served(timed, { reencode: reencoding(scanMp3(data)) });
+  expect(got).toMatchObject({ path: source, sha256, copy: null });
+  expect(fileProblems(scanMp3(got.data))).toEqual(["48 kbps, under 64"]);
 });

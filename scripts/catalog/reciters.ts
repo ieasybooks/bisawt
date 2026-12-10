@@ -26,7 +26,12 @@ export const ReciterSource = ReciterInfo.extend({
     .optional(),
   replace: z.object({ from: z.string().url().includes("{surah:03d}"), sha256: z.record(z.string(), Sha256) }).optional(),
   reencode: z.union([z.literal(true), z.array(Surah)]).optional(),
-}).refine((r) => !r.recitation !== !r.qua, "a reciter's audio and timings come from one `recitation` on mp3quran or one `qua` recording");
+})
+  .refine((r) => !r.recitation !== !r.qua, "a reciter's audio and timings come from one `recitation` on mp3quran or one `qua` recording")
+  .refine(
+    (r) => r.recitation || (!r.replace && !r.reencode),
+    "`replace` and `reencode` put files in place of an mp3quran recording's; a QUA recording's are re-encoded wherever they need it",
+  );
 export type ReciterSource = z.infer<typeof ReciterSource>;
 
 /** Where a reciter's audio and timings come from, in a word: `maher-muaiqly/r3`, or `qua/raad_al_kurdi_yt`. */

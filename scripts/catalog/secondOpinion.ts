@@ -19,6 +19,7 @@ import { CACHE, REPO, surahNumber } from "./paths.ts";
 import { NEAR_MS } from "./pauses.ts";
 import { QUA_CUT, QUA_RELEASE, quaCatalog, quaStarts, quaTimings } from "./qua.ts";
 import { quaEntries } from "./quaSource.ts";
+import { originOf, type ReciterSource } from "./reciters.ts";
 import type { AyahTiming, Timeline } from "./timings.ts";
 
 /** By surah, where each ayah's voice begins, in milliseconds from the start of our file. */
@@ -127,9 +128,12 @@ export function ourAlignment(origin: string, files: FileId[]): Opinion | null {
   return starts.size ? { source: `our alignment (${[...starts.keys()].join(", ")})`, starts } : null;
 }
 
-/** Every second opinion on a recording: QUA where it times these files, and voltarostudio. */
-export async function secondOpinions(code: string, files: FileId[]): Promise<Opinion[]> {
-  return [await quaOpinion(code, files), await voltaroOpinion(code, files)].filter((o) => o !== null);
+/** Every opinion on a recording's files besides its aligner's: QUA's and voltarostudio's where they time an mp3quran
+ *  recording's very files, and our own alignment of single surahs of any recording. */
+export async function opinionsOn(reciter: ReciterSource, files: FileId[]): Promise<Opinion[]> {
+  const code = reciter.recitation;
+  const theirs = code ? [await quaOpinion(code, files), await voltaroOpinion(code, files)] : [];
+  return [...theirs, ourAlignment(originOf(reciter), files)].filter((o) => o !== null);
 }
 
 /** An opinion moved onto the files served, where one is a copy of the file it timed (serve.ts). */

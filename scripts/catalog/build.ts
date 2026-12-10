@@ -7,47 +7,25 @@
 // ~/.cache/bisawt/reports/<id>.md; see docs/catalog.md.
 //
 //   bun run catalog:build [id ...]
-import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { join } from "node:path";
 import { hasBasmala, passes, Reciter, SURAHS, type SurahAudio, type Timing } from "@bisawt/catalog";
-import { download, inParallel } from "./download.ts";
+import { inParallel } from "./download.ts";
 import { FILES, keep, keepChecked } from "./files.ts";
 import { levels } from "./envelope.ts";
-import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
-import {
-  audioUrl,
-  isHafs,
-  RELEASE,
-  recitations,
-  releaseTimings,
-  requireAccepted,
-  timingsOn,
-  verdicts,
-  type TimedSurah,
-} from "./mp3quran.ts";
-import { audioFile, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.ts";
-import { betterShift, findPauses, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict, type Verdict } from "./pauses.ts";
-import { loadReciters, originOf, type ReciterSource } from "./reciters.ts";
 import { entriesLight, lightDifferences, LIGHT_MS, type Difference } from "./light.ts";
 import { LOST_MS, lostPlaces } from "./lostPlace.ts";
+import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
+import { mp3quranRecording } from "./mp3quranSource.ts";
+import { audioFile, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.ts";
+import { betterShift, findPauses, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict, type Verdict } from "./pauses.ts";
+import { quaRecording } from "./quaSource.ts";
+import { loadReciters, originOf, type ReciterSource } from "./reciters.ts";
+import type { Recording } from "./recording.ts";
 import { onAlignersReference, opinionStarts, sides, whoLost } from "./repairs.ts";
 import { mapTime, repeatedPasses, type Repeat } from "./sameRecording.ts";
-import {
-  agreement,
-  confirmedProblems,
-  movedOpinion,
-  ourAlignment,
-  secondOpinions,
-  voiceStarts,
-  type FileId,
-  type Opinion,
-} from "./secondOpinion.ts";
-import { QUA_RELEASE } from "./qua.ts";
-import { QUA_ENCODING, quaRecording } from "./quaSource.ts";
-import { reencoding, type Encoding } from "./reencode.ts";
-import type { Timed } from "./recording.ts";
+import { agreement, confirmedProblems, movedOpinion, opinionsOn, voiceStarts, type FileId, type Opinion } from "./secondOpinion.ts";
 import { movedTimings, served, type Served } from "./serve.ts";
 import { passesOf, returns, surahTimings, type AyahTiming, type Timeline, type TimedPass, type Words } from "./timings.ts";
 
@@ -116,16 +94,9 @@ type Measured = {
   levels: Float32Array;
 };
 
-/** A surah's file as mp3quran timed it, checked to be that file, with its timings. */
-function timedByMp3quran(code: string, surah: number, timed: TimedSurah | undefined): Timed {
-  const file = audioFile(code, surah);
-  const data = readFileSync(file);
-  const sha256 = createHash("sha256").update(data).digest("hex");
-  return { file, data, sha256, ...timingsOn(code, surah, sha256, timed) };
-}
-
-async function measure(source: ReciterSource, surah: number, timed: Timed, encodeAs?: Partial<Encoding>): Promise<Measured> {
-  const { path, data, sha256, copy, problems: copying } = await served(source, surah, timed, encodeAs);
+async function measure(recording: Recording, surah: number): Promise<Measured> {
+  const timed = await recording.timed(surah);
+  const { path, data, sha256, copy, problems: copying } = await served(timed, await recording.inPlace(surah, timed));
   const scan = scanMp3(data);
   const problems = [...copying, ...fileProblems(scan)];
   const heard = await levels(path, sha256);
@@ -181,56 +152,27 @@ const differences = (entries: AyahTiming[], timeline: Timeline, surah: number, d
 };
 
 export async function buildReciter(source: ReciterSource): Promise<Built> {
-  const surahs = SURAHS.map((_, i) => i + 1);
+  const recording = source.qua ? await quaRecording(source.qua) : await mp3quranRecording(source);
+  if ("refused" in recording)
+    return { reciter: null, report: `# ${source.name.en}\n\n${recording.refused}\n`, summary: `${source.id}: ${recording.refused}` };
+  const { about, aligner } = recording;
   const measured: Measured[] = [];
-  const inTurn = (work: (surah: number) => Promise<Measured>) =>
-    inParallel(surahs, Math.max(1, cpus().length - 2), async (surah) => {
-      measured[surah - 1] = await work(surah);
-    });
-  let about: string;
-  let code: string | null = null;
-  /** Whose alignment the timings are: mp3quran's or QUA's. */
-  let aligner: string;
-  if (source.qua) {
-    const { recording, timed, extra } = await quaRecording(source.qua);
-    aligner = "QUA";
-    about = `QUA ${QUA_RELEASE}'s ${recording.slug} (${recording.quality === "verified" ? "verified" : "with known issues"}), from ${new URL(Object.values(recording.audio.chapter_urls)[0]!).host}, every pass it lists: ${extra.rows} beyond each ayah's canonical take, ${extra.whole} of them a whole ayah`;
-    // An MP3 that passes is served as it is, one that doesn't is re-encoded at its own rate (one below the floor is
-    // refused, never re-encoded: serve.ts), and other audio, such as a YouTube video's, as QUA aligned it.
-    const encoding = (t: Timed) => {
-      if (!t.file.endsWith(".mp3")) return QUA_ENCODING;
-      const scan = scanMp3(t.data);
-      return fileProblems(scan).length ? reencoding(scan) : undefined;
-    };
-    await inTurn(async (surah) => {
-      const t = await timed(surah);
-      return measure(source, surah, t, encoding(t));
-    });
-  } else {
-    const recitation = (await recitations("ar")).find((r) => r.code === source.recitation);
-    if (!recitation || !isHafs(recitation)) {
-      const why = recitation
-        ? `${recitation.code} is ${recitation.riwayahs.map((r) => r.code).join(", ") || "of no stated riwayah"}, not Hafs`
-        : `mp3quran has no timings for ${source.recitation}`;
-      return { reciter: null, report: `# ${source.name.en}\n\n${why}\n`, summary: `${source.id}: ${why}` };
-    }
-    code = recitation.code;
-    aligner = "mp3quran";
-    requireAccepted(code, await verdicts(recitation.id), surahs);
-    const timed = await releaseTimings(recitation.id);
-    await inParallel(surahs, 3, (surah) => download(audioUrl(recitation, surah), audioFile(recitation.code, surah)));
-    about = `mp3quran's ${code} (${recitation.reciter.name}, ${recitation.style}), ${recitation.audio.base}, timed in release ${RELEASE}`;
-    await inTurn((surah) => measure(source, surah, timedByMp3quran(recitation.code, surah, timed[surah])));
-  }
+  await inParallel(
+    SURAHS.map((_, i) => i + 1),
+    Math.max(1, cpus().length - 2),
+    async (surah) => {
+      measured[surah - 1] = await measure(recording, surah);
+    },
+  );
 
   const depth = pauseDepth(measured.map((m) => m.levels));
   const pauses = measured.map((m) => findPauses(m.levels, depth));
   const verdictIn = (surah: number) => (at: number) => verdict(offsetToPause(at, pauses[surah - 1]!));
   // The opinions are on the files the aligner timed; moved onto the files served, as the timings are.
   const timedFiles = measured.map((m) => m.timed);
-  const opinions = [...(code ? await secondOpinions(code, timedFiles) : []), ourAlignment(originOf(source), timedFiles)]
-    .filter((o) => o !== null)
-    .map((o) => movedOpinion(o, (surah, ms) => (measured[surah - 1]!.copy ? mapTime(ms, measured[surah - 1]!.copy!) : ms)));
+  const opinions = (await opinionsOn(source, timedFiles)).map((o) =>
+    movedOpinion(o, (surah, ms) => (measured[surah - 1]!.copy ? mapTime(ms, measured[surah - 1]!.copy!) : ms)),
+  );
   /** The opinion that times every pass (QUA), which the light is held to. */
   const follower = opinions.find((o) => o.timelines);
   const followerAt = follower ? opinions.indexOf(follower) : -1;

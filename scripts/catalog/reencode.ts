@@ -29,6 +29,12 @@ export function reencoding(scan: Mp3Scan): Encoding {
   return { kbps: KBPS.find((k) => k >= kbps) ?? 320, sampleRate: scan.sampleRate, channels: scan.channels };
 }
 
+/** How many channels a file's audio has, by ffprobe, at most two: for audio other than an MP3, whose own frames say. */
+export function channelsOf(file: string): 1 | 2 {
+  const out = spawnSync("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels", "-of", "csv=p=0", file]);
+  return Number(out.stdout.toString().trim()) === 1 ? 1 : 2;
+}
+
 let encoder: string | undefined;
 /** The ffmpeg and LAME that made a re-encode, part of what it is kept by. */
 const encoderVersion = () => (encoder ??= spawnSync("ffmpeg", ["-version"]).stdout.toString().split("\n")[0]!.trim());
