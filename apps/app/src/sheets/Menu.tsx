@@ -10,7 +10,6 @@ import { clock, t, type Lang } from "../i18n";
 import { TEXTS } from "../about/texts";
 import { ayahReached } from "../listen/recitation";
 import { paths, SITE } from "../paths";
-import { useDownloads } from "../player";
 import { FLAT, SECONDARY, THEMES, useTheme, type ThemeName } from "../theme";
 import { SKIES } from "../theme/sky";
 import { announce, focusOn, spoken } from "../ui/a11y";
@@ -56,7 +55,9 @@ export function Menu({
   onAbout(): void;
 }) {
   const { theme, setTheme } = useTheme();
-  const downloadable = useDownloads() !== null;
+  // Only the phones download. useDownloads would say so too, but would draw this sheet, which is always mounted, again
+  // with each progress report.
+  const downloadable = Platform.OS !== "web";
   const share = shareOf(state, reciter, lang);
   const [copied, setCopied] = useState(false);
 
