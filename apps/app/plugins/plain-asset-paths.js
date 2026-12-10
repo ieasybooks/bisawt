@@ -23,4 +23,3 @@ function plainAssetPaths(asset) {
 }
 
 module.exports = plainAssetPaths;
-module.exports.plainPath = plainPath;

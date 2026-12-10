@@ -29,7 +29,7 @@
 // static asset limits or a page isn't as the Worker expects it.
 //
 //   bun scripts/web-release.ts
-import { parseCatalog, SURAHS } from "@bisawt/catalog";
+import { parseCatalog, ReciterInfo, SURAHS } from "@bisawt/catalog";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -51,7 +51,7 @@ import {
   type Shell,
   type Site,
 } from "../apps/app/worker/site";
-import { REPO } from "./catalog/paths.ts";
+import { CATALOG_FILE, REPO } from "./catalog/paths.ts";
 
 const APP = join(REPO, "apps/app");
 export const DIST = join(APP, "dist");
@@ -219,8 +219,7 @@ if (import.meta.main) {
   takePages(DIST);
   const shells = LANGS.flatMap((lang) => exportedPages(lang).map(([, shell]) => read(join(DIST, shellPath(lang, shell)))));
   for (const lang of LANGS) write(join(DIST, missingPath(lang)), missingPage(lang));
-  const shipped = parseCatalog(JSON.parse(read(join(REPO, "packages/catalog/catalog.json")))).reciters;
-  const reciters = shipped.map(({ id, name, style }) => ({ id, name, style }));
+  const reciters = parseCatalog(JSON.parse(read(CATALOG_FILE))).reciters.map((reciter) => ReciterInfo.parse(reciter));
   const site: Site = { reciters, scripts: inlineScripts(shells), audio: new URL(AUDIO_BASE).origin };
   write(join(DIST, SITE_FILE), JSON.stringify(site));
   SURAHS.forEach((_, i) => {
@@ -228,7 +227,8 @@ if (import.meta.main) {
     mkdirSync(dirname(join(DIST, picture)), { recursive: true });
     copyFileSync(join(APP, "assets", picture), join(DIST, picture));
   });
-  write(join(DIST, "sitemap.xml"), sitemap(reciters));
+  const map = sitemap(reciters);
+  write(join(DIST, "sitemap.xml"), map);
   write(join(DIST, "robots.txt"), robots());
   write(join(DIST, "_headers"), headersFor(DIST));
   const problems = limitProblems(DIST);
@@ -236,6 +236,6 @@ if (import.meta.main) {
   const count = [...files(DIST)].length;
   console.log(
     `web: ${LANGS.length * exportedPages("ar").length} pages and ${LANGS.length} not-found pages for the Worker, ` +
-      `${reciters.length} reciters, ${SURAHS.length} surah pictures, a sitemap of ${(sitemap(reciters).match(/<loc>/g) ?? []).length} addresses; ${count} files`,
+      `${reciters.length} reciters, ${SURAHS.length} surah pictures, a sitemap of ${(map.match(/<loc>/g) ?? []).length} addresses; ${count} files`,
   );
 }
