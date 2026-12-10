@@ -12,19 +12,19 @@ import org.junit.runners.Parameterized
 @RunWith(Parameterized::class)
 class CasesTest(@Suppress("unused") private val name: String, private val case: JSONObject) {
   companion object {
-    private val cases = JSONObject(File(System.getProperty("bisawt.repo")!!, "packages/player/src/cases.json").readText())
+    private val cases = JSONObject(File(repo, "packages/player/src/cases.json").readText())
 
     @JvmStatic
     @Parameterized.Parameters(name = "{0}")
     fun cases(): List<Array<Any>> =
       listOf("launches", "cases")
-        .flatMap { list -> cases.getJSONArray(list).let { all -> List(all.length()) { all.getJSONObject(it) } } }
+        .flatMap { list -> cases.getJSONArray(list).objects() }
         .map { arrayOf(it.getString("name"), it) }
   }
 
   private val recordings =
     object : Recordings {
-      private val catalog = cases.getJSONArray("catalog").let { all -> List(all.length()) { all.getJSONObject(it) } }
+      private val catalog = cases.getJSONArray("catalog").objects()
       private val unplayable = case.optJSONObject("unplayable") ?: JSONObject()
 
       override val reciters = catalog.map { it.getString("id") }

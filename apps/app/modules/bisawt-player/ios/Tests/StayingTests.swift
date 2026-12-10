@@ -3,59 +3,69 @@ import Testing
 
 @testable import BisawtCore
 
-private func audio(_ file: String) -> SurahAudio {
-  SurahAudio(file: file, bytes: 1, sha256: file, duration: 1000, timing: Timing(basmala: nil, ayat: [0]))
-}
-
-private func reciter(_ id: String, _ files: String...) -> Reciter {
-  Reciter(id: id, name: .init(ar: id, en: id), style: .murattal, surahs: files.map(audio))
-}
-
-private let played = [reciter("a", "a1", "a2"), reciter("b", "b1", "b2")]
-private let fetched = [reciter("a", "a1", "a2-new"), reciter("b", "b1", "b2-new")]
-
-private func on(_ files: String...) -> (SurahAudio) -> Bool { { files.contains($0.file) } }
-
-@Test func aDownloadedReciterWhoseNewFilesArentOnThePhoneYetStaysOnTheOnesThatAre() {
-  #expect(staying(["a"], played: played, fetched: fetched, onPhone: on("a1", "a2")) == ["a"])
-}
-
-@Test func onceHisNewFilesAreAllOnThePhoneHeTakesThem() {
-  #expect(staying(["a"], played: played, fetched: fetched, onPhone: on("a1", "a2", "a2-new")).isEmpty)
-}
-
-@Test func aReciterStillDownloadingTakesTheNewFilesAtOnce() {
-  #expect(staying(["a"], played: played, fetched: fetched, onPhone: on("a1")).isEmpty)
-}
-
-@Test func aReciterNotDownloadedOrOneTheFetchedCatalogNoLongerHasDoesntStay() {
-  #expect(staying(["b"], played: played, fetched: fetched, onPhone: on("a1", "a2")).isEmpty)
-  #expect(staying(["a"], played: played, fetched: [reciter("b", "b1", "b2-new")], onPhone: on("a1", "a2")).isEmpty)
-}
-
-@Test func aNewFileThatCantBeFetchedLeavesAStayingReciterOnHisAndAnyOtherFileStopsTheDownload() {
-  // `played` has a staying on a1 and a2 while a2-new comes.
-  #expect(newWhileStaying(played, reciter: "a", sha256: "a2-new"))
-  #expect(!newWhileStaying(played, reciter: "a", sha256: "a2"))
-  #expect(!newWhileStaying(played, reciter: "c", sha256: "c1"))
-}
-
-@Test func aStayingReciterKeepsHisSurahsInTheCatalogThePhonePlaysAndTheOthersTakeTheFetchedOnes() throws {
-  let had = try Data(contentsOf: repo.appendingPathComponent("packages/catalog/catalog.json"))
-  let reciters = try parseCatalog(had, surahs: surahs)
-  let (first, second) = (reciters[0].id, reciters[1].id)
-  // A refresh gives both reciters another Al-Fatihah.
-  var next = try JSONSerialization.jsonObject(with: had) as! [String: Any]
-  var all = next["reciters"] as! [[String: Any]]
-  for i in 0...1 {
-    var surahs = all[i]["surahs"] as! [[String: Any]]
-    surahs[0]["sha256"] = String(repeating: "f", count: 64)
-    all[i]["surahs"] = surahs
+/// apps/app/modules/bisawt-player/staying.json. How the cases run is in its "about".
+struct StayingCases: Decodable, Sendable {
+  /// Each reciter's surahs by their files.
+  typealias Catalog = [String: [String]]
+  struct Staying: Decodable, Sendable, CustomTestStringConvertible {
+    let name: String
+    let downloaded: Set<String>
+    let fetched: Catalog?
+    let onPhone: Set<String>
+    let stay: Set<String>
+    var testDescription: String { name }
   }
-  next["reciters"] = all
-  let fresh = try JSONSerialization.data(withJSONObject: next)
+  struct New: Decodable, Sendable, CustomTestStringConvertible {
+    let name: String
+    let reciter: String
+    let file: String
+    let new: Bool
+    var testDescription: String { name }
+  }
+  struct Overlay: Decodable, Sendable, CustomTestStringConvertible {
+    let name: String
+    let patch: [CatalogCases.Patched.Operation]
+    let stay: [Int]
+    var testDescription: String { name }
+  }
+  let played: Catalog
+  let fetched: Catalog
+  let staying: [Staying]
+  let newWhileStaying: [New]
+  let overlay: [Overlay]
 
-  let playing = try parseCatalog(withStaying(fresh, surahsOf(had, [first])!)!, surahs: surahs)
-  #expect(playing.first { $0.id == first } == reciters.first { $0.id == first })
-  #expect(playing.first { $0.id == second } == (try parseCatalog(fresh, surahs: surahs)).first { $0.id == second })
+  static let shared = try! load(StayingCases.self, "apps/app/modules/bisawt-player/staying.json")
+
+  /// A case's catalog, each file its own checksum.
+  static func reciters(_ catalog: Catalog) -> [Reciter] {
+    catalog.keys.sorted().map { id in
+      let surahs = catalog[id]!.map { SurahAudio(file: $0, bytes: 1, sha256: $0, duration: 1000, timing: Timing(basmala: nil, ayat: [0])) }
+      return Reciter(id: id, name: .init(ar: id, en: id), style: .murattal, surahs: surahs)
+    }
+  }
+}
+
+@Test(arguments: StayingCases.shared.staying)
+func staysOnHisSurahsUntilHisNewOnesAreOnThePhone(_ c: StayingCases.Staying) {
+  let played = StayingCases.reciters(StayingCases.shared.played)
+  let fetched = StayingCases.reciters(c.fetched ?? StayingCases.shared.fetched)
+  #expect(staying(c.downloaded, played: played, fetched: fetched, onPhone: { c.onPhone.contains($0.file) }) == c.stay)
+}
+
+@Test(arguments: StayingCases.shared.newWhileStaying)
+func staysForANewFileOrStopsTheDownload(_ c: StayingCases.New) {
+  #expect(newWhileStaying(StayingCases.reciters(StayingCases.shared.played), reciter: c.reciter, sha256: c.file) == c.new)
+}
+
+@Test(arguments: StayingCases.shared.overlay)
+func playsTheStayingReciterSurahsAndTheFetchedOnesOfTheRest(_ c: StayingCases.Overlay) throws {
+  let had = try Data(contentsOf: repo.appendingPathComponent("packages/catalog/catalog.json"))
+  var fresh = try JSONDecoder().decode(JSON.self, from: had)
+  for operation in c.patch { fresh = fresh.patched(operation.path.split(separator: "/"), operation.value) }
+  let fetched = try JSONEncoder().encode(fresh)
+  let before = try parseCatalog(had, surahs: surahs)
+  let ids = Set(c.stay.map { before[$0].id })
+  let playing = try parseCatalog(withStaying(fetched, surahsOf(had, ids)!)!, surahs: surahs)
+  let after = try parseCatalog(fetched, surahs: surahs)
+  #expect(playing == after.map { reciter in ids.contains(reciter.id) ? before.first { $0.id == reciter.id }! : reciter })
 }

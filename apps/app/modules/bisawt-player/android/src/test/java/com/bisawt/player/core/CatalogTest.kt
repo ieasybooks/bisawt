@@ -1,7 +1,6 @@
 package com.bisawt.player.core
 
 import java.io.File
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -9,7 +8,6 @@ import org.junit.Test
 
 /** The catalog's shared cases, read from packages/catalog/src/cases.json. How they run is in its "about". */
 class CatalogTest {
-  private val repo = File(System.getProperty("bisawt.repo")!!)
   private val cases = JSONObject(File(repo, "packages/catalog/src/cases.json").readText())
   private val surahs = parseSurahs(File(repo, "packages/catalog/src/surahs.json").readText())
   private val bundled = File(repo, "packages/catalog/catalog.json").readText()
@@ -55,30 +53,13 @@ class CatalogTest {
 
   @Test
   fun `refuses what isn't a catalog`() {
-    val texts = cases.getJSONArray("notCatalogs").let { all -> List(all.length()) { all.getString(it) } }
-    for (text in texts) assertThrows(text, Exception::class.java) { parseCatalog(text, surahs) }
+    for (text in cases.getJSONArray("notCatalogs").strings()) assertThrows(text, Exception::class.java) { parseCatalog(text, surahs) }
   }
 
   /** catalog.json with a case's patch done on its first reciter. */
   private fun patched(case: JSONObject): String {
     val catalog = JSONObject(bundled)
-    val reciter = catalog.getJSONArray("reciters").getJSONObject(0)
-    for (operation in case.getJSONArray("patch").objects()) {
-      val keys = operation.getString("path").split("/").drop(1)
-      val parent = keys.dropLast(1).fold<String, Any>(reciter) { node, key -> if (node is JSONArray) node.get(key.toInt()) else (node as JSONObject).get(key) }
-      val last = keys.last()
-      val remove = operation.getString("op") == "remove"
-      when {
-        parent is JSONArray && !remove -> parent.put(last.toInt(), operation.get("value"))
-        parent is JSONArray -> parent.remove(last.toInt())
-        !remove -> (parent as JSONObject).put(last, operation.get("value"))
-        else -> (parent as JSONObject).remove(last)
-      }
-    }
+    patch(catalog.getJSONArray("reciters").getJSONObject(0), case.getJSONArray("patch"))
     return catalog.toString()
   }
-
-  private fun JSONArray.objects() = List(length()) { getJSONObject(it) }
-
-  private fun JSONArray.arrays() = List(length()) { getJSONArray(it) }
 }
