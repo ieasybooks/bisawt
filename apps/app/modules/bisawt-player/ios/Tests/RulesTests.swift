@@ -18,6 +18,7 @@ struct Cases: Decodable, Sendable {
   struct Case: Decodable, Sendable, CustomTestStringConvertible {
     let name: String
     let state: [String: JSON]?
+    let unplayable: [String: [Int]]?
     let events: [Event]
     let expect: Expect
     var testDescription: String { name }
@@ -33,13 +34,16 @@ struct Cases: Decodable, Sendable {
 
   static let shared = try! load(Cases.self, "packages/player/src/cases.json")
 
-  static var rules: Rules {
-    Rules(reciters: { shared.catalog.map(\.id) }) { reciter, surah in
-      guard let timing = shared.catalog.first(where: { $0.id == reciter })?.timings["\(surah)"] else {
-        fatalError("no timings for \(reciter) \(surah)")
-      }
-      return timing
-    }
+  static func rules(unplayable: [String: [Int]] = [:]) -> Rules {
+    Rules(
+      reciters: { shared.catalog.map(\.id) },
+      timings: { reciter, surah in
+        guard let timing = shared.catalog.first(where: { $0.id == reciter })?.timings["\(surah)"] else {
+          fatalError("no timings for \(reciter) \(surah)")
+        }
+        return timing
+      },
+      playable: { reciter, surah in !(unplayable[reciter] ?? []).contains(surah) })
   }
 }
 
@@ -51,14 +55,15 @@ private func expect(_ step: Step, _ expected: Cases.Expect) throws {
 
 @Test(arguments: Cases.shared.launches)
 func launching(_ c: Cases.Launch) throws {
-  try expect(Cases.rules.launch(c.kept), c.expect)
+  try expect(Cases.rules().launch(c.kept), c.expect)
 }
 
 @Test(arguments: Cases.shared.cases)
 func playbackRules(_ c: Cases.Case) throws {
   let start = Cases.shared.start.merging(c.state ?? [:]) { $1 }
   var step = Step(state: try JSONDecoder().decode(State.self, from: JSONEncoder().encode(start)), commands: [])
-  for event in c.events { step = Cases.rules.step(step.state, event) }
+  let rules = Cases.rules(unplayable: c.unplayable ?? [:])
+  for event in c.events { step = rules.step(step.state, event) }
   try expect(step, c.expect)
 }
 

@@ -39,6 +39,7 @@ const recordings: Recordings = {
     return reciters.map((r) => r.id);
   },
   timing: (id, surah) => reciter(id).surahs[surah - 1]!,
+  playable: () => true,
 };
 const english = () => document.documentElement.lang.startsWith("en");
 

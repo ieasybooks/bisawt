@@ -114,7 +114,7 @@ function silent(): NativePlayer {
   const bundled: unknown = require("@bisawt/catalog/catalog.json");
   const reciters = parseCatalog(bundled).reciters;
   const audio = (id: string, surah: number) => reciters.find((r) => r.id === id)!.surahs[surah - 1]!;
-  const recordings = { reciters: reciters.map((r) => r.id), timing: audio };
+  const recordings = { reciters: reciters.map((r) => r.id), timing: audio, playable: () => true };
   let state: State = launch(null, recordings).state;
   let favourites: string[] = [];
   const listeners = new Map<Change, Set<() => void>>();

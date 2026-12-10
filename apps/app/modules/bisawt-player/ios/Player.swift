@@ -31,6 +31,9 @@ final class Player: NSObject {
   let stateJSON = Locked("")
   /// Where the player is in the surah's file, for the ring.
   let position = Locked(["ms": 0, "duration": 0])
+  /// The sha256 of the surah the player holds, ready to play, whole or in part: with no connection it plays on from
+  /// what it has, though the surah isn't whole on the phone.
+  let held = Locked<String?>(nil)
 
   let avPlayer = AVPlayer()
   /// Where a loading file starts, once it's ready; the playhead reads 0 until then.
@@ -47,9 +50,13 @@ final class Player: NSObject {
   private static let saved = "bisawt.player"
 
   private override init() {
-    rules = Rules(reciters: { [library] in library.reciters.map(\.id) }) { [library] reciter, surah in
-      library.audio(reciter, surah).timing
-    }
+    rules = Rules(
+      reciters: { [library] in library.reciters.map(\.id) },
+      timings: { [library] reciter, surah in library.audio(reciter, surah).timing },
+      playable: { [library, connection, held] reciter, surah in
+        let audio = library.audio(reciter, surah)
+        return connection.value.wrapped != .offline || Files.onPhone(audio) != nil || held.wrapped == audio.sha256
+      })
     let launched = rules.launch(Self.kept())
     state = launched.state
     downloads = Downloads(library: library, connection: connection, cache: cache)
@@ -122,7 +129,8 @@ final class Player: NSObject {
   func onPhone(_ reciter: String) -> [Int] {
     guard let reciter = library.reciter(reciter) else { return [] }
     let here = Files.names()
-    return reciter.surahs.enumerated().compactMap { here.contains(Files.name($1.sha256)) ? $0 + 1 : nil }
+    let holding = held.wrapped
+    return reciter.surahs.enumerated().compactMap { here.contains(Files.name($1.sha256)) || $1.sha256 == holding ? $0 + 1 : nil }
   }
 
   // MARK: - Carrying out the rules' commands
@@ -158,6 +166,7 @@ final class Player: NSObject {
     let item = AVPlayerItem(asset: cache.asset(for: audio))
     itemStatus = item.observe(\.status) { [weak self] item, _ in onMain { self?.statusChanged(item) } }
     pendingStart = ms
+    hold(nil)
     position.wrapped = ["ms": ms, "duration": audio.duration]
     // A playing AVPlayer would start the new file from its beginning before the seek to the ayah;
     // it plays once the file is ready, if the state says so.
@@ -171,6 +180,7 @@ final class Player: NSObject {
     case .readyToPlay:
       guard let ms = pendingStart else { return }
       pendingStart = nil
+      hold(library.audio(state.reciter, state.surah).sha256)
       if ms > 0 { seek(to: ms) }
       if state.playing { play() }
       updateNowPlaying()
@@ -178,10 +188,21 @@ final class Player: NSObject {
       let url = (item.asset as? AVURLAsset)?.url
       log.error("can't play \(String(describing: url), privacy: .public): \(String(describing: item.error), privacy: .public)")
       pendingStart = nil
+      hold(nil)
       if state.playing { send(.interrupted) }
     default:
       break
     }
+  }
+
+  /// The surah the player holds plays with no connection, so the screens hear when it changes, before the state that
+  /// may follow.
+  private func hold(_ sha256: String?) {
+    guard held.update({ old in
+      defer { old = sha256 }
+      return old != sha256
+    }) else { return }
+    emit(.onPhone)
   }
 
   private func seek(to ms: Int) {
@@ -243,6 +264,7 @@ final class Player: NSObject {
     onMain {
       guard notification.object as? AVPlayerItem === self.avPlayer.currentItem else { return }
       log.error("stopped: \(String(describing: notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey]), privacy: .public)")
+      self.hold(nil)
       if self.state.playing { self.send(.interrupted) }
     }
   }

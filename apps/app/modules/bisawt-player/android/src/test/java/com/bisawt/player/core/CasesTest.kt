@@ -25,12 +25,18 @@ class CasesTest(@Suppress("unused") private val name: String, private val case: 
   private val recordings =
     object : Recordings {
       private val catalog = cases.getJSONArray("catalog").let { all -> List(all.length()) { all.getJSONObject(it) } }
+      private val unplayable = case.optJSONObject("unplayable") ?: JSONObject()
 
       override val reciters = catalog.map { it.getString("id") }
 
       override fun timing(reciter: String, surah: Int): Timing {
         val timing = catalog.find { it.getString("id") == reciter }?.getJSONObject("timings")?.optJSONObject(surah.toString())
         return timingFrom(timing ?: throw AssertionError("no timings for $reciter $surah"))
+      }
+
+      override fun playable(reciter: String, surah: Int): Boolean {
+        val not = unplayable.optJSONArray(reciter) ?: return true
+        return (0 until not.length()).none { not.getInt(it) == surah }
       }
     }
 

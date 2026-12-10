@@ -10,6 +10,9 @@ interface Recordings {
 
   /** A surah's timing in a reciter's recording. */
   fun timing(reciter: String, surah: Int): Timing
+
+  /** Whether a reciter's surah can play now: with a connection, from its file on the phone, or from what the player holds of it. */
+  fun playable(reciter: String, surah: Int): Boolean
 }
 
 sealed interface Sleep {
@@ -115,8 +118,12 @@ fun step(state: State, event: Event, recordings: Recordings): Step {
   // Starting to play after the timer ran out turns it off, so it never stops playback later.
   fun awake(now: Long): Sleep = if (timerDone(now)) Sleep.Off else state.sleep
 
-  fun open(surah: Int, play: Boolean, ms: Long) =
-    Step(at(state, surah, ms, recordings).copy(playing = play), listOf(Command.Load(state.reciter, surah, ms, play)))
+  // A surah that can't play now, as with no connection, opens paused where it would have played, so play picks up there
+  // once it can.
+  fun open(surah: Int, play: Boolean, ms: Long): Step {
+    val playing = play && recordings.playable(state.reciter, surah)
+    return Step(at(state, surah, ms, recordings).copy(playing = playing), listOf(Command.Load(state.reciter, surah, ms, playing)))
+  }
   fun resume(surah: Int, play: Boolean) = open(surah, play, startOf(timing(surah), state.places[surah]))
   fun seek(ms: Long, play: Boolean) =
     Step(
@@ -153,15 +160,19 @@ fun step(state: State, event: Event, recordings: Recordings): Step {
     is Event.PlaySurah -> {
       val sleep = awake(event.now)
       when {
-        event.surah !in 1..SURAH_COUNT -> stay
+        // A surah that can't play now is left alone, as the dial does: playing it would only open it paused.
+        event.surah !in 1..SURAH_COUNT || !recordings.playable(state.reciter, event.surah) -> stay
         event.surah != state.surah -> resume(event.surah, true).with(sleep)
         state.playing -> stay
         else -> Step(state.copy(playing = true, sleep = sleep), listOf(Command.Play))
       }
     }
     is Event.Toggle ->
-      if (state.playing) Step(state.copy(playing = false), listOf(Command.Pause))
-      else Step(state.copy(playing = true, sleep = awake(event.now)), listOf(Command.Play))
+      when {
+        state.playing -> Step(state.copy(playing = false), listOf(Command.Pause))
+        !recordings.playable(state.reciter, state.surah) -> stay
+        else -> Step(state.copy(playing = true, sleep = awake(event.now)), listOf(Command.Play))
+      }
     Event.Next -> if (state.surah < SURAH_COUNT) resume(state.surah + 1, state.playing) else stay
     Event.Previous -> if (state.surah > 1) resume(state.surah - 1, state.playing) else stay
     is Event.StepAyah -> {
@@ -181,14 +192,16 @@ fun step(state: State, event: Event, recordings: Recordings): Step {
         else -> stay
       }
     }
-    is Event.PlayAyah -> seek(startOf(timing(), event.ayah), true).with(awake(event.now))
+    is Event.PlayAyah ->
+      if (!recordings.playable(state.reciter, state.surah)) stay else seek(startOf(timing(), event.ayah), true).with(awake(event.now))
     is Event.SwitchReciter ->
       if (event.reciter !in reciters) stay
       else {
         val ms = startOf(recordings.timing(event.reciter, state.surah), state.ayah)
+        val playing = state.playing && recordings.playable(event.reciter, state.surah)
         Step(
-          at(state.copy(reciter = event.reciter), state.surah, ms, recordings),
-          listOf(Command.Load(event.reciter, state.surah, ms, state.playing)),
+          at(state.copy(reciter = event.reciter), state.surah, ms, recordings).copy(playing = playing),
+          listOf(Command.Load(event.reciter, state.surah, ms, playing)),
         )
       }
     Event.Interrupted -> Step(state.copy(playing = false), emptyList())

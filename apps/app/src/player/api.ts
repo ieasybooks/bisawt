@@ -39,7 +39,8 @@ export type Player = {
   useFavourites(): { favourites: readonly string[]; toggle(reciter: string): void };
   /** Always "wifi" on the web, which streams only. */
   useConnection(): Connection;
-  /** The surahs of `reciter` that play with no connection: kept as they streamed, or downloaded. Empty on the web. */
+  /** The surahs of `reciter` that play with no connection: kept as they streamed, downloaded, or the one the player
+   *  holds, ready to play, whole or in part. Empty on the web. */
   useOnPhone(reciter: string): ReadonlySet<number>;
   /** Null on the web. */
   useDownloads(): Downloads | null;

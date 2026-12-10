@@ -25,6 +25,10 @@ internal class SessionPlayer(private val playback: Playback, player: Player) : F
 
   override fun handleStop() = handleSetPlayWhenReady(false)
 
+  // A press on play prepares an idle player first. The rules prepare a surah when they play it, and leave one that
+  // can't play now, as with no connection, unprepared rather than let it fail.
+  override fun handlePrepare(): ListenableFuture<*> = Futures.immediateVoidFuture()
+
   override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
     when (seekCommand) {
       COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> playback.send(Event.Next)

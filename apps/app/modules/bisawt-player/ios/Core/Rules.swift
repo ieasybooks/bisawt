@@ -62,10 +62,12 @@ struct Step: Equatable, Sendable {
   var commands: [Command]
 }
 
-/// The rules over a catalog: its reciters in the app's order, and each recording's timing.
+/// The rules over a catalog: its reciters in the app's order, each recording's timing, and whether a reciter's surah
+/// can play now: with a connection, from its file on the phone, or from what the player holds of it.
 struct Rules {
   let reciters: () -> [String]
   let timings: (_ reciter: String, _ surah: Int) -> Timing
+  let playable: (_ reciter: String, _ surah: Int) -> Bool
 
   /// The app, the car or the media service starts the player from what it kept, or from nothing the first time: on
   /// that surah, paused, at its place, with no sleep set. With nothing kept, or a surah the Quran doesn't have, it
@@ -91,10 +93,12 @@ struct Rules {
     // Starting to play after the timer ran out turns it off, so it never stops playback later.
     let awake = { (now: Int) -> Sleep in timerDone(now) ? .off : state.sleep }
 
+    // A surah that can't play now, as with no connection, opens paused where it would have played, so play picks up
+    // there once it can.
     let open = { (surah: Int, play: Bool, ms: Int) -> Step in
       var next = at(state, surah, ms)
-      next.playing = play
-      return Step(state: next, commands: [.load(reciter: state.reciter, surah: surah, ms: ms, play: play)])
+      next.playing = play && playable(state.reciter, surah)
+      return Step(state: next, commands: [.load(reciter: state.reciter, surah: surah, ms: ms, play: next.playing)])
     }
     let resume = { (surah: Int, play: Bool) in open(surah, play, startOf(timing(surah), state.places[surah])) }
     let seek = { (ms: Int, play: Bool) -> Step in
@@ -126,7 +130,8 @@ struct Rules {
       if state.playing { sought.commands.insert(.pause, at: 0) }
       return sought
     case .playSurah(let surah, let now):
-      guard (1...surahCount).contains(surah) else { return unchanged }
+      // A surah that can't play now is left alone, as the dial does: playing it would only open it paused.
+      guard (1...surahCount).contains(surah), playable(state.reciter, surah) else { return unchanged }
       if surah == state.surah {
         if state.playing { return unchanged }
         var next = state
@@ -141,6 +146,7 @@ struct Rules {
       var next = state
       next.playing = !state.playing
       if state.playing { return Step(state: next, commands: [.pause]) }
+      guard playable(state.reciter, state.surah) else { return unchanged }
       next.sleep = awake(now)
       return Step(state: next, commands: [.play])
     case .next:
@@ -166,6 +172,7 @@ struct Rules {
       }
       return state.surah < surahCount ? finish(state.playing) : unchanged
     case .playAyah(let ayah, let now):
+      guard playable(state.reciter, state.surah) else { return unchanged }
       var played = seek(startOf(timing(state.surah), ayah), true)
       played.state.sleep = awake(now)
       return played
@@ -174,8 +181,9 @@ struct Rules {
       let ms = startOf(timings(reciter, state.surah), state.ayah)
       var switched = state
       switched.reciter = reciter
-      let load = Command.load(reciter: reciter, surah: state.surah, ms: ms, play: state.playing)
-      return Step(state: at(switched, state.surah, ms), commands: [load])
+      switched = at(switched, state.surah, ms)
+      switched.playing = state.playing && playable(reciter, state.surah)
+      return Step(state: switched, commands: [.load(reciter: reciter, surah: state.surah, ms: ms, play: switched.playing)])
     case .interrupted:
       var next = state
       next.playing = false

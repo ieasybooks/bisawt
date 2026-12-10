@@ -3,24 +3,20 @@
 // with no connection.
 import type { State } from "@bisawt/player";
 import { useCallback, useEffect, useState } from "react";
-import { useConnection, useOnPhone, usePlayer } from "../player";
+import { useConnection, useOnPhone } from "../player";
 
 /** The ayah the listener has reached, once past the basmala: what Share, the reciter picker and search name. */
 export const ayahReached = (state: State): number | undefined => (state.ayah !== null && state.ayah >= 1 ? state.ayah : undefined);
 
 /**
  * Whether a tap can play `reciter`'s surah now. With no connection only the
- * surahs on the phone can, which dim everywhere else; the surah in hand is the
- * player's already, so it always can.
+ * surahs on the phone can, which dim everywhere else: the one the player holds
+ * is among them while it can play on from what it has.
  */
 export function usePlayable(reciter: string): (surah: number) => boolean {
   const offline = useConnection() === "offline";
   const here = useOnPhone(reciter);
-  const { state } = usePlayer();
-  return useCallback(
-    (surah: number) => !offline || here.has(surah) || (reciter === state.reciter && surah === state.surah),
-    [offline, here, reciter, state.reciter, state.surah],
-  );
+  return useCallback((surah: number) => !offline || here.has(surah), [offline, here]);
 }
 
 /** How long a note on why something can't play stays. */

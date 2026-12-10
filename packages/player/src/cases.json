@@ -1,5 +1,5 @@
 {
-  "about": "Every player runs these cases. catalog gives the catalog's reciters in its order, each with the timings of the surahs the cases reach, in the catalog's Timing shape. Each of launches starts a player with launch from what it kept, or from nothing (null). Each of cases starts from start with its own state laid over it, field by field, and sends its events in order. Either expects the commands of its launch or its last event, and each field that expect.state gives, exactly. The keys of timings and of places are surah numbers written as strings, as JSON keys are; everywhere else a surah is a number. Times are whole milliseconds.",
+  "about": "Every player runs these cases. catalog gives the catalog's reciters in its order, each with the timings of the surahs the cases reach, in the catalog's Timing shape. Each of launches starts a player with launch from what it kept, or from nothing (null). Each of cases starts from start with its own state laid over it, field by field, and sends its events in order. A case may give unplayable: by reciter, the surahs that can't play now, as with no connection when they aren't on the phone; every other surah can. Either expects the commands of its launch or its last event, and each field that expect.state gives, exactly. The keys of timings and of places are surah numbers written as strings, as JSON keys are; everywhere else a surah is a number. Times are whole milliseconds.",
   "catalog": [
     {
       "id": "a",
@@ -152,6 +152,57 @@
       "expect": {
         "state": { "surah": 114, "ayah": null, "playing": false, "places": {} },
         "commands": [{ "type": "pause" }, { "type": "seek", "ms": 0 }]
+      }
+    },
+    {
+      "name": "with no connection, at the end of a surah the next, not on the phone, opens paused at its start",
+      "state": { "playing": true, "ayah": 3, "places": { "2": 3 } },
+      "unplayable": { "a": [3] },
+      "events": [{ "type": "ended", "now": 0 }],
+      "expect": {
+        "state": { "surah": 3, "ayah": null, "playing": false, "places": {} },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 0, "play": false }]
+      }
+    },
+    {
+      "name": "with no connection, next to a surah not on the phone moves there paused, at its place",
+      "state": { "playing": true, "ayah": 2, "places": { "2": 2, "3": 2 } },
+      "unplayable": { "a": [3] },
+      "events": [{ "type": "next" }],
+      "expect": {
+        "state": { "surah": 3, "ayah": 2, "playing": false },
+        "commands": [{ "type": "load", "reciter": "a", "surah": 3, "ms": 1500, "play": false }]
+      }
+    },
+    {
+      "name": "playing a surah that can't play now does nothing",
+      "state": { "playing": true, "ayah": 2, "places": { "2": 2 } },
+      "unplayable": { "a": [3] },
+      "events": [{ "type": "playSurah", "surah": 3, "now": 0 }],
+      "expect": { "state": { "surah": 2, "playing": true }, "commands": [] }
+    },
+    {
+      "name": "play on a surah that can't play now does nothing",
+      "state": { "surah": 3 },
+      "unplayable": { "a": [3] },
+      "events": [{ "type": "toggle", "now": 0 }],
+      "expect": { "state": { "surah": 3, "playing": false }, "commands": [] }
+    },
+    {
+      "name": "tapping an ayah of a surah that can't play now does nothing",
+      "state": { "surah": 3, "ayah": 1, "places": { "3": 1 } },
+      "unplayable": { "a": [3] },
+      "events": [{ "type": "playAyah", "ayah": 2, "now": 0 }],
+      "expect": { "state": { "ayah": 1, "playing": false }, "commands": [] }
+    },
+    {
+      "name": "switching while playing to a reciter whose recording can't play now opens it paused, at the same ayah",
+      "state": { "playing": true, "ayah": 2, "places": { "2": 2 } },
+      "unplayable": { "b": [2] },
+      "events": [{ "type": "switchReciter", "reciter": "b" }],
+      "expect": {
+        "state": { "reciter": "b", "ayah": 2, "playing": false },
+        "commands": [{ "type": "load", "reciter": "b", "surah": 2, "ms": 12500, "play": false }]
       }
     },
     {

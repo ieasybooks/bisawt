@@ -21,6 +21,7 @@ import androidx.media3.extractor.mp3.Mp3Extractor
 import com.bisawt.player.core.Command
 import com.bisawt.player.core.Event
 import com.bisawt.player.core.Kept
+import com.bisawt.player.core.Recordings
 import com.bisawt.player.core.State
 import com.bisawt.player.core.keptFrom
 import com.bisawt.player.core.launch
@@ -97,6 +98,26 @@ class Playback private constructor(private val context: Context) {
   /** Set while a call or another app holds the audio for a moment; ExoPlayer resumes when it ends. */
   private var resumeAfterFocus = false
 
+  /**
+   * The file of the surah the player holds, ready to play, whole or in part: with no connection it plays on from what
+   * it has, though the surah isn't whole on the phone.
+   */
+  @Volatile private var held: String? = null
+
+  /** The catalog as the rules read it, with what can play now. */
+  private val recordings =
+    object : Recordings {
+      override val reciters
+        get() = catalog.reciters
+
+      override fun timing(reciter: String, surah: Int) = catalog.timing(reciter, surah)
+
+      override fun playable(reciter: String, surah: Int): Boolean {
+        val audio = catalog.recording(reciter, surah)
+        return connection.kind != "offline" || storage.onPhone(audio) || audio.file == held
+      }
+    }
+
   fun send(event: Event) = onMain { apply(event) }
 
   /** A play or pause press from outside the app: the lock screen, the notification, headphones. */
@@ -120,7 +141,7 @@ class Playback private constructor(private val context: Context) {
   }
 
   private fun apply(event: Event) {
-    val (next, commands) = step(state, event, catalog)
+    val (next, commands) = step(state, event, recordings)
     val moved = next != state
     state = next
     commands.forEach(::run)
@@ -139,8 +160,10 @@ class Playback private constructor(private val context: Context) {
         if (command.play) filler.fill(catalog.recording(command.reciter, command.surah), command.ms) else filler.stop()
         player.setMediaItem(mediaItem(command.reciter, command.surah), command.ms)
         // Opened paused before anything has played, as at launch, a surah isn't fetched
-        // or shown on the lock screen until it plays.
-        if (command.play || player.playbackState != Player.STATE_IDLE) player.prepare()
+        // or shown on the lock screen until it plays; nor is one that can't play now, as
+        // with no connection, which would only fail: it's prepared when it plays.
+        if (command.play || (player.playbackState != Player.STATE_IDLE && recordings.playable(command.reciter, command.surah))) player.prepare()
+        else player.stop()
         player.playWhenReady = command.play
       }
       is Command.Seek -> {
@@ -188,6 +211,11 @@ class Playback private constructor(private val context: Context) {
       }
 
       override fun onPlaybackStateChanged(playbackState: Int) {
+        val holding = player.currentMediaItem?.mediaId?.takeIf { playbackState == Player.STATE_READY }
+        if (holding != held) {
+          held = holding
+          onPhoneChanged()
+        }
         if (playbackState == Player.STATE_ENDED) apply(Event.Ended(now()))
       }
 
@@ -258,7 +286,7 @@ class Playback private constructor(private val context: Context) {
 
   /** The surahs of `reciter` that play with no connection. */
   fun onPhone(reciter: String): List<Int> =
-    catalog.reciter(reciter)?.surahs?.withIndex()?.filter { storage.onPhone(it.value) }?.map { it.index + 1 } ?: emptyList()
+    catalog.reciter(reciter)?.surahs?.withIndex()?.filter { storage.onPhone(it.value) || it.value.file == held }?.map { it.index + 1 } ?: emptyList()
 
   /**
    * A surah fills in a piece at a time, and downloads report each second, so the screens, which read a reciter's
@@ -269,7 +297,7 @@ class Playback private constructor(private val context: Context) {
       main.postDelayed(
         {
           onPhonePending.set(false)
-          val files = catalog.catalog.reciters.flatMap { it.surahs }.filter(storage::onPhone).mapTo(HashSet()) { it.file }
+          val files = catalog.catalog.reciters.flatMap { it.surahs }.filter { storage.onPhone(it) || it.file == held }.mapTo(HashSet()) { it.file }
           if (files != onPhoneFiles) {
             onPhoneFiles = files
             changed(Change.OnPhone)
@@ -313,7 +341,7 @@ class Playback private constructor(private val context: Context) {
 
   init {
     val kept = saved.getString(KEPT, null)?.let { runCatching { keptFrom(JSONObject(it)) }.getOrNull() }
-    val launched = launch(kept, catalog)
+    val launched = launch(kept, recordings)
     state = launched.state
     position = Position((launched.commands.single() as Command.Load).ms, catalog.recording(state.reciter, state.surah).duration)
     // Before the player starts, as its downloads follow the connection.

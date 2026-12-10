@@ -32,7 +32,9 @@ export function createWebPlayer(
   onChange: (state: State) => void,
   onPosition: (position: { ms: number; duration: number }) => void,
 ): WebPlayer {
-  const recordings = (): Recordings => ({ reciters: source.reciters, timing: source.recording });
+  // The web streams only, so a surah can always try to play: one that can't be fetched fails as it loads, and play
+  // loads it again.
+  const recordings = (): Recordings => ({ reciters: source.reciters, timing: source.recording, playable: () => true });
   const launched = launch(kept, recordings());
   let state = launched.state;
   let ownPause = false;

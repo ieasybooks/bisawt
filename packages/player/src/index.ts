@@ -9,6 +9,9 @@ export type Recordings = {
   readonly reciters: readonly string[];
   /** A surah's timing in a reciter's recording. */
   timing(reciter: string, surah: number): Timing;
+  /** Whether a reciter's surah can play now: with a connection, from its file on the phone, or from what the player
+   *  holds of it. */
+  playable(reciter: string, surah: number): boolean;
 };
 
 export type Sleep = { kind: "off" } | { kind: "surahEnd" } | { kind: "timer"; endsAt: number };
@@ -99,10 +102,15 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
   // Starting to play after the timer ran out turns it off, so it never stops playback later.
   const awake = (now: number): Sleep => (timerDone(now) ? { kind: "off" } : state.sleep);
 
-  const open = (surah: number, play: boolean, ms: number): Step => ({
-    state: { ...at(state, surah, ms, recordings), playing: play },
-    commands: [{ type: "load", reciter: state.reciter, surah, ms, play }],
-  });
+  // A surah that can't play now, as with no connection, opens paused where it would have played, so play picks up
+  // there once it can.
+  const open = (surah: number, play: boolean, ms: number): Step => {
+    const playing = play && recordings.playable(state.reciter, surah);
+    return {
+      state: { ...at(state, surah, ms, recordings), playing },
+      commands: [{ type: "load", reciter: state.reciter, surah, ms, play: playing }],
+    };
+  };
   const resume = (surah: number, play: boolean) => open(surah, play, startOf(timing(surah), state.places[surah] ?? null));
   const seek = (ms: number, play: boolean): Step => ({
     state: { ...at(state, state.surah, ms, recordings), playing: play },
@@ -134,7 +142,9 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
       return { state: sought.state, commands: state.playing ? [{ type: "pause" }, ...sought.commands] : sought.commands };
     }
     case "playSurah": {
-      if (!(event.surah >= 1 && event.surah <= SURAHS.length)) return { state, commands: [] };
+      // A surah that can't play now is left alone, as the dial does: playing it would only open it paused.
+      if (!(event.surah >= 1 && event.surah <= SURAHS.length) || !recordings.playable(state.reciter, event.surah))
+        return { state, commands: [] };
       const sleep = awake(event.now);
       if (event.surah === state.surah)
         return state.playing ? { state, commands: [] } : { state: { ...state, playing: true, sleep }, commands: [{ type: "play" }] };
@@ -142,9 +152,9 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
       return { state: { ...opened.state, sleep }, commands: opened.commands };
     }
     case "toggle":
-      return state.playing
-        ? { state: { ...state, playing: false }, commands: [{ type: "pause" }] }
-        : { state: { ...state, playing: true, sleep: awake(event.now) }, commands: [{ type: "play" }] };
+      if (state.playing) return { state: { ...state, playing: false }, commands: [{ type: "pause" }] };
+      if (!recordings.playable(state.reciter, state.surah)) return { state, commands: [] };
+      return { state: { ...state, playing: true, sleep: awake(event.now) }, commands: [{ type: "play" }] };
     case "next":
       return state.surah < SURAHS.length ? resume(state.surah + 1, state.playing) : { state, commands: [] };
     case "previous":
@@ -168,6 +178,7 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
       return state.surah < SURAHS.length ? finish(state.playing) : { state, commands: [] };
     }
     case "playAyah": {
+      if (!recordings.playable(state.reciter, state.surah)) return { state, commands: [] };
       const played = seek(startOf(timing(), event.ayah), true);
       return { state: { ...played.state, sleep: awake(event.now) }, commands: played.commands };
     }
@@ -175,9 +186,10 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
       const reciter = event.reciter;
       if (!known(reciter)) return { state, commands: [] };
       const ms = startOf(recordings.timing(reciter, state.surah), state.ayah);
+      const playing = state.playing && recordings.playable(reciter, state.surah);
       return {
-        state: at({ ...state, reciter }, state.surah, ms, recordings),
-        commands: [{ type: "load", reciter, surah: state.surah, ms, play: state.playing }],
+        state: { ...at({ ...state, reciter }, state.surah, ms, recordings), playing },
+        commands: [{ type: "load", reciter, surah: state.surah, ms, play: playing }],
       };
     }
     case "interrupted":

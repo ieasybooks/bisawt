@@ -102,20 +102,38 @@ export function Listen() {
     t(lang, "timeOf", { t: clock(ms, lang), d: clock(duration, lang) }),
   ];
 
-  // A surah that can't play now dims in place, and tapping one says why for a few seconds.
+  // A surah that can't play now dims in place, and tapping it, or the ring when it's the surah in hand, says why for
+  // a few seconds.
   const playable = usePlayable(state.reciter);
   const [note, setNote] = useNote<string>();
+  const cantPlay = useCallback(
+    (surah: number) => {
+      const why = t(lang, "needsConnection", { surah: SURAHS[surah - 1]![lang] });
+      setNote(why);
+      announce(why);
+    },
+    [lang, setNote],
+  );
   const play = useCallback(
     (surah: number) => {
-      if (!playable(surah)) {
-        const why = t(lang, "needsConnection", { surah: SURAHS[surah - 1]![lang] });
-        setNote(why);
-        return announce(why);
-      }
+      if (!playable(surah)) return cantPlay(surah);
       send({ type: "playSurah", surah, now: Date.now() });
     },
-    [send, playable, lang, setNote],
+    [send, playable, cantPlay],
   );
+  const toggle = useCallback(() => {
+    if (!state.playing && !playable(state.surah)) return cantPlay(state.surah);
+    send({ type: "toggle", now: Date.now() });
+  }, [send, playable, cantPlay, state.playing, state.surah]);
+  // Playing on into a surah that can't play now, as at a surah's end with no connection when the next isn't on the
+  // phone, the player opens it paused, and the note says why.
+  const before = useRef(state);
+  useEffect(() => {
+    const was = before.current;
+    before.current = state;
+    const moved = was.surah !== state.surah || was.reciter !== state.reciter;
+    if (was.playing && !state.playing && moved && !playable(state.surah)) cantPlay(state.surah);
+  }, [state, playable, cantPlay]);
   // On a wide screen the ayat are open already, and the address follows them once it is a surah's.
   const open = useCallback(() => {
     if (!isSurahPath(pathname)) router.push(paths.surah(lang, state.reciter, state.surah));
@@ -183,14 +201,7 @@ export function Listen() {
   );
   const ring = (
     <View style={{ paddingBottom: footPadding(insets.bottom) }}>
-      <Ring
-        lang={lang}
-        playing={state.playing}
-        progress={duration ? ms / duration : 0}
-        onToggle={() => send({ type: "toggle", now: Date.now() })}
-        line={line}
-        note={note}
-      />
+      <Ring lang={lang} playing={state.playing} progress={duration ? ms / duration : 0} onToggle={toggle} line={line} note={note} />
     </View>
   );
 

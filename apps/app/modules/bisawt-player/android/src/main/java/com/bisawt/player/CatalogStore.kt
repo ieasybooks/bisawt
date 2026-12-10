@@ -3,7 +3,6 @@ package com.bisawt.player
 import android.content.Context
 import android.content.pm.PackageManager
 import com.bisawt.player.core.Catalog
-import com.bisawt.player.core.Recordings
 import com.bisawt.player.core.Reciter
 import com.bisawt.player.core.SurahAudio
 import com.bisawt.player.core.parseCatalog
@@ -18,7 +17,7 @@ import java.net.URL
  * assets), or the last one refreshed from our storage and kept on the phone, so new
  * reciters and timing fixes need no app update.
  */
-internal class CatalogStore(context: Context) : Recordings {
+internal class CatalogStore(context: Context) {
   /** A catalog's JSON, which the screens read too, and the catalog read from it. */
   class Loaded(val json: String, val catalog: Catalog)
 
@@ -42,7 +41,7 @@ internal class CatalogStore(context: Context) : Recordings {
   val catalog: Catalog
     get() = loaded.catalog
 
-  override val reciters: List<String>
+  val reciters: List<String>
     get() = catalog.reciters.map { it.id }
 
   fun reciter(id: String) = catalog.reciters.find { it.id == id }
@@ -50,7 +49,7 @@ internal class CatalogStore(context: Context) : Recordings {
   /** A surah of the player's reciter, whom the rules keep in the catalog. */
   fun recording(reciter: String, surah: Int): SurahAudio = reciter(reciter)!!.surahs[surah - 1]
 
-  override fun timing(reciter: String, surah: Int) = recording(reciter, surah).timing
+  fun timing(reciter: String, surah: Int) = recording(reciter, surah).timing
 
   /** Our storage's catalog, kept for the next launch, or null when it has nothing new. Blocks, and throws when it can't be fetched. */
   fun fetch(): Loaded? {
