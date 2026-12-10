@@ -6,7 +6,7 @@
 import { hasBasmala, type Timing } from "@bisawt/catalog";
 import { breakLines, measureWords, setLines, withAyahEnd, type Line, type Shaper, type Words } from "@bisawt/justify";
 import { ayat, BASMALA, loadAyat } from "@bisawt/quran";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 /**
  * What the page shows of a surah: the basmala (ayah 0) above all but
@@ -35,6 +35,8 @@ const RETRY_MS = 5000;
 /** A surah's blocks, at once where its text is at hand (always on the phones); on the web null until it loads. */
 export function useBlocks(surah: number): Block[] | null {
   const [tries, setTries] = useState(0);
+  /** The surah last said not to load: said once, not at each try while the connection is down. */
+  const said = useRef(0);
   const text = ayat(surah);
   useEffect(() => {
     if (text) return;
@@ -43,7 +45,8 @@ export function useBlocks(surah: number): Block[] | null {
     loadAyat(surah).then(
       () => live && setTries((n) => n + 1),
       (error: unknown) => {
-        console.warn(`Surah ${surah}'s text didn't load`, error);
+        if (said.current !== surah) console.warn(`Surah ${surah}'s text didn't load`, error);
+        said.current = surah;
         if (live) retry = setTimeout(() => setTries((n) => n + 1), RETRY_MS);
       },
     );
