@@ -86,3 +86,16 @@ extension Command: Decodable {
     }
   }
 }
+
+/// The states cases start from, as packages/player's types write them; the player itself only writes its state.
+extension State: Decodable {
+  private enum CaseKeys: String, CodingKey { case reciter, surah, ayah, playing, places, sleep }
+
+  public init(from decoder: Decoder) throws {
+    let json = try decoder.container(keyedBy: CaseKeys.self)
+    self = State(
+      reciter: try json.decode(String.self, forKey: .reciter), surah: try json.decode(Int.self, forKey: .surah),
+      ayah: try json.decodeIfPresent(Int.self, forKey: .ayah), playing: try json.decode(Bool.self, forKey: .playing),
+      places: try json.places(forKey: .places), sleep: try json.decode(Sleep.self, forKey: .sleep))
+  }
+}

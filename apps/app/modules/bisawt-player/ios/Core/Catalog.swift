@@ -41,8 +41,8 @@ extension Pass: Decodable {
 extension Timing {
   private enum Keys: String, CodingKey { case basmala, ayat, again }
 
-  /// As zod reads it: the basmala is given in every surah, null where there is none, and `again` only where the
-  /// reciter goes back, absent elsewhere, never null.
+  /// As packages/catalog reads it: the basmala is given in every surah, null where there is none, and `again` only
+  /// where the reciter goes back, absent elsewhere, never null.
   init(from decoder: Decoder) throws {
     let json = try decoder.container(keyedBy: Keys.self)
     self.init(

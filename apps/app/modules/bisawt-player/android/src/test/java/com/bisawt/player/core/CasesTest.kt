@@ -81,3 +81,14 @@ class CasesTest(@Suppress("unused") private val name: String, private val case: 
       Command.Pause -> JSONObject().put("type", "pause")
     }
 }
+
+/** The states cases start from, as packages/player's types write them; the player itself only writes its state. */
+private fun stateFrom(json: JSONObject) =
+  State(
+    reciter = json.getString("reciter"),
+    surah = json.getInt("surah"),
+    ayah = if (json.isNull("ayah")) null else json.getInt("ayah"),
+    playing = json.getBoolean("playing"),
+    places = placesFrom(json.getJSONObject("places")),
+    sleep = sleepFrom(json.getJSONObject("sleep")),
+  )

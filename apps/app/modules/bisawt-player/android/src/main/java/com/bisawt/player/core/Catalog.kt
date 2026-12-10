@@ -39,10 +39,10 @@ data class Reciter(val id: String, val name: Name, val style: String, val surahs
 data class Catalog(val reciters: List<Reciter>)
 
 /** Whether a surah has a basmala before ayah 1: all but Al-Fatihah, where the basmala is ayah 1, and At-Tawbah, which has none. */
-fun hasBasmala(surah: Int) = surah != 1 && surah != 9
+private fun hasBasmala(surah: Int) = surah != 1 && surah != 9
 
 /** Why a surah's audio doesn't fit the surah, or null when it does. */
-fun timingProblem(audio: SurahAudio, surah: Int, surahs: List<Surah>): String? {
+private fun timingProblem(audio: SurahAudio, surah: Int, surahs: List<Surah>): String? {
   val starts = audio.timing.ayat
   val basmala = audio.timing.basmala
   val again = audio.timing.again
@@ -99,7 +99,7 @@ private inline fun lastAtOrBefore(count: Int, ms: Long, start: (Int) -> Long): I
 
 fun timingFrom(json: JSONObject) =
   Timing(
-    // Given in every surah, null where there is none, as zod reads it.
+    // Given in every surah, null where there is none, as packages/catalog reads it.
     basmala = json.get("basmala").let { if (it == JSONObject.NULL) null else whole(it).also { basmala -> require(basmala >= 0) } },
     ayat = json.getJSONArray("ayat").let { ayat -> List(ayat.length()) { ayat.whole(it).also { start -> require(start >= 0) } } },
     // Only where the reciter goes back, each pass as [ayah, start]: null there is broken, as an ayah past an Int is,
@@ -156,7 +156,7 @@ private fun reciterFrom(json: JSONObject, surahs: List<Surah>): Reciter {
 /** A string, not anything org.json would turn into one. */
 private fun JSONObject.text(key: String): String = get(key) as? String ?: throw IllegalArgumentException("$key isn't a string")
 
-/** A whole number, as zod's int() takes it. */
+/** A whole number, as packages/catalog takes it. */
 private fun JSONObject.whole(key: String) = whole(get(key))
 
 private fun JSONArray.whole(index: Int) = whole(get(index))

@@ -1,6 +1,6 @@
 // Bisawt's playback rules as pure functions, launch and step, which the web player
 // runs. The native players (Swift, Kotlin) implement the same rules, and they all
-// run src/cases.json, so the rules can't drift apart.
+// run src/cases.json, which holds them to the same answers.
 import { ayahAt, passes, SURAHS, type Timing } from "@bisawt/catalog";
 
 /** The catalog as the rules read it. */

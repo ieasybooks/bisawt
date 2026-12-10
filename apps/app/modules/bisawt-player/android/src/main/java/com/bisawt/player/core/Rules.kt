@@ -1,6 +1,6 @@
 // Bisawt's playback rules: packages/player/src/index.ts in Kotlin, step for step.
-// Every player runs packages/player/src/cases.json (CasesTest), so the rules
-// can't drift apart. Plain Kotlin, so the tests run on the JVM.
+// Every player runs packages/player/src/cases.json (CasesTest), which holds them
+// to the same answers. Plain Kotlin, so the tests run on the JVM.
 package com.bisawt.player.core
 
 /** The catalog as the rules read it. */

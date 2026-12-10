@@ -4,16 +4,6 @@ package com.bisawt.player.core
 
 import org.json.JSONObject
 
-fun stateFrom(json: JSONObject) =
-  State(
-    reciter = json.getString("reciter"),
-    surah = json.getInt("surah"),
-    ayah = if (json.isNull("ayah")) null else json.getInt("ayah"),
-    playing = json.getBoolean("playing"),
-    places = placesFrom(json.getJSONObject("places")),
-    sleep = sleepFrom(json.getJSONObject("sleep")),
-  )
-
 fun State.toJson(): JSONObject =
   JSONObject()
     .put("reciter", reciter)
@@ -28,7 +18,7 @@ fun keptFrom(json: JSONObject) = Kept(json.getString("reciter"), json.getInt("su
 fun Kept.toJson(): JSONObject = JSONObject().put("reciter", reciter).put("surah", surah).put("places", places.toJson())
 
 // JSON keys are strings; a surah is a number everywhere else.
-private fun placesFrom(json: JSONObject) = json.keys().asSequence().associate { it.toInt() to json.getInt(it) }
+internal fun placesFrom(json: JSONObject) = json.keys().asSequence().associate { it.toInt() to json.getInt(it) }
 
 private fun Map<Int, Int>.toJson() = JSONObject().also { json -> forEach { (surah, ayah) -> json.put(surah.toString(), ayah) } }
 

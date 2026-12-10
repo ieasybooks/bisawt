@@ -1,7 +1,7 @@
 // Bisawt's playback rules: a port of `step` in packages/player/src/index.ts,
-// which the web runs. Every player runs packages/player/src/cases.json, so the
-// rules can't drift apart. States, events and commands cross to the screens as
-// the same JSON.
+// which the web runs. Every player runs packages/player/src/cases.json, which
+// holds them to the same answers. Events come from the screens, and states go
+// to them, as the same JSON as the TypeScript's.
 import Foundation
 
 enum Sleep: Equatable, Sendable {
@@ -270,18 +270,8 @@ extension Sleep: Codable {
   }
 }
 
-extension State: Codable {
+extension State: Encodable {
   private enum Keys: String, CodingKey { case reciter, surah, ayah, playing, places, sleep }
-
-  init(from decoder: Decoder) throws {
-    let json = try decoder.container(keyedBy: Keys.self)
-    reciter = try json.decode(String.self, forKey: .reciter)
-    surah = try json.decode(Int.self, forKey: .surah)
-    ayah = try json.decodeIfPresent(Int.self, forKey: .ayah)
-    playing = try json.decode(Bool.self, forKey: .playing)
-    places = try json.places(forKey: .places)
-    sleep = try json.decode(Sleep.self, forKey: .sleep)
-  }
 
   func encode(to encoder: Encoder) throws {
     var json = encoder.container(keyedBy: Keys.self)
@@ -315,7 +305,7 @@ extension Kept: Codable {
 
 // JSON keys are strings; a surah is a number everywhere else.
 extension KeyedDecodingContainer {
-  fileprivate func places(forKey key: Key) throws -> [Int: Int] {
+  func places(forKey key: Key) throws -> [Int: Int] {
     try Dictionary(
       decode([String: Int].self, forKey: key).map { surah, ayah in
         guard let number = Int(surah) else {
