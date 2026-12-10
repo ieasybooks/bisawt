@@ -49,5 +49,14 @@ public class BisawtPlayerModule: Module {
 
     Function("removeDownload") { (reciter: String) in Player.shared.downloads.remove(reciter) }
 
+    Function("getLang") { Player.shared.language.code.wrapped }
+
+    Function("setLang") { (lang: String) in
+      guard lang == "ar" || lang == "en" else {
+        throw Exception(name: "BadLang", description: "the app speaks Arabic or English, not \(lang)")
+      }
+      Player.shared.language.set(lang)
+    }
+
   }
 }

@@ -59,7 +59,7 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 
 - Sky by default: the page takes the colour of the sky from Fajr to Isha, worked out on the phone from its time zone, with no location prompt.
 - Dark and Light in the **⋯** sheet. Themes change colours only; the layout stays the same.
-- Arabic and English UI, right to left in Arabic, with Arabic-Indic digits (١٢٣) in Arabic.
+- Arabic and English UI, right to left in Arabic, with Arabic-Indic digits (١٢٣) in Arabic. Arabic on every platform until the listener chooses English in the **⋯** sheet, whatever language the phone or browser is in; the lock screen and the car follow the choice.
 - Tablets use the wide layout, with the dial and the ayat side by side. Phones stay upright.
 
 ### Car
@@ -120,7 +120,7 @@ A bun monorepo like Shawared: one Expo app (SDK 58, React Native 0.88, expo-rout
 
 ### Native player
 
-Plain Swift and Kotlin of our own that own playback, the queue, ayah timings, places, sleep, the cache and downloads. The lock screen, headphones and later the car then work with no JavaScript running, which CarPlay requires: when it opens the app, the JavaScript doesn't start. iOS: AVQueuePlayer with the Now Playing info and remote commands. Android: Media3 in a media session service, grown into a media library service for Android Auto. It also keeps favourites, Recent and the catalog, so the car has everything with the app closed. iOS keeps each file as it streams through a resource loader; Android uses Media3's own cache. The app, the CarPlay scene or Android's media service can each start it, and a thin Expo module connects it to the screens, which get events (ayah changed, playing, paused) and send commands.
+Plain Swift and Kotlin of our own that own playback, the queue, ayah timings, places, sleep, the cache and downloads. The lock screen, headphones and later the car then work with no JavaScript running, which CarPlay requires: when it opens the app, the JavaScript doesn't start. iOS: AVQueuePlayer with the Now Playing info and remote commands. Android: Media3 in a media session service, grown into a media library service for Android Auto. It also keeps favourites, Recent, the language and the catalog, so the car has everything with the app closed. iOS keeps each file as it streams through a resource loader; Android uses Media3's own cache. The app, the CarPlay scene or Android's media service can each start it, and a thin Expo module connects it to the screens, which get events (ayah changed, playing, paused) and send commands.
 
 ### Ayat text
 

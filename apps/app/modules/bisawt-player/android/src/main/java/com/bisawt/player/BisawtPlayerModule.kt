@@ -60,5 +60,9 @@ class BisawtPlayerModule : Module() {
     Function("startDownload") { reciter: String, start: String -> playback.startDownload(reciter, wifi = start == "wifi") }
 
     Function("removeDownload") { reciter: String -> playback.removeDownload(reciter) }
+
+    Function("getLang") { playback.language.code }
+
+    Function("setLang") { lang: String -> playback.language.set(lang) }
   }
 }

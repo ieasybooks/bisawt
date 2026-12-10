@@ -32,7 +32,7 @@ const EMAIL = `[${CONTACT}](mailto:${CONTACT})`;
 const HOST = new URL(SITE).host;
 
 /** Change with the page. */
-export const UPDATED: Record<Lang, string> = { ar: "٨ ديسمبر ٢٠٢٦", en: "8 December 2026" };
+export const UPDATED: Record<Lang, string> = { ar: "١٠ ديسمبر ٢٠٢٦", en: "10 December 2026" };
 
 export const TEXTS: Record<PageName, Record<Lang, PageText>> = {
   about: {
@@ -151,7 +151,7 @@ export const TEXTS: Record<PageName, Record<Lang, PageText>> = {
         {
           title: "ما يُحفظ على جهازك",
           body: [
-            "يحفظ بصوت على جهازك قرّاءك المفضّلين، وموضعك في كل سورة، والمظهر الذي اخترته، والتلاوات التي نزّلتها أو سمعتها حديثًا. ولا يُرسَل شيء من ذلك إلينا، ويمكنك حذفه بمسح بيانات التطبيق أو الموقع.",
+            "يحفظ بصوت على جهازك قرّاءك المفضّلين، وموضعك في كل سورة، واللغة والمظهر اللذين اخترتهما، والتلاوات التي نزّلتها أو سمعتها حديثًا. ولا يُرسَل شيء من ذلك إلينا، ويمكنك حذفه بمسح بيانات التطبيق أو الموقع.",
           ],
         },
         {
@@ -183,7 +183,7 @@ export const TEXTS: Record<PageName, Record<Lang, PageText>> = {
         {
           title: "Information stored on your device",
           body: [
-            "Bisawt keeps on your device your favourite reciters, your place in each surah, the theme you chose, and the recitations you downloaded or played recently. None of this is sent to us, and you can remove it by clearing the app's or the site's data.",
+            "Bisawt keeps on your device your favourite reciters, your place in each surah, the language and theme you chose, and the recitations you downloaded or played recently. None of this is sent to us, and you can remove it by clearing the app's or the site's data.",
           ],
         },
         {

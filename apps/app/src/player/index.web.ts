@@ -166,3 +166,5 @@ const none: ReadonlySet<number> = new Set();
 export const useOnPhone: Player["useOnPhone"] = () => none;
 
 export const useDownloads: Player["useDownloads"] = () => null;
+
+export const useLangChoice: Player["useLangChoice"] = () => null;

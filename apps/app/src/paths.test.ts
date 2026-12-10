@@ -1,6 +1,6 @@
 import { SURAHS } from "@bisawt/catalog";
 import { expect, test } from "vitest";
-import { isListenPath, isSurahPath, langOfPath, paths, surahOfSlug, surahPathOf, surahSlug } from "./paths";
+import { isListenPath, isSurahPath, langOfCookie, langOfPath, paths, surahOfSlug, surahPathOf, surahSlug } from "./paths";
 
 test("every surah has its own slug, which leads back to it", () => {
   const slugs = SURAHS.map((_, i) => surahSlug(i + 1));
@@ -24,6 +24,12 @@ test("an address says its language, and whether it is a surah's", () => {
   expect(
     [paths.surah("en", "alafasy", 18), paths.surah("en", "alafasy", 18, 10), paths.listen("en"), paths.about("en")].map(isSurahPath),
   ).toEqual([true, true, false, false]);
+});
+
+test("the language kept in the cookie is the one chosen, Arabic until one is", () => {
+  expect(langOfCookie("lang=en")).toBe("en");
+  expect(langOfCookie("theme=dark; lang=en; other=1")).toBe("en");
+  expect(["lang=ar", "lang=fr", "slang=en", "", null].map(langOfCookie)).toEqual(["ar", "ar", "ar", "ar", "ar"]);
 });
 
 test("the listen page's address is its language alone, either one", () => {

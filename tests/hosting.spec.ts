@@ -69,7 +69,7 @@ test("an unknown surah or ayah is a 404 page in its language, and so is any othe
     ["/ar/listen", "ar"],
     ["/wp-login.php", "ar"],
   ]) {
-    const r = await request.get(path!, { headers: { "Accept-Language": "ar" } });
+    const r = await request.get(path!, { headers: { "Accept-Language": "en" } });
     expect(r.status(), path).toBe(404);
     expect(header(r, "cache-control"), path).toBe(REVALIDATE);
     expect((await html(r)).lang, path).toBe(lang);
@@ -84,13 +84,13 @@ test("a reciter the site doesn't list yet gets the surah's page, kept out of sea
   expect(await r.text()).toContain('<meta name="robots" content="noindex"/>');
 });
 
-test("the bare domain goes to the listen page in the browser's language, and a moved address to its page", async ({ request }) => {
-  const to = async (path: string, language = "en") => {
-    const r = await request.get(path, { maxRedirects: 0, headers: { "Accept-Language": language } });
+test("the bare domain goes to the listen page in the language chosen, or Arabic, and a moved address to its page", async ({ request }) => {
+  const to = async (path: string, headers: Record<string, string> = {}) => {
+    const r = await request.get(path, { maxRedirects: 0, headers });
     return [r.status(), header(r, "location")];
   };
-  expect(await to("/", "ar-SA,ar;q=0.9")).toEqual([302, "/ar"]);
-  expect(await to("/", "fr")).toEqual([302, "/en"]);
+  expect(await to("/", { "Accept-Language": "en" })).toEqual([302, "/ar"]);
+  expect(await to("/", { Cookie: "lang=en" })).toEqual([302, "/en"]);
   expect(await to("/ar/")).toEqual([308, "/ar"]);
   expect(await to("/en/alafasy/18/10")).toEqual([308, "/en/alafasy/al-kahf/10"]);
 });

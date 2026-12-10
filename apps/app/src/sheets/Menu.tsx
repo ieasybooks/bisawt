@@ -1,12 +1,13 @@
-// The ⋯ sheet, on the listen and ayat pages alike: Sleep and Theme are chosen
-// in place; Downloads (on the phones) and About open; Share hands the phone a
-// link to the surah, the reciter and the ayah being recited.
+// The ⋯ sheet, on the listen and ayat pages alike: Sleep, Theme and Language
+// are chosen in place; Downloads (on the phones) and About open; Share hands
+// the phone a link to the surah, the reciter and the ayah being recited.
 import { SURAHS, type Reciter } from "@bisawt/catalog";
 import { timerDone, type Sleep, type State } from "@bisawt/player";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, Share, StyleSheet, Text, View, type TextInstance, type ViewInstance } from "react-native";
-import { clock, t, type Lang } from "../i18n";
+import { clock, LANG_NAMES, LANGS, t, type Lang } from "../i18n";
+import { useSetLang } from "../lang";
 import { TEXTS } from "../about/texts";
 import { ayahReached } from "../listen/recitation";
 import { paths, SITE } from "../paths";
@@ -55,6 +56,7 @@ export function Menu({
   onAbout(): void;
 }) {
   const { theme, setTheme } = useTheme();
+  const setLang = useSetLang();
   // Only the phones download. useDownloads would say so too, but would draw this sheet, which is always mounted, again
   // with each progress report.
   const downloadable = Platform.OS !== "web";
@@ -88,6 +90,13 @@ export function Menu({
             <Chip key={name} label={t(lang, name)} lang={lang} on={name === theme} onPress={() => setTheme(name)}>
               <Swatch theme={name} />
             </Chip>
+          ))}
+        </View>
+      </Group>
+      <Group label={t(lang, "language")} lang={lang}>
+        <View style={styles.chips}>
+          {LANGS.map((name) => (
+            <Chip key={name} label={LANG_NAMES[name]} lang={name} on={name === lang} onPress={() => setLang(name)} />
           ))}
         </View>
       </Group>

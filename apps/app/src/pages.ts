@@ -97,7 +97,7 @@ const link = (attributes: string, href: string) => `<link ${attributes} href="${
 
 /**
  * The tags a page's head carries: its title and description; its canonical address and its address in each
- * language, in Arabic and English, English being the one for other languages, as the app picks; and its Open
+ * language, in Arabic and English, Arabic being the one for other languages, as it's the app's own; and its Open
  * Graph card, with the surah's picture on a surah's page. An ayah's page is its surah's, so it names the surah's
  * address as canonical, and the ayah's as the one shared.
  */
@@ -112,7 +112,7 @@ export function headTags(page: WebPage): string {
     link('rel="canonical"', SITE + pathOf(canonical)),
     link('rel="alternate" hreflang="ar"', SITE + pathOf(canonical, "ar")),
     link('rel="alternate" hreflang="en"', SITE + pathOf(canonical, "en")),
-    link('rel="alternate" hreflang="x-default"', SITE + pathOf(canonical, "en")),
+    link('rel="alternate" hreflang="x-default"', SITE + pathOf(canonical, "ar")),
     meta("property", "og:site_name", t(lang, "appName")),
     meta("property", "og:type", "website"),
     meta("property", "og:locale", LOCALES[lang]),

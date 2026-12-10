@@ -31,9 +31,9 @@ extension Player {
     for command in skipping + [center.changePlaybackPositionCommand] { command.isEnabled = false }
   }
 
-  /// The surah's name as the title and the reciter as the artist, in the phone's language.
+  /// The surah's name as the title and the reciter as the artist, in the app's language.
   func updateNowPlaying() {
-    let english = !(Locale.preferredLanguages.first ?? "ar").hasPrefix("ar")
+    let english = language.english
     let surah = library.surahs[state.surah - 1]
     let reciter = library.reciter(state.reciter)!
     let elapsed = avPlayer.currentTime().seconds

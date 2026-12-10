@@ -5,6 +5,8 @@ export type Lang = (typeof LANGS)[number];
 export const isLang = (value: unknown): value is Lang => LANGS.includes(value as Lang);
 /** Which way a language's text runs, for the page's dir. */
 export const dirOf = (lang: Lang) => (lang === "ar" ? "rtl" : "ltr");
+/** Each language's name in itself, as the ⋯ sheet offers it. */
+export const LANG_NAMES: Record<Lang, string> = { ar: "العربية", en: "English" };
 
 const ar = {
   appName: "بصوت",
@@ -40,6 +42,7 @@ const ar = {
   sky: "السماء",
   dark: "داكن",
   light: "فاتح",
+  language: "اللغة",
   pickerCarryOn: "تستمر سورة {surah} من الآية {n} بصوت من تختاره",
   pickerStart: "تبدأ سورة {surah} بصوت من تختاره",
   favourites: "المفضّلة",
@@ -126,6 +129,7 @@ const en: Record<StringKey, string> = {
   sky: "Sky",
   dark: "Dark",
   light: "Light",
+  language: "Language",
   pickerCarryOn: "{surah} carries on from ayah {n} in the voice you pick",
   pickerStart: "{surah} starts in the voice you pick",
   favourites: "Favourites",

@@ -1,15 +1,17 @@
 // The phones' player: our own Swift and Kotlin behind the BisawtPlayer native
-// module, which owns playback, places, sleep, the cache, downloads, favourites
-// and the catalog, so the lock screen and the car work with no JavaScript
-// running. It launches itself from what it kept when it starts, from the app,
-// the car or the media service. Events carry nothing: the screens read again.
+// module, which owns playback, places, sleep, the cache, downloads, favourites,
+// the language and the catalog, so the lock screen and the car work with no
+// JavaScript running. It launches itself from what it kept when it starts, from
+// the app, the car or the media service. Events carry nothing: the screens read
+// again.
 import { SURAHS, parseCatalog, type Reciter } from "@bisawt/catalog";
 import { launch, step, type Event, type State } from "@bisawt/player";
 import { requireOptionalNativeModule, type EventSubscription } from "expo";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import type { Lang } from "../i18n";
 import type { Connection, Download, Player, Position } from "./api";
 
-type Change = "onState" | "onCatalog" | "onFavourites" | "onConnection" | "onOnPhone" | "onDownloads";
+type Change = "onState" | "onCatalog" | "onFavourites" | "onConnection" | "onOnPhone" | "onDownloads" | "onLang";
 
 /** The module as Swift and Kotlin define it. Objects cross as JSON. */
 type NativePlayer = {
@@ -28,6 +30,8 @@ type NativePlayer = {
   getDownloads(): string;
   startDownload(reciter: string, when: "now" | "wifi"): void;
   removeDownload(reciter: string): void;
+  getLang(): Lang;
+  setLang(lang: Lang): void;
   addListener(change: Change, listener: () => void): EventSubscription;
 };
 
@@ -53,6 +57,7 @@ const useCatalog = store("onCatalog", (): readonly Reciter[] => parseCatalog(JSO
 const useFavouriteList = store("onFavourites", (): readonly string[] => native.getFavourites());
 const useConnectionValue = store("onConnection", () => native.getConnection());
 const useDownloadStatus = store("onDownloads", (): Readonly<Record<string, Download>> => JSON.parse(native.getDownloads()));
+const useLangValue = store("onLang", () => native.getLang());
 
 const send = (event: Event) => native.send(JSON.stringify(event));
 
@@ -104,6 +109,8 @@ export const useDownloads: Player["useDownloads"] = () => ({
   remove: native.removeDownload,
 });
 
+export const useLangChoice: Player["useLangChoice"] = () => ({ lang: useLangValue(), set: native.setLang });
+
 /**
  * In Expo Go, which can't carry our native module: the rules with no sound,
  * so the screens can be worked on there.
@@ -117,6 +124,7 @@ function silent(): NativePlayer {
   const recordings = { reciters: reciters.map((r) => r.id), timing: audio, playable: () => true };
   let state: State = launch(null, recordings).state;
   let favourites: string[] = [];
+  let lang: Lang = "ar";
   const listeners = new Map<Change, Set<() => void>>();
   const emit = (change: Change) => listeners.get(change)?.forEach((listener) => listener());
   console.warn("BisawtPlayer isn't built into this app: playing silently");
@@ -138,6 +146,11 @@ function silent(): NativePlayer {
     getDownloads: () => "{}",
     startDownload: () => {},
     removeDownload: () => {},
+    getLang: () => lang,
+    setLang(next) {
+      lang = next;
+      emit("onLang");
+    },
     addListener(change, listener) {
       const set = listeners.get(change) ?? new Set();
       listeners.set(change, set.add(listener));

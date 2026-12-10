@@ -10,12 +10,12 @@ bisawt.ieasybooks.com is the Expo app's web export, served by the `bisawt-web` W
 | `/ar/about`, `/support`, `/privacy`, `/terms` | the text pages | 200 |
 | `/ar/<reciter>/<surah>` | a surah's ayat in a reciter's voice | 200 |
 | `/ar/<reciter>/<surah>/<ayah>` | the same page, from that ayah, as Share links it | 200 |
-| `/` | to the listen page in the browser's language (Arabic if it asks for Arabic first, English otherwise, as the app picks) | 302 |
+| `/` | to the listen page in the language the listener chose in the ⋯ sheet, which a cookie keeps, or Arabic | 302 |
 | a trailing slash, a surah by its number (`/en/alafasy/18`) | to the page's own address | 308 |
 | `/ar/<reciter>/<surah>` for a reciter the site doesn't list yet | the surah's page, its head naming the surah and kept out of search | 200 |
-| an unknown surah or ayah, or anything else | the not-found page, in the address's language, or the browser's | 404 |
+| an unknown surah or ayah, or anything else | the not-found page, in the address's language, or the one chosen, or Arabic | 404 |
 
-`apps/app/src/pages.ts` says which page an address is, from the catalog's reciters and the surahs, and writes its head: the title the browser's tab also shows; a description composed in each language, a surah's naming its reciter and his style («استمع إلى سورة الكهف مرتّلةً بصوت مشاري العفاسي، وتابع آياتها وهي تُتلى.»); its canonical address and its address in each language (`hreflang`, English for other languages, as the app picks); and its Open Graph card. A surah's card shows the surah's picture, its name in New Madina on the sky (`apps/app/assets/surahs/`, drawn by `scripts/surah-art.ts`), served at `/surahs/018.png`; the other pages have none. An ayah's page names the ayah in its title and description, and its surah's address as canonical, as it is that page from another ayah. The Worker also sets `lang` and `dir` on `<html>`, which the app used to set only once it ran.
+`apps/app/src/pages.ts` says which page an address is, from the catalog's reciters and the surahs, and writes its head: the title the browser's tab also shows; a description composed in each language, a surah's naming its reciter and his style («استمع إلى سورة الكهف مرتّلةً بصوت مشاري العفاسي، وتابع آياتها وهي تُتلى.»); its canonical address and its address in each language (`hreflang`, Arabic for other languages, as it's the app's own); and its Open Graph card. A surah's card shows the surah's picture, its name in New Madina on the sky (`apps/app/assets/surahs/`, drawn by `scripts/surah-art.ts`), served at `/surahs/018.png`; the other pages have none. An ayah's page names the ayah in its title and description, and its surah's address as canonical, as it is that page from another ayah. The Worker also sets `lang` and `dir` on `<html>`, which the app used to set only once it ran.
 
 ### One page per kind, not a page per address
 

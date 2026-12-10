@@ -5,6 +5,7 @@
 // JavaScript running.
 import type { Reciter } from "@bisawt/catalog";
 import type { Event, State } from "@bisawt/player";
+import type { Lang } from "../i18n";
 
 /** Where the player is in the surah's file, for the ring. */
 export type Position = { ms: number; duration: number };
@@ -42,6 +43,9 @@ export type Player = {
   useOnPhone(reciter: string): ReadonlySet<number>;
   /** Null on the web. */
   useDownloads(): Downloads | null;
+  /** The interface's language as the listener chose it, Arabic until they do, kept by the phones' player, as the lock
+   *  screen and the car show it too. Null on the web, whose addresses name their language (lang.ts). */
+  useLangChoice(): { lang: Lang; set(lang: Lang): void } | null;
 };
 
 // Metro takes index.web.ts on the web and index.ts on the phones, but TypeScript reads only index.ts, so this has it

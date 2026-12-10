@@ -139,5 +139,5 @@ private class Watched(private val evictor: CacheEvictor, private val changed: ()
   }
 }
 
-/** The player's settings, in one file whose keys each class names: the place (Playback), the favourites and the downloads' own. */
+/** The player's settings, in one file whose keys each class names: the place (Playback), the favourites, the language and the downloads' own. */
 internal fun settings(context: Context) = context.getSharedPreferences("bisawt-player", Context.MODE_PRIVATE)

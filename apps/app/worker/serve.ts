@@ -10,13 +10,14 @@
 //   page, kept out of search: the catalog in our storage can list reciters
 //   before the site is deployed again, and the page waits for it.
 // - An unknown surah or ayah, or any other address, gets the not-found page
-//   in its language, as a 404; the bare domain goes to the listen page in the
-//   browser's language, as the app does.
+//   in its language, as a 404; the bare domain goes to the listen page. An
+//   address that names no language is in the one the listener chose, which a
+//   cookie keeps (src/lang.ts), or in Arabic.
 //
 // See docs/web-deployment.md.
 import { dirOf, type Lang } from "../src/i18n";
 import { headTags, pageAt, unlistedTags, type WebPage } from "../src/pages";
-import { langOfPath, paths } from "../src/paths";
+import { langOfCookie, langOfPath, paths } from "../src/paths";
 import { DOCUMENT_START, missingPath, REVALIDATE, shellPath, SITE_FILE, type Shell, type Site } from "./site";
 
 /** Workers' static assets, apps/app/dist. */
@@ -52,20 +53,6 @@ function securityHeaders(site: Site): Record<string, string> {
   return { "Content-Security-Policy": csp.join("; "), "X-Content-Type-Options": "nosniff" };
 }
 
-/** Arabic for a browser that asks for Arabic first, English otherwise, as the app picks (lang.ts). */
-export function preferredLang(acceptLanguage: string | null): Lang {
-  const first = (acceptLanguage ?? "")
-    .split(",")
-    .map((range) => {
-      const [tag = "", ...params] = range.trim().split(";");
-      const q = params.map((p) => /^\s*q=([\d.]+)\s*$/.exec(p)?.[1]).find(Boolean);
-      return { tag: tag.toLowerCase(), q: q === undefined ? 1 : Number(q) };
-    })
-    .filter((range) => range.tag && range.q > 0)
-    .sort((a, b) => b.q - a.q)[0];
-  return first?.tag.split("-")[0] === "ar" ? "ar" : "en";
-}
-
 /** The Worker's answer to `request`, from the export's files in `assets`. */
 export function serve(assets: Assets) {
   const files = new Map<string, Promise<string>>();
@@ -89,11 +76,11 @@ export function serve(assets: Assets) {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
     }
+    const chosen = langOfCookie(request.headers.get("cookie"));
     if (url.pathname === "/") {
-      const lang = preferredLang(request.headers.get("accept-language"));
       return new Response(null, {
         status: 302,
-        headers: { Location: paths.listen(lang) + url.search, Vary: "Accept-Language", "Cache-Control": REVALIDATE },
+        headers: { Location: paths.listen(chosen) + url.search, Vary: "Cookie", "Cache-Control": REVALIDATE },
       });
     }
     const known = JSON.parse(await read(url, SITE_FILE)) as Site;
@@ -101,9 +88,8 @@ export function serve(assets: Assets) {
     if (page && "redirect" in page) {
       return new Response(null, { status: 308, headers: { Location: page.redirect + url.search, "Cache-Control": REVALIDATE } });
     }
-    // An address without a language is missing in the browser's.
     const named = langOfPath(url.pathname);
-    const lang = named ?? preferredLang(request.headers.get("accept-language"));
+    const lang = named ?? chosen;
     const html = !page
       ? await read(url, missingPath(lang))
       : "unlisted" in page
@@ -113,7 +99,7 @@ export function serve(assets: Assets) {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": REVALIDATE,
       ...securityHeaders(known),
-      ...(named ? {} : { Vary: "Accept-Language" }),
+      ...(named ? {} : { Vary: "Cookie" }),
     };
     return new Response(request.method === "HEAD" ? null : html, { status: page ? 200 : 404, headers });
   };

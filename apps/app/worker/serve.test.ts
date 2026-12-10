@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { preferredLang, serve, withHead } from "./serve";
+import { serve, withHead } from "./serve";
 import { DOCUMENT_START, WORKER_DIR, type Site } from "./site";
 
 const site: Site = {
@@ -61,24 +61,23 @@ test("a reciter the build doesn't list yet gets the surah's page, kept out of se
   }
 });
 
-test("an unknown surah or ayah is a 404 in the address's language, and any other address in the browser's", async () => {
+test("an unknown surah or ayah is a 404 in the address's language, and any other address in the one chosen, or Arabic", async () => {
   const { get } = worker();
   for (const path of ["/ar/alafasy/al-kahaf", "/ar/alafasy/al-kahf/111", "/ar/help"]) {
-    const response = await get(path, { headers: { "Accept-Language": "en" } });
+    const response = await get(path, { headers: { Cookie: "lang=en" } });
     expect(response.status, path).toBe(404);
     expect(await response.text(), path).toBe("ar missing");
   }
-  const other = await get("/wp-admin", { headers: { "Accept-Language": "ar-EG,ar;q=0.9,en;q=0.8" } });
-  expect(other.status).toBe(404);
-  expect(other.headers.get("vary")).toBe("Accept-Language");
-  expect(await other.text()).toBe("ar missing");
+  const other = await get("/wp-admin", { headers: { "Accept-Language": "en" } });
+  expect([other.status, other.headers.get("vary"), await other.text()]).toEqual([404, "Cookie", "ar missing"]);
+  expect(await (await get("/wp-admin", { headers: { Cookie: "lang=en" } })).text()).toBe("en missing");
 });
 
-test("the bare domain goes to the listen page in the browser's language; a moved address to its own", async () => {
+test("the bare domain goes to the listen page in the language chosen, or Arabic; a moved address to its own", async () => {
   const { get } = worker();
-  const home = await get("/?from=x", { headers: { "Accept-Language": "ar" } });
-  expect([home.status, home.headers.get("location"), home.headers.get("vary")]).toEqual([302, "/ar?from=x", "Accept-Language"]);
-  expect((await get("/")).headers.get("location")).toBe("/en");
+  const home = await get("/?from=x", { headers: { "Accept-Language": "en" } });
+  expect([home.status, home.headers.get("location"), home.headers.get("vary")]).toEqual([302, "/ar?from=x", "Cookie"]);
+  expect((await get("/", { headers: { Cookie: "theme=dark; lang=en" } })).headers.get("location")).toBe("/en");
   const moved = await get("/en/alafasy/18/");
   expect([moved.status, moved.headers.get("location")]).toEqual([308, "/en/alafasy/18"]);
   expect((await get("/en/alafasy/18")).headers.get("location")).toBe("/en/alafasy/al-kahf");
@@ -119,15 +118,6 @@ test("a page is written into only as app/+html.tsx starts it", () => {
     '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charSet="utf-8"/><title>t</title><style></style></head><body>x</body></html>',
   );
   expect(() => withHead("<html><head></head></html>", "ar", "")).toThrow("doesn't start");
-});
-
-test("the browser's language is Arabic only when it asks for Arabic before anything else", () => {
-  expect(preferredLang("ar")).toBe("ar");
-  expect(preferredLang("ar-SA,en;q=0.5")).toBe("ar");
-  expect(preferredLang("en-US,ar;q=0.9")).toBe("en");
-  expect(preferredLang("fr;q=0.5, ar;q=0.8")).toBe("ar");
-  expect(preferredLang("ar;q=0, en")).toBe("en");
-  expect(preferredLang(null)).toBe("en");
 });
 
 test("Workers' static assets leave what the release keeps for the Worker to it", () => {

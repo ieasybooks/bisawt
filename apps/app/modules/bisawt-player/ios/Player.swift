@@ -9,6 +9,7 @@ enum Change: String, CaseIterable {
   case connection = "onConnection"
   case onPhone = "onOnPhone"
   case downloads = "onDownloads"
+  case lang = "onLang"
 }
 
 /// Bisawt's player: the rules in Core driving an AVPlayer. It starts once per
@@ -21,6 +22,7 @@ final class Player: NSObject {
 
   let library = Library()
   let favourites = Favourites()
+  let language = Language()
   let cache = AudioCache()
   let connection = Connection()
   let downloads: Downloads
@@ -63,6 +65,10 @@ final class Player: NSObject {
     super.init()
     cache.onChange = { [weak self] in self?.emit(.onPhone) }
     favourites.onChange = { [weak self] in self?.emit(.favourites) }
+    language.onChange = { [weak self] in
+      self?.emit(.lang)
+      onMain { self?.updateNowPlaying() }
+    }
     connection.onChange = { [weak self] in
       guard let self else { return }
       emit(.connection)

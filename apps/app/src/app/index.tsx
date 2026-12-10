@@ -1,8 +1,8 @@
 import { Redirect } from "expo-router";
-import { preferredLang } from "../lang";
+import { useLang } from "../lang";
 import { paths } from "../paths";
 
-/** The listen page in the phone's or browser's language. */
+/** The listen page in the interface's language. */
 export default function Start() {
-  return <Redirect href={paths.listen(preferredLang())} />;
+  return <Redirect href={paths.listen(useLang())} />;
 }

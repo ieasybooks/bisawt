@@ -45,7 +45,7 @@ function Root() {
       {...(web ? { dataSet: { hydrated: String(hydrated) } } : {})}
     >
       {/* The stack follows the reading direction: on iOS, Arabic pages slide in from the left. The start
-          page only sends on to the listen page in the phone's language, which shows at once. */}
+          page only sends on to the listen page in the interface's language, which shows at once. */}
       <LocaleProvider direction={dir}>
         <Stack screenOptions={screenOptions}>
           <Stack.Screen name="[lang]" options={{ animation: "none" }} />

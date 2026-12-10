@@ -68,7 +68,7 @@ test("a surah's head describes it in its reciter's style, with its picture, and 
   expect(attribute(head, 'rel="canonical"', "href")).toBe("https://bisawt.ieasybooks.com/ar/muaiqly/al-baqarah");
   expect(attribute(head, 'hreflang="ar"', "href")).toBe("https://bisawt.ieasybooks.com/ar/muaiqly/al-baqarah");
   expect(attribute(head, 'hreflang="en"', "href")).toBe("https://bisawt.ieasybooks.com/en/muaiqly/al-baqarah");
-  expect(attribute(head, 'hreflang="x-default"', "href")).toBe("https://bisawt.ieasybooks.com/en/muaiqly/al-baqarah");
+  expect(attribute(head, 'hreflang="x-default"', "href")).toBe("https://bisawt.ieasybooks.com/ar/muaiqly/al-baqarah");
   expect(attribute(head, 'property="og:image"')).toBe("https://bisawt.ieasybooks.com/surahs/002.png");
   expect(attribute(head, 'property="og:locale"')).toBe("ar_AR");
   expect(attribute(head, 'name="twitter:card"')).toBe("summary");

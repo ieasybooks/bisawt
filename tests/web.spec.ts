@@ -465,6 +465,26 @@ test("the ⋯ sheet sets the theme and the sleep timer, and shows what Share sen
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(17, 23, 35)");
 });
 
+test("Arabic is the language until another is chosen in the ⋯ sheet, which changes it in place and keeps it", async ({ page }) => {
+  // Whatever language the browser asks for.
+  await page.setExtraHTTPHeaders({ "Accept-Language": "en-US,en;q=0.9" });
+  await open(page, "/");
+  await expect(page).toHaveURL(/\/ar$/);
+  await leftOff(page, "/en/alafasy/al-kahf/10", 10);
+  await page.getByRole("button", { name: "More" }).last().click();
+  await expect(page.getByRole("button", { name: "English" })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("button", { name: "العربية" }).click();
+  // The same page, still open under the sheet, which stays open in Arabic.
+  await expect(page).toHaveURL(/\/ar\/alafasy\/al-kahf$/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  await expect(page.getByRole("button", { name: "العربية" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByText("الكهف · من الآية ١٠ · بصوت مشاري العفاسي")).toBeVisible();
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page).toHaveURL(/\/en\/alafasy\/al-kahf$/);
+  await open(page, "/");
+  await expect(page).toHaveURL(/\/en$/);
+});
+
 test("Share hands the browser the link once, and a share put away copies nothing", async ({ page }) => {
   await page.addInitScript(() => {
     const shared: ShareData[] = [];

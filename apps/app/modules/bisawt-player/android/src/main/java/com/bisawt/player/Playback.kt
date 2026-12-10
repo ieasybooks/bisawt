@@ -51,6 +51,7 @@ class Playback private constructor(private val context: Context) {
     OnPhone("onOnPhone"),
     Downloads("onDownloads"),
     Favourites("onFavourites"),
+    Lang("onLang"),
   }
 
   data class Position(val ms: Long, val duration: Long)
@@ -68,6 +69,11 @@ class Playback private constructor(private val context: Context) {
   private val storage = Storage(context, ::onPhoneChanged)
   private val filler = Filler(storage, catalog)
   internal val favourites = Favourites(context) { changed(Change.Favourites) }
+  internal val language =
+    Language(context) {
+      changed(Change.Lang)
+      onMain(::retitle)
+    }
 
   /** Watched once the player has launched, as it may refresh the catalog. */
   internal val connection: Connection
@@ -133,7 +139,7 @@ class Playback private constructor(private val context: Context) {
     return { listeners -= listener }
   }
 
-  // The favourites change on the JavaScript thread and the connection on the system's own.
+  // The favourites and the language change on the JavaScript thread, and the connection on the system's own.
   private fun changed(change: Change) {
     val tell = { listeners.forEach { it(change) } }
     if (Looper.myLooper() == Looper.getMainLooper()) tell() else main.post(tell)
@@ -199,18 +205,26 @@ class Playback private constructor(private val context: Context) {
     tellOnPhone()
   }
 
+  /** A surah's file, named on the lock screen and in the notification by the surah and the reciter, in the app's language. */
   private fun mediaItem(reciter: String, surah: Int): MediaItem {
     val file = catalog.recording(reciter, surah).file
-    val arabic = context.resources.configuration.locales[0].language == "ar"
+    val english = language.english
     val name = catalog.reciter(reciter)!!.name
-    val title = catalog.surahs[surah - 1].let { if (arabic) it.ar else it.en }
+    val title = catalog.surahs[surah - 1].let { if (english) it.en else it.ar }
     return MediaItem.Builder()
       .setMediaId(file)
       .setUri(Uri.parse("${catalog.base}/$file"))
       // Keyed by the file, which never takes other bytes, wherever it's served from.
       .setCustomCacheKey(file)
-      .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(if (arabic) name.ar else name.en).build())
+      .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(if (english) name.en else name.ar).build())
       .build()
+  }
+
+  /** Names the surah in hand again, in the language just chosen. The same file at the same address plays on as it was. */
+  private fun retitle() {
+    val item = player.currentMediaItem ?: return
+    val renamed = mediaItem(state.reciter, state.surah)
+    if (renamed.mediaId == item.mediaId) player.replaceMediaItem(player.currentMediaItemIndex, renamed)
   }
 
   // The rules follow the playhead: each ayah it reaches, and the sleep timer with them.

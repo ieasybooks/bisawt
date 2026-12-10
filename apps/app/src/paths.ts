@@ -35,6 +35,18 @@ export function langOfPath(pathname: string): Lang | null {
   return isLang(first) ? first : null;
 }
 
+/** The cookie the web keeps the listener's language in, for the addresses that name none: the bare domain and the not-found page. */
+export const LANG_COOKIE = "lang";
+
+/** The language a Cookie header keeps, or Arabic, the interface's own until the listener chooses. */
+export function langOfCookie(cookie: string | null): Lang {
+  const kept = cookie
+    ?.split(";")
+    .map((pair) => pair.trim().split("="))
+    .find(([name]) => name === LANG_COOKIE)?.[1];
+  return isLang(kept) ? kept : "ar";
+}
+
 /** The parts of a surah's address, /<lang>/<reciter>/<surah>[/<ayah>], as written; null for any other address. */
 export function surahPathOf(pathname: string): { reciter: string; slug: string; ayah?: string } | null {
   const [lang, reciter, slug, ayah, ...rest] = pathname.split("/").filter(Boolean);

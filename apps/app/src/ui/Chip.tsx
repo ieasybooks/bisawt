@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewInstance, type ViewStyle } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewInstance, type ViewStyle } from "react-native";
 import type { Lang } from "../i18n";
 import { useTheme } from "../theme";
 import { chosen } from "./a11y";
@@ -33,6 +33,8 @@ export function Chip({
       ref={ref}
       onPress={onPress}
       accessibilityRole={onPress ? "button" : undefined}
+      // Read in the chip's own language, which for a language's name isn't the interface's.
+      {...(Platform.OS === "web" ? ({ lang } as object) : { accessibilityLanguage: lang })}
       {...(on === undefined || !onPress ? {} : chosen(on))}
       style={[
         styles.chip,
