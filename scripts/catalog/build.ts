@@ -14,6 +14,7 @@ import { hasBasmala, passes, Reciter, SURAHS, type SurahAudio, type Timing } fro
 import { inParallel } from "./download.ts";
 import { FILES, keep, keepChecked } from "./files.ts";
 import { levels } from "./envelope.ts";
+import { ayahName, clock, percent, seconds, surahName } from "./format.ts";
 import { entriesLight, lightDifferences, LIGHT_MS, type Difference } from "./light.ts";
 import { LOST_MS, lostPlaces } from "./lostPlace.ts";
 import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
@@ -302,7 +303,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
       final.set(m.surah, entries);
       for (const { ayah, from, to } of taken)
         takenStarts.push(
-          `${m.surah}:${ayah} ${SURAHS[m.surah - 1]!.en}: ${aligner}'s voice at ${clock(from)} is off a pause; the opinions hear it begin ${seconds(Math.abs(to - from))} ${to > from ? "later" : "earlier"}, in a pause`,
+          `${ayahName(m.surah, ayah)}: ${aligner}'s voice at ${clock(from)} is off a pause; the opinions hear it begin ${seconds(Math.abs(to - from))} ${to > from ? "later" : "earlier"}, in a pause`,
         );
     }
 
@@ -512,22 +513,10 @@ export function repeatNotes(surah: number, found: Repeat[]): string[] {
   });
 }
 
-const percent = (x: number) => (Number.isFinite(x) ? `${(x * 100).toFixed(1)}%` : "n/a");
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
-const surahName = (surah: number) => `${surah} ${SURAHS[surah - 1]!.en}`;
-
-function clock(ms: number): string {
-  const s = ms / 1000;
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const rest = (s % 60).toFixed(1).padStart(4, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${rest}` : `${m}:${rest}`;
-}
-
 function describe(s: Start): string {
   const where = s.offset > 0 ? `the next pause starts ${seconds(s.offset)} later` : `the last pause ended ${seconds(-s.offset)} earlier`;
   const opinion = s.agreed === true ? "; the second opinion agrees" : s.agreed === false ? "; the second opinion doesn't agree" : "";
-  return `${s.surah}:${s.ayah} ${SURAHS[s.surah - 1]!.en}${s.again ? " recited again" : ""}, at ${clock(s.at)}: ${s.verdict === "joined" && !Number.isFinite(s.offset) ? "no pause in the recording" : where}${opinion}`;
+  return `${ayahName(s.surah, s.ayah)}${s.again ? " recited again" : ""}, at ${clock(s.at)}: ${s.verdict === "joined" && !Number.isFinite(s.offset) ? "no pause in the recording" : where}${opinion}`;
 }
 
 /** One line per surah, so a rebuild's changes read well in a diff. */

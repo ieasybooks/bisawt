@@ -1,4 +1,5 @@
 import { hasBasmala, SURAHS } from "@bisawt/catalog";
+import { seconds } from "./format.ts";
 
 /** When an ayah is recited, as an aligner times it: [ayah, start, end] in milliseconds, at its voice. Ayah 0 is the
  *  basmala; an ayah recited twice is listed twice. */
@@ -75,7 +76,7 @@ export function surahTimings(
   const twice = passes.findIndex(([ayah], i) => i > 1 && ayah < passes[i - 1]![0] && passes[i - 1]![0] < passes[i - 2]![0]);
   if (twice >= 0) {
     const [a, b, c] = passes.slice(twice - 2, twice + 1).map(([n]) => n);
-    problems.push(`goes back twice in a row, ayat ${a}, ${b}, ${c} at ${(passes[twice]![1] / 1000).toFixed(1)} s`);
+    problems.push(`goes back twice in a row, ayat ${a}, ${b}, ${c} at ${seconds(passes[twice]![1])}`);
   }
   if (passes.some(([, at], i) => i > 0 && at <= passes[i - 1]![1])) problems.push("a pass that starts no later than the one before it");
   if (passes.some(([, at]) => !Number.isInteger(at) || at < 0)) problems.push("a start that isn't a whole number of milliseconds from 0");

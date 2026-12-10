@@ -11,10 +11,10 @@
 //   alignment of 139 mp3quran recordings, made without mp3quran's timings,
 //   used only for the files whose sha256 it lists equals ours.
 import { createHash } from "node:crypto";
-import { SURAHS } from "@bisawt/catalog";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { download, inParallel, retry } from "./download.ts";
+import { finePercent as percent, seconds, surahName } from "./format.ts";
 import { CACHE, REPO, surahNumber } from "./paths.ts";
 import { NEAR_MS } from "./pauses.ts";
 import { QUA_CUT, QUA_RELEASE, quaCatalog, quaStarts, quaTimings } from "./qua.ts";
@@ -244,12 +244,10 @@ export function confirmedProblems(
   for (const { surah, shift, agreed, of } of shifts)
     if (Math.abs(shift) > CONFIRMED.shiftMs && agreed < CONFIRMED.shiftAgreed * of)
       problems.push(
-        `pause check: ${surah} ${SURAHS[surah - 1]!.en} fits better with every start ${(Math.abs(shift) / 1000).toFixed(1)} s ${shift > 0 ? "later" : "earlier"}, and the second opinion agrees on only ${agreed} of its ${of} starts`,
+        `pause check: ${surahName(surah)} fits better with every start ${seconds(Math.abs(shift))} ${shift > 0 ? "later" : "earlier"}, and the second opinion agrees on only ${agreed} of its ${of} starts`,
       );
   return problems;
 }
-
-const percent = (x: number) => `${(x * 100).toFixed(x < 0.01 ? 2 : 1)}%`;
 
 /** The middle value, the upper of the two middle ones where there are as many below as above. */
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1]!;

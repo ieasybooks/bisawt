@@ -15,6 +15,7 @@
 // lacks it, and one with an outro or a dua after it would keep that ayah lit
 // all through.
 import { spawn } from "node:child_process";
+import { seconds } from "./format.ts";
 
 const RATE = 8000;
 const FRAME = RATE / 100;
@@ -122,8 +123,6 @@ function voiced(envelope: Float32Array, from: number, to: number): boolean {
   }
   return false;
 }
-
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 /** How much of a later pass is looked for in an earlier one: its loudest stretch this long, or all of it, if half a
  *  second or more. */
