@@ -1,0 +1,101 @@
+name: Release please
+
+# On each push to main, this workflow runs every check (check.yml) on the
+# pushed commit, marks it with a "Checks" status saying how they ended, and
+# once they passed deploys it to bisawt.ieasybooks.com (web.yml), which builds
+# exactly that commit. See docs/web-deployment.md.
+#
+# It has Shawared's name and shape because the apps' releases join it at
+# launch, as in Shawared: release-please keeping a release pull request open
+# with the apps' next version, and release.yml releasing them to the stores
+# from the commit it tags. Until then it checks and deploys the site.
+#
+# The vault knows the deploy job by this file's name calling web.yml on main,
+# and serves it the deploy token only in runs Ali (AliOsm) started. When
+# someone else pushes, the checks still run and nothing deploys; a note says
+# so. Re-running doesn't help, as a re-run keeps the pusher's identity: Ali
+# runs Release web on main instead.
+#
+# Run by hand with access-check ticked, it deploys nothing and only checks that
+# the vault gives web.yml's jobs Bisawt's deploy token and refuses them the
+# other sites' and the store secrets.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      access-check:
+        description: Only check the vault's rules for the web release; deploy nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Every check, on the pushed commit, which the site deploys.
+  check:
+    name: Check
+    if: github.ref == 'refs/heads/main' && !inputs.access-check
+    permissions:
+      contents: read
+    uses: ./.github/workflows/check.yml
+    with:
+      sha: ${{ github.sha }}
+
+  # Marks the commit with how its checks ended, as its "Checks" status, which
+  # Release web run by hand needs. It runs however they ended, also on a
+  # re-run, so a later run whose checks failed or was cancelled takes an
+  # earlier success back.
+  checks-status:
+    name: Mark the commit's checks
+    needs: check
+    if: ${{ always() && needs.check.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.check.result }}
+        run: |
+          case $RESULT in
+            success) state=success description="Every check passed on main." ;;
+            failure) state=failure description="A check failed on main." ;;
+            *) state=error description="Main's checks didn't finish ($RESULT)." ;;
+          esac
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state="$state" -f context=Checks \
+            -f description="$description" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null
+          echo "Marked $GITHUB_SHA: $description"
+      - name: Note that nothing deploys
+        if: github.actor != 'AliOsm' && needs.check.result == 'success'
+        env:
+          ACTOR: ${{ github.actor }}
+        run: echo "::notice::$ACTOR started this run, so it doesn't deploy $GITHUB_SHA. The vault serves the deploy token only in runs AliOsm started; AliOsm can run Release web on main to deploy main's newest commit."
+
+  web:
+    name: Release web
+    needs: check
+    if: github.actor == 'AliOsm'
+    permissions:
+      contents: read
+      id-token: write
+      statuses: read
+    uses: ./.github/workflows/web.yml
+    with:
+      sha: ${{ github.sha }}
+
+  # The vault access check, run by hand on main (see the top).
+  access-check-web:
+    name: Vault access check (web)
+    if: github.ref == 'refs/heads/main' && inputs.access-check
+    permissions:
+      contents: read
+      id-token: write
+      statuses: read
+    uses: ./.github/workflows/web.yml
+    with:
+      access-check: true

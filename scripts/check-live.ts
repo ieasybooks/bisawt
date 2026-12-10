@@ -1,0 +1,113 @@
+// Checks that the site serves the build in apps/app/dist, as listeners and
+// search engines reach it. The web workflow runs it after each deploy, and for
+// a commit that's already live; run it after deploying by hand too.
+//
+//   bun scripts/check-live.ts [https://bisawt.ieasybooks.com]
+//
+// - The listen page loads this build's scripts. A deploy takes a few seconds
+//   to reach every location, and until it has the page is another build's, so
+//   it asks again every 10 seconds, for up to two minutes.
+// - The sitemap and robots.txt are this build's, byte for byte.
+// - A page of each kind, in both languages, answers with itself, in its
+//   language, under its own title and address and the Content-Security-Policy,
+//   revalidated on each visit; an unknown reciter's address is a 404, and a
+//   hashed script is cached as immutable.
+// - The sampled surah's recording plays from our storage as the site's player
+//   asks for it: a ranged request from the site's origin, answered with its
+//   first bytes and CORS for the site.
+import { parseCatalog } from "@bisawt/catalog";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { SITE } from "../apps/app/src/paths";
+import { AUDIO_BASE } from "../apps/app/src/player/config";
+import { REPO } from "./catalog/paths.ts";
+import { DIST } from "./web-release.ts";
+
+export class LiveError extends Error {}
+
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+const REVALIDATE = "public, max-age=0, must-revalidate";
+const IMMUTABLE = "public, max-age=31536000, immutable";
+
+/** The build's scripts, as a page loads them. */
+export const scriptsOf = (html: string) => [...new Set([...html.matchAll(/src="(\/_expo\/static\/[^"]+)"/g)].map((m) => m[1]!))].sort();
+
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** Waits until the site's listen page loads `scripts`, the build's. */
+export async function waitForBuild(site: string, scripts: string[], fetchFn: Fetch, sleep = wait, attempts = 12): Promise<void> {
+  let served = "";
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetchFn(`${site}/ar?release-check=${Date.now()}`, { redirect: "manual" });
+      const found = response.ok ? scriptsOf(await response.text()) : [];
+      if (found.join() === scripts.join()) return;
+      served = response.ok ? found.join("\n  ") || "a page without scripts" : `HTTP ${response.status}`;
+    } catch (error) {
+      served = (error as Error).message;
+    }
+    if (attempt === attempts) {
+      throw new LiveError(
+        `${site}/ar still serves another build after ${attempts} tries. Expected:\n  ${scripts.join("\n  ")}\nServed:\n  ${served}`,
+      );
+    }
+    await sleep(10_000);
+  }
+}
+
+/** What's wrong with the site's answer for each address it should serve as the build has it. */
+export async function liveProblems(site: string, dist: string, fetchFn: Fetch): Promise<string[]> {
+  const problems: string[] = [];
+  const get = (path: string, init: RequestInit = {}) => fetchFn(`${site}${path}`, { redirect: "manual", ...init });
+  for (const file of ["sitemap.xml", "robots.txt"]) {
+    const response = await get(`/${file}`);
+    if ((await response.text()) !== readFileSync(join(dist, file), "utf8")) problems.push(`/${file} isn't this build's`);
+  }
+  const { reciters } = parseCatalog(JSON.parse(readFileSync(join(REPO, "packages/catalog/catalog.json"), "utf8")));
+  const reciter = reciters[0]!;
+  const pages: [path: string, lang: string, canonical: string][] = [
+    ["/ar", "ar", "/ar"],
+    ["/en/about", "en", "/en/about"],
+    [`/ar/${reciter.id}/al-kahf`, "ar", `/ar/${reciter.id}/al-kahf`],
+    [`/en/${reciter.id}/al-kahf/10`, "en", `/en/${reciter.id}/al-kahf`],
+  ];
+  for (const [path, lang, canonical] of pages) {
+    const response = await get(path);
+    const html = await response.text();
+    if (response.status !== 200) problems.push(`${path}: HTTP ${response.status}`);
+    if (!html.startsWith(`<!DOCTYPE html><html lang="${lang}"`)) problems.push(`${path} isn't in ${lang}`);
+    if (!html.includes(`<link rel="canonical" href="${SITE}${canonical}"/>`))
+      problems.push(`${path} doesn't name ${canonical} as its address`);
+    if (!response.headers.get("content-security-policy")?.includes(`media-src 'self' ${AUDIO_BASE}`))
+      problems.push(`${path} has no Content-Security-Policy for our storage`);
+    if (response.headers.get("cache-control") !== REVALIDATE)
+      problems.push(`${path} is cached as ${response.headers.get("cache-control")}`);
+  }
+  const missing = await get(`/ar/nobody/al-kahf`);
+  if (missing.status !== 404) problems.push(`an unknown reciter's address answers HTTP ${missing.status}, not 404`);
+  const script = scriptsOf(readFileSync(join(dist, "_worker/ar/listen.html"), "utf8"))[0];
+  const cached = script && (await get(script)).headers.get("cache-control");
+  if (cached !== IMMUTABLE) problems.push(`${script} is cached as ${cached}`);
+
+  const file = reciter.surahs[17]!.file;
+  const audio = await fetchFn(`${AUDIO_BASE}/${file}`, { headers: { Range: "bytes=0-1023", Origin: SITE } });
+  if (audio.status !== 206) problems.push(`${file}: HTTP ${audio.status} for a range, not 206`);
+  if (audio.headers.get("access-control-allow-origin") !== SITE) problems.push(`${file} isn't served with CORS for ${SITE}`);
+  if ((await audio.arrayBuffer()).byteLength !== 1024) problems.push(`${file} didn't give its first 1,024 bytes`);
+  return problems;
+}
+
+if (import.meta.main) {
+  const site = process.argv[2] ?? SITE;
+  try {
+    await waitForBuild(site, scriptsOf(readFileSync(join(DIST, "_worker/ar/listen.html"), "utf8")), fetch);
+    const problems = await liveProblems(site, DIST, fetch);
+    if (problems.length)
+      throw new LiveError(`${site} doesn't serve this build as it should:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
+    console.log(`${site} serves this build: its pages, sitemap, caching and 404s, and a recording from ${AUDIO_BASE}`);
+  } catch (error) {
+    if (!(error instanceof LiveError)) throw error;
+    console.error(`::error::${error.message.replaceAll("\n", "%0A")}`);
+    process.exit(1);
+  }
+}
