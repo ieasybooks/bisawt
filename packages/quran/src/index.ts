@@ -8,7 +8,8 @@ import basmala from "../text/basmala.json";
 /** «بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ», shown above every surah but Al-Fatihah, where it is ayah 1, and At-Tawbah. */
 export const BASMALA: string = basmala;
 
-// The phones and Node have every surah's text at once; the web loads a surah's when it is shown (text.web.ts).
+// The phones have every surah's text at once (text.native.ts); the web loads a surah's when it is shown
+// (text.web.ts), and Node when it is asked for (text.ts).
 export { ayat, loadAyat } from "./text";
 
 export { search, type Match } from "./search.ts";

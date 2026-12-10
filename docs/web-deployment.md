@@ -21,7 +21,7 @@ bisawt.ieasybooks.com is the Expo app's web export, served by the `bisawt-web` W
 
 Expo renders a page per route and language. The app reads its address only once it runs in a browser, so the page Expo renders for `/ar/[reciter]/[surah]` is the page it would render for any surah: rendering `/ar/alafasy/al-kahf`, `/ar/muaiqly/al-baqarah`, `/ar/sudais/an-nas` and the ayah `/ar/alafasy/al-kahf/10` ahead of time gave each byte for byte that page, in both languages (10 December 2026, Expo 58). Only the head differs, and the Worker writes it. So two pages serve all 12,540 surah addresses and every ayah's, exactly as rendering each ahead of time would, without Shawared's pre-renderer, minutes of rendering, 390 MB of near-identical pages uploaded on each deploy (every page names the build's scripts), or Workers' limit on static asset files (20,000 per version on the Free plan), which about 88 reciters would pass. The release checks that an ayah's page still renders as its surah's, as the Worker serves both from one.
 
-The not-found page is a page of its own (`scripts/web-release.ts`), without the app's scripts: the app reads an unknown reciter's address as a surah's, and would turn the page into one. It shows a line and a way to the listen page on the morning sky, in the system's font.
+The not-found page is a page of its own (`scripts/web-release.ts`), without the app's scripts, which would read its address and turn it into another page. It shows a line and a way to the listen page on the morning sky, in the system's font.
 
 The apps and the web take new reciters from the catalog in our storage, which can list them before the site deploys again, and share links to them. They open a link to a reciter their catalog doesn't list yet with the reciter at hand, until the refreshed catalog has him. So the site answers a surah's address for a reciter it doesn't list (an id of lower-case letters, digits and hyphens) with the surah's page, under a head that names only the surah and keeps it out of search, rather than a 404.
 
@@ -38,18 +38,18 @@ The export clears Metro's cache (`--clear`): Metro inlines the app config into `
 
 Expo names the files of packages under `node_modules/.bun` by folders with `@` and `+` (`@expo-google-fonts+inter@0.4.2`), and Cloudflare answers such an address with a 307 to its percent-encoded form: a round trip before each font. So the web export (`BISAWT_WEB_EXPORT=1`) gives them plain addresses through a Metro asset plugin (`apps/app/plugins/plain-asset-paths.js`, Shawared's), and the release fails if a page or script still names one.
 
-`scripts/web-release.ts` finishes the export:
+`scripts/web-release.ts` finishes the export, laid out and cached as `apps/app/worker/site.ts` names it for the release, the Worker and the live check:
 
 - The pages the Worker serves, under `_worker/`, which no address serves as it is (`run_worker_first`): each language's listen page, text pages and surah page. Expo's other copies, under group names and for the routes' own names, go.
 - The not-found page in each language.
-- `_worker/site.json`: the catalog's reciters (which addresses are pages), the pages' inline script by its hash for the Content-Security-Policy, and the audio address the app was built with.
+- `_worker/site.json`: the catalog's reciters (which addresses are pages), the pages' inline scripts by their hashes for the Content-Security-Policy, and the origin of the audio address the app was built with.
 - The surahs' pictures, `sitemap.xml` (every page in both languages, 12,550 addresses with 55 reciters) and `robots.txt`.
 - `_headers`: files whose names carry their content's hash (`_expo/static`, `assets`) are cached for a year as immutable; it fails if one has no hash. Everything else, pages included, is revalidated on each visit (`public, max-age=0, must-revalidate`), so a deploy shows at once. A missing file reaches the Worker, which answers with the not-found page, so the rule never marks a 404 immutable.
 - It fails if the export doesn't fit Workers' static assets: 20,000 files (the Free plan's limit), 25 MiB each (300 files today; Skia's WebAssembly, 7.7 MiB, is the largest).
 
 ### Headers
 
-Pages carry a Content-Security-Policy: scripts from the site and its pages' one inline script by hash; `'wasm-unsafe-eval'` for Skia's WebAssembly; styles inline, as React Native Web sets them; recitations and the catalog from `bisawt-audio.ieasybooks.com` (`media-src`, `connect-src`); no plugins, no base, no forms, and no framing. Every response has `X-Content-Type-Options: nosniff`. HSTS comes from the zone, as for every ieasybooks.com address. The bucket's CORS allows only `https://bisawt.ieasybooks.com`, so on localhost the app can't refresh its catalog and keeps the one it ships; playing needs no CORS.
+Pages carry a Content-Security-Policy: scripts from the site and its pages' inline scripts by their hashes; `'wasm-unsafe-eval'` for Skia's WebAssembly; styles inline, as React Native Web sets them; recitations and the catalog from `bisawt-audio.ieasybooks.com` (`media-src`, `connect-src`); no plugins, no base, no forms, and no framing. Every page and file has `X-Content-Type-Options: nosniff`; the Worker's redirects, which have no body, don't. HSTS comes from the zone, as for every ieasybooks.com address. The bucket's CORS allows only `https://bisawt.ieasybooks.com`, so on localhost the app can't refresh its catalog and keeps the one it ships; playing needs no CORS.
 
 ## The first visit
 
@@ -78,7 +78,7 @@ Each commit pushed to main deploys once its checks pass, as in Shawared. `.githu
 1. gets `BISAWT_WEB_DEPLOY_TOKEN` from the vault, a token that can deploy the `bisawt-web` Worker and nothing else;
 2. compares the commit with the one live (`scripts/deploy-order.ts`);
 3. builds the release and deploys it with `wrangler deploy --message <commit> --tag <its first 12 digits>`;
-4. runs `scripts/check-live.ts`: the listen page loads this build's scripts (it waits while locations catch up), the sitemap and `robots.txt` are this build's, a page of each kind in both languages answers with its head, policy and caching, an unknown surah's address is a 404, a hashed script is immutable, and the first reciter's Al-Kahf answers a ranged request from the site's origin with its bytes and CORS for the site.
+4. runs `scripts/check-live.ts`: the listen page loads this build's scripts (it waits while locations catch up), the sitemap and `robots.txt` are this build's, a page of each kind (in Arabic or English) answers in its language, naming its address, under the build's policy and caching, an unknown surah's address is a 404, a hashed script is immutable, and the first reciter's Al-Kahf answers a ranged request from the site's origin with its bytes and CORS for the site.
 
 `release-please.yml` has that name because the apps' releases join it at launch, as in Shawared: release-please's release pull request, and `release.yml` releasing the apps to the stores from the commit it tags. Until then it checks and deploys the site.
 

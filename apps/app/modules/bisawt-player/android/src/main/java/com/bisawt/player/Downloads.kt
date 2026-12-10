@@ -47,7 +47,7 @@ internal class Downloads(
   private val files = Executors.newSingleThreadExecutor()
   /** Surahs that came down as other bytes than the catalog's, by file. */
   private val mismatches = HashMap<String, Int>()
-  /** New surahs of reciters staying on the ones they have that the server couldn't give, by file, until the player next starts. */
+  /** New surahs of reciters staying on the ones they have that the server couldn't give, by file, until a download next starts or the player does. */
   private val later = HashSet<String>()
   /** Reciters whose download stopped, while their surahs move. */
   private val stopping = HashSet<String>()
