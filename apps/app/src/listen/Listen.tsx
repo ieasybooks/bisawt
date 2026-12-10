@@ -16,6 +16,7 @@ import { useLang, web } from "../lang";
 import { pageAt, titleOf, type WebPage } from "../pages";
 import { goBack, isListenPath, isSurahPath, paths } from "../paths";
 import { useDownloads, usePlayer, usePosition, useReciters } from "../player";
+import { announce } from "../ui/a11y";
 import { FADE_MS, useFade } from "../ui/motion";
 import { BAR_TOP, Page } from "../ui/Page";
 import { useTitle } from "../ui/title";
@@ -83,7 +84,11 @@ export function Listen() {
   const [note, setNote] = useNote<string>();
   const play = useCallback(
     (surah: number) => {
-      if (!playable(surah)) return setNote(t(lang, "needsConnection", { surah: SURAHS[surah - 1]![lang] }));
+      if (!playable(surah)) {
+        const why = t(lang, "needsConnection", { surah: SURAHS[surah - 1]![lang] });
+        setNote(why);
+        return announce(why);
+      }
       send({ type: "playSurah", surah, now: Date.now() });
     },
     [send, playable, lang, setNote],

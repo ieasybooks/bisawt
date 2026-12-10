@@ -1,16 +1,20 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg from "react-native-svg";
 import { t, type Lang } from "../i18n";
 import { lineOf, MUTED, SECONDARY, useTheme } from "../theme";
+import { spoken } from "../ui/a11y";
 import { Arc } from "../ui/Arc";
 import { captionSize, uiFont } from "../ui/fonts";
 import { PauseIcon, PlayIcon } from "../ui/icons";
 import { useWindowPlace } from "../ui/viewport";
 import { BOX, BUTTON, GAP, LINE, RADIUS, ringInks, STROKE } from "./ringInks";
 
+const LINE_ID = "ring-line";
+
 /**
  * The ring: it only plays and pauses, and fills clockwise as the surah goes.
- * Under it, where the recitation is, or a note in its place.
+ * Under it, where the recitation is, or a note in its place. Screen readers
+ * hear the line with the ring, as how far it has filled.
  */
 export function Ring({
   playing,
@@ -40,6 +44,7 @@ export function Ring({
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityLabel={t(lang, playing ? "pause" : "play")}
+        {...(Platform.OS === "web" ? { "aria-describedby": LINE_ID } : { accessibilityValue: { text: spoken(lang, ...line) } })}
         style={styles.ring}
         hitSlop={12}
       >
@@ -56,7 +61,7 @@ export function Ring({
             </Text>
           </View>
         ) : (
-          <Text style={[styles.line, font]} numberOfLines={1}>
+          <Text style={[styles.line, font]} numberOfLines={1} nativeID={LINE_ID} aria-hidden>
             <Text style={{ opacity: SECONDARY }}>{line[0]}</Text>
             <Text style={{ opacity: MUTED }}>{`  ·  ${line[1]}`}</Text>
           </Text>
