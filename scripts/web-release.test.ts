@@ -1,5 +1,4 @@
 import { SURAHS } from "@bisawt/catalog";
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
@@ -67,7 +66,8 @@ test("turns away an ayah's page that isn't its surah's, or a page not as app/+ht
 test("hashes the pages' inline scripts, once each, and not their scripts by address", () => {
   const script = "globalThis.__EXPO_ROUTER_HYDRATE__=true;";
   const html = `<script defer="" src="/_expo/static/js/web/entry.js"></script><script id="_R_">${script}</script>`;
-  expect(inlineScripts([html, html])).toEqual([`sha256-${createHash("sha256").update(script).digest("base64")}`]);
+  // The script's SHA-256, in base64, as a Content-Security-Policy names it.
+  expect(inlineScripts([html, html])).toEqual(["sha256-67fhrP0+BkBqmgGGXTtgiVO/9EQs3QruYNU/7fnRkI8="]);
 });
 
 test("the not-found page keeps out of search and leads to the listen page, in its language", () => {

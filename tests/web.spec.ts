@@ -101,6 +101,7 @@ test.describe("with Reduce Motion", () => {
       }
       return seen;
     });
+    expect(offsets[0]).toBeGreaterThan(0);
     expect(offsets.at(-1)).toBe(0);
     expect(offsets.filter((y) => y > 0 && y < offsets[0]!).length).toBeLessThanOrEqual(1);
   });
