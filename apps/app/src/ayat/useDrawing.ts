@@ -1,3 +1,4 @@
+import { ayat } from "@bisawt/quran";
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import type { Drawing } from "./draw";
@@ -21,6 +22,9 @@ const sizeOf = (width: number, fontSize: number) => `${width}|${fontSize}`;
 export function useDrawing(surah: number, width: number, fontSize: number, ink: string): Drawn | null {
   const size = sizeOf(width, fontSize);
   const [drawn, setDrawn] = useState<Drawn | null>(null);
+  // On the web a surah is set from its text, which may load only when the page asks for it again (useBlocks):
+  // a drawing whose text didn't load is tried again once it has.
+  const text = ayat(surah) !== undefined;
   useEffect(() => {
     if (width <= 0) return;
     let live = true;
@@ -34,7 +38,7 @@ export function useDrawing(surah: number, width: number, fontSize: number, ink: 
     return () => {
       live = false;
     };
-  }, [surah, size, width, fontSize, ink]);
+  }, [surah, size, width, fontSize, ink, text]);
   if (drawn?.surah !== surah) return null;
   return drawn.size === size || Platform.OS !== "web" ? drawn : null;
 }

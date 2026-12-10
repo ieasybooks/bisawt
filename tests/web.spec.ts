@@ -40,6 +40,20 @@ async function leftOff(page: Page, path: string, ayah: number) {
   await expect(ring(page)).toHaveText(new RegExp(`^Ayah ${ayah} of`));
 }
 
+/** The browser's media keys and lock screen, which call the handlers the page gives the Media Session: the next track. */
+async function mediaKeys(page: Page): Promise<{ next(): Promise<void> }> {
+  await page.addInitScript(() => {
+    const handlers: Record<string, () => void> = {};
+    Object.assign(window, { media: handlers });
+    const set = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
+    navigator.mediaSession.setActionHandler = (action, handler) => {
+      handlers[action] = handler as () => void;
+      set(action, handler);
+    };
+  });
+  return { next: () => page.evaluate(() => (window as unknown as { media: Record<string, () => void> }).media.nexttrack!()) };
+}
+
 test("opens on the last surah, and a tap on another surah takes the dial there", async ({ page }) => {
   await leftOff(page, "/en/alafasy/al-kahf/45", 45);
   await open(page, "/en");
@@ -184,17 +198,7 @@ test("a link's ayah leaves the address once opened, so a reload resumes where th
 
 test("the address follows the surah the media keys move to, also from About", async ({ page, isMobile }) => {
   test.skip(!isMobile, "the same on wide windows, whose ⋯ is the listen page's");
-  // The browser's media keys and lock screen call the handlers the page gives the Media Session.
-  await page.addInitScript(() => {
-    const handlers: Record<string, () => void> = {};
-    Object.assign(window, { media: handlers });
-    const set = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
-    navigator.mediaSession.setActionHandler = (action, handler) => {
-      handlers[action] = handler as () => void;
-      set(action, handler);
-    };
-  });
-  const next = () => page.evaluate(() => (window as unknown as { media: Record<string, () => void> }).media.nexttrack!());
+  const { next } = await mediaKeys(page);
   await open(page, "/en/alafasy/al-kahf");
   await next();
   await expect(page).toHaveURL(/\/en\/alafasy\/maryam$/);
@@ -294,6 +298,21 @@ test("the ayat are drawn justified, and stay as plain text where Skia can't load
   await page.waitForTimeout(2000);
   await expect(page.getByRole("button", { name: /^Ayah 10:/ })).toBeVisible();
   await expect(page.locator("canvas")).toHaveCount(0);
+});
+
+test("a surah whose text didn't load is drawn once it has", async ({ page }) => {
+  const media = await mediaKeys(page);
+  await open(page, "/en/alafasy/al-kahf/10");
+  await expect(page.getByRole("button", { name: /^Ayah 10:/ }).locator("canvas")).toBeAttached({ timeout: 30_000 });
+  // The connection drops as the ayat ask for the next surah's text, and is back when they ask again: from the
+  // dev server, or the release.
+  let dropped = false;
+  await page.route(/\/(text\/019\.bundle|web\/019-[0-9a-f]{32}\.js)/, (route) =>
+    dropped ? route.continue() : ((dropped = true), route.abort()),
+  );
+  await media.next();
+  await expect(page.getByRole("button", { name: /^Ayah 1:/ }).locator("canvas")).toBeAttached({ timeout: 30_000 });
+  expect(dropped).toBe(true);
 });
 
 test("an ayah reached by the keyboard is drawn where it scrolls to", async ({ page }) => {
