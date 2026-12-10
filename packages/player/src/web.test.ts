@@ -92,6 +92,21 @@ function setup() {
   return { audio, player, saved, positions };
 }
 
+/** The browser's Media Session, as the lock screen shows it. */
+function mediaSession() {
+  const session = { playbackState: "none", metadata: null as { artist: string } | null, setActionHandler: () => {} };
+  vi.stubGlobal("navigator", { mediaSession: session });
+  vi.stubGlobal(
+    "MediaMetadata",
+    class {
+      constructor(init: { artist: string }) {
+        Object.assign(this, init);
+      }
+    },
+  );
+  return session;
+}
+
 describe("web player", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -159,20 +174,27 @@ describe("web player", () => {
   });
 
   it("the lock screen shows the new reciter after a switch", () => {
-    const session = { playbackState: "none", metadata: null as { artist: string } | null, setActionHandler: () => {} };
-    vi.stubGlobal("navigator", { mediaSession: session });
-    vi.stubGlobal(
-      "MediaMetadata",
-      class {
-        constructor(init: { artist: string }) {
-          Object.assign(this, init);
-        }
-      },
-    );
+    const session = mediaSession();
     const { player } = setup();
     expect(session.metadata?.artist).toBe("a");
     player.send({ type: "switchReciter", reciter: "b" });
     expect(session.metadata?.artist).toBe("b");
+  });
+
+  it("the lock screen shows a reciter's new name from a refreshed catalog", () => {
+    const session = mediaSession();
+    let artist = "a";
+    const audio = new FakeAudio();
+    const player = createWebPlayer(
+      { ...source, track: (s) => ({ title: `${s.surah}`, artist }) },
+      kept,
+      audio as unknown as HTMLAudioElement,
+      () => {},
+      () => {},
+    );
+    artist = "A";
+    player.send({ type: "refreshed" });
+    expect(session.metadata?.artist).toBe("A");
   });
 
   it("a surah that can't load shows as paused, and playing again loads it again where it was", () => {

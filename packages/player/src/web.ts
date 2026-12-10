@@ -92,10 +92,9 @@ export function createWebPlayer(
     const changed = next.state !== state && JSON.stringify(next.state) !== JSON.stringify(state);
     state = next.state;
     next.commands.forEach(run);
-    if (changed) {
-      describe();
-      onChange(state);
-    }
+    // The lock screen follows the catalog too, as when a refreshed one renames the reciter.
+    describe();
+    if (changed) onChange(state);
   };
 
   const describe = () => {
