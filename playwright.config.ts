@@ -5,6 +5,8 @@ const baseURL = process.env.BASE_URL ?? "http://localhost:8091";
 
 export default defineConfig({
   testDir: "./tests",
+  // The release as Cloudflare serves it: playwright.hosting.config.ts runs it.
+  testIgnore: "hosting.spec.ts",
   timeout: 90_000,
   fullyParallel: false,
   workers: 1,

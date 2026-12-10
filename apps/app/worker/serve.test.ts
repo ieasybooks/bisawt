@@ -1,0 +1,110 @@
+import { expect, test } from "vitest";
+import { DOCUMENT_START, preferredLang, serve, withHead, type Site } from "./serve";
+
+const site: Site = {
+  reciters: [{ id: "alafasy", name: { ar: "مشاري العفاسي", en: "Mishary Alafasy" }, style: "murattal" }],
+  scripts: ["sha256-abc="],
+  audio: "https://audio.example",
+};
+const page = (name: string) => `${DOCUMENT_START}<style></style></head><body>${name}</body></html>`;
+const files: Record<string, string> = {
+  "/_worker/site.json": JSON.stringify(site),
+  "/_worker/ar/listen.html": page("ar listen"),
+  "/_worker/en/listen.html": page("en listen"),
+  "/_worker/ar/surah.html": page("ar surah"),
+  "/_worker/en/surah.html": page("en surah"),
+  "/_worker/en/about.html": page("en about"),
+  "/_worker/ar/404.html": "ar missing",
+  "/_worker/en/404.html": "en missing",
+};
+
+function worker() {
+  const asked: string[] = [];
+  const respond = serve({
+    async fetch(request) {
+      const path = new URL(typeof request === "string" ? request : request.url).pathname;
+      asked.push(path);
+      return path in files ? new Response(files[path]) : new Response(null, { status: 404 });
+    },
+  });
+  const get = (path: string, init: RequestInit = {}) => respond(new Request(`https://bisawt.example${path}`, init));
+  return { get, asked };
+}
+
+test("a page's address gets its kind's page in its language, with its head", async () => {
+  const { get } = worker();
+  const surah = await get("/en/alafasy/al-kahf/10");
+  expect(surah.status).toBe(200);
+  expect(surah.headers.get("content-type")).toBe("text/html; charset=utf-8");
+  expect(surah.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
+  const html = await surah.text();
+  expect(html.startsWith('<!DOCTYPE html><html lang="en" dir="ltr"><head><meta charSet="utf-8"/><title>Al-Kahf, ayah 10 · ')).toBe(true);
+  expect(html).toContain("en surah");
+  expect(await (await get("/ar")).text()).toContain('<html lang="ar" dir="rtl">');
+  expect(await (await get("/en/about")).text()).toContain("<title>About Bisawt · Bisawt</title>");
+});
+
+test("an unknown reciter, surah or ayah is a 404 in the address's language, and any other address in the browser's", async () => {
+  const { get } = worker();
+  for (const path of ["/ar/nobody/al-kahf", "/ar/alafasy/al-kahf/111", "/ar/help"]) {
+    const response = await get(path, { headers: { "Accept-Language": "en" } });
+    expect(response.status, path).toBe(404);
+    expect(await response.text(), path).toBe("ar missing");
+  }
+  const other = await get("/wp-admin", { headers: { "Accept-Language": "ar-EG,ar;q=0.9,en;q=0.8" } });
+  expect(other.status).toBe(404);
+  expect(other.headers.get("vary")).toBe("Accept-Language");
+  expect(await other.text()).toBe("ar missing");
+});
+
+test("the bare domain goes to the listen page in the browser's language; a moved address to its own", async () => {
+  const { get } = worker();
+  const home = await get("/?from=x", { headers: { "Accept-Language": "ar" } });
+  expect([home.status, home.headers.get("location"), home.headers.get("vary")]).toEqual([302, "/ar?from=x", "Accept-Language"]);
+  expect((await get("/")).headers.get("location")).toBe("/en");
+  const moved = await get("/en/alafasy/18/");
+  expect([moved.status, moved.headers.get("location")]).toEqual([308, "/en/alafasy/18"]);
+  expect((await get("/en/alafasy/18")).headers.get("location")).toBe("/en/alafasy/al-kahf");
+});
+
+test("pages allow only the site's scripts, its pages' inline ones, and our storage's audio", async () => {
+  const { get } = worker();
+  const csp = (await get("/en")).headers.get("content-security-policy")!;
+  expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval' 'sha256-abc='");
+  expect(csp).toContain("media-src 'self' https://audio.example");
+  expect(csp).toContain("connect-src 'self' https://audio.example");
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect((await get("/nowhere")).headers.get("x-content-type-options")).toBe("nosniff");
+});
+
+test("HEAD has the page's headers without its body, and nothing else is answered", async () => {
+  const { get } = worker();
+  const head = await get("/en", { method: "HEAD" });
+  expect(head.status).toBe(200);
+  expect(await head.text()).toBe("");
+  const post = await get("/en", { method: "POST" });
+  expect([post.status, post.headers.get("allow")]).toEqual([405, "GET, HEAD"]);
+});
+
+test("each file is read once by a copy of the Worker", async () => {
+  const { get, asked } = worker();
+  await get("/en/alafasy/al-kahf");
+  await get("/en/alafasy/an-nas");
+  expect(asked).toEqual(["/_worker/site.json", "/_worker/en/surah.html"]);
+});
+
+test("a page is written into only as app/+html.tsx starts it", () => {
+  expect(withHead(page("x"), "ar", "<title>t</title>")).toBe(
+    '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charSet="utf-8"/><title>t</title><style></style></head><body>x</body></html>',
+  );
+  expect(() => withHead("<html><head></head></html>", "ar", "")).toThrow("doesn't start");
+});
+
+test("the browser's language is Arabic only when it asks for Arabic before anything else", () => {
+  expect(preferredLang("ar")).toBe("ar");
+  expect(preferredLang("ar-SA,en;q=0.5")).toBe("ar");
+  expect(preferredLang("en-US,ar;q=0.9")).toBe("en");
+  expect(preferredLang("fr;q=0.5, ar;q=0.8")).toBe("ar");
+  expect(preferredLang("ar;q=0, en")).toBe("en");
+  expect(preferredLang(null)).toBe("en");
+});

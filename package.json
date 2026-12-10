@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "dev": "bun run --cwd apps/app dev",
-    "web:build": "bun run --cwd apps/app export:web",
+    "web:build": "bun run --cwd apps/app export:web && bun scripts/web-release.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/app/tsconfig.json",
     "test": "vitest run",
     "check": "bun run typecheck && bun run test",
@@ -20,7 +20,10 @@
     "format": "prettier --write .",
     "dev:audio": "bun scripts/dev-audio.ts",
     "audio:upload": "bun scripts/upload-audio.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "web:preview": "bun run --cwd apps/app preview",
+    "deploy:check": "bun run web:build && bun run --cwd apps/app deploy:check",
+    "test:hosting": "playwright test --config playwright.hosting.config.ts"
   },
   "devDependencies": {
     "@bisawt/catalog": "workspace:*",
@@ -30,6 +33,7 @@
     "prettier": "^3.10.1",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0",
+    "wrangler": "4.158.0",
     "zod": "^4.6.7"
   }
 }
