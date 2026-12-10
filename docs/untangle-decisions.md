@@ -1587,8 +1587,8 @@ scripts, and the packages. `scripts/catalog/` was left alone.
   a catalog, or a change in who stays, only once it is written.** A refresh
   it can't keep is fetched again when the connection comes back; a reciter
   who can take his new files tries again as the next surah lands or the
-  player next starts. What the next launch reads is always what was last
-  played, so the write order, the retry and `keptJson` go.
+  player next starts. What the next launch reads is what the phone last
+  played from our storage, so the write order, the retry and `keptJson` go.
   - The two files, their order, `forget`, `keptJson`, and the review's
     finding.
 - **The library and the catalog store give a reciter's recordings in both
@@ -1617,16 +1617,21 @@ Each in its own commit:
 - **iOS could drop what a background download's wake waits on**: the
   completion handler was stored on the downloads' queue after `Player.shared`
   had made the sessions, which may deliver their events and finish first; it
-  was then never called. It is held as iOS hands it over, before the player
-  starts.
+  was then never called. It is held as iOS hands it over, and a session whose
+  events finish with no handler waiting is remembered, so the handler is
+  called at once when it comes (the app's module can start the player
+  first).
 - **Android carried on a download it had stopped** if the player ended
   while the arrived surahs moved to the cache: the reciters stopping lived
   in memory, and his arrived surahs still in Media3's index read as a
   download to carry on, on mobile data too. They are kept with the downloads'
-  other settings before anything moves, and a cut-short move ends at the
-  next start.
+  other settings before anything moves, until the reciter's last download is
+  removed; a cut-short move ends at the next start, and a start's retry of
+  failed surahs leaves a stopping reciter's alone.
 - **A link to a reciter the catalog doesn't list yet said its surah needed a
-  connection**, when the player was playing offline.
+  connection**, when the player was playing offline. (The first fix took the
+  voice after the move as the stand-in, which silenced the note for a voice
+  picked while such a link's address showed; it is the voice before.)
 - **The web stopped showing changes where the browser refuses the page its
   storage**: the reads were guarded, the writes threw after the player had
   taken the change, so a timer set while paused never showed. A Playwright
@@ -1635,6 +1640,26 @@ Each in its own commit:
   line that forgot it (`3520b18`).
 - **The listen page offline warned every five seconds** since run 1 gave the
   head start the ayat page's retry.
+- **The web's lock screen kept a reciter's old name** after a refreshed
+  catalog renamed him, once the player told changes by value (this run's
+  own regression, found by its review).
+
+## Check: a review of each half
+
+Two fresh subagents read this run's diff, one the native players, one the
+rest. Theirs, done: the stand-in voice above; the Media Session above; the
+release's not-found page still working out its direction; the share check
+passing over plain http on another machine, where a page has no clipboard;
+Android clearing a stop's mark before Media3 removed his surahs, and its
+retry and recheck adding a stopping reciter's surahs again; iOS's module
+starting the player before iOS hands the handler over. Theirs, said here:
+the value comparison and `hidden()` change small things on the web, under
+`refactor:`: the web saves and draws less, and a hidden view's control
+loses the keyboard's focus at once (to the page) rather than as the code
+moves it, and a falling sheet can't be reached; the e2e checks of where the
+focus lands pass. A warning said once per surah is said again for a surah
+left and come back to. And for the owner, below: a catalog that an app
+update ships before the phone fetched it from our storage.
 
 ## Check: the phones
 
@@ -1660,7 +1685,12 @@ Mac's folder) serving three catalogs that each give a downloaded reciter
   114 finished surahs, ended at the next start: they left the index for the
   2 GB of surahs played (881 MB moved), the mark cleared, and nothing was
   fetched again. A reciter whose every file the server refused stopped after
-  Media3's retries, and his row offered the download again.
+  Media3's retries, and his row offered the download again. Rebuilt after
+  the review's Android follow-up: a reciter whose tenth surah the server
+  refused stopped with nine in, which moved to the surahs played (323 MB)
+  as the index emptied, the mark cleared once his last download was gone,
+  and nothing was fetched after; a mark left with no download cleared at the
+  next start.
 
 ## Left as they are, or for the owner
 
@@ -1689,6 +1719,13 @@ Mac's folder) serving three catalogs that each give a downloaded reciter
 - **A phone with the two files from before** starts from the catalog the
   app ships (today the bucket's) and fetches nothing new; a `staying.json`
   left on a development phone is never read.
+- **An app update whose shipped catalog gives a downloaded reciter new
+  files**, on a phone that never kept a catalog because our storage's
+  matched the one shipped, starts with nobody staying: iOS's tidy-up removes
+  his old files, Android fetches the new ones, as before this run. Keeping
+  the shipped catalog at the first launch would carry staying across
+  updates, at the cost of playing that kept catalog, not the newer shipped
+  one, until our storage is reached. For the owner.
 - The checks still sleep where they wait for the dial's four seconds (they
   say so) and the hosting check's one second for a link that mustn't be
   rewritten; Playwright can't import `RETURN_MS`, which motion.ts keeps with
@@ -1702,7 +1739,7 @@ Mac's folder) serving three catalogs that each give a downloaded reciter
 
 ## Result
 
-- `bun run check`: typecheck and 344 tests pass (337 at the start); prettier
+- `bun run check`: typecheck and 345 tests pass (337 at the start); prettier
   is clean; `bun run web:build` writes the same 12 pages, 2 not-found pages
   and 303 files.
 - Playwright on the dev server: 44 runs pass and 8 are skipped (the new
@@ -1715,11 +1752,11 @@ Mac's folder) serving three catalogs that each give a downloaded reciter
 - The phones, above.
 - Lines, all but the catalog builder (`.ts`, `.tsx`, `.swift`, `.kt`, `.py`
   and the shared cases' JSON; tests are the unit, Swift, Kotlin and
-  Playwright files): code 13,679 before and 13,767 after, tests 3,685 and
-  3,760. Most of the code added is the fixes and what they say: Android's
-  kept stop (+23), the web's storage guard and the link rule; the tests
-  added are the five cases (38), the storage check (17) and the share
-  check's recorder.
+  Playwright files): code 13,679 before and 13,787 after, tests 3,685 and
+  3,785. Most of the code added is the fixes and what they say: Android's
+  kept stop, iOS's handler either way round, the web's storage guard and the
+  link rule; the tests added are the five cases (38), the storage check
+  (17), the lock screen's and the share check's.
 - The contract: `api.ts` no longer re-exports the rules' types (nothing read
   them there); `cases.json` has five more cases and no changed rule; the
   native module is unchanged. Each phone's `catalog.json` now holds the
