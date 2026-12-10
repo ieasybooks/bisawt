@@ -21,8 +21,8 @@ import { LOST_MS } from "./lostPlace.ts";
 import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
 import { mp3quranRecording } from "./mp3quranSource.ts";
 import { CATALOG_FILE, pauseCheckFile, REPORTS, surahNumber } from "./paths.ts";
-import { CONTROL_SHIFT_MS, pauseCheckProblems, startsIn, tally, type Shift, type Start } from "./pauseCheck.ts";
-import { betterShift, findPauses, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict } from "./pauses.ts";
+import { CONTROL_SHIFT_MS, pauseCheckProblems, startsIn, surahShift, tally, type Shift, type Start } from "./pauseCheck.ts";
+import { findPauses, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict } from "./pauses.ts";
 import { quaRecording } from "./quaSource.ts";
 import { loadReciters, originOf, type ReciterSource } from "./reciters.ts";
 import type { Recording } from "./recording.ts";
@@ -160,13 +160,9 @@ async function buildReciter(source: ReciterSource): Promise<Built> {
     const inSurah = startsIn(m.surah, final.get(m.surah)!, p, (ayah, voice) => agrees(m.surah, ayah, voice));
     starts.push(...inSurah);
     perSurah.push({ surah: m.surah, inPause: inSurah.filter((s) => s.verdict === "pause").length, of: inSurah.length });
-    const shift = betterShift(
-      inSurah.map(({ at }) => at),
-      p,
-      [t.basmala ?? Infinity, m.duration],
-    );
+    const shift = surahShift(inSurah, p, t, m.duration);
     if (shift) {
-      shifts.push({ surah: m.surah, shift: shift.shift, agreed: inSurah.filter((s) => s.agreed === true).length, of: inSurah.length });
+      shifts.push({ surah: m.surah, shift: shift.shift });
       shifted.push(
         `${surahName(m.surah)}: ${percent(shift.before)} in a pause as given, ${percent(shift.after)} with every start ${Math.abs(shift.shift)} ms ${shift.shift > 0 ? "later" : "earlier"}`,
       );

@@ -3,8 +3,8 @@ import { pauseCheckProblems, startsIn, type Start } from "./pauseCheck.ts";
 import type { Verdict } from "./pauses.ts";
 
 /** `n` starts with this verdict, and an opinion agreeing (true), disagreeing (false) or timing none of them (null). */
-const starts = (n: number, verdict: Verdict, agreed: boolean | null = null): Start[] =>
-  Array.from({ length: n }, () => ({ surah: 1, ayah: 1, again: false, at: 0, offset: 0, verdict, agreed, control: false }));
+const starts = (n: number, verdict: Verdict, agreed: boolean | null = null, surah = 1): Start[] =>
+  Array.from({ length: n }, () => ({ surah, ayah: 1, again: false, at: 0, offset: 0, verdict, agreed, control: false }));
 
 describe("pauseCheckProblems, where no opinion times most of the recording", () => {
   it("passes 90% of starts in a pause and 3% off, and no fewer or more", () => {
@@ -18,14 +18,19 @@ describe("pauseCheckProblems, where no opinion times most of the recording", () 
   });
 
   it("turns away a surah that fits better with every start moved over 1.5 s, unless the opinions that time it agree with 98% of its starts", () => {
-    const passing = starts(1000, "pause");
-    expect(pauseCheckProblems(passing, [{ surah: 112, shift: -1500, agreed: 0, of: 4 }])).toEqual([]);
-    expect(pauseCheckProblems(passing, [{ surah: 94, shift: 1550, agreed: 0, of: 8 }])).toEqual([
+    // A recording whose surah's 50 starts an opinion times (our own alignment), agreeing on `agreed` of them.
+    const recording = (surah: number, agreed: number) => [
+      ...starts(1000, "pause"),
+      ...starts(agreed, "pause", true, surah),
+      ...starts(50 - agreed, "pause", false, surah),
+    ];
+    expect(pauseCheckProblems(recording(112, 0), [{ surah: 112, shift: -1500 }])).toEqual([]);
+    expect(pauseCheckProblems(recording(94, 0), [{ surah: 94, shift: 1550 }])).toEqual([
       "pause check: 94 Ash-Sharh fits better with every start 1.6 s later",
     ]);
     // Raad Al-Kurdi's Az-Zalzalah fits 3 s later, but our own alignment agrees with its starts as they are.
-    expect(pauseCheckProblems(passing, [{ surah: 99, shift: 3000, agreed: 49, of: 50 }])).toEqual([]);
-    expect(pauseCheckProblems(passing, [{ surah: 99, shift: 3000, agreed: 48, of: 50 }])).toEqual([
+    expect(pauseCheckProblems(recording(99, 49), [{ surah: 99, shift: 3000 }])).toEqual([]);
+    expect(pauseCheckProblems(recording(99, 48), [{ surah: 99, shift: 3000 }])).toEqual([
       "pause check: 99 Az-Zalzalah fits better with every start 3.0 s later",
     ]);
   });
@@ -55,13 +60,14 @@ describe("pauseCheckProblems, where opinions time at least half the starts", () 
   });
 
   it("says how many of a shifted surah's starts the opinions agree on", () => {
-    expect(pauseCheckProblems(starts(1000, "pause", true), [{ surah: 94, shift: 2600, agreed: 3, of: 8 }])).toEqual([
+    const recording = [...starts(1000, "pause", true), ...starts(3, "pause", true, 94), ...starts(5, "pause", false, 94)];
+    expect(pauseCheckProblems(recording, [{ surah: 94, shift: 2600 }])).toEqual([
       "pause check: 94 Ash-Sharh fits better with every start 2.6 s later, and the second opinion agrees on only 3 of its 8 starts",
     ]);
   });
 
   it("finds nothing to hold a recording without starts to", () => {
-    expect(pauseCheckProblems([], [{ surah: 1, shift: 3000, agreed: 0, of: 7 }])).toEqual([]);
+    expect(pauseCheckProblems([], [{ surah: 1, shift: 3000 }])).toEqual([]);
   });
 });
 

@@ -12,7 +12,8 @@
 // by. Without ID3 tags or encoder names, so the same source, settings and
 // encoder give the same bytes; each re-encode is kept under
 // ~/.cache/bisawt/reencoded/ by the source's sha256, the settings and the
-// ffmpeg build.
+// ffmpeg build. The muxer's flags (no header, no tags) aren't in the key: a
+// change to them needs one.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";

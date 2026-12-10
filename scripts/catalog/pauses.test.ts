@@ -80,11 +80,14 @@ describe("offsetToPause and verdict", () => {
 });
 
 describe("betterShift", () => {
+  /** No first pass before the starts, and no end of the file after them. */
+  const ANYWHERE: [number, number] = [Infinity, Infinity];
+
   const pauses: Pause[] = Array.from({ length: 10 }, (_, k) => [3000 * (k + 1), 3000 * (k + 1) + 600]);
 
   it("finds timings measured on a recording that started a second later", () => {
     const starts = pauses.map(([start]) => start + 1300);
-    expect(betterShift(starts, pauses)).toEqual({ shift: -1000, before: 0, after: 1 });
+    expect(betterShift(starts, pauses, ANYWHERE)).toEqual({ shift: -1000, before: 0, after: 1 });
   });
 
   it("tries no shift that puts the surah's first pass, the basmala too, before the file, or a start past its end", () => {
@@ -94,16 +97,16 @@ describe("betterShift", () => {
     expect(betterShift(late, pauses, [400, late.at(-1)! + 1000])).toBeNull();
     // A second early, with the file ending 800 ms after the last start, and the basmala 700 ms into it.
     const early = pauses.map(([start]) => start - 1300);
-    expect(betterShift(early, pauses)).toMatchObject({ shift: 1600 });
+    expect(betterShift(early, pauses, ANYWHERE)).toMatchObject({ shift: 1600 });
     expect(betterShift(early, pauses, [700, early.at(-1)! + 800])).toBeNull();
   });
 
   it("finds a shift only where it puts at least a quarter more starts in a pause, and no more than 3 s", () => {
     const one: Pause[] = [[10_000, 10_200]];
-    expect(betterShift([9000, 20_000, 30_000, 40_000], one)).toEqual({ shift: 1100, before: 0, after: 0.25 });
-    expect(betterShift([9000, 20_000, 30_000, 40_000, 50_000], one)).toBeNull();
-    expect(betterShift([6750], one)).toMatchObject({ shift: 3000 });
-    expect(betterShift([6700], one)).toBeNull();
+    expect(betterShift([9000, 20_000, 30_000, 40_000], one, ANYWHERE)).toEqual({ shift: 1100, before: 0, after: 0.25 });
+    expect(betterShift([9000, 20_000, 30_000, 40_000, 50_000], one, ANYWHERE)).toBeNull();
+    expect(betterShift([6750], one, ANYWHERE)).toMatchObject({ shift: 3000 });
+    expect(betterShift([6700], one, ANYWHERE)).toBeNull();
   });
 
   it("stays quiet when the timings already fit", () => {
@@ -111,6 +114,7 @@ describe("betterShift", () => {
       betterShift(
         pauses.map(([start]) => start + 300),
         pauses,
+        ANYWHERE,
       ),
     ).toBeNull();
   });

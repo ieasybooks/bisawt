@@ -143,7 +143,7 @@ export function verdict(offset: number): Verdict {
 export function betterShift(
   starts: number[],
   pauses: Pause[],
-  within: [from: number, to: number] = [Infinity, Infinity],
+  within: [from: number, to: number],
 ): { shift: number; before: number; after: number } | null {
   const inPause = (shift: number) => starts.filter((at) => verdict(offsetToPause(at + shift, pauses)) === "pause").length;
   const [first, last] = [Math.min(within[0], ...starts), Math.max(...starts)];

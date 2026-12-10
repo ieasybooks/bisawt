@@ -2,7 +2,8 @@
 // (pauses.ts), or, where other aligners time the recording (secondOpinion.ts),
 // be confirmed by one. A reciter who fails it is left out; see docs/catalog.md.
 import { finePercent, percent, seconds, surahName } from "./format.ts";
-import { offsetToPause, verdict, type Pause, type Verdict } from "./pauses.ts";
+import type { Timing } from "@bisawt/catalog";
+import { betterShift, offsetToPause, verdict, type Pause, type Verdict } from "./pauses.ts";
 import { passesOf, type AyahTiming } from "./timings.ts";
 
 /** A pass's start, how far it is from a pause and what that makes it, and whether an opinion that times it agrees on
@@ -45,7 +46,7 @@ export function startsIn(
 /** In a pause, or agreed on by an opinion. */
 export const isConfirmed = (s: Pick<Start, "verdict" | "agreed">) => s.verdict === "pause" || s.agreed === true;
 /** Off a pause, and no opinion agrees on it: a start a listener would see lit early or late. */
-export const isError = (s: Start) => s.verdict === "off" && !isConfirmed(s);
+const isError = (s: Start) => s.verdict === "off" && !isConfirmed(s);
 
 /** How many of these starts are each thing the check counts; `agreed`, those an opinion agrees on. */
 export function tally(starts: Start[]) {
@@ -63,9 +64,17 @@ export function tally(starts: Start[]) {
   };
 }
 
-/** A surah whose starts all fit the pauses better moved by `shift` ms (betterShift), and how many of its `of` starts
- *  the opinions agree on as they are. */
-export type Shift = { surah: number; shift: number; agreed: number; of: number };
+/** A surah whose starts all fit the pauses better moved by `shift` ms (surahShift). */
+export type Shift = { surah: number; shift: number };
+
+/** The shift that puts more of a surah's starts in a pause (betterShift), if any, of those that keep its timeline in the
+ *  file: from its first pass, the basmala too, to the file's end. */
+export const surahShift = (starts: Start[], pauses: Pause[], timing: Timing, duration: number) =>
+  betterShift(
+    starts.map(({ at }) => at),
+    pauses,
+    [timing.basmala ?? Infinity, duration],
+  );
 
 /** The second opinions' check holds a recording they time at least half of; one they time in a few surahs, as our
  *  own alignment does, is held to the pause check. */
@@ -91,7 +100,11 @@ const SHIFT = { ms: 1500, agreed: 0.98 };
 export function pauseCheckProblems(starts: Start[], shifts: Shift[]): string[] {
   const { total, inPause, off, timedByOpinion, confirmed, errors } = tally(starts);
   if (!total) return [];
-  const shifted = shifts.filter(({ shift, agreed, of }) => Math.abs(shift) > SHIFT.ms && agreed < SHIFT.agreed * of);
+  const shifted = shifts.flatMap(({ surah, shift }) => {
+    const inSurah = starts.filter((s) => s.surah === surah);
+    const agreed = inSurah.filter((s) => s.agreed === true).length;
+    return Math.abs(shift) > SHIFT.ms && agreed < SHIFT.agreed * inSurah.length ? [{ surah, shift, agreed, of: inSurah.length }] : [];
+  });
   const fits = ({ surah, shift }: Shift) =>
     `pause check: ${surahName(surah)} fits better with every start ${seconds(Math.abs(shift))} ${shift > 0 ? "later" : "earlier"}`;
   const problems: string[] = [];

@@ -49,7 +49,7 @@ const SAME = { ncc: 0.5, residualMs: 15, driftPpm: 20 };
 const ENDS = { quietDb: 20, edgeMs: 50 };
 
 /** Where the copy sits against the original at one place: copy time = original time + offset, in ms. */
-export type Check = { at: number; offset: number; ncc: number };
+type Check = { at: number; offset: number; ncc: number };
 /** Copy time = original time + offset + drift (parts per million) of the original time. */
 export type Mapping = { offset: number; drift: number };
 

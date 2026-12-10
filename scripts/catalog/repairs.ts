@@ -11,7 +11,7 @@ import { passesOf, surahTimings, type AyahTiming, type Timeline, type TimedPass,
 
 /** A surah as the recording's aligner timed it: its entries on the file it timed (`raw`) with the words it heard in
  *  each, and the same entries on the file served. */
-export type AlignedSurah = { surah: number; raw: AyahTiming[]; words: (Words | null)[]; entries: AyahTiming[]; duration: number };
+type AlignedSurah = { surah: number; raw: AyahTiming[]; words: (Words | null)[]; entries: AyahTiming[]; duration: number };
 
 /**
  * A recording's surahs after the repairs: each one's entries, a surah taken

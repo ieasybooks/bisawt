@@ -37,10 +37,10 @@ type QuaRecording = {
  *  Every pass is a row, repeats, false starts and partial takes too; the
  *  canonical one is the first complete take. Its words are `[word, start, end]`. */
 export type QuaRow = [ref: string, start: number, end: number, canonical: boolean, silenceAfter: number, words?: QuaWord[]];
-export type QuaWord = [word: number, start: number, end: number];
+type QuaWord = [word: number, start: number, end: number];
 
 /** The basmala and isti'adha QUA found before each chapter's ayah 1, by chapter. */
-export type QuaSpecials = Record<string, { basmala?: { start_ms: number; end_ms: number; words?: QuaWord[] } }>;
+type QuaSpecials = Record<string, { basmala?: { start_ms: number; end_ms: number; words?: QuaWord[] } }>;
 
 async function pinned(name: string, sha256: string): Promise<Buffer> {
   const file = join(CACHE, "qua", QUA_RELEASE, name);
