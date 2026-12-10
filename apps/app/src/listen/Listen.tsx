@@ -16,7 +16,7 @@ import { useLang, web } from "../lang";
 import { pageAt, titleOf, type WebPage } from "../pages";
 import { goBack, isListenPath, isSurahPath, paths } from "../paths";
 import { useDownloads, usePlayer, usePosition, useReciters } from "../player";
-import { announce, focusOn } from "../ui/a11y";
+import { announce, focusOn, hidden } from "../ui/a11y";
 import { FADE_MS, useFade } from "../ui/motion";
 import { BAR_TOP, Page } from "../ui/Page";
 import { useTitle } from "../ui/title";
@@ -218,13 +218,12 @@ export function Listen() {
 
   return (
     <Page>
-      {/* Under a sheet or search the page is hidden from screen readers, and on the web from the keyboard. */}
+      {/* Under a sheet or search the page is hidden. */}
       <View
         style={styles.fill}
         // Always a view of its own: hiding it would otherwise make it one, moving the ayat's canvases on Android.
         collapsable={false}
-        aria-hidden={sheet !== null}
-        {...(web ? { inert: sheet !== null } : {})}
+        {...hidden(sheet !== null)}
         // VoiceOver's two-finger scrub closes the ayat, as the back arrow does.
         onAccessibilityEscape={reading ? close : undefined}
       >

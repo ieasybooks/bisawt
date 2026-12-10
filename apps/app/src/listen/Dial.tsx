@@ -19,7 +19,7 @@ import {
 } from "react-native";
 import { digits, t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
-import { announce, spoken } from "../ui/a11y";
+import { announce, hidden, spoken } from "../ui/a11y";
 import { captionSize, madinaName, madinaText, uiFont } from "../ui/fonts";
 import { glide, RETURN_MS, useReduceMotion } from "../ui/motion";
 
@@ -255,7 +255,7 @@ export function Dial({
       style={styles.dial}
       onLayout={onLayout}
       pointerEvents={active ? "auto" : "none"}
-      aria-hidden={!active}
+      {...hidden(!active)}
       accessible={active}
       accessibilityRole="adjustable"
       accessibilityLabel={t(lang, "surahs")}
@@ -269,7 +269,7 @@ export function Dial({
       onAccessibilityTap={() => press(aim.current)}
       {...(web
         ? {
-            tabIndex: active ? 0 : -1,
+            tabIndex: 0,
             "aria-valuemin": 1,
             "aria-valuemax": SURAHS.length,
             "aria-valuenow": aimed,

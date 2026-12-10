@@ -6,7 +6,7 @@ import { useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View, type ViewInstance } from "react-native";
 import { t, type Lang } from "../i18n";
 import { SECONDARY, useTheme } from "../theme";
-import { spoken } from "../ui/a11y";
+import { hidden, spoken } from "../ui/a11y";
 import { captionSize, FIXED_SCALE, madinaName, madinaText, uiFont } from "../ui/fonts";
 import { BackIcon, ChevronIcon, DotsIcon, SearchIcon } from "../ui/icons";
 import { BAR_BUTTON, GUTTER } from "../ui/Page";
@@ -39,13 +39,14 @@ export function Header({
   const name = reciter?.name[lang] ?? "";
   const under = [styles.under, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: ink }];
   const who = useRef<ViewInstance>(null);
-  // Only the bar in view can be reached: the faded one is hidden from screen readers and the keyboard.
+  // Only the bar in view can be reached: the faded one is hidden, and its buttons are out of the keyboard's order,
+  // which on Android a hidden view doesn't take them out of.
   return (
     <View style={styles.bar}>
       <Animated.View
         style={[styles.head, { opacity: shown.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
         pointerEvents={reading ? "none" : "box-none"}
-        aria-hidden={reading}
+        {...hidden(reading)}
       >
         <Button label={t(lang, "search")} onPress={onSearch} reachable={!reading}>
           <SearchIcon color={ink} />
@@ -76,7 +77,7 @@ export function Header({
           <DotsIcon color={ink} />
         </Button>
       </Animated.View>
-      <Animated.View style={[styles.head, { opacity: shown }]} pointerEvents={reading ? "box-none" : "none"} aria-hidden={!reading}>
+      <Animated.View style={[styles.head, { opacity: shown }]} pointerEvents={reading ? "box-none" : "none"} {...hidden(!reading)}>
         <Button label={t(lang, "back")} onPress={onClose} reachable={reading}>
           <BackIcon color={ink} rtl={lang === "ar"} />
         </Button>

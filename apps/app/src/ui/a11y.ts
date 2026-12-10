@@ -66,6 +66,13 @@ export function spoken(lang: Lang, ...parts: (string | null | undefined | false)
 }
 
 /**
+ * Hides a view and all in it from screen readers while `on`, and on the web from the keyboard and the mouse too,
+ * which `inert` does: the page under a sheet, a sheet as it falls, the top bar faded out, the dial under the ayat.
+ * Props for the view.
+ */
+export const hidden = (on: boolean): object => ({ "aria-hidden": on, ...(web ? { inert: on } : {}) });
+
+/**
  * Marks the chosen one of a set: the theme, the reciter, the ayah being
  * recited. Selected on the phones; current on the web, where a button can't
  * be selected.

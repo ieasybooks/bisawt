@@ -18,7 +18,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
-import { focusOn } from "./a11y";
+import { focusOn, hidden } from "./a11y";
 import { useDismiss } from "./dismiss";
 import { useReduceMotion } from "./motion";
 import { Grain } from "./Grain";
@@ -108,7 +108,7 @@ export function Sheet({
     <View
       style={StyleSheet.absoluteFill}
       pointerEvents={open ? "auto" : "none"}
-      aria-hidden={!open}
+      {...hidden(!open)}
       accessibilityViewIsModal={open}
       onAccessibilityEscape={onClose}
     >
