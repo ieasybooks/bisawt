@@ -5,6 +5,7 @@ import { SURAHS, parseCatalog, type Reciter } from "@bisawt/catalog";
 import bundled from "@bisawt/catalog/catalog.json";
 import { launch, type Event, type Kept, type Recordings } from "@bisawt/player";
 import { createWebPlayer, type WebPlayer } from "@bisawt/player/web";
+import Constants from "expo-constants";
 import { useSyncExternalStore } from "react";
 import type { Player, Position } from "./api";
 import { AUDIO_BASE } from "./config";
@@ -74,11 +75,22 @@ const player: WebPlayer | null = browser
   : null;
 if (player) void refresh();
 
-/** The catalog from our storage, so new reciters and timing fixes need no release. */
+/** The MD5 of the catalog this build ships (app.config.ts). */
+const SHIPPED_MD5: unknown = Constants.expoConfig?.extra?.catalogMd5;
+
+/**
+ * The catalog from our storage, so new reciters and timing fixes need no release. It is usually the one this
+ * build ships, whose 1.5 MB compressed would be downloaded for nothing: our storage's ETag for it, its bytes'
+ * MD5 (weak once compressed), says so first.
+ */
 async function refresh() {
+  const url = `${AUDIO_BASE}/catalog.json`;
   let fresh: readonly Reciter[];
   try {
-    const response = await fetch(`${AUDIO_BASE}/catalog.json`);
+    const head = await fetch(url, { method: "HEAD" });
+    const etag = head.headers.get("etag")?.replace(/^W\//, "").replaceAll('"', "");
+    if (typeof SHIPPED_MD5 === "string" && etag === SHIPPED_MD5) return;
+    const response = await fetch(url);
     fresh = parseCatalog(await response.json()).reciters;
   } catch {
     // The copy the app ships keeps working.
