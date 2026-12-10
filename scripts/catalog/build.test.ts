@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { parseCatalog } from "@bisawt/catalog";
 import { expect, it } from "vitest";
-import { CATALOG_FILE, catalogJson, repeatNotes } from "./build.ts";
+import { catalogJson, repeatNotes } from "./build.ts";
+import { CATALOG_FILE } from "./paths.ts";
 
 it("the bundled catalog passes the app's checks and is written back byte for byte", () => {
   const text = readFileSync(CATALOG_FILE, "utf8");

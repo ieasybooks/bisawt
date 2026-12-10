@@ -12,14 +12,14 @@ import { cpus } from "node:os";
 import { join } from "node:path";
 import { hasBasmala, passes, Reciter, SURAHS, type SurahAudio, type Timing } from "@bisawt/catalog";
 import { inParallel } from "./download.ts";
-import { FILES, keep, keepChecked } from "./files.ts";
+import { keep } from "./files.ts";
 import { levels } from "./envelope.ts";
 import { ayahName, clock, percent, seconds, surahName } from "./format.ts";
 import { lightAgainst, type Difference } from "./light.ts";
 import { LOST_MS } from "./lostPlace.ts";
 import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
 import { mp3quranRecording } from "./mp3quranSource.ts";
-import { audioFile, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.ts";
+import { CATALOG_FILE, pauseCheckFile, REPORTS, surahNumber } from "./paths.ts";
 import { CONTROL_SHIFT_MS, isConfirmed, isError, pauseCheckProblems, startsIn, type Shift, type Start } from "./pauseCheck.ts";
 import { betterShift, findPauses, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict, type Verdict } from "./pauses.ts";
 import { quaRecording } from "./quaSource.ts";
@@ -31,7 +31,6 @@ import { agreement, movedOpinion, opinionsOn, voiceStarts, type FileId, type Opi
 import { movedTimings, served, type Served } from "./serve.ts";
 import { returns, surahTimings, type AyahTiming, type Words } from "./timings.ts";
 
-export const CATALOG_FILE = join(REPO, "packages", "catalog", "catalog.json");
 type Measured = {
   surah: number;
   /** The file the catalog names: mp3quran's, or one serve.ts put in its place. */
@@ -404,10 +403,6 @@ if (import.meta.main) {
     if (surahs === undefined) return [];
     const entry = catalogEntry(source, surahs);
     if (!entry.success) console.log(`${source.id}: left out, as its kept entry no longer passes the catalog's checks`);
-    const missing = (entry.data?.surahs ?? []).filter(
-      (f, i) => !keepChecked(f.file, source.recitation ? audioFile(source.recitation, i + 1) : "", f),
-    );
-    if (missing.length) console.log(`${source.id}: ${missing.length} files aren't in ${FILES}; build ${source.id} to put them there`);
     return entry.data ?? [];
   });
   writeFileSync(CATALOG_FILE, catalogJson(reciters));

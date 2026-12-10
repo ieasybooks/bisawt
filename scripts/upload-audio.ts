@@ -19,7 +19,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { FILES } from "./catalog/files.ts";
-import { REPO } from "./catalog/paths.ts";
+import { CATALOG_FILE } from "./catalog/paths.ts";
 
 export type Bucket = {
   /** The size and MD5 of the object under `key`, or null if there is none. */
@@ -133,7 +133,7 @@ if (import.meta.main) {
     );
     process.exit(2);
   }
-  const catalogBytes = await readFile(join(REPO, "packages/catalog/catalog.json"));
+  const catalogBytes = await readFile(CATALOG_FILE);
   const catalog: Catalog = JSON.parse(catalogBytes.toString("utf8"));
   const read = async (key: string) => {
     const path = join(FILES, key);
