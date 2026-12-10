@@ -22,14 +22,26 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-/** What the player kept in this browser, if it has the shape; launching checks the rest. */
-function kept(): Kept | null {
+/** What this browser keeps under `key`, or null: a browser can refuse a page its storage, which then throws. */
+function stored(key: string): unknown {
   try {
-    const { reciter, surah, places } = JSON.parse(localStorage.getItem(SAVED) ?? "null") ?? {};
-    return typeof reciter === "string" && typeof surah === "number" ? { reciter, surah, places: places ?? {} } : null;
+    return JSON.parse(localStorage.getItem(key) ?? "null");
   } catch {
     return null;
   }
+}
+
+/** Keeps `value` in this browser, if it lets the page. */
+function store(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+
+/** What the player kept in this browser, if it has the shape; launching checks the rest. */
+function kept(): Kept | null {
+  const { reciter, surah, places } = (stored(SAVED) ?? {}) as Partial<Kept>;
+  return typeof reciter === "string" && typeof surah === "number" ? { reciter, surah, places: places ?? {} } : null;
 }
 
 // The rules keep the player's reciter in the catalog.
@@ -67,7 +79,7 @@ const player: WebPlayer | null = browser
       // (6.5 MB of Al-Baqarah in its first 15 seconds); it reads the file's header until a tap plays it.
       Object.assign(new Audio(), { preload: "metadata" }),
       (state) => {
-        localStorage.setItem(SAVED, JSON.stringify({ reciter: state.reciter, surah: state.surah, places: state.places }));
+        store(SAVED, { reciter: state.reciter, surah: state.surah, places: state.places });
         changed();
       },
       (at) => {
@@ -106,12 +118,8 @@ async function refresh() {
   changed();
 }
 
-let favourites: readonly string[] = [];
-if (browser) {
-  try {
-    favourites = JSON.parse(localStorage.getItem(FAVOURITES) ?? "[]");
-  } catch {}
-}
+const storedFavourites = browser ? stored(FAVOURITES) : null;
+let favourites: readonly string[] = Array.isArray(storedFavourites) ? storedFavourites : [];
 
 const firstState = launch(null, recordings).state;
 const send = (event: Event) => player?.send(event);
@@ -152,7 +160,7 @@ export const useFavourites: Player["useFavourites"] = () => {
     favourites: list,
     toggle(id) {
       favourites = favourites.includes(id) ? favourites.filter((f) => f !== id) : [...favourites, id];
-      localStorage.setItem(FAVOURITES, JSON.stringify(favourites));
+      store(FAVOURITES, favourites);
       changed();
     },
   };

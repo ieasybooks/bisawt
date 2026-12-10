@@ -349,6 +349,23 @@ test("a sleep timer counts from when it is set", async ({ page }) => {
   await expect(page.getByText(/^Stops in/)).toHaveText("Stops in 15:00");
 });
 
+test("a browser that refuses the page its storage plays on without it", async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("The page may not keep anything", "SecurityError");
+      },
+    }),
+  );
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await open(page, "/en");
+  await page.getByRole("button", { name: "More" }).first().click();
+  await page.getByRole("button", { name: "15 min" }).click();
+  await expect(page.getByText(/^Stops in/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("only the top bar in view can be reached, and the dial only when it shows", async ({ page, isMobile }) => {
   test.skip(!isMobile, "wide windows show the dial and the ayat together");
   await open(page, "/en/alafasy/al-kahf");
