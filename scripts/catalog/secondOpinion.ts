@@ -14,7 +14,6 @@ import { createHash } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { download, inParallel, retry } from "./download.ts";
-import { finePercent as percent, seconds, surahName } from "./format.ts";
 import { CACHE, REPO, surahNumber } from "./paths.ts";
 import { NEAR_MS } from "./pauses.ts";
 import { QUA_CUT, QUA_RELEASE, quaCatalog, quaStarts, quaTimings } from "./qua.ts";
@@ -217,36 +216,6 @@ export function agreement(
       return all.length ? all.some((ats) => ats.some((at) => Math.abs(at - voice) <= NEAR_MS)) : null;
     },
   };
-}
-
-/**
- * The pause check where there is a second opinion. A start is confirmed in a
- * pause, or where an opinion agrees on it; one off a pause that no opinion
- * agrees on is an error. A surah whose starts all fit the pauses better moved
- * by over 1.5 s passes only where the opinions agree with nearly all its
- * starts as they are. Set on 9 December 2026 from the 24 reciters then in the
- * catalog, where the least confirmed had 99.4% and the most errors were
- * Abdullah Basfar's 23 of 6,236 (0.37%).
- */
-const CONFIRMED = { share: 0.98, errors: 0.0037, shiftMs: 1500, shiftAgreed: 0.98 };
-
-export function confirmedProblems(
-  tally: { total: number; confirmed: number; errors: number },
-  shifts: { surah: number; shift: number; agreed: number; of: number }[],
-): string[] {
-  const problems: string[] = [];
-  if (tally.confirmed < CONFIRMED.share * tally.total)
-    problems.push(`pause check: ${percent(tally.confirmed / tally.total)} of starts confirmed, under ${percent(CONFIRMED.share)}`);
-  if (tally.errors > CONFIRMED.errors * tally.total)
-    problems.push(
-      `pause check: ${tally.errors} starts (${percent(tally.errors / tally.total)}) off a pause with no opinion agreeing, over ${percent(CONFIRMED.errors)}`,
-    );
-  for (const { surah, shift, agreed, of } of shifts)
-    if (Math.abs(shift) > CONFIRMED.shiftMs && agreed < CONFIRMED.shiftAgreed * of)
-      problems.push(
-        `pause check: ${surahName(surah)} fits better with every start ${seconds(Math.abs(shift))} ${shift > 0 ? "later" : "earlier"}, and the second opinion agrees on only ${agreed} of its ${of} starts`,
-      );
-  return problems;
 }
 
 /** The middle value, the upper of the two middle ones where there are as many below as above. */

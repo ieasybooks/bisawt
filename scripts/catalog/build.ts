@@ -20,58 +20,21 @@ import { LOST_MS, lostPlaces } from "./lostPlace.ts";
 import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
 import { mp3quranRecording } from "./mp3quranSource.ts";
 import { audioFile, pauseCheckFile, REPO, REPORTS, surahNumber } from "./paths.ts";
+import { CONFIRMED, CONTROL_SHIFT_MS, isConfirmed, isError, pauseCheckProblems, startsIn, type Shift, type Start } from "./pauseCheck.ts";
 import { betterShift, findPauses, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict, type Verdict } from "./pauses.ts";
 import { quaRecording } from "./quaSource.ts";
 import { loadReciters, originOf, type ReciterSource } from "./reciters.ts";
 import type { Recording } from "./recording.ts";
 import { onAlignersReference, opinionStarts, sides, whoLost } from "./repairs.ts";
 import { mapTime, repeatedPasses, type Repeat } from "./sameRecording.ts";
-import { agreement, confirmedProblems, movedOpinion, opinionsOn, voiceStarts, type FileId, type Opinion } from "./secondOpinion.ts";
+import { agreement, movedOpinion, opinionsOn, voiceStarts, type FileId, type Opinion } from "./secondOpinion.ts";
 import { movedTimings, served, type Served } from "./serve.ts";
 import { passesOf, returns, surahTimings, type AyahTiming, type Timeline, type TimedPass, type Words } from "./timings.ts";
 
 export const CATALOG_FILE = join(REPO, "packages", "catalog", "catalog.json");
-/** Moving every start this far should leave few in a pause: how much the check proves for a recording. */
-const CONTROL_SHIFT_MS = 3700;
-
-/**
- * The pause check a reciter with no second opinion must pass (secondOpinion.ts
- * has the one with). A start "off" a pause (one is near, but
- * the start isn't in it) is a timing error a listener sees as the light
- * moving early or late; joined ayat are allowed, but too few starts in a
- * pause leave the timings unchecked; and a surah whose starts all fit
- * better moved by over 1.5 s is wrong throughout, as Al-Ikhlas half a
- * second late is not, unless an opinion that times that surah agrees with
- * nearly all its starts as they are (our own alignment of a surah, where
- * nothing else times the recording). Set on 9 December 2026 from the first
- * 21 reciters, where the passing ones had 93% or more in a pause and 2.5% or
- * fewer off.
- */
-const PASS = { inPause: 0.9, off: 0.03, shiftMs: 1500, shiftAgreed: 0.98 };
-
-/** What keeps a recording's timings out of the catalog, by the pause check. */
-export function pauseCheckProblems(
-  tally: { total: number; inPause: number; off: number },
-  shifts: { surah: number; shift: number; agreed?: number; of?: number }[],
-): string[] {
-  const problems: string[] = [];
-  if (tally.inPause < PASS.inPause * tally.total)
-    problems.push(`pause check: ${percent(tally.inPause / tally.total)} of starts in a pause, under ${percent(PASS.inPause)}`);
-  if (tally.off > PASS.off * tally.total)
-    problems.push(`pause check: ${percent(tally.off / tally.total)} of starts off a pause, over ${percent(PASS.off)}`);
-  for (const { surah, shift, agreed = 0, of = Infinity } of shifts)
-    if (Math.abs(shift) > PASS.shiftMs && agreed < PASS.shiftAgreed * of)
-      problems.push(
-        `pause check: ${surahName(surah)} fits better with every start ${seconds(Math.abs(shift))} ${shift > 0 ? "later" : "earlier"}`,
-      );
-  return problems;
-}
-
-/** The second opinions' check holds a recording they time most of; one they time in a few surahs is held to the pause check. */
-const OPINIONS_TIME = 0.5;
 /** A surah's timeline is taken whole from QUA only where it is itself confirmed on this share of its starts there:
  *  the share the second opinions' check holds a whole recording to. */
-const TAKEN_CONFIRMED = 0.98;
+const TAKEN_CONFIRMED = CONFIRMED.share;
 
 type Measured = {
   surah: number;
@@ -119,16 +82,6 @@ async function measure(recording: Recording, surah: number): Promise<Measured> {
     levels: heard.levels,
   };
 }
-
-type Start = {
-  surah: number;
-  ayah: number;
-  again: boolean;
-  at: number;
-  offset: number;
-  verdict: Verdict;
-  agreed?: boolean | null;
-};
 
 /** A reciter's catalog entry: who he is from the list, with his surahs, checked as the app checks them. */
 function catalogEntry(source: ReciterSource, surahs: unknown) {
@@ -326,9 +279,8 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
   const repeatedCount = [...repeated.values()].reduce((sum, found) => sum + found.length, 0);
 
   const starts: Start[] = [];
-  let control = 0;
   const shifted: string[] = [];
-  const shifts: { surah: number; shift: number }[] = [];
+  const shifts: Shift[] = [];
   const perSurah: { surah: number; inPause: number; of: number }[] = [];
   let lightMs = 0;
   const lightStretches: (Difference & { surah: number })[] = [];
@@ -336,28 +288,21 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     const t = timings.get(m.surah)!;
     if (!("ayat" in t)) continue;
     const p = pauses[m.surah - 1]!;
-    const agrees = fromFollower.has(m.surah) ? others.agrees : opinion.agrees;
-    // Every pass's start: each ayah's first, and each later one.
-    const seen = new Set<number>();
-    let inPause = 0;
-    for (const { ayah, at, voice } of passesOf(final.get(m.surah)!)) {
-      if (ayah === 0) continue;
-      const again = seen.has(ayah);
-      seen.add(ayah);
-      const offset = offsetToPause(at, p);
-      const v = verdict(offset);
-      starts.push({ surah: m.surah, ayah, again, at, offset, verdict: v, agreed: agrees(m.surah, ayah, voice) });
-      if (v === "pause") inPause++;
-      if (verdict(offsetToPause(at + CONTROL_SHIFT_MS, p)) === "pause") control++;
-    }
-    perSurah.push({ surah: m.surah, inPause, of: starts.filter((s) => s.surah === m.surah).length });
-    const ats = starts.filter((s) => s.surah === m.surah).map(({ at }) => at);
-    const shift = betterShift(ats, p, [t.basmala ?? Infinity, m.duration]);
-    if (shift) shifts.push({ surah: m.surah, shift: shift.shift });
-    if (shift)
+    const judges = fromFollower.has(m.surah) ? others : opinion;
+    const inSurah = startsIn(m.surah, final.get(m.surah)!, p, (ayah, voice) => judges.agrees(m.surah, ayah, voice));
+    starts.push(...inSurah);
+    perSurah.push({ surah: m.surah, inPause: inSurah.filter((s) => s.verdict === "pause").length, of: inSurah.length });
+    const shift = betterShift(
+      inSurah.map(({ at }) => at),
+      p,
+      [t.basmala ?? Infinity, m.duration],
+    );
+    if (shift) {
+      shifts.push({ surah: m.surah, shift: shift.shift, agreed: inSurah.filter((s) => s.agreed === true).length, of: inSurah.length });
       shifted.push(
         `${surahName(m.surah)}: ${percent(shift.before)} in a pause as given, ${percent(shift.after)} with every start ${Math.abs(shift.shift)} ms ${shift.shift > 0 ? "later" : "earlier"}`,
       );
+    }
     const timeline = follower?.timelines?.get(m.surah);
     if (timeline && !fromFollower.has(m.surah))
       for (const d of differences(final.get(m.surah)!, timeline, m.surah, m.duration))
@@ -366,10 +311,10 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
           lightStretches.push({ ...d, surah: m.surah });
         }
   }
-  const confirmed = (s: Start) => s.verdict === "pause" || s.agreed === true;
-  const errors = starts.filter((s) => s.verdict === "off" && !confirmed(s));
+  const control = starts.filter((s) => s.control).length;
+  const errors = starts.filter(isError);
   const later = starts.filter((s) => s.again);
-  const timedByOpinion = starts.filter((s) => s.agreed !== null && s.agreed !== undefined).length;
+  const timedByOpinion = starts.filter((s) => s.agreed !== null).length;
 
   const withBasmala = measured.filter((m) => hasBasmala(m.surah) && "ayat" in timings.get(m.surah)!);
   const noBasmala = withBasmala
@@ -379,14 +324,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
 
   const count = (v: Verdict) => starts.filter((s) => s.verdict === v).length;
   const total = starts.length;
-  const surahAgreed = (surah: number) => starts.filter((s) => s.surah === surah && s.agreed === true).length;
-  const surahStarts = (surah: number) => starts.filter((s) => s.surah === surah).length;
-  const shiftsAgreed = shifts.map(({ surah, shift }) => ({ surah, shift, agreed: surahAgreed(surah), of: surahStarts(surah) }));
-  const pauseProblems = !total
-    ? []
-    : timedByOpinion >= OPINIONS_TIME * total
-      ? confirmedProblems({ total, confirmed: starts.filter(confirmed).length, errors: errors.length }, shiftsAgreed)
-      : pauseCheckProblems({ total, inPause: count("pause"), off: count("off") }, shiftsAgreed);
+  const pauseProblems = pauseCheckProblems(starts, shifts);
   const problems = [
     ...measured.flatMap((m) => m.problems.map((p) => `${surahName(m.surah)}: ${p}`)),
     ...timingProblems,
@@ -438,7 +376,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     `- Off, a pause ${NEAR_MS} ms to ${seconds(JOINED_MS)} away: ${count("off")} (${percent(count("off") / total)})`,
     `- Every start moved ${CONTROL_SHIFT_MS / 1000} s, as a control: ${percent(control / total)} in a pause`,
     `- Pauses are ${depth.toFixed(1)} dB below the voice around them in this recording`,
-    `- Second opinion: ${opinions.length ? `${opinions.map((o) => o.source).join("; ")}; it agrees on ${agreedOn} of the ${timedByOpinion} passes it times, which confirms ${starts.filter(confirmed).length} of ${total} (${percent(starts.filter(confirmed).length / total)}), and leaves ${errors.length} off a pause unconfirmed; of the ${later.length} later passes, ${later.filter(confirmed).length} confirmed (${later.filter((s) => s.agreed).length} by an opinion), ${later.filter((s) => s.verdict === "off" && !confirmed(s)).length} errors` : "none"}`,
+    `- Second opinion: ${opinions.length ? `${opinions.map((o) => o.source).join("; ")}; it agrees on ${agreedOn} of the ${timedByOpinion} passes it times, which confirms ${starts.filter(isConfirmed).length} of ${total} (${percent(starts.filter(isConfirmed).length / total)}), and leaves ${errors.length} off a pause unconfirmed; of the ${later.length} later passes, ${later.filter(isConfirmed).length} confirmed (${later.filter((s) => s.agreed).length} by an opinion), ${later.filter(isError).length} errors` : "none"}`,
     `- Light against ${follower ? follower.source.split(" (")[0] : "an opinion that times every pass"}: ${follower ? `differs for ${seconds(lightMs)} in all, in stretches over a second, the longest ${seconds(longest[0]?.ms ?? 0)}${fromFollower.size ? `, besides the surahs taken from it` : ""}` : "none times these files"}`,
     `- Lost place (an entry holding none of its ayah's words for over ${seconds(LOST_MS)}): ${lost.length + takenSurahs.length ? `${lost.length + takenSurahs.length}, below` : "none"}`,
     `- Repairs: ${takenStarts.length} starts taken from the opinions, ${takenSurahs.length} surahs from ${follower?.source.split(" (")[0] ?? "an opinion"}`,
@@ -486,7 +424,7 @@ export async function buildReciter(source: ReciterSource): Promise<Built> {
     ...(shifted.length ? shifted.map((s) => `- ${s}`) : ["None."]),
     "",
   ].join("\n");
-  const pauseCheck = `${percent(count("pause") / total)} of ${total} starts in a pause, ${count("joined")} joined, ${count("off")} off (control ${percent(control / total)})${opinions.length ? `; ${percent(starts.filter(confirmed).length / total)} confirmed with the second opinion, ${errors.length} unconfirmed off` : ""}${follower ? `; light differs from QUA's for ${seconds(lightMs)}` : ""}${takenStarts.length + takenSurahs.length ? `; repaired ${takenStarts.length} starts, ${takenSurahs.length} surahs` : ""}${repeatedCount ? `; repeats itself in ${repeatedCount} later pass${repeatedCount === 1 ? "" : "es"}` : ""}`;
+  const pauseCheck = `${percent(count("pause") / total)} of ${total} starts in a pause, ${count("joined")} joined, ${count("off")} off (control ${percent(control / total)})${opinions.length ? `; ${percent(starts.filter(isConfirmed).length / total)} confirmed with the second opinion, ${errors.length} unconfirmed off` : ""}${follower ? `; light differs from QUA's for ${seconds(lightMs)}` : ""}${takenStarts.length + takenSurahs.length ? `; repaired ${takenStarts.length} starts, ${takenSurahs.length} surahs` : ""}${repeatedCount ? `; repeats itself in ${repeatedCount} later pass${repeatedCount === 1 ? "" : "es"}` : ""}`;
   const summary = `${source.id}: ${measured.length} files, ${(bytes / 1e9).toFixed(2)} GB, ${rates.join("; ")}; ${pauseCheck}; ${problems.length} problems`;
   const files = entries.map((e, i): [string, string] => [e.file, measured[i]!.path]);
   return parsed?.success ? { reciter: parsed.data, files, report, summary, pauseCheck } : { reciter: null, report, summary, pauseCheck };

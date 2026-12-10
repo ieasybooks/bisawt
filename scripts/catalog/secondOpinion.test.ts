@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreement, confirmedProblems, movedOpinion, ourAlignment, voiceStarts, type Opinion, type Starts } from "./secondOpinion.ts";
+import { agreement, movedOpinion, ourAlignment, voiceStarts, type Opinion, type Starts } from "./secondOpinion.ts";
 
 /** The same starts, ayah 1 first, in four surahs: an opinion's way of placing a start is measured on the three
  *  besides the one judged. */
@@ -106,23 +106,5 @@ describe("ourAlignment", () => {
     expect(ourAlignment("qua/raad_al_kurdi_yt", [zalzalah])?.starts.get(99)?.size).toBe(8);
     expect(ourAlignment("qua/raad_al_kurdi_yt", [{ ...zalzalah, sha256: "0".repeat(64) }])).toBeNull();
     expect(ourAlignment("maher-muaiqly/r3", [zalzalah])).toBeNull();
-  });
-});
-
-describe("confirmedProblems", () => {
-  it("passes a recording nearly all confirmed, with few starts off a pause unconfirmed", () => {
-    expect(confirmedProblems({ total: 6236, confirmed: 6200, errors: 21 }, [{ surah: 114, shift: 1550, agreed: 6, of: 6 }])).toEqual([]);
-  });
-
-  it("turns away too few confirmed, too many errors, and a shifted surah the opinion doesn't back", () => {
-    expect(confirmedProblems({ total: 6236, confirmed: 6100, errors: 10 }, [])).toEqual([
-      "pause check: 97.8% of starts confirmed, under 98.0%",
-    ]);
-    expect(confirmedProblems({ total: 6236, confirmed: 6200, errors: 26 }, [])).toEqual([
-      "pause check: 26 starts (0.42%) off a pause with no opinion agreeing, over 0.37%",
-    ]);
-    expect(confirmedProblems({ total: 6236, confirmed: 6230, errors: 0 }, [{ surah: 94, shift: 2600, agreed: 3, of: 8 }])).toEqual([
-      "pause check: 94 Ash-Sharh fits better with every start 2.6 s later, and the second opinion agrees on only 3 of its 8 starts",
-    ]);
   });
 });
