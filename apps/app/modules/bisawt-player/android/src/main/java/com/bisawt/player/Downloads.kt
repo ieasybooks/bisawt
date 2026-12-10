@@ -193,6 +193,9 @@ internal class Downloads(
         main.post(settled)
       } else
         main.post {
+          // Removed while it was being checked: its bytes are gone, not wrong.
+          val now = manager.downloadIndex.getDownload(audio.file)
+          if (now == null || now.state == Download.STATE_REMOVING) return@post
           val times = (mismatches[audio.file] ?: 0) + 1
           mismatches[audio.file] = times
           // What streamed of it may be the same bytes, which the download would copy again.
