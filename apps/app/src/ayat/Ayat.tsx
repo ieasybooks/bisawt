@@ -5,6 +5,7 @@
 // fading across when it is far. Tap an ayah to play from its first word.
 import { passes, type Pass, type Timing } from "@bisawt/catalog";
 import { keepAyahEnd } from "@bisawt/justify";
+import { loadAyat } from "@bisawt/quran";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -28,7 +29,7 @@ import { useTheme } from "../theme";
 import { MADINA } from "../ui/fonts";
 import { ease, FADE_MS, RETURN_MS, useReduceMotion } from "../ui/motion";
 import { Faded } from "../ui/Faded";
-import { blocksOf, litBlock } from "./layout";
+import { litBlock, useBlocks, type Block } from "./layout";
 import type { Drawing } from "./draw";
 import { useDrawing, type Drawn } from "./useDrawing";
 
@@ -49,6 +50,9 @@ const SPRING = 4.6;
 /** The keys a browser scrolls a page with. */
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
 
+/** The ayat while the web loads a surah's text. */
+const NO_BLOCKS: Block[] = [];
+
 const DIM = 0.3;
 const BROWSING = 0.55;
 
@@ -62,9 +66,9 @@ function useTextSize(column: number): number {
 const columnWidth = (width: number) => Math.min(MAX_COLUMN, width - 2 * MARGIN);
 
 /**
- * Sets the playing surah ahead, on the phones, so its ayat open at once: it
- * takes the place the ayat will, to set them at their width. The web loads
- * Skia's 3 MB only to show the ayat.
+ * Sets the playing surah ahead, so its ayat open at once: on the phones it
+ * takes the place the ayat will, to set them at their width; the web, which
+ * loads Skia's 3 MB only to show the ayat, loads the surah's text.
  */
 export function SetAhead({ surah }: { surah: number }) {
   const [width, setWidth] = useState(0);
@@ -72,6 +76,7 @@ export function SetAhead({ surah }: { surah: number }) {
   const fontSize = useTextSize(column);
   const { palette } = useTheme();
   useDrawing(surah, web ? 0 : column, fontSize, palette.ink);
+  useEffect(() => void loadAyat(surah).catch(() => {}), [surah]);
   return <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} />;
 }
 
@@ -115,7 +120,7 @@ export function Ayat({
   const [box, setBox] = useState({ width: 0, height: 0 });
   const column = columnWidth(box.width);
   const fontSize = useTextSize(column);
-  const blocks = useMemo(() => blocksOf(surah), [surah]);
+  const blocks = useBlocks(surah) ?? NO_BLOCKS;
   const recited = useMemo(() => timing && passes(timing), [timing]);
   const lit = Math.max(
     0,
@@ -213,9 +218,11 @@ export function Ayat({
     [geometry, box.height, blocks, recited, timing],
   );
 
-  // A new surah: place its lit ayah at once, then show the column.
+  // A new surah: place its lit ayah at once, then show the column. Where the old surah's blocks lay
+  // says nothing of the new one's, whose text the web may still be loading.
   useEffect(() => {
     m.placed = false;
+    laid.current = [];
     fade.setValue(0);
   }, [surah, fade, m]);
   // On the phones a drawing of a new size waits for the old one to fade out; one in another ink, or the

@@ -1,12 +1,13 @@
-// Writes packages/quran/text.json from DigitalKhatt's text for the New Madina
+// Writes packages/quran/text/ from DigitalKhatt's text for the New Madina
 // font, at the commit the font is pinned to: the mushaf's 604 pages of lines,
 // split into ayat at the ayah marks, with each surah's heading kept as its
-// title and the basmala lines above 112 surahs taken out. DigitalKhatt's file
-// is TypeScript; it is read as data, never run. Nothing is written unless every
-// ayah's letters match the QPC Hafs text (qpc.ts). See docs/quran.md.
+// title and the basmala lines above 112 surahs taken out. A file per surah, so
+// the web loads only the surah it shows. DigitalKhatt's file is TypeScript; it
+// is read as data, never run. Nothing is written unless every ayah's letters
+// match the QPC Hafs text (qpc.ts). See docs/quran.md.
 //
 //   bun run quran:extract
-import { writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hasBasmala, SURAHS } from "@bisawt/catalog";
 import { REPO } from "../catalog/paths.ts";
@@ -18,7 +19,7 @@ export const DIGITALKHATT: Pinned = {
   sha256: "555b4bbb9052e60165988a8c39784871c2235adbe0c83c69f450c85ad1633997",
 };
 
-export const TEXT_FILE = join(REPO, "packages", "quran", "text.json");
+export const TEXT_DIR = join(REPO, "packages", "quran", "text");
 
 export type QuranText = { basmala: string; surahs: { title: string; ayat: string[] }[] };
 
@@ -86,11 +87,24 @@ export function quranText(pages: readonly string[][]): QuranText {
   return { basmala, surahs };
 }
 
+/** A surah's file in packages/quran/text: 001.json to 114.json. */
+const surahFile = (surah: number) => `${String(surah).padStart(3, "0")}.json`;
+
+/** The files the text is kept in: basmala.json, then each surah's title and ayat. */
+export function textFiles(text: QuranText): Map<string, string> {
+  return new Map([
+    ["basmala.json", JSON.stringify(text.basmala)],
+    ...text.surahs.map((surah, i) => [surahFile(i + 1), JSON.stringify(surah)] as const),
+  ]);
+}
+
 if (import.meta.main) {
   const text = quranText(readPages(await pinnedText(DIGITALKHATT)));
   const differ = mismatches(text.surahs, await qpcHafs());
   if (differ.length) throw new Error(`the letters differ from QPC Hafs in ${differ.length} ayat: ${differ.slice(0, 20).join(", ")}`);
-  writeFileSync(TEXT_FILE, JSON.stringify(text));
+  mkdirSync(TEXT_DIR, { recursive: true });
+  for (const name of readdirSync(TEXT_DIR)) rmSync(join(TEXT_DIR, name));
+  for (const [name, json] of textFiles(text)) writeFileSync(join(TEXT_DIR, name), json);
   const ayat = text.surahs.reduce((sum, s) => sum + s.ayat.length, 0);
-  console.log(`Wrote ${TEXT_FILE}: ${text.surahs.length} surahs, ${ayat} ayat, every one's letters as in QPC Hafs`);
+  console.log(`Wrote ${TEXT_DIR}: ${text.surahs.length} surahs, ${ayat} ayat, every one's letters as in QPC Hafs`);
 }

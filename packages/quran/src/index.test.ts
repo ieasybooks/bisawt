@@ -1,12 +1,19 @@
 import { SURAHS } from "@bisawt/catalog";
 import { expect, test } from "vitest";
-import { ayat, BASMALA } from "./index.ts";
+import { ayat, BASMALA, loadAyat } from "./index.ts";
 
-test("every surah has as many ayat as the catalog counts", () => {
-  expect(SURAHS.map((_, i) => ayat(i + 1).length)).toEqual(SURAHS.map((s) => s.ayat));
+const all = () => Promise.all(SURAHS.map((_, i) => loadAyat(i + 1)));
+
+test("every surah has as many ayat as the catalog counts", async () => {
+  expect((await all()).map((text) => text.length)).toEqual(SURAHS.map((s) => s.ayat));
 });
 
-test("Al-Fatihah's first ayah is the basmala, and no other surah's is", () => {
-  expect(ayat(1)[0]).toBe(BASMALA);
-  expect(SURAHS.filter((_, i) => i > 0 && ayat(i + 1)[0] === BASMALA)).toEqual([]);
+test("Al-Fatihah's first ayah is the basmala, and no other surah's is", async () => {
+  const text = await all();
+  expect(text[0]![0]).toBe(BASMALA);
+  expect(text.filter((ayat, i) => i > 0 && ayat[0] === BASMALA)).toEqual([]);
+});
+
+test("a surah's ayat are there once loaded", async () => {
+  expect(await loadAyat(18)).toBe(ayat(18));
 });

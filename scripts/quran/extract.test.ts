@@ -1,6 +1,6 @@
 import { hasBasmala } from "@bisawt/catalog";
 import { expect, test } from "vitest";
-import { quranText, readPages } from "./extract.ts";
+import { quranText, readPages, textFiles } from "./extract.ts";
 
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
 const heading = (surah: number) => `سُورَةُ ${surah}`;
@@ -30,6 +30,14 @@ test("splits the lines into ayat at their marks, with each heading as the title"
   expect(text.surahs[0]).toEqual({ title: heading(1), ayat: [BASMALA, "ٱلْحَمْدُ لِلَّهِ", "ٱلرَّحْمَٰنِ"] });
   expect(text.surahs.slice(1).map((s) => s.ayat)).toEqual(Array.from({ length: 113 }, (_, i) => [`آية ${i + 2}`]));
   expect(text.surahs[113]!.title).toBe(heading(114));
+});
+
+test("keeps the basmala in a file, and each surah in its own, by number", () => {
+  const files = textFiles(quranText(mushaf([`${BASMALA} ۝١ ٱلْحَمْدُ ۝٢`])));
+  expect([...files.keys()]).toEqual(["basmala.json", ...Array.from({ length: 114 }, (_, i) => `${String(i + 1).padStart(3, "0")}.json`)]);
+  expect(JSON.parse(files.get("basmala.json")!)).toBe(BASMALA);
+  expect(JSON.parse(files.get("001.json")!)).toEqual({ title: heading(1), ayat: [BASMALA, "ٱلْحَمْدُ"] });
+  expect(JSON.parse(files.get("114.json")!)).toEqual({ title: heading(114), ayat: ["آية 114"] });
 });
 
 test("an ayah number out of turn, or a surah without its basmala line, is an error", () => {

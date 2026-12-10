@@ -2,10 +2,11 @@
 // basmala, then every ayah with its end mark) broken into lines. Measuring the
 // words is the slow part, so it runs in slices that leave the screen free, and
 // each surah is kept for its width and size. A line is justified only when it
-// is first drawn.
+// is first drawn. The web loads a surah's text only when it is shown.
 import { hasBasmala, type Timing } from "@bisawt/catalog";
 import { breakLines, measureWords, setLines, withAyahEnd, type Line, type Shaper, type Words } from "@bisawt/justify";
-import { BASMALA, ayat } from "@bisawt/quran";
+import { ayat, BASMALA, loadAyat } from "@bisawt/quran";
+import { useEffect, useMemo, useState } from "react";
 
 /**
  * What the page shows of a surah: the basmala (ayah 0) above all but
@@ -14,9 +15,27 @@ import { BASMALA, ayat } from "@bisawt/quran";
  */
 export type Block = { ayah: number; text: string; spoken: string };
 
-export function blocksOf(surah: number): Block[] {
-  const blocks = ayat(surah).map((text, i) => ({ ayah: i + 1, text: withAyahEnd(text, i + 1), spoken: text }));
+function blocksOf(surah: number, text: readonly string[]): Block[] {
+  const blocks = text.map((ayah, i) => ({ ayah: i + 1, text: withAyahEnd(ayah, i + 1), spoken: ayah }));
   return hasBasmala(surah) ? [{ ayah: 0, text: BASMALA, spoken: BASMALA }, ...blocks] : blocks;
+}
+
+/** A surah's blocks, at once where its text is at hand (always on the phones); on the web null until it loads. */
+export function useBlocks(surah: number): Block[] | null {
+  const [, loaded] = useState(0);
+  const text = ayat(surah);
+  useEffect(() => {
+    if (text) return;
+    let live = true;
+    loadAyat(surah).then(
+      () => live && loaded((n) => n + 1),
+      (error: unknown) => console.warn(`Surah ${surah}'s text didn't load`, error),
+    );
+    return () => {
+      live = false;
+    };
+  }, [surah, text]);
+  return useMemo(() => (text ? blocksOf(surah, text) : null), [surah, text]);
 }
 
 /**
@@ -62,8 +81,10 @@ export function setSurah(surah: number, width: number, shaper: Shaper): Promise<
     kept.set(id, known);
     return known;
   }
-  const setting = measure(blocksOf(surah), width, shaper);
+  const setting = loadAyat(surah).then((text) => measure(blocksOf(surah, text), width, shaper));
   kept.set(id, setting);
+  // A text that didn't load, as with no connection, is asked for again next time.
+  setting.catch(() => kept.get(id) === setting && kept.delete(id));
   if (kept.size > KEEP) kept.delete(kept.keys().next().value!);
   return setting;
 }

@@ -5,4 +5,4 @@ test-results
 playwright-report
 *.md
 packages/catalog/catalog.json
-packages/quran/text.json
+packages/quran/text

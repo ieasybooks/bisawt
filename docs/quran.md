@@ -2,8 +2,8 @@
 
 The ayat page and the surah names are set in DigitalKhatt's New Madina font, so the text is DigitalKhatt's own, written for that font: the same letters as the printed Madina mushaf, with the marks in the order the font's shaping expects.
 
-- `packages/quran` (`@bisawt/quran`): `ayat(surah)` and `BASMALA`, read from `packages/quran/text.json`, which the app ships; and `search`, below.
-- `scripts/quran/extract.ts`: writes `text.json`, after checking its letters against the QPC Hafs text. Never edit it by hand.
+- `packages/quran` (`@bisawt/quran`): `BASMALA`, `loadAyat(surah)` and `ayat(surah)`, read from `packages/quran/text/`, a file per surah; and `search`, below.
+- `scripts/quran/extract.ts`: writes `text/`, after checking its letters against the QPC Hafs text. Never edit it by hand.
 
 ## The source
 
@@ -15,15 +15,20 @@ The ayat page and the surah names are set in DigitalKhatt's New Madina font, so 
 
 The script reads the file as data, never running it: it accepts only nested arrays of single-quoted lines, and anything else is an error.
 
-## text.json
+## text/
 
 ```json
-{ "basmala": "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", "surahs": [{ "title": "سُورَةُ الفَاتِحَةِ", "ayat": ["بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", …] }, …] }
+basmala.json  "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ"
+001.json      { "title": "سُورَةُ الفَاتِحَةِ", "ayat": ["بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", …] }
+…
+114.json      { "title": "سُورَةُ النَّاسِ", "ayat": [ … ] }
 ```
 
-- `surahs`: all 114 in order, each with its heading as `title` and its ayat without their marks, `ayat[0]` being ayah 1.
+- A file for each of the 114 surahs, by its number, with its heading as `title` and its ayat without their marks, `ayat[0]` being ayah 1.
 - The lines are joined with a space and split at the ayah marks.
-- The basmala lines under the headings are taken out, and `basmala` is Al-Fatihah's ayah 1, which they all repeat. The ayat page draws it above every surah that has one (`hasBasmala`).
+- The basmala lines under the headings are taken out, and `basmala.json` is Al-Fatihah's ayah 1, which they all repeat. The ayat page draws it above every surah that has one (`hasBasmala`).
+
+The phones ship all of it (`text.native.ts`: Metro bundles every file), so `ayat(surah)` always has a surah's text there. The web loads a surah's text only when its ayat are shown, or ahead for the playing surah (`text.web.ts`): Metro makes each file a script of its own, named by its contents so the browser keeps it, and the listen page doesn't download the Quran's 1.4 MB, and the ayat page downloads only its surah (Al-Baqarah, the longest, is 32 KB compressed). `loadAyat(surah)` loads it once, and `ayat(surah)` gives it once it's there. Node and Bun, for the tests and scripts, import each file when asked (`text.ts`).
 
 The script stops, writing nothing, if an ayah's number isn't the next one, a surah's heading has no basmala line under it where it should, a surah ends inside an ayah, or there aren't 114 surahs. `packages/quran`'s tests check each surah's ayah count against `SURAHS`.
 
@@ -37,7 +42,7 @@ QPC Hafs is the King Fahd Complex's Uthmani text in the Hafs reading. Before wri
 
 ## Command
 
-- `bun run quran:extract` downloads both files once into `~/.cache/bisawt/quran/` (kept by their checksums), checks the text against QPC Hafs, and writes `packages/quran/text.json`. Run on the pinned files, it writes it byte for byte as committed.
+- `bun run quran:extract` downloads both files once into `~/.cache/bisawt/quran/` (kept by their checksums), checks the text against QPC Hafs, and writes `packages/quran/text/`. Run on the pinned files, it writes it byte for byte as committed.
 
 ## Search spellings
 
