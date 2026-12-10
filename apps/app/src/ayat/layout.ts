@@ -15,9 +15,17 @@ import { useEffect, useMemo, useState } from "react";
  */
 export type Block = { ayah: number; text: string; spoken: string };
 
-function blocksOf(surah: number, text: readonly string[]): Block[] {
-  const blocks = text.map((ayah, i) => ({ ayah: i + 1, text: withAyahEnd(ayah, i + 1), spoken: ayah }));
-  return hasBasmala(surah) ? [{ ayah: 0, text: BASMALA, spoken: BASMALA }, ...blocks] : blocks;
+/**
+ * The text as a screen reader gets it. DigitalKhatt writes a hamza or a mark
+ * apart from its letter, behind a grapheme joiner («ا͏ٔ͏َ»), which keeps a
+ * voice from reading the letter it makes (أ): without the joiners the two
+ * join again.
+ */
+const speech = (text: string) => text.replace(/\u034F/g, "").normalize("NFC");
+
+export function blocksOf(surah: number, text: readonly string[]): Block[] {
+  const blocks = text.map((ayah, i) => ({ ayah: i + 1, text: withAyahEnd(ayah, i + 1), spoken: speech(ayah) }));
+  return hasBasmala(surah) ? [{ ayah: 0, text: BASMALA, spoken: speech(BASMALA) }, ...blocks] : blocks;
 }
 
 /** How long the web waits to ask again for a surah's text that didn't load, as with a connection that dropped. */

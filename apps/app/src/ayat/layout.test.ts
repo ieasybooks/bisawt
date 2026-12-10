@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { litBlock } from "./layout";
+import { loadAyat } from "@bisawt/quran";
+import { blocksOf, litBlock } from "./layout";
 
 const timing = (basmala: number | null) => ({ basmala, ayat: [641, 10049] });
 
@@ -17,4 +18,11 @@ test("before the recitation, ayah 1 is lit where the recording has no basmala, o
   expect(litBlock(67, null, timing(null))).toBe(1);
   expect(litBlock(1, null, timing(null))).toBe(1);
   expect(litBlock(9, null, timing(null))).toBe(1);
+});
+
+test("a screen reader gets each ayah's letters whole, where the drawing writes a hamza apart from its alef", async () => {
+  const [, first] = blocksOf(18, await loadAyat(18));
+  expect(first!.text).toContain("ا\u034F\u0654");
+  expect(first!.spoken).toContain("أَنزَلَ");
+  expect(first!.spoken).not.toContain("\u034F");
 });
