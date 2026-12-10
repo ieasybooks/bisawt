@@ -20,6 +20,8 @@ final class Downloads: NSObject {
   var onChange: (_ onPhone: Bool) -> Void = { _ in }
 
   private static let key = "bisawt.downloads"
+  /// What iOS waits on after waking the app for a session's events, by the session's identifier.
+  private static let finishing = Locked<[String: () -> Void]>([:])
   private let library: Library
   private let connection: Connection
   private let cache: AudioCache
@@ -36,8 +38,6 @@ final class Downloads: NSObject {
   private var stalled: Set<String> = []
   /// Where they stopped, when iOS can carry on from there.
   private var resumeData: [String: Data] = [:]
-  /// What iOS waits on after waking the app for a session's events, by the session's identifier.
-  private var finishing: [String: () -> Void] = [:]
   private var published = Date.distantPast
   /// Whether the tasks from before a relaunch are known, so none is started twice.
   private var restored = false
@@ -114,9 +114,10 @@ final class Downloads: NSObject {
   /// Whether a background session's identifier is one of the downloads'.
   static func owns(_ session: String) -> Bool { [When.now, .wifi].contains { Self.session($0) == session } }
 
-  /// Takes the events of a session iOS woke the app for, then calls `done`, which tells iOS they're handled.
-  func handleEvents(of session: String, then done: @escaping () -> Void) {
-    queue.async { self.finishing[session] = done }
+  /// Holds `done`, which tells iOS the events of a session it woke the app for are handled, until they are. Held
+  /// before the player starts and makes its sessions, which may hand the events over at once.
+  static func handleEvents(of session: String, then done: @escaping () -> Void) {
+    finishing.update { $0[session] = done }
   }
 
   private static func session(_ when: When) -> String { "\(Bundle.main.bundleIdentifier ?? "bisawt").downloads.\(when.rawValue)" }
@@ -215,7 +216,7 @@ final class Downloads: NSObject {
 
 extension Downloads: URLSessionDownloadDelegate {
   func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
-    guard let done = session.configuration.identifier.flatMap({ finishing.removeValue(forKey: $0) }) else { return }
+    guard let id = session.configuration.identifier, let done = Self.finishing.update({ $0.removeValue(forKey: id) }) else { return }
     // As Apple asks: on the main thread, once the events are handled.
     DispatchQueue.main.async(execute: done)
   }
