@@ -6,6 +6,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { digits, t, type Lang } from "../i18n";
 import { useLang } from "../lang";
+import { titleOf } from "../pages";
 import { goBack, paths } from "../paths";
 import { MUTED, useTheme } from "../theme";
 import { captionSize, uiFont } from "../ui/fonts";
@@ -34,7 +35,7 @@ export function TextPage({ page }: { page: PageName }) {
       : page === "support"
         ? null
         : t(lang, "updated", { date: UPDATED[lang] });
-  useTitle(`${text.title} · ${t(lang, "appName")}`);
+  useTitle(titleOf({ kind: "text", lang, name: page }));
   const back = () => goBack(router, lang);
   const font = (weight: "regular" | "medium" = "regular") => ({ fontFamily: uiFont(lang, weight), color: ink });
 

@@ -13,6 +13,7 @@ import { Reciters } from "../sheets/Reciters";
 import { Search } from "../search/Search";
 import { clock, t } from "../i18n";
 import { useLang, web } from "../lang";
+import { pageAt, titleOf, type WebPage } from "../pages";
 import { goBack, isListenPath, isSurahPath, paths } from "../paths";
 import { useDownloads, usePlayer, usePosition, useReciters } from "../player";
 import { FADE_MS, useFade } from "../ui/motion";
@@ -153,7 +154,16 @@ export function Listen() {
     </View>
   );
 
-  useTitle(surahPage ? [SURAHS[state.surah - 1]![lang], reciter?.name[lang] ?? "", t(lang, "appName")].join(" · ") : t(lang, "appName"));
+  // The address names the page from the start, as the site's head does, before the player has reached the surah
+  // it names; the player names it while a link's reciter waits for the catalog to list him.
+  const named = pageAt(shownPath, reciters);
+  const page: WebPage =
+    named && "kind" in named
+      ? named
+      : surahPage && reciter
+        ? { kind: "surah", lang, reciter, surah: state.surah, ayah: null }
+        : { kind: "listen", lang };
+  useTitle(titleOf(page));
 
   return (
     <Page>

@@ -67,6 +67,16 @@ const ar = {
   noResults: "لا سورة ولا قارئ بهذا الاسم",
   version: "الإصدار {v}",
   updated: "آخر تحديث: {date}",
+  tagline: "استمع إلى القرآن الكريم",
+  siteDescription: "اختر القارئ والسورة، وتابع الآيات وهي تُتلى، مجانًا بلا إعلانات ولا تسجيل.",
+  surahDescription: "استمع إلى سورة {surah} {style} بصوت {reciter}، وتابع آياتها وهي تُتلى.",
+  ayahDescription: "استمع إلى سورة {surah} من الآية {n} {style} بصوت {reciter}، وتابع آياتها وهي تُتلى.",
+  recitedMurattal: "مرتّلةً",
+  recitedMujawwad: "مجوّدةً",
+  ayahOfSurah: "{surah}، الآية {n}",
+  notFound: "لم نجد هذه الصفحة",
+  notFoundNote: "لعلّ في العنوان خطأً.",
+  toListen: "عد إلى الاستماع",
 } as const;
 
 export type StringKey = keyof typeof ar;
@@ -134,6 +144,16 @@ const en: Record<StringKey, string> = {
   noResults: "No surah or reciter by that name",
   version: "Version {v}",
   updated: "Last updated: {date}",
+  tagline: "Listen to the Quran",
+  siteDescription: "Pick a reciter and a surah, and follow the ayat as they're recited. Free, with no ads and no sign-up.",
+  surahDescription: "Listen to Surah {surah} in {reciter}'s {style} recitation, and follow its ayat as they're recited.",
+  ayahDescription: "Listen to Surah {surah} from ayah {n} in {reciter}'s {style} recitation, and follow its ayat as they're recited.",
+  recitedMurattal: "murattal",
+  recitedMujawwad: "mujawwad",
+  ayahOfSurah: "{surah}, ayah {n}",
+  notFound: "Page not found",
+  notFoundNote: "The address may have a typo in it.",
+  toListen: "Back to listening",
 };
 
 const STRINGS: Record<Lang, Record<StringKey, string>> = { ar, en };
