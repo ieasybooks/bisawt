@@ -1,8 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { AUDIO_BASE } from "../apps/app/src/player/config.ts";
 
 // What a listener does on the web, in both languages. Nothing here waits for
 // sound: a page nobody has touched may not play, and the checks don't need it.
+
+// Kept off the audio server, so every check runs on the bundled catalog and in
+// silence, whatever the bucket holds; a check that needs audio routes its own.
+test.beforeEach(({ page }) => page.route(`${AUDIO_BASE}/**`, (route) => route.abort()));
 
 /** Opens `path` once the page rendered ahead of time has come alive, so a tap isn't lost. */
 async function open(page: Page, path: string) {
