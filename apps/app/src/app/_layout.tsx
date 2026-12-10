@@ -1,8 +1,9 @@
 import { useFonts } from "expo-font";
-import { LocaleProvider, Stack } from "expo-router";
+import { LocaleProvider, Stack, usePathname } from "expo-router";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useLang, web } from "../lang";
+import { useKeptPage } from "../page";
 import { ThemeProvider, useScreenOptions, useTheme } from "../theme";
 import { Dir } from "../ui/Dir";
 import { FONTS } from "../ui/fonts";
@@ -28,6 +29,7 @@ function Root() {
   // The web's checks wait for this before they touch a page rendered ahead of time.
   const hydrated = useHydrated();
   const screenOptions = useScreenOptions();
+  useKeptPage(usePathname());
   useEffect(() => {
     if (!web) return;
     document.documentElement.lang = lang;

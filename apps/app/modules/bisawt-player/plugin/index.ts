@@ -12,7 +12,7 @@ import path from "node:path";
 
 /** What the app's iOS and Android projects carry for the player, which runs with no JavaScript (the lock screen, the car). */
 const withPlayer: ConfigPlugin<{ audioBase: string }> = (config, { audioBase }) =>
-  withTextSize(withLateLink(withLinkOnce(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase))))));
+  withTextSize(withLateLink(withPageBack(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase))))));
 
 /**
  * Where the audio and the catalog are served. Both players read it from their app's own manifest under this
@@ -70,23 +70,36 @@ const withCatalog: ConfigPlugin = (config) =>
   });
 
 /**
- * A link that started the app opens its surah once. Android makes the activity again with the intent that
- * first started it, after a change such as another language or after it closed the app in the background,
- * and the screens would follow the link again, back to its surah and reciter. An activity made again is
- * handed the state it saved and a new one isn't, so only a new one keeps its link.
+ * Android makes the activity again from the state it saved after a change such as another language, or after
+ * it closed the app in the background, when the listener comes back to it: with the intent that first started
+ * the app, whose link the screens would follow again, back to its surah and reciter, while the page that was
+ * open was lost. An activity made again is handed that state and a new one isn't, so only a new one keeps its
+ * link, and one made again opens the page that was open (android/.../Page.kt), as the link that started it.
  */
-const withLinkOnce: ConfigPlugin = (config) =>
+const withPageBack: ConfigPlugin = (config) =>
   withMainActivity(config, (config) => {
-    const line = "if (savedInstanceState != null) intent.data = null";
+    const scheme = [config.scheme ?? []].flat()[0];
+    if (!scheme) throw new Error("withPageBack: the app has no scheme to open a page by");
+    const line = `if (savedInstanceState != null) com.bisawt.player.Page.reopen(intent, savedInstanceState, "${scheme}")`;
     const lines = config.modResults.contents.split("\n");
     if (lines.some((l) => l.trim() === line)) return config;
     const at = lines.findIndex((l) => l.trim().startsWith("super.onCreate("));
-    if (at < 0) throw new Error("withLinkOnce: MainActivity has no super.onCreate to come before");
+    const end = lines.findLastIndex((l) => l === "}");
+    if (at < 0 || end < 0) throw new Error("withPageBack: MainActivity isn't the class it expects");
+    lines.splice(
+      end,
+      0,
+      "",
+      "  override fun onSaveInstanceState(outState: Bundle) {",
+      "    super.onSaveInstanceState(outState)",
+      "    com.bisawt.player.Page.save(outState)",
+      "  }",
+    );
     const indent = lines[at]!.match(/^\s*/)![0];
     lines.splice(
       at,
       0,
-      `${indent}// The link that started the app opened its surah already (withLinkOnce in bisawt-player's plugin).`,
+      `${indent}// The page that was open, not the link that started the app (withPageBack in bisawt-player's plugin).`,
       `${indent}${line}`,
     );
     config.modResults.contents = lines.join("\n");
@@ -96,7 +109,8 @@ const withLinkOnce: ConfigPlugin = (config) =>
 /**
  * A link that comes while Android has the app closed in the background reaches an activity it makes again
  * from the last one, before the screens are up to take it, and was lost. MainActivity keeps it as its
- * intent, which the screens read once they are.
+ * intent, which the screens read once they are. A launch with no link, as from the home screen, keeps the
+ * intent it has, which may bring back the page that was open (withPageBack).
  */
 const withLateLink: ConfigPlugin = (config) =>
   withMainActivity(config, (config) => {
@@ -111,7 +125,7 @@ const withLateLink: ConfigPlugin = (config) =>
       "",
       "  override fun onNewIntent(intent: Intent) {",
       "    super.onNewIntent(intent)",
-      "    setIntent(intent)",
+      "    if (intent.data != null) setIntent(intent)",
       "  }",
     );
     lines.splice(at, 0, "import android.content.Intent");
