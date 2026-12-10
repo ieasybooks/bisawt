@@ -531,7 +531,8 @@ const Block = memo(function Block({
         onFocus={onFocus}
         accessibilityRole="button"
         accessibilityLabel={label}
-        {...chosen(state === "lit")}
+        // Not on Android, which says "unselected" over the recitation as the lit ayah moves on from the one in focus.
+        {...(Platform.OS === "android" ? {} : chosen(state === "lit"))}
       >
         {content}
       </Pressable>
