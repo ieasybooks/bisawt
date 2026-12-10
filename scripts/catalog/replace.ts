@@ -1,8 +1,8 @@
 // A better copy of a file mp3quran timed: the same recording, found elsewhere
 // at a quality mp3quran's file lacks (Abdul Basit's murattal is 32 kbps, 11 kHz
 // there). catalog/reciters.json names it by address and pins it by sha256;
-// sameRecording.ts proves it is the file mp3quran timed, and how its timeline
-// maps. Kept under ~/.cache/bisawt/replacements/<id>/.
+// sameRecording.ts proves it is the recording mp3quran timed, on one
+// timeline, and how that timeline maps. Kept under ~/.cache/bisawt/replacements/<id>/.
 import { createHash } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";

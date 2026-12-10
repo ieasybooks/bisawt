@@ -8,8 +8,10 @@ import { createHash } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
+import { hasBasmala } from "@bisawt/catalog";
 import { download } from "./download.ts";
 import { CACHE } from "./paths.ts";
+import type { AyahTiming, Timeline } from "./timings.ts";
 
 /** The release the catalog's QUA timings come from. Like mp3quran's, a QUA
  *  release never changes; moving to a newer one is a reviewed rebuild. */
@@ -23,7 +25,7 @@ const CATALOG_SHA256 = "ad5e8a345d4f0a81cfd9c6714be43562794d0934878e42ad0c2db090
 export const QUA_CUT = new Date("2026-11-29T08:06:03Z");
 
 /** A recording in QUA's catalog, by its slug (`fares_abbad_mp3quran`). */
-export type QuaRecording = {
+type QuaRecording = {
   slug: string;
   quality: "verified" | "known_issues";
   riwayah: string;
@@ -92,4 +94,22 @@ export function quaStarts(rows: QuaRow[]): Map<number, Map<number, number>> {
     surahs.get(surah)!.set(ayah, start);
   }
   return surahs;
+}
+
+/** A surah's timings from QUA's rows: every pass it lists, repeats, false
+ *  starts and partial takes too, as mp3quran lists an ayah recited again, and
+ *  the basmala where the surah has one of its own, moved by where the surah
+ *  starts in its audio; with the words heard in each. */
+export function quaEntries(rows: QuaRow[], specials: QuaSpecials, surah: number, offset: number): Timeline {
+  const basmala = hasBasmala(surah) ? specials[String(surah)]?.basmala : undefined;
+  const spans: { entry: AyahTiming; words: QuaWord[] }[] = [
+    ...(basmala ? [{ entry: [0, basmala.start_ms, basmala.end_ms] as AyahTiming, words: basmala.words ?? [] }] : []),
+    ...rows
+      .filter(([ref]) => ref.startsWith(`${surah}:`))
+      .map(([ref, start, end, , , words]) => ({ entry: [Number(ref.split(":")[1]), start, end] as AyahTiming, words: words ?? [] })),
+  ].sort((a, b) => a.entry[1] - b.entry[1]);
+  return {
+    entries: spans.map(({ entry: [ayah, start, end] }): AyahTiming => [ayah, start + offset, end + offset]),
+    words: spans.map(({ words }) => words.map(([, start, end]): [number, number] => [start + offset, end + offset])),
+  };
 }

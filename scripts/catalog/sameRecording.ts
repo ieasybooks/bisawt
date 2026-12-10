@@ -3,9 +3,8 @@
 // timed (replace.ts), or our re-encode of one (reencode.ts). mp3quran's
 // timings then carry over. Each file is decoded whole to one 8 kHz channel,
 // never by seeking, which is what goes wrong in the files this is for, and
-// the copy is found in the original by normalised cross-correlation (as
-// locate.py in the alignment test) near its start, its end, and every ten
-// minutes between. The offsets must lie on one line, with a strong peak at
+// the copy is found in the original by normalised cross-correlation near its
+// start, its end, and every ten minutes between. The offsets must lie on one line, with a strong peak at
 // each: no edit. The line may lean by a few parts per million, the clocks of
 // a file resampled once (Abdul Basit's 11 kHz murattal on mp3quran runs 9 ppm
 // apart from its 44.1 kHz copy, 84 ms over Al-Baqarah); timings move by it. A
@@ -15,11 +14,16 @@
 // lacks it, and one with an outro or a dua after it would keep that ayah lit
 // all through.
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { seconds } from "./format.ts";
+import { CACHE } from "./paths.ts";
 
 const RATE = 8000;
 const FRAME = RATE / 100;
-/** How far apart the two files' timelines may start, how long a stretch is compared at each place, and how far apart the places are at most. */
+/** How far apart the two files' timelines may start, how long a stretch is compared at each place (coarsely, then to
+ *  the sample over its loudest FINE_S), and how far apart the places are at most. */
 const SEARCH_S = 60;
 const COARSE_S = 60;
 const FINE_S = 10;
@@ -29,10 +33,10 @@ const EVERY_S = 600;
  * voice is loudest: 0.86 and up from mp3quran's 32 kbps, 11 kHz files, 0.7 and
  * up in the hiss of a 1960s mujawwad recording; another recording under 0.12.
  * The offsets may stray from their line by less than an MP3 frame, and the line
- * lean by as much as a resampled file's clock, unless it moves no time by an
- * MP3 frame.
+ * lean by as much as a resampled file's clock, or more where that moves no
+ * time by more than `residualMs` over the file.
  */
-export const SAME = { ncc: 0.5, residualMs: 15, driftPpm: 20 };
+const SAME = { ncc: 0.5, residualMs: 15, driftPpm: 20 };
 
 /**
  * Beyond the stretch the two files share, each one's loudest 50 ms must stay
@@ -42,10 +46,10 @@ export const SAME = { ncc: 0.5, residualMs: 15, driftPpm: 20 };
  * or more (Abdul Basit's archive.org copies end up to 0.9 s before mp3quran's
  * files, where those are 36 dB below his speech or more).
  */
-export const ENDS = { quietDb: 20, edgeMs: 50 };
+const ENDS = { quietDb: 20, edgeMs: 50 };
 
 /** Where the copy sits against the original at one place: copy time = original time + offset, in ms. */
-type Check = { at: number; offset: number; ncc: number };
+export type Check = { at: number; offset: number; ncc: number };
 /** Copy time = original time + offset + drift (parts per million) of the original time. */
 export type Mapping = { offset: number; drift: number };
 
@@ -68,6 +72,12 @@ export async function compare(original: string, copy: string): Promise<Mapping &
     const at = loudest(ea, Math.round(from * 100), Math.round(span * 100), Math.round(fineS * 100));
     return fine(a, b, Math.round((at / 100 + fineS / 2) * RATE), Math.round(fineS * RATE), lag * FRAME);
   });
+  return { ...mapping(checks, seconds), checks };
+}
+
+/** The line through the places a copy was found at (compare's), and what keeps the copy from being the original on
+ *  that line: a weak match at any place, or places off one line; `seconds`, how long the shorter file is. */
+export function mapping(checks: Check[], seconds: number): Mapping & { problems: string[] } {
   const line = fit(checks);
   const problems: string[] = [];
   const weak = checks.filter((c) => c.ncc < SAME.ncc);
@@ -81,7 +91,7 @@ export async function compare(original: string, copy: string): Promise<Mapping &
     problems.push(
       `not one timeline: the copy sits ${checks.map((c) => `${Math.round(c.offset)} ms at ${(c.at / 1000).toFixed(0)} s`).join(", ")} from the original`,
     );
-  return { ...line, checks, problems };
+  return { ...line, problems };
 }
 
 /** Voice in either file beyond the stretch the two share on `line` (compare's): what the copy lacks of the original,
@@ -109,9 +119,34 @@ export async function unshared(originalFile: string, copyFile: string, line: Map
   return problems;
 }
 
-/** Whether the loudest 50 ms of `envelope` between two times (ms) is within ENDS.quietDb of the file's speech, its
- *  95th percentile, where they are more than ENDS.edgeMs apart. */
-function voiced(envelope: Float32Array, from: number, to: number): boolean {
+/** Whether a copy is the original's recording, by compare and unshared, and the line it maps on. Both decode the two
+ *  files whole, minutes for a long surah, so each verdict is kept in ~/.cache/bisawt/matches by the two checksums and
+ *  the marks it was judged by: a new mark for the ends leaves the lines measured before. The measuring itself (RATE,
+ *  SEARCH_S and the rest) isn't in the key: a change to it needs one. */
+export async function sameRecording(
+  original: string,
+  originalSha256: string,
+  copy: string,
+  copySha256: string,
+): Promise<Mapping & { problems: string[] }> {
+  const marks = (of: object) => createHash("sha256").update(JSON.stringify(of)).digest("hex").slice(0, 8);
+  const line = await kept(`${originalSha256}.${copySha256}.${marks(SAME)}.json`, () => compare(original, copy));
+  const ends = await kept(`${originalSha256}.${copySha256}.ends.${marks(ENDS)}.json`, () => unshared(original, copy, line));
+  return { ...line, problems: [...line.problems, ...ends] };
+}
+
+async function kept<T>(name: string, make: () => Promise<T>): Promise<T> {
+  const file = join(CACHE, "matches", name);
+  if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
+  const made = await make();
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(made));
+  return made;
+}
+
+/** Whether the loudest 50 ms of `envelope` (a level every 10 ms) between two times (ms) is within ENDS.quietDb of the
+ *  file's speech, its 95th percentile, where they are more than ENDS.edgeMs apart. */
+export function voiced(envelope: Float32Array, from: number, to: number): boolean {
   const [first, last] = [Math.max(0, Math.floor(from / 10)), Math.min(envelope.length, Math.ceil(to / 10))];
   if ((last - first) * 10 <= ENDS.edgeMs) return false;
   const speech = Float64Array.from(envelope).sort()[Math.floor(0.95 * (envelope.length - 1))]!;
@@ -182,15 +217,20 @@ function fit(checks: Check[]): Mapping {
   return { offset: mo - slope * mt, drift: slope * 1e6 };
 }
 
+/** A file's audio as one 8 kHz channel. A decode that fails is an error, not a short file: a short one would read as
+ *  another recording, and be kept as that. */
 function decode(file: string): Promise<Float32Array> {
   return new Promise((resolve, reject) => {
     const ffmpeg = spawn("ffmpeg", ["-v", "error", "-i", file, "-map", "0:a:0", "-ac", "1", "-ar", String(RATE), "-f", "f32le", "-"], {
-      stdio: ["ignore", "pipe", "ignore"],
+      stdio: ["ignore", "pipe", "pipe"],
     });
     const chunks: Buffer[] = [];
+    let errors = "";
     ffmpeg.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
+    ffmpeg.stderr.on("data", (chunk: Buffer) => (errors += chunk));
     ffmpeg.on("error", reject);
-    ffmpeg.on("close", () => {
+    ffmpeg.on("close", (code) => {
+      if (code) return reject(new Error(`decoding ${file}: ${errors.trim() || `ffmpeg exited with code ${code}`}`));
       const all = Buffer.concat(chunks);
       resolve(new Float32Array(all.buffer, all.byteOffset, Math.floor(all.byteLength / 4)));
     });

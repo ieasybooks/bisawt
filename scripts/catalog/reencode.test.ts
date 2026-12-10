@@ -1,13 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { fileProblems, scanMp3 } from "./mp3.ts";
 import { reencoded, reencoding } from "./reencode.ts";
 import { compare } from "./sameRecording.ts";
-import { served } from "./serve.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "reencode-"));
 afterAll(() => rmSync(dir, { recursive: true }));
@@ -21,8 +19,8 @@ it("re-encodes a variable bitrate to a constant one players all decode alike, th
   const scan = scanMp3(readFileSync(source));
   expect(fileProblems(scan)[0]).toMatch(/^variable bitrate/);
 
-  const first = await reencoded(source, "a".repeat(64), reencoding(scan), join(dir, "one"));
-  const again = await reencoded(source, "a".repeat(64), reencoding(scan), join(dir, "two"));
+  const first = await reencoded(source, "a".repeat(64), reencoding(scan)!, join(dir, "one"));
+  const again = await reencoded(source, "a".repeat(64), reencoding(scan)!, join(dir, "two"));
   const bytes = readFileSync(first);
   expect(bytes.equals(readFileSync(again))).toBe(true);
   // No ID3 tag and no LAME header, so no player skips the encoder's delay and none differs from another.
@@ -30,22 +28,45 @@ it("re-encodes a variable bitrate to a constant one players all decode alike, th
   const copy = scanMp3(bytes);
   expect(copy).toMatchObject({ tag: null, sampleRate: 48000 });
   expect(fileProblems(copy)).toEqual([]);
-  expect([...copy.bitrates.keys()]).toEqual([reencoding(scan).kbps]);
+  expect(copy.bitrates.size).toBe(1);
 
   const match = await compare(source, first);
   expect(match.problems).toEqual([]);
   expect(Math.abs(match.offset)).toBeLessThan(40);
 });
 
-it("refuses a source below the floor rather than re-encode it up past it, as the treble it lacks stays lost", async () => {
+describe("reencoding", () => {
+  /** A scan of `kbps` frames that average `average` kbps over a second. */
+  const scan = (kbps: number[], average: number) => ({
+    frames: kbps.length,
+    bitrates: new Map(kbps.map((k) => [k, 1])),
+    sampleRate: 44_100,
+    channels: 2 as const,
+    tag: null,
+    audioStart: 0,
+    audioBytes: average * 125,
+    junk: 0,
+    ms: 1000,
+  });
+
+  it("keeps a constant bitrate, and takes the next standard one up from a variable one's average", () => {
+    expect(reencoding(scan([112], 112))).toEqual({ kbps: 112, sampleRate: 44_100, channels: 2 });
+    expect(reencoding(scan([96, 160], 128))?.kbps).toBe(128);
+    expect(reencoding(scan([96, 160], 128.008))?.kbps).toBe(160);
+    expect(reencoding(scan([256, 320], 330))?.kbps).toBe(320);
+  });
+
+  it("re-encodes nothing below 64 kbps on average", () => {
+    expect(reencoding(scan([48, 80], 64))?.kbps).toBe(64);
+    expect(reencoding(scan([48, 80], 63.992))).toBeNull();
+  });
+});
+
+it("never re-encodes a source below the floor up past it, as the treble it lacks stays lost", () => {
   const source = join(dir, "low.mp3");
   const filter = "anoisesrc=d=20:c=pink:r=44100:a=0.5,volume='if(lt(mod(t,2.1),1.4),1,0.02)':eval=frame";
   spawnSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", filter, "-c:a", "libmp3lame", "-b:a", "48k", "-ar", "44100", source]);
-  const data = readFileSync(source);
-  const sha256 = createHash("sha256").update(data).digest("hex");
-  const timed = { file: source, data, sha256, entries: [], words: [] };
-  // As a reciter listed to re-encode, or a QUA source whose file fails the file checks, would be.
-  const got = await served(timed, { reencode: reencoding(scanMp3(data)) });
-  expect(got).toMatchObject({ path: source, sha256, copy: null });
-  expect(fileProblems(scanMp3(got.data))).toEqual(["48 kbps, under 64"]);
+  const scan = scanMp3(readFileSync(source));
+  expect(fileProblems(scan)).toEqual(["48 kbps, under 64"]);
+  expect(reencoding(scan)).toBeNull();
 });

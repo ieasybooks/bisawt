@@ -18,6 +18,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { retry } from "./catalog/download.ts";
 import { FILES } from "./catalog/files.ts";
 import { CATALOG_FILE } from "./catalog/paths.ts";
 
@@ -110,16 +111,14 @@ function r2Bucket(accessKeyId: string, secretAccessKey: string): Bucket {
       return { size: Number(response.headers.get("content-length")), md5: (response.headers.get("etag") ?? "").replaceAll('"', "") };
     },
     async put(key, bytes, { contentType, cacheControl }) {
-      for (let attempt = 1; ; attempt++) {
+      await retry(`uploading ${key}`, async () => {
         const response = await fetch(client.presign(key, { method: "PUT", expiresIn: 3600 }), {
           method: "PUT",
           headers: { "Content-Type": contentType, "Cache-Control": cacheControl },
           body: new Uint8Array(bytes),
-        }).catch((error: Error) => ({ ok: false, status: error.message }));
-        if (response.ok) return;
-        if (attempt === 3) throw new Error(`uploading ${key}: ${response.status}`);
-        await Bun.sleep(5000 * attempt);
-      }
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      });
     },
   };
 }

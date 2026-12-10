@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { SURAHS } from "@bisawt/catalog";
 import { download, inParallel } from "./download.ts";
 import { scanMp3 } from "./mp3.ts";
-import { audioUrl, isHafs, RELEASE, recitations, releaseTimings, requireAccepted, timingsOn, verdicts } from "./mp3quran.ts";
+import { audioUrl, RELEASE, recitations, releaseTimings, requireAccepted, timedHafs, timingsOn, verdicts } from "./mp3quran.ts";
 import { CACHE, surahNumber } from "./paths.ts";
 import type { ReciterSource } from "./reciters.ts";
 import type { Recording } from "./recording.ts";
@@ -21,10 +21,8 @@ const audioFile = (code: string, surah: number) => join(CACHE, "audio", code, `$
 /** A reciter's mp3quran recording with its files downloaded, or why it can't be in the catalog. The build stops where
  *  the release turned a surah's timings away. */
 export async function mp3quranRecording(reciter: ReciterSource): Promise<Recording | { refused: string }> {
-  const recitation = (await recitations("ar")).find((r) => r.code === reciter.recitation);
-  if (!recitation) return { refused: `mp3quran has no timings for ${reciter.recitation}` };
-  if (!isHafs(recitation))
-    return { refused: `${recitation.code} is ${recitation.riwayahs.map((r) => r.code).join(", ") || "of no stated riwayah"}, not Hafs` };
+  const recitation = timedHafs(reciter.recitation, await recitations("ar"));
+  if (typeof recitation === "string") return { refused: recitation };
   const { code } = recitation;
   const surahs = SURAHS.map((_, i) => i + 1);
   requireAccepted(code, await verdicts(recitation.id), surahs);
@@ -43,7 +41,8 @@ export async function mp3quranRecording(reciter: ReciterSource): Promise<Recordi
       const copy = await replacement(reciter, surah);
       if (copy) return { copy };
       const listed = reciter.reencode === true || reciter.reencode?.includes(surah);
-      return listed ? { reencode: reencoding(scanMp3(data)) } : null;
+      const encoding = listed ? reencoding(scanMp3(data)) : null;
+      return encoding && { reencode: encoding };
     },
   };
 }

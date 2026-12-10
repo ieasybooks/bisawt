@@ -60,6 +60,20 @@ export const recitations = async (locale: "ar" | "en") =>
 
 export const isHafs = (r: Recitation) => r.riwayahs.length === 1 && r.riwayahs[0]!.code === "hafs_an_asim";
 
+/** The recording `code` names among the timed ones, or why it can't be in the catalog: mp3quran doesn't time it, or
+ *  it isn't Hafs. */
+export function timedHafs(code: string | undefined, timed: Recitation[]): Recitation | string {
+  const recitation = timed.find((r) => r.code === code);
+  if (!recitation) return `mp3quran has no timings for ${code}`;
+  if (!isHafs(recitation))
+    return `${recitation.code} is ${recitation.riwayahs.map((r) => r.code).join(", ") || "of no stated riwayah"}, not Hafs`;
+  return recitation;
+}
+
+/** Where mp3quran serves a recording's files, which its v4 addresses redirect to. */
+export const cdnFolder = (code: string) => `https://cdn.mp3quran.net/audio/${code}/`;
+export const cdnUrl = (code: string, surah: number) => `${cdnFolder(code)}${surahNumber(surah)}.mp3`;
+
 export const audioUrl = (r: Recitation, surah: number) => r.audio.base + r.audio.files.original.replace("{surah:03d}", surahNumber(surah));
 
 /** What the release says of each of a recitation's surahs: "accepted", or why it turned it away. */

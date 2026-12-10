@@ -1,9 +1,9 @@
-// Our re-encode of a file mp3quran timed whose only fault is its encoding: a
-// variable bitrate, frames without padding, junk between frames. LAME makes a
+// Our re-encode of a timed file whose only fault is its encoding: a variable
+// bitrate, frames without padding, junk between frames. LAME makes a
 // constant-bitrate MP3 that players seek in by arithmetic, at the source's
 // sample rate and channels, and at its bitrate (the next standard one up from
 // a variable bitrate's average). A source below the floor of 64 kbps or
-// 22.05 kHz is never re-encoded (serve.ts): the treble it lacks stays lost.
+// 22.05 kHz is never re-encoded: the treble it lacks stays lost.
 //
 // It is written without a LAME header. With one, players that read it (ffmpeg,
 // browsers, ExoPlayer) skip the encoder's 1,105 samples of delay and others may
@@ -11,20 +11,23 @@
 // sameRecording.ts measures the delay as part of the offset the timings move
 // by. Without ID3 tags or encoder names, so the same source, settings and
 // encoder give the same bytes; each re-encode is kept under
-// ~/.cache/bisawt/reencoded/ by the source's sha256 and the settings.
+// ~/.cache/bisawt/reencoded/ by the source's sha256, the settings and the
+// ffmpeg build.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { averageKbps, constantKbps, type Mp3Scan } from "./mp3.ts";
+import { averageKbps, constantKbps, floorProblems, type Mp3Scan } from "./mp3.ts";
 import { CACHE } from "./paths.ts";
 
 const KBPS = [64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
 
 export type Encoding = { kbps: number; sampleRate: number; channels: 1 | 2 };
 
-/** How to re-encode an MP3: at its own bitrate, or the next standard one up from its average, sample rate and channels. */
-export function reencoding(scan: Mp3Scan): Encoding {
+/** How to re-encode an MP3: at its own bitrate, or the next standard one up from its average, sample rate and channels;
+ *  null below the floor, where a re-encode would only hide what the file lacks (its own checks turn it away). */
+export function reencoding(scan: Mp3Scan): Encoding | null {
+  if (floorProblems(scan).length) return null;
   const kbps = constantKbps(scan) ?? averageKbps(scan);
   return { kbps: KBPS.find((k) => k >= kbps) ?? 320, sampleRate: scan.sampleRate, channels: scan.channels };
 }
@@ -36,7 +39,7 @@ export function channelsOf(file: string): 1 | 2 {
 }
 
 let encoder: string | undefined;
-/** The ffmpeg and LAME that made a re-encode, part of what it is kept by. */
+/** The ffmpeg build that made a re-encode, part of what it is kept by. */
 const encoderVersion = () => (encoder ??= spawnSync("ffmpeg", ["-version"]).stdout.toString().split("\n")[0]!.trim());
 
 /** The re-encode of `file` (whose sha256 is given), made once and kept in `folder`. */

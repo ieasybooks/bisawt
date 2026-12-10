@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
-import type { QuaRow } from "./qua.ts";
-import { quaEntries } from "./quaSource.ts";
+import { quaEntries, type QuaRow } from "./qua.ts";
 
 const rows: QuaRow[] = [
   ["1:1", 6840, 12180, true, 380, [[1, 6900, 12000]]],

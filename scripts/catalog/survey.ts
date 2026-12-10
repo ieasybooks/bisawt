@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { SURAHS } from "@bisawt/catalog";
 import { inParallel, retry } from "./download.ts";
 import { constantKbps, fileProblems, id3Size, scanMp3, type Mp3Scan } from "./mp3.ts";
-import { audioUrl, isHafs, recitations, releaseTimings, verdicts, type Recitation } from "./mp3quran.ts";
+import { audioUrl, isHafs, recitations, releaseTimings, timedHafs, verdicts, type Recitation } from "./mp3quran.ts";
 import { CACHE, pauseCheckFile } from "./paths.ts";
 import { loadReciters, originOf, type ReciterSource } from "./reciters.ts";
 import { surahTimings } from "./timings.ts";
@@ -26,7 +26,7 @@ const HEAD_BYTES = 65_536;
  *  on the 2,736 files of the first 24 reciters it was at most 263 ms, in a
  *  two-hour Al-Baqarah, and never more than 100 ms and 0.01%. A file without
  *  frame padding is off by 0.1 to 0.5%. */
-const sizeMatchesMs = (sizeMs: number, ms: number) => Math.abs(sizeMs - ms) <= 100 + ms / 10_000;
+export const sizeMatchesMs = (sizeMs: number, ms: number) => Math.abs(sizeMs - ms) <= 100 + ms / 10_000;
 
 async function fileHead(url: string): Promise<{ bytes: number; scan: Mp3Scan }> {
   const get = (from: number) =>
@@ -71,9 +71,8 @@ async function survey(sources: ReciterSource[]): Promise<Survey[]> {
   const note = (s: Survey, problem: string, surah = 0) => s.problems.set(problem, [...(s.problems.get(problem) ?? []), surah]);
   const jobs: [Survey, number][] = [];
   for (const s of results) {
-    if (s.source.qua) note(s, `timed by QUA (${s.source.qua}), which only the build checks`);
-    else if (!s.recitation) note(s, `mp3quran has no timings for ${s.source.recitation}`);
-    else if (!isHafs(s.recitation)) note(s, `not Hafs: ${s.recitation.riwayahs.map((r) => r.code).join(", ")}`);
+    const found = s.source.qua ? `timed by QUA (${s.source.qua}), which only the build checks` : timedHafs(s.source.recitation, timed);
+    if (typeof found === "string") note(s, found);
     else for (let surah = 1; surah <= SURAHS.length; surah++) jobs.push([s, surah]);
   }
   let done = 0;

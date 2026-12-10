@@ -16,10 +16,10 @@ import { createHash } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { download, inParallel, retry } from "./download.ts";
-import { CACHE, REPO, surahNumber } from "./paths.ts";
+import { CACHE, REPO } from "./paths.ts";
 import { NEAR_MS } from "./pauses.ts";
-import { QUA_CUT, QUA_RELEASE, quaCatalog, quaStarts, quaTimings } from "./qua.ts";
-import { quaEntries } from "./quaSource.ts";
+import { cdnFolder, cdnUrl } from "./mp3quran.ts";
+import { QUA_CUT, QUA_RELEASE, quaCatalog, quaEntries, quaStarts, quaTimings } from "./qua.ts";
 import { originOf, type ReciterSource } from "./reciters.ts";
 import type { AyahTiming, Timeline } from "./timings.ts";
 
@@ -38,10 +38,6 @@ const VOLTARO_FILES = {
   "ayah-timings.csv": "7391f9e3bb283f74f7f73c70805fec48f791dbdbfbd2f5bf9368dceee6984a63",
   "audio-sha256.csv": "c477f53d0dfa7010a0088a052e3fb16f1861b53245649216280c3a558c9bd035",
 };
-
-/** Where mp3quran serves a recording's files, which its v4 addresses redirect to. */
-const cdnFolder = (code: string) => `https://cdn.mp3quran.net/audio/${code}/`;
-const cdnUrl = (code: string, surah: number) => `${cdnFolder(code)}${surahNumber(surah)}.mp3`;
 
 async function voltaroFile(name: keyof typeof VOLTARO_FILES): Promise<string[]> {
   const file = join(CACHE, "voltaro", VOLTARO_REVISION, name);
