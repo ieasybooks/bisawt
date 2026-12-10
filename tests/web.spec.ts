@@ -450,20 +450,28 @@ test("the ⋯ sheet sets the theme and the sleep timer, and shows what Share sen
 test("Share hands the browser the link once, and a share put away copies nothing", async ({ page }) => {
   await page.addInitScript(() => {
     const shared: ShareData[] = [];
-    Object.assign(window, { shared });
+    const copied: string[] = [];
+    Object.assign(window, { shared, copied });
     navigator.share = async (data) => {
       shared.push(data!);
       throw new DOMException("put away", "AbortError");
     };
+    navigator.clipboard.writeText = async (text) => void copied.push(text);
   });
   await leftOff(page, "/en/alafasy/al-kahf/10", 10);
   await open(page, "/en");
   await page.getByRole("button", { name: "More" }).first().click();
   await page.getByRole("button", { name: /^Share/ }).click();
-  expect(await page.evaluate(() => (window as unknown as { shared: ShareData[] }).shared)).toEqual([
+  // By the next frame the share has been put away, and anything it would copy has been.
+  const { shared, copied } = await page.evaluate(async () => {
+    await new Promise(requestAnimationFrame);
+    const { shared, copied } = window as unknown as { shared: ShareData[]; copied: string[] };
+    return { shared, copied };
+  });
+  expect(shared).toEqual([
     { text: "Al-Kahf · from ayah 10 · Mishary Alafasy", url: "https://bisawt.ieasybooks.com/en/alafasy/al-kahf/10" },
   ]);
-  await expect(page.getByText("Link copied")).toHaveCount(0);
+  expect(copied).toEqual([]);
 });
 
 test("each text page links to the other three, and to them from its text", async ({ page }) => {
