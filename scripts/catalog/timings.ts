@@ -21,10 +21,11 @@ const LEAD_MS = 200;
  *  which goes on where the return ends, when the next entry starts at least
  *  this long after. mp3quran times the two sayings of the ayah gone back from
  *  as one entry around the return. Its word timings show that ayah's voice
- *  coming back within 0.4 s of every such return's end (13 s in Husary's
- *  mujawwad) where the next entry starts 2.5 s or more later, and never where
- *  it starts within 1.1 s (9 December 2026, the 24 reciters in the catalog
- *  and the 6 prayer recordings). */
+ *  coming back in all 21 such returns where the next entry starts 2.5 s or
+ *  more later (within 0.4 s in 17; 3 to 13 s later in Shatri's and Husary's
+ *  mujawwad, with their long pauses), and in none of the 17 where it starts
+ *  within 1.1 s (9 December 2026, the 24 reciters in the catalog and the 6
+ *  prayer recordings). */
 const RESUME_MS = 2000;
 
 /** One surah's timings in the catalog's shape, from an aligner's entries:
