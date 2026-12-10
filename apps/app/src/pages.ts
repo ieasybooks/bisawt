@@ -19,7 +19,8 @@ export type WebPage =
  * rather than its number. Null where there is none: an unknown reciter, surah or ayah, or any other address.
  */
 export function pageAt(pathname: string, reciters: readonly ReciterInfo[]): WebPage | { redirect: string } | null {
-  if (pathname.length > 1 && pathname.endsWith("/")) return { redirect: pathname.replace(/\/+$/, "") || "/" };
+  // Slashes at the start go too: "//elsewhere.example/" kept them would send the browser off the site.
+  if (pathname.length > 1 && pathname.endsWith("/")) return { redirect: `/${pathname.replace(/^\/+|\/+$/g, "")}` };
   const [lang, ...rest] = pathname.split("/").slice(1);
   if (!isLang(lang)) return null;
   if (rest.length === 0) return { kind: "listen", lang };

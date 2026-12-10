@@ -80,6 +80,10 @@ test("pages allow only the site's scripts, its pages' inline ones, and our stora
 test("HEAD has the page's headers without its body, and nothing else is answered", async () => {
   const { get } = worker();
   const head = await get("/en", { method: "HEAD" });
+  // A trailing slash's redirect never leaves the site.
+  for (const path of ["//elsewhere.example/", "///elsewhere.example/", "/\\elsewhere.example/"]) {
+    expect((await get(path)).headers.get("location"), path).toBe("/elsewhere.example");
+  }
   expect(head.status).toBe(200);
   expect(await head.text()).toBe("");
   const post = await get("/en", { method: "POST" });
