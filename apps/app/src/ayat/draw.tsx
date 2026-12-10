@@ -78,7 +78,9 @@ export async function prepare(surah: number, blocks: Block[], width: number, fon
 /** A block's lines painted at the screen's pixel density. */
 function paint(lines: DrawnLine[], width: number, height: number, pitch: number): ImageData {
   const scale = PixelRatio.get();
-  const [w, h] = [Math.ceil(width * scale), Math.ceil(height * scale)];
+  // Rounded to the box's pixels: a block a whole number of pixels tall can come out a hair over in floating point
+  // (a line at 25 px is 55.00000000000001 px), which a pixel more would squeeze into the box.
+  const [w, h] = [Math.round(width * scale), Math.round(height * scale)];
   const surface = Skia.Surface.Make(w, h)!;
   const canvas = surface.getCanvas();
   canvas.scale(scale, scale);

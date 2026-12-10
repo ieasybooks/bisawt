@@ -321,6 +321,19 @@ test("the ayat are drawn justified, and stay as plain text where Skia can't load
   await expect(page.locator("canvas")).toHaveCount(0);
 });
 
+test("each drawn ayah is painted at its own size in the screen's pixels, a one-line ayah too", async ({ page }) => {
+  await open(page, "/en/alafasy/al-ikhlas");
+  const drawn = page.getByRole("button", { name: /^Ayah \d:/ }).locator("canvas");
+  await expect(drawn).toHaveCount(4, { timeout: 30_000 });
+  const sizes = await drawn.evaluateAll((canvases: HTMLCanvasElement[]) =>
+    canvases.map((canvas) => {
+      const box = canvas.getBoundingClientRect();
+      return { painted: [canvas.width, canvas.height], box: [box.width, box.height].map((px) => Math.round(px * devicePixelRatio)) };
+    }),
+  );
+  for (const { painted, box } of sizes) expect(painted).toEqual(box);
+});
+
 test("a surah whose text didn't load is drawn once it has", async ({ page }) => {
   const media = await mediaKeys(page);
   await open(page, "/en/alafasy/al-kahf/10");
