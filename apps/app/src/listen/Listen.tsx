@@ -1,6 +1,7 @@
 // The listen page, and the ayat page that swaps in for its middle: the top bar,
 // the dial (or the ayat) and the ring, which never moves.
 import { SURAHS } from "@bisawt/catalog";
+import type { Event } from "@bisawt/player";
 import type { Match } from "@bisawt/quran";
 import { usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -115,17 +116,17 @@ export function Listen() {
     },
     [lang, setNote],
   );
-  const play = useCallback(
-    (surah: number) => {
-      if (!playable(surah)) return cantPlay(surah);
-      send({ type: "playSurah", surah, now: Date.now() });
-    },
+  /** Sends what would play `surah`, or says why it can't play now: the rules would leave it alone. */
+  const playing = useCallback(
+    (surah: number, event: Event) => (playable(surah) ? send(event) : cantPlay(surah)),
     [send, playable, cantPlay],
   );
+  const play = useCallback((surah: number) => playing(surah, { type: "playSurah", surah, now: Date.now() }), [playing]);
   const toggle = useCallback(() => {
-    if (!state.playing && !playable(state.surah)) return cantPlay(state.surah);
-    send({ type: "toggle", now: Date.now() });
-  }, [send, playable, cantPlay, state.playing, state.surah]);
+    const event = { type: "toggle", now: Date.now() } as const;
+    if (state.playing) send(event);
+    else playing(state.surah, event);
+  }, [send, playing, state.playing, state.surah]);
   // Playing on into a surah that can't play now, as at a surah's end with no connection when the next isn't on the
   // phone, the player opens it paused, and the note says why.
   const before = useRef(state);
@@ -148,13 +149,21 @@ export function Listen() {
     const back = BackHandler.addEventListener("hardwareBackPress", () => (close(), true));
     return () => back.remove();
   }, [surahPage, covered, close]);
-  const playAyah = useCallback((ayah: number) => send({ type: "playAyah", ayah, now: Date.now() }), [send]);
+  // Read when an ayah is tapped, so the ayat keep one tap as what can play changes, and don't draw again.
+  const latest = useRef({ playing, surah: state.surah });
+  latest.current = { playing, surah: state.surah };
+  const playAyah = useCallback(
+    (ayah: number) => latest.current.playing(latest.current.surah, { type: "playAyah", ayah, now: Date.now() }),
+    [],
+  );
   const choose = useCallback(
     (match: Match) => {
       setSheet(null);
-      if (match.kind !== "surah" && match.reciter !== state.reciter) send({ type: "switchReciter", reciter: match.reciter });
-      if (match.kind === "pair") send({ type: "playSurah", surah: match.surah, now: Date.now() });
-      if (match.kind === "surah") play(match.surah);
+      if (match.kind !== "surah" && match.reciter !== state.reciter) {
+        send({ type: "switchReciter", reciter: match.reciter });
+        // Whether another voice's surah can play now isn't known here: the rules leave it alone if it can't.
+        if (match.kind === "pair") send({ type: "playSurah", surah: match.surah, now: Date.now() });
+      } else if (match.kind !== "reciter") play(match.surah);
     },
     [send, play, state.reciter],
   );
