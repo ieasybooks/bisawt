@@ -215,7 +215,8 @@ export function Dial({
       lang,
       SURAHS[n - 1]![lang],
       t(lang, "surahNumber", { n }),
-      n === surah ? t(lang, playing ? "reciting" : "paused") : !playable(n) && t(lang, "needsNet"),
+      n === surah && t(lang, playing ? "reciting" : "paused"),
+      !playable(n) && t(lang, "needsNet"),
     );
   /**
    * Turns the dial `by` surahs from where it is headed. iOS says where it lands only if told: VoiceOver reads
