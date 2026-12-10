@@ -60,7 +60,7 @@ test("the dial is one control to screen readers and the keyboard, which turn it 
   await page.keyboard.press("ArrowDown");
   await expect(dial(page)).toHaveAttribute("aria-valuetext", "Ali 'Imran, Surah 3");
   // It stays where the keys left it, past the four seconds after which a finger's turn goes back.
-  await page.waitForTimeout(4500);
+  await page.waitForTimeout(6000);
   await expect(dial(page)).toHaveAttribute("aria-valuetext", "Ali 'Imran, Surah 3");
   await page.keyboard.press("Enter");
   await expect(ring(page)).toContainText("of 200");

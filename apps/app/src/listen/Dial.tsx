@@ -80,6 +80,12 @@ export function Dial({
   const [middle, setMiddle] = useState(surah);
   /** Where the dial is headed: the surah it rests on once still. A screen reader's swipe or a key steps on from it. */
   const aim = useRef(surah);
+  /** The same, as the web's screen readers are told it: the middle would name every surah a glide passes. */
+  const [aimed, setAimed] = useState(surah);
+  const aimAt = useCallback((n: number) => {
+    aim.current = n;
+    if (web) setAimed(n);
+  }, []);
   /** Turned by a screen reader or the keyboard: it stays where they left it rather than going back by itself. */
   const held = useRef(false);
   const [height, setHeight] = useState(0);
@@ -104,7 +110,7 @@ export function Dial({
     (n: number) => {
       stop();
       clearTimeout(timers.current.back);
-      aim.current = n;
+      aimAt(n);
       const from = offset.current;
       const distance = (n - 1) * row - from;
       if (Math.abs(distance) < 1) return;
@@ -164,7 +170,7 @@ export function Dial({
           }
           // A glide's own scrolling. (A phone reports it a frame or two late, so it can't be told by its offset.)
           if (frame.current) return;
-          aim.current = n;
+          aimAt(n);
           setSnapping(true);
           clearTimeout(timers.current.back);
           settle();
@@ -259,8 +265,8 @@ export function Dial({
             tabIndex: active ? 0 : -1,
             "aria-valuemin": 1,
             "aria-valuemax": SURAHS.length,
-            "aria-valuenow": middle,
-            "aria-valuetext": about(middle),
+            "aria-valuenow": aimed,
+            "aria-valuetext": about(aimed),
             "aria-orientation": "vertical",
             ...keys,
           }
