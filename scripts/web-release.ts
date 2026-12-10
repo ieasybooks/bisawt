@@ -34,7 +34,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { PAGES } from "../apps/app/src/about/texts";
-import { LANGS, t, type Lang } from "../apps/app/src/i18n";
+import { dirOf, LANGS, t, type Lang } from "../apps/app/src/i18n";
 import { iconTags, missingTags, surahPicture } from "../apps/app/src/pages";
 import { paths, SITE } from "../apps/app/src/paths";
 import { AUDIO_BASE } from "../apps/app/src/player/config";
@@ -128,7 +128,7 @@ export function missingPage(lang: Lang): string {
     "a { margin-top: 14px; color: inherit; }",
   ].join("\n");
   return [
-    `<!DOCTYPE html><html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charSet="utf-8"/>`,
+    `<!DOCTYPE html><html lang="${lang}" dir="${dirOf(lang)}"><head><meta charSet="utf-8"/>`,
     '<meta name="viewport" content="width=device-width, initial-scale=1"/>',
     missingTags(lang),
     iconTags,
