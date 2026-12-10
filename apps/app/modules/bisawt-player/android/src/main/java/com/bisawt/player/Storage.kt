@@ -18,6 +18,7 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheEvictor
 import androidx.media3.datasource.cache.CacheSpan
 import androidx.media3.datasource.cache.CacheWriter
+import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -97,6 +98,18 @@ internal class Storage(context: Context, changed: () -> Unit) {
     return digest.digest().joinToString("") { "%02x".format(it) }
   }
 
+  /**
+   * Marks a downloaded surah as checked against the catalog's checksum, in the cache's own index, which goes with its
+   * bytes, unless they went while it was checked. Blocks.
+   */
+  fun markChecked(audio: SurahAudio) {
+    if (downloaded.isCached(audio.file, 0, audio.bytes))
+      downloaded.applyContentMetadataMutations(audio.file, ContentMetadataMutations().set(CHECKED, audio.sha256))
+  }
+
+  /** Whether a downloaded surah was checked against the catalog's checksum. */
+  fun checked(audio: SurahAudio) = downloaded.getContentMetadata(audio.file).get(CHECKED, null as String?) == audio.sha256
+
   /** Copies a downloaded surah into the surahs played, where it goes in its turn. Blocks. */
   fun keepDownloaded(audio: SurahAudio) =
     CacheWriter(CacheDataSource.Factory().setCache(streamed).setUpstreamDataSourceFactory(fromDownloads).createDataSource(), spec(audio), null, null)
@@ -106,6 +119,11 @@ internal class Storage(context: Context, changed: () -> Unit) {
   fun forgetStreamed(audio: SurahAudio) = streamed.removeResource(audio.file)
 
   private fun spec(audio: SurahAudio) = DataSpec.Builder().setUri(Uri.parse(audio.file)).setKey(audio.file).build()
+
+  private companion object {
+    /** The checksum a downloaded surah was found to have. */
+    const val CHECKED = "bisawt-checked-sha256"
+  }
 }
 
 /** Says when a surah may have come onto the phone, or left it. */

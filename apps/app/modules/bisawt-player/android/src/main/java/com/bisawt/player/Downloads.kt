@@ -51,8 +51,6 @@ internal class Downloads(
   private val later = HashSet<String>()
   /** Reciters whose download stopped, while their surahs move. */
   private val stopping = HashSet<String>()
-  /** Surahs that came down and are being checked, by file. */
-  private val checking = HashSet<String>()
 
   val manager =
     DownloadManager(context, storage.database, storage.downloaded, storage.downloading, Runnable::run).apply {
@@ -64,6 +62,7 @@ internal class Downloads(
             // Downloads left unfinished go on when the player starts again, and the surahs a downloaded reciter lacks
             // are asked for again, as a staying reciter's new ones the server couldn't give the last time.
             if (addMissing() || currentDownloads.isNotEmpty()) carryOn()
+            checkUnchecked()
             retry()
             arrange()
             refresh()
@@ -122,7 +121,7 @@ internal class Downloads(
   }
 
   /** Whether a surah came down whole and checked. */
-  fun has(audio: SurahAudio) = audio.file !in checking && manager.downloadIndex.getDownload(audio.file)?.state == Download.STATE_COMPLETED
+  fun has(audio: SurahAudio) = manager.downloadIndex.getDownload(audio.file)?.state == Download.STATE_COMPLETED && storage.checked(audio)
 
   fun connectionChanged(kind: String) {
     if (kind != "offline") retry()
@@ -166,6 +165,13 @@ internal class Downloads(
   // The service keeps the downloads going with the app closed; in the background Android may refuse to start it.
   private fun carryOn() = runCatching { DownloadService.start(context, DownloadsService::class.java) }
 
+  /** Surahs that came down but weren't checked, as when Android ended the player during a check, are checked now. */
+  private fun checkUnchecked() {
+    manager.downloadIndex.getDownloads(Download.STATE_COMPLETED).use {
+      while (it.moveToNext()) if (surah(it.download)?.let(storage::checked) == false) check(it.download)
+    }
+  }
+
   /** Surahs a lost connection failed go on once it's back, or when the player starts again. */
   private fun retry() {
     val failed = ArrayList<DownloadRequest>()
@@ -174,15 +180,18 @@ internal class Downloads(
     if (failed.isNotEmpty()) carryOn()
   }
 
-  /** A surah may come down as other bytes than the catalog's: it's fetched again, and the third time the server can't give it. */
+  /**
+   * A surah may come down as other bytes than the catalog's: it's fetched again, and the third time the server can't
+   * give it. One that checks out is marked so with its bytes, which outlasts the player.
+   */
   private fun check(download: Download) {
     val audio = surah(download) ?: return
-    checking += audio.file
     files.execute {
       val good = runCatching { storage.downloadedSha256(audio) == audio.sha256 }.getOrDefault(false)
-      main.post { checking -= audio.file }
-      if (good) main.post(settled)
-      else
+      if (good) {
+        runCatching { storage.markChecked(audio) }
+        main.post(settled)
+      } else
         main.post {
           val times = (mismatches[audio.file] ?: 0) + 1
           mismatches[audio.file] = times
