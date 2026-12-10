@@ -122,6 +122,19 @@ test("the sitemap lists every page, which answers without a redirect; robots.txt
   expect([picture.status(), header(picture, "content-type")]).toEqual([200, "image/png"]);
 });
 
+test("every page, the not-found one too, names the site's icons, which are served as pictures", async ({ request }) => {
+  const types = { "/favicon.ico": "image/vnd.microsoft.icon", "/favicon.svg": "image/svg+xml", "/apple-touch-icon.png": "image/png" };
+  for (const path of ["/ar", "/en/alafasy/al-kahf", "/en/terms", "/ar/listen"]) {
+    const page = await (await request.get(path)).text();
+    const named = [...page.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]* href="([^"]+)"/g)].map((m) => m[1]);
+    expect(named.sort(), path).toEqual(Object.keys(types).sort());
+  }
+  for (const [path, type] of Object.entries(types)) {
+    const icon = await request.get(path);
+    expect([icon.status(), header(icon, "content-type")], path).toEqual([200, type]);
+  }
+});
+
 /** Opens `path` once its page has come alive, gathering what the browser complains of: Content-Security-Policy violations and errors. */
 async function visit(page: Page, path: string): Promise<string[]> {
   const complaints: string[] = [];

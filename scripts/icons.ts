@@ -13,6 +13,7 @@
 //   the middle 72 dp of its 108, sharing one monochrome layer for themed icons.
 // - apps/app/assets/launch.png and launch-dark.png: the launch screen's word.
 // - The media notification's small icon, in bisawt-player's resources.
+// - apps/app/public: the web's favicons and the home screen icon iOS takes.
 //
 //   bun scripts/icons.ts
 import { glyphOutlines } from "@bisawt/justify/harfbuzz";
@@ -231,6 +232,25 @@ function picture({ size, frame = size, ground: g, ink, width = WIDTH, drop = DRO
   return png;
 }
 
+/** An .ico of PNGs, which every browser reads. */
+function ico(pngs: { size: number; png: Uint8Array }[]): Buffer {
+  const header = Buffer.alloc(6 + 16 * pngs.length);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(pngs.length, 4);
+  let offset = header.length;
+  pngs.forEach(({ size, png }, i) => {
+    const entry = 6 + 16 * i;
+    header.writeUInt8(size % 256, entry);
+    header.writeUInt8(size % 256, entry + 1);
+    header.writeUInt16LE(1, entry + 4);
+    header.writeUInt16LE(32, entry + 6);
+    header.writeUInt32LE(png.length, entry + 8);
+    header.writeUInt32LE(offset, entry + 12);
+    offset += png.length;
+  });
+  return Buffer.concat([header, ...pngs.map(({ png }) => Buffer.from(png))]);
+}
+
 // ---------------------------------------------------------------------------
 // What the apps and the site take
 
@@ -396,10 +416,50 @@ function notification() {
     );
 }
 
+/** The favicon's ب, as a share of its side: about as wide as the icon's word. */
+const FAVICON_BA = 0.62;
+const FAVICON_CORNER = 0.22;
+
+/** The favicon as SVG, from the same outlines and with the same glow, `side` units wide. */
+function faviconSvg(side = 64) {
+  const glow = INKS.night.glow;
+  const rgba = ([r, g, b, a]: Rgba) => `rgba(${r},${g},${b},${a})`;
+  const d = (outline: Outline) => pathData(outline, FAVICON_BA * side, side / 2, side / 2, 3);
+  const stops = GROUNDS.night.stops.map(([offset, colour]) => `<stop offset="${offset}" stop-color="${colour}"/>`).join("");
+  const blur = (b: number, i: number) =>
+    `<filter id="g${i}" x="-2" y="-2" width="5" height="5"><feGaussianBlur stdDeviation="${(b / 2) * (side / 1024)}"/></filter>`;
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}">`,
+    `<defs><linearGradient id="sky" x2="0" y2="1">${stops}</linearGradient>${glow.blurs.map(blur).join("")}</defs>`,
+    `<rect width="${side}" height="${side}" rx="${FAVICON_CORNER * side}" fill="url(#sky)"/>`,
+    `<path fill="${rgba(INKS.night.body)}" d="${d(BA.body)}"/>`,
+    ...glow.blurs.map((_, i) => `<path fill="${rgba(glow.colour)}" filter="url(#g${i})" d="${d(BA.dot)}"/>`),
+    `<path fill="${rgba(INKS.night.dot)}" d="${d(BA.dot)}"/>`,
+    "</svg>\n",
+  ].join("");
+}
+
+/**
+ * The site's icons, on the night sky, as the phones' Sky icon by night. In a browser's tab, 16 px, the word
+ * is a smudge, so the favicons (16, 32 and 48 px, and SVG) carry the ب with its lit dot, with their corners
+ * rounded, as browsers show them bare. A page added to an iPhone's home screen gets the whole icon, 180 px,
+ * which iOS rounds itself.
+ */
+function web() {
+  const sizes = [16, 32, 48].map((size) => ({
+    size,
+    png: picture({ size, ...LOOKS.night, mark: BA, width: FAVICON_BA, drop: 0, corner: FAVICON_CORNER }),
+  }));
+  write("public/favicon.ico", ico(sizes));
+  write("public/favicon.svg", faviconSvg());
+  write("public/apple-touch-icon.png", picture({ size: 180, ...LOOKS.night }));
+}
+
 if (import.meta.main) {
   ios();
   android();
   launch();
   notification();
+  web();
   console.log("icons drawn");
 }

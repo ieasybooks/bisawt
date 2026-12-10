@@ -142,5 +142,23 @@ export function headTags(page: WebPage): string {
 export const unlistedTags = (lang: Lang, surah: number) =>
   `<title>${escape(`${SURAHS[surah - 1]![lang]} · ${t(lang, "appName")}`)}</title>${meta("name", "robots", "noindex")}`;
 
+/**
+ * The site's icons (scripts/icons.ts), the same in every page's head: the SVG where the browser takes one, the
+ * .ico elsewhere (its size steers Chrome to the SVG), and the picture iOS puts on the home screen.
+ */
+export const ICONS = [
+  { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
+  { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+  { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+] as const;
+
+const attributes = (tag: Record<string, string>) =>
+  Object.entries(tag)
+    .map(([name, value]) => `${name}="${escape(value)}"`)
+    .join(" ");
+
+/** ICONS as the tags of a page written as text. */
+export const iconTags = ICONS.map((icon) => `<link ${attributes(icon)}/>`).join("");
+
 /** The head of the page for an address that names none, which search engines leave out. */
 export const missingTags = (lang: Lang) => `<title>${escape(missingTitle(lang))}</title>${meta("name", "robots", "noindex")}`;

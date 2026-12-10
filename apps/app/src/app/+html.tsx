@@ -1,5 +1,6 @@
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
 import type { ReactNode } from "react";
+import { ICONS } from "../pages";
 import { STATIC_SKY } from "../theme/sky";
 
 // The document around every web page, rendered ahead of time (web only). The
@@ -20,6 +21,9 @@ export default function Root({ children }: { children: ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <ScrollViewStyleReset />
         <style dangerouslySetInnerHTML={{ __html: css }} />
+        {ICONS.map((icon) => (
+          <link key={icon.href} {...icon} />
+        ))}
         {headNodes}
       </head>
       <body {...bodyAttributes}>

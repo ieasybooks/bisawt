@@ -35,7 +35,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { dirname, join, relative, sep } from "node:path";
 import { PAGES } from "../apps/app/src/about/texts";
 import { LANGS, t, type Lang } from "../apps/app/src/i18n";
-import { missingTags, surahPicture } from "../apps/app/src/pages";
+import { iconTags, missingTags, surahPicture } from "../apps/app/src/pages";
 import { paths, SITE } from "../apps/app/src/paths";
 import { AUDIO_BASE } from "../apps/app/src/player/config";
 import { gradientOf, STATIC_SKY, STOPS } from "../apps/app/src/theme/sky";
@@ -123,6 +123,7 @@ export function missingPage(lang: Lang): string {
     `<!DOCTYPE html><html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charSet="utf-8"/>`,
     '<meta name="viewport" content="width=device-width, initial-scale=1"/>',
     missingTags(lang),
+    iconTags,
     `<style>\n${css}\n</style></head><body>`,
     `<h1>${t(lang, "notFound")}</h1><p>${t(lang, "notFoundNote")}</p><a href="${paths.listen(lang)}">${t(lang, "toListen")}</a>`,
     "</body></html>\n",
