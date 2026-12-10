@@ -284,5 +284,20 @@
     "name": { "ar": "عبد البارئ محمد", "en": "Abdulbari Muhammad" },
     "style": "murattal"
   },
-  { "id": "amer", "recitation": "ahmad-amer/r1", "name": { "ar": "أحمد عامر", "en": "Ahmad Amer" }, "style": "murattal" }
+  { "id": "amer", "recitation": "ahmad-amer/r1", "name": { "ar": "أحمد عامر", "en": "Ahmad Amer" }, "style": "murattal" },
+  { "id": "islam-sobhi", "qua": "islam_sobhi_way2quran", "name": { "ar": "إسلام صبحي", "en": "Islam Sobhi" }, "style": "murattal" },
+  { "id": "baleela", "recitation": "bandar-baleela/r1", "name": { "ar": "بندر بليلة", "en": "Bandar Baleela" }, "style": "murattal" },
+  { "id": "nabil-rifai", "recitation": "nabil-rifai/r1", "name": { "ar": "نبيل الرفاعي", "en": "Nabil Al-Rifai" }, "style": "murattal" },
+  {
+    "id": "haneef",
+    "recitation": "abdulwadood-haneef/r1",
+    "name": { "ar": "عبد الودود حنيف", "en": "Abdulwadood Haneef" },
+    "style": "murattal"
+  },
+  {
+    "id": "ibrahim-dosari",
+    "recitation": "ibrahim-dosari/r2",
+    "name": { "ar": "إبراهيم الدوسري", "en": "Ibrahim Al-Dosari" },
+    "style": "murattal"
+  }
 ]
