@@ -2,11 +2,13 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { compare, mapTime, repeatedPasses, unshared } from "./sameRecording.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "same-recording-"));
 afterAll(() => rmSync(dir, { recursive: true }));
+// ffmpeg encodes and decodes every file here, which takes seconds on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 /** 40 s of noise in bursts, as speech comes in phrases, the same for the same seed; `delay` seconds of silence before it. */
 function recording(name: string, { seed = 1, delay = 0, kbps = 128 } = {}): string {

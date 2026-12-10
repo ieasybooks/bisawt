@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, expect, it } from "vitest";
+import { afterAll, expect, it, vi } from "vitest";
 import { fileProblems, scanMp3 } from "./mp3.ts";
 import { reencoded, reencoding } from "./reencode.ts";
 import { compare } from "./sameRecording.ts";
@@ -11,6 +11,8 @@ import { served } from "./serve.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "reencode-"));
 afterAll(() => rmSync(dir, { recursive: true }));
+// ffmpeg encodes and decodes every file here, which takes seconds on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 it("re-encodes a variable bitrate to a constant one players all decode alike, the same bytes each time", async () => {
   const source = join(dir, "source.mp3");
