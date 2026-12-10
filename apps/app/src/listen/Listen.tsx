@@ -26,6 +26,7 @@ import { Dial } from "./Dial";
 import { Header } from "./Header";
 import { useNote, usePlayable } from "./recitation";
 import { Ring } from "./Ring";
+import { stoppedOffline } from "./stopped";
 import { SwipeBack } from "./SwipeBack";
 import { footPadding } from "./ringInks";
 
@@ -131,9 +132,8 @@ export function Listen() {
   useEffect(() => {
     const was = before.current;
     before.current = state;
-    const moved = was.surah !== state.surah || was.reciter !== state.reciter;
-    if (was.playing && !state.playing && moved && !playable(state.surah)) cantPlay(state.surah);
-  }, [state, playable, cantPlay]);
+    if (stoppedOffline(was, state, pathname, playable)) cantPlay(state.surah);
+  }, [state, playable, cantPlay, pathname]);
   // On a wide screen the ayat are open already, and the address follows them once it is a surah's.
   const open = useCallback(() => {
     if (!isSurahPath(pathname)) router.push(paths.surah(lang, state.reciter, state.surah));
