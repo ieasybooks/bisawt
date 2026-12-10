@@ -1761,3 +1761,277 @@ Mac's folder) serving three catalogs that each give a downloaded reciter
   them there); `cases.json` has five more cases and no changed rule; the
   native module is unchanged. Each phone's `catalog.json` now holds the
   catalog as a string with who stays through it.
+
+# Run 3: the whole app
+
+The last of the three runs over the whole app before the car, with both
+additions, from `feat/v1` at `125c2e0` (run 2 and its review merged). It
+carried out the lead's decision on the question run 2 left for the owner,
+weighed the four nits the review of run 2 left, took up what three survey
+agents found across the native players, the screens and packages, and the
+site and scripts, and checked the whole app on the Mac's simulator and
+emulator. `scripts/catalog/` was left alone.
+
+## Baseline
+
+- `bun run check`: typecheck and 345 tests pass; prettier is clean.
+- Playwright on the dev server: 44 runs pass and 8 are skipped; the hosting
+  checks: 20 pass, 2 are skipped.
+- Kotlin: 88 tests. Swift: 12 tests.
+
+## The problems
+
+### Hidden links
+
+- A phone kept a catalog only once it fetched one from our storage that
+  differed from the copy the app ships (`Library.swift:43-53`,
+  `CatalogStore.kt:53-57`), so whether an app update's copy replaced the one
+  played hung on whether our storage had ever changed. A bug, below.
+- Android said twice what a download keeps: the reciter's `recordings` for a
+  removal and a download's surah, and `files()`, every file either catalog
+  names, for what a new catalog removes (`Downloads.catalogChanged`). The two
+  agree only while no reciter's file is another's.
+- Android read a download's reciter back from its data by hand in eleven
+  places, and named the settings file the place, the favourites and the
+  downloads share in three classes.
+- iOS named a surah's part and ranges files by hand beside `Files`; the
+  downloads' tidy-up and the cache's eviction each read a file's checksum
+  back by dropping its extension, so a change to how a file is named would
+  have the tidy-up delete every download. Whether a surah is downloaded was
+  asked three ways, one in the library; three tries were `< 3` and `>= 3`.
+- iOS told the screens of a new catalog twice, as a new catalog and as a
+  change of the surahs on the phone: a copy of the screens' store's rule
+  that a new catalog is both (`src/player/index.ts`).
+- The ⋯ sheet kept its own copy of the rules' test for a sleep timer that
+  has run out (`Menu.tsx:118-128`, `index.ts:101`).
+- The live check's page checks ran only after a deploy, and nothing ran them
+  before it: a change they disagreed with, say how a page writes its
+  canonical link, passed the hosting checks and failed once the site had
+  changed.
+- `dev-audio.ts` copied the bucket's address that `AUDIO_BASE` falls back to.
+
+### Needless links
+
+- The listen page took the downloads' status only to hand it to the
+  Downloads sheet and to tell the ⋯ sheet whether to offer it, so each
+  progress report (twice a second on iOS, each second on Android) drew the
+  whole page again, dial and ayat included.
+
+### Surplus
+
+- `blend`, `Track`, `NativePlayer`, justify's `Feature`, and the Quran
+  extract's `DIGITALKHATT`, `TEXT_DIR` and `QPC`, exported for their own
+  files.
+
+### Special cases
+
+- Goes: playing an ayah, and a search result in the voice playing, skipped
+  the check that a tap on the dial or the ring makes (a bug, below).
+- Kept, the system's: keeping the shipped catalog at a launch with no
+  record (the requirement); the screens' check before a tap that would play,
+  now one function.
+
+### Comments
+
+- False: who starts each player (iOS also from the downloads it wakes the
+  app for, Android also from the downloads' service); Android's "one
+  writer" of the surahs played; `Locked` guarding only what the JavaScript
+  thread reads; `Rules.swift` porting only `step`; the Worker's revalidate
+  rule set on unchanging files, which is Cloudflare's own default.
+
+### Tests
+
+- The Swift cases applied a JSON Patch two ways: the staying cases passed
+  the value whatever the operation.
+- The web player's check that the same state tells nothing didn't check the
+  state's identity, which is what React reads.
+
+## The fixes
+
+- **A phone keeps the catalog it plays from its first launch on**, as the
+  lead decided: the first launch, or one whose kept file the app can't read,
+  keeps the shipped catalog with nobody staying. After an app update the
+  phone plays the catalog it kept until it reaches our storage, then takes
+  what changed as before, and a downloaded reciter stays on his surahs while
+  his new files come. No rule changed: who stays, the file he stays for and
+  the catalog played with him are the staying cases' as before; what changed
+  is when each phone writes its record, so no case was added.
+  - The first problem above.
+- **Every tap that would play the surah in hand goes through one check**
+  (`playing` in `Listen.tsx`), which sends it or says why it can't play.
+  The ayat read it as they're tapped, so they keep one tap and don't draw
+  again each time what can play changes (the review's catch).
+  - The skipped check.
+- **Android's downloads ask a download's own reciter's recordings**, and
+  `files()` goes; one accessor reads a download's reciter; `settings()` names
+  the settings file.
+- **iOS's `Files` names a surah's three files, reads the checksum back and
+  says whether a surah is downloaded**; the downloads name their tries.
+- **iOS tells a new catalog once.**
+- **The Downloads sheet and the ⋯ sheet hear the downloads**, not the
+  listen page.
+- **The rules export `timerDone`**, which `step` and the ⋯ sheet read.
+- **The hosting checks run the live check's page checks** against the
+  release under `wrangler dev`, through Bun, as the live check is run
+  (Playwright's loader can't read the catalog's JSON it imports). The
+  recording it asks our storage for stays the live check's alone.
+- **`config.ts` names `BUCKET`**, which `AUDIO_BASE` and the stand-in read.
+- **The web player keeps its state when the rules give the same one**
+  (the review's third nit, below).
+- **Comments, surplus and the Swift patch** as listed.
+
+## Bugs the checks found
+
+Each in its own commit:
+
+- **An app update could cost a downloaded reciter his files**, on a phone
+  that had never kept a catalog because our storage's matched the one
+  shipped: the update launched onto its own copy with nobody staying, and
+  iOS's tidy-up removed his old files (Android fetched the new ones), so
+  offline his surahs needed a connection. The lead's decision, above.
+- **Tapping an ayah of a surah that can't play now did nothing and said
+  nothing**, and a search result pairing a surah with the reciter playing
+  skipped the check the same way; the lit ayah dipped as if it played. Now
+  the note says the surah needs a connection, as the dial and the ring do.
+- **Android backed up its kept catalog** (found by the review): the record
+  was in `filesDir`, which Auto Backup restores to a new phone, while the
+  surahs it says are on the phone are in `noBackupFilesDir` and don't come
+  back; with a record on every phone from its first launch, a restored phone
+  would start from an old catalog and a staying reciter with no files. It is
+  in `noBackupFilesDir` now, as iOS keeps its own out of backups.
+
+## The review of run 2: its nits
+
+- **A "done" mark iOS never clears** (`Downloads.swift`): left. Apple's
+  header for `URLSessionDidFinishEventsForBackgroundURLSession:` says the
+  session delegate gets it after the app received
+  `handleEventsForBackgroundURLSession`, so each mark is matched by its wake
+  in the same process, and the marks live in memory only. A rule for a
+  sequence iOS doesn't produce would be a special case of its own.
+- **The whole catalog rewritten on the main thread at each change in who
+  stays**: measured. The write is the cheap part (5 to 38 ms for 3.6 MB on
+  the JVM); the time is the three JSON passes that work out the catalog
+  played with a staying reciter (`surahsOf`, `withStaying`, `parseCatalog`,
+  about 500 ms warm on the JVM). On the main thread, in the update check
+  below: iOS Simulator 221 ms to start staying and 22 ms to stop; the
+  Android emulator 1,186 ms and 118 ms. It happens only when a refreshed
+  catalog changes a downloaded reciter's files, twice. Left, for the lead:
+  the fix is the take's work off the main thread on both phones (who stays
+  worked out on the main thread, the record built and written on the
+  catalog's own thread, taken on the main thread only if nothing was taken
+  meanwhile), a change to the staying flow's threading that wants its own
+  check on both phones.
+- **`state = next.state` when the values are the same** (`web.ts`): done.
+- **An old-format `catalog.json` and a leftover `staying.json`**: the first
+  is now replaced at the first launch of a build with this run's fix, since
+  it can't be read as a record and the shipped catalog is kept in its place.
+  `staying.json`, on the development phones that had one, is never read and
+  is left: deleting it would be code for those phones alone.
+
+## Check: a review of the run
+
+A fresh subagent read this run's diff, commit by commit, and walked the
+first-launch fix through a first launch, a kept file in the old form, an app
+update offline then online, and a disk that can't be written. It found no
+bug in twelve of the commits. Theirs, done: the ayat drawing again with each
+change in what can play, and the backed-up record, above. Theirs, said
+here: removing `files()` removes a download in two cases it was kept before,
+a reciter renamed with his files' paths kept, and a file one reciter shares
+with another; neither is in the catalog the builder writes. And for the
+lead, below: an app update whose catalog check refuses an entry the kept
+catalog has.
+
+## Check: the phones
+
+On the Mac, Release builds of this branch (with two timing logs added to the
+Mac's copy only), against the stand-in bucket of run 2 serving two catalogs:
+`a`, the catalog the app ships, and `b`, which gives Hudhaifi a new
+Al-Fatiha (another recording's whole entry, 0:51 against his 1:02). Build B
+is build A with `b` as its shipped catalog, installed over A.
+
+- iOS Simulator, in Arabic: A's first launch kept `a` with nobody staying
+  (21 ms). With Hudhaifi downloaded (114 files) and the stand-in stopped
+  (the simulator follows the Mac's network, so it can't go offline), B
+  launched on the kept `a`, his old Al-Fatiha still on the phone, and played
+  it ("0:05 of 1:02"). The stand-in back, serving `b`: the catalog was taken
+  with him staying, his new file came in a moment later, he took it, and his
+  old file went; Al-Fatiha then showed 0:51.
+- Android emulator, in English: the same, offline in airplane mode: the
+  first launch kept `a` (104 ms); B launched on the kept `a`, the picker
+  showed only Hudhaifi able to play Al-Fatiha, and it played from the phone.
+  Back online, with his new file held back 30 s by the stand-in, the kept
+  record was `b` with him staying on his surahs; once the file was in, `b`
+  with nobody staying, his old Al-Fatiha gone from Media3's index and the
+  new one in, and the player went on into Al-Baqarah from the phone.
+- The whole app. Android in English: the listen page and the dial, the
+  ayat page lit and following, the ⋯ sheet (the sleep timer and its cancel,
+  Light, Downloads, Share), the reciter picker offline, search (a pair
+  played); in Arabic: the listen page, the ayat page, the ⋯ sheet, Downloads
+  and About; the icon in the app drawer. iOS in Arabic: the listen page, the
+  ayat page lit and following, the picker, the ⋯ sheet (Dark, the sleep
+  timer, About), the icon on the home screen; in English: the dial (a browse
+  glides back), search (a pair played), Share with its link's preview. On
+  Android, offline: Al-Ikhlas played on into Al-Falaq, fetched ahead, which
+  ended into An-Nas, opened paused and dimmed; tapping the ring and tapping
+  one of its ayat each said "An-Nas needs an internet connection" (the
+  second is this run's fix). Android brought back An-Nas's ayat page after
+  its process was killed in the background. Nothing looked or behaved
+  wrong. Screenshots: `~/.cache/bisawt/shots/untangle-3/`.
+
+## Left as they are, or for the owner
+
+- **The staying take's main-thread time**, above: for the lead.
+- **An app update whose catalog check is stricter** (the review's): a
+  launch reads the kept catalog with the new app's `parseCatalog`, which
+  leaves out a reciter it finds broken, and iOS's tidy-up at that launch
+  removes every file of a downloaded reciter neither catalog lists, offline
+  too; he downloads again once our storage gives a catalog with him. Android
+  keeps his downloads until a fetched catalog says he's gone. This was so
+  before for a phone that had fetched a catalog; keeping one from the first
+  launch makes it every phone's. A check added to the catalog wants either
+  the shipped copy's entry for a reciter the kept catalog loses, or a tidy-up
+  that waits for a fetched catalog: for the lead, with the first such check.
+- **The ring and the page before a surah's first word**: with the player at
+  the start of a surah whose basmala begins after 0 ms (most do, by a few
+  tens of ms), the ring says "Ayah 1 of N" while the ayat page lights the
+  basmala. Whether the ring should say "Basmala" there is the owner's call;
+  the web check expects "Ayah 1".
+- **Android's Downloads sheet counts a download for every reciter whose
+  surah has its file**, by file: a test catalog that gave Hudhaifi another
+  reciter's file showed that reciter at 0%. The catalog's files are each a
+  reciter's own (`<reciter>/<surah>.<hash>.mp3`), so it can't happen.
+- The staying overlay that can't be read falls back to the fetched catalog
+  in `take` on both phones; both catalogs parsed before, so it can't fail.
+  iOS passes the staying surahs as JSON `Data`, Android as a map; both are
+  small.
+- The web lock screen takes its language from the page's `lang`, which the
+  Worker writes into a released page; on the dev server it can be Arabic on
+  an English page until the next event.
+- The Playwright checks keep off the bucket by `AUDIO_BASE` as their own
+  process sees it; a dev server started with another address isn't kept off.
+  Two sleeps in `web.spec.ts` (Skia kept off, 2 s; one of 1 s) and the
+  release's origin read from the environment rather than the export stay.
+- `spanOf` (the inverse of `ayahAt`) stays in `Ayat.tsx`; the alignment
+  test's scripts stay as run 2 recorded them; the Worker refuses a page that
+  doesn't start as the release checks it does.
+
+## Result
+
+- `bun run check`: typecheck and 345 tests pass, at every commit; prettier
+  is clean; `bun run web:build` writes the same 12 pages, 2 not-found pages
+  and 303 files.
+- Playwright on the dev server: 44 runs pass and 8 are skipped; the hosting
+  checks: 22 pass and 2 are skipped (the live check's on both projects),
+  and the new one fails with the live check's canonical link changed. The
+  web player's identity check fails without its fix.
+- Kotlin: 88 tests. Swift: 12 tests.
+- The phones, above. The two changes after the review (the ayat's one tap,
+  Android's record out of backups) were checked by the type check, the e2e
+  checks and Kotlin's build, not again on the phones.
+- Lines, all but the catalog builder (as run 2 counted them): code 13,787
+  before and 13,826 after, tests 3,785 and 3,804. Most of the code added is
+  the first-launch keep and what it says on both phones, and `Files`'
+  names; the tests added are the hosting check and the identity check.
+- The contract: `api.ts`, the native module and `cases.json` are unchanged;
+  `@bisawt/player` exports `timerDone`. A phone's `catalog.json` is now
+  written at its first launch.
