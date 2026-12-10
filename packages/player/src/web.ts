@@ -21,6 +21,20 @@ export type WebPlayer = {
 };
 
 /**
+ * The catalog as the rules read it on the web, which streams only: a surah can always try to play, and one that can't
+ * be fetched fails as it loads, and play loads it again.
+ */
+export function recordingsOf(source: Source): Recordings {
+  return {
+    get reciters() {
+      return source.reciters;
+    },
+    timing: source.recording,
+    playable: () => true,
+  };
+}
+
+/**
  * Starts the player from what it kept, or from nothing the first time. onChange hears of each new state, and
  * onPosition of where the player is in the surah's file, and its length: where it loads or seeks to, then the
  * playhead as it plays.
@@ -32,10 +46,8 @@ export function createWebPlayer(
   onChange: (state: State) => void,
   onPosition: (position: { ms: number; duration: number }) => void,
 ): WebPlayer {
-  // The web streams only, so a surah can always try to play: one that can't be fetched fails as it loads, and play
-  // loads it again.
-  const recordings = (): Recordings => ({ reciters: source.reciters, timing: source.recording, playable: () => true });
-  const launched = launch(kept, recordings());
+  const recordings = recordingsOf(source);
+  const launched = launch(kept, recordings);
   let state = launched.state;
   let ownPause = false;
   let shown = "";
@@ -75,8 +87,9 @@ export function createWebPlayer(
   const play = () => void audio.play()?.catch(() => audio.paused && send({ type: "interrupted" }));
 
   const send: WebPlayer["send"] = (event) => {
-    const next = step(state, event, recordings());
-    const changed = next.state !== state;
+    const next = step(state, event, recordings);
+    // As on the phones, by value: the rules may give a new state that is the same, as an interruption while paused.
+    const changed = next.state !== state && JSON.stringify(next.state) !== JSON.stringify(state);
     state = next.state;
     next.commands.forEach(run);
     if (changed) {

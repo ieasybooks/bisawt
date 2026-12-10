@@ -3,8 +3,8 @@
 // with no browser, so nothing here starts until a page runs in one.
 import { SURAHS, parseCatalog, type Reciter } from "@bisawt/catalog";
 import bundled from "@bisawt/catalog/catalog.json";
-import { launch, type Event, type Kept, type Recordings } from "@bisawt/player";
-import { createWebPlayer, type WebPlayer } from "@bisawt/player/web";
+import { launch, type Event, type Kept } from "@bisawt/player";
+import { createWebPlayer, recordingsOf, type Source, type WebPlayer } from "@bisawt/player/web";
 import Constants from "expo-constants";
 import { useSyncExternalStore } from "react";
 import type { Player, Position } from "./api";
@@ -46,14 +46,20 @@ function kept(): Kept | null {
 
 // The rules keep the player's reciter in the catalog.
 const reciter = (id: string) => reciters.find((r) => r.id === id)!;
-const recordings: Recordings = {
+const english = () => document.documentElement.lang.startsWith("en");
+const source: Source = {
   get reciters() {
     return reciters.map((r) => r.id);
   },
-  timing: (id, surah) => reciter(id).surahs[surah - 1]!,
-  playable: () => true,
+  recording: (id, surah) => {
+    const audio = reciter(id).surahs[surah - 1]!;
+    return { ...audio, url: `${AUDIO_BASE}/${audio.file}` };
+  },
+  track: (state) => {
+    const lang = english() ? "en" : "ar";
+    return { title: SURAHS[state.surah - 1]![lang], artist: reciter(state.reciter).name[lang] };
+  },
 };
-const english = () => document.documentElement.lang.startsWith("en");
 
 const browser = typeof window !== "undefined";
 let position: Position = { ms: 0, duration: 0 };
@@ -61,19 +67,7 @@ let position: Position = { ms: 0, duration: 0 };
 /** Made as this module runs in a browser, not while React reads it, since making it calls back. */
 const player: WebPlayer | null = browser
   ? createWebPlayer(
-      {
-        get reciters() {
-          return recordings.reciters;
-        },
-        recording: (id, surah) => {
-          const audio = reciter(id).surahs[surah - 1]!;
-          return { ...audio, url: `${AUDIO_BASE}/${audio.file}` };
-        },
-        track: (state) => {
-          const lang = english() ? "en" : "ar";
-          return { title: SURAHS[state.surah - 1]![lang], artist: reciter(state.reciter).name[lang] };
-        },
-      },
+      source,
       kept(),
       // Paused at the surah it opens on, a page would otherwise buffer megabytes of a recording nobody may play
       // (6.5 MB of Al-Baqarah in its first 15 seconds); it reads the file's header until a tap plays it.
@@ -121,7 +115,7 @@ async function refresh() {
 const storedFavourites = browser ? stored(FAVOURITES) : null;
 let favourites: readonly string[] = Array.isArray(storedFavourites) ? storedFavourites : [];
 
-const firstState = launch(null, recordings).state;
+const firstState = launch(null, recordingsOf(source)).state;
 const send = (event: Event) => player?.send(event);
 
 export const usePlayer: Player["usePlayer"] = () => {

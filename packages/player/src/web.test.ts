@@ -144,6 +144,13 @@ describe("web player", () => {
     expect(audio.paused).toBe(false);
   });
 
+  it("tells of a state only when it changed", () => {
+    const { player, saved } = setup();
+    player.send({ type: "interrupted" });
+    player.send({ type: "setSleep", sleep: { kind: "off" } });
+    expect(saved).toEqual([]);
+  });
+
   it("a pause from outside, such as a call, shows as paused", () => {
     const { audio, player } = setup();
     player.send({ type: "toggle", now: 0 });
