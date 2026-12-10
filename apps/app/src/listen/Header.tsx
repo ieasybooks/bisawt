@@ -6,6 +6,7 @@ import { useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View, type ViewInstance } from "react-native";
 import { t, type Lang } from "../i18n";
 import { SECONDARY, useTheme } from "../theme";
+import { spoken } from "../ui/a11y";
 import { captionSize, madinaName, madinaText, uiFont } from "../ui/fonts";
 import { BackIcon, ChevronIcon, DotsIcon, SearchIcon } from "../ui/icons";
 import { BAR_BUTTON, GUTTER } from "../ui/Page";
@@ -55,7 +56,7 @@ export function Header({
           tabIndex={reading ? -1 : 0}
           style={styles.who}
           accessibilityRole="button"
-          accessibilityLabel={`${t(lang, "chooseReciter")}: ${name}`}
+          accessibilityLabel={`${t(lang, "chooseReciter")}: ${spoken(lang, name, reciter && t(lang, reciter.style))}`}
         >
           <View>
             <Text style={[styles.name, { fontFamily: uiFont(lang, "medium"), color: ink }]} numberOfLines={1}>
@@ -73,7 +74,7 @@ export function Header({
         <Button label={t(lang, "back")} onPress={onClose} reachable={reading}>
           <BackIcon color={ink} rtl={lang === "ar"} />
         </Button>
-        <View style={styles.title}>
+        <View style={styles.title} accessible accessibilityRole="header" accessibilityLabel={spoken(lang, SURAHS[surah - 1]![lang], name)}>
           {lang === "ar" ? (
             <Text style={[styles.surah, { color: ink }]} numberOfLines={1}>
               {madinaName(SURAHS[surah - 1]!.ar)}
