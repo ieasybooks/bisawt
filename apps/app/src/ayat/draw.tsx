@@ -5,7 +5,7 @@
 import { AlphaType, Canvas, ColorType, Paragraph, Skia } from "@shopify/react-native-skia";
 import type { ReactNode } from "react";
 import { PixelRatio, Platform } from "react-native";
-import { setSurah } from "./layout";
+import { setSurah, type Block } from "./layout";
 import { Raster } from "./Raster";
 import { textAt, type DrawnLine } from "./skia";
 
@@ -21,10 +21,10 @@ const PITCH = 2;
 /** Lines in one canvas, so the tallest ayah at the largest text size never asks for a canvas taller than a phone draws. */
 const CANVAS_LINES = 12;
 
-/** `surah` set in a column `width` wide at `fontSize`, in `ink`. */
-export async function prepare(surah: number, width: number, fontSize: number, ink: string): Promise<Drawing> {
+/** `surah`, its `blocks` set in a column `width` wide at `fontSize`, in `ink`. */
+export async function prepare(surah: number, blocks: Block[], width: number, fontSize: number, ink: string): Promise<Drawing> {
   const text = await textAt(fontSize);
-  const setting = await setSurah(surah, width, text.shaper);
+  const setting = await setSurah(surah, blocks, width, text.shaper);
   const color = Skia.Color(ink);
   const pitch = PITCH * fontSize;
   const drawn = new Map<number, DrawnLine[]>();
@@ -51,11 +51,11 @@ export async function prepare(surah: number, width: number, fontSize: number, in
     };
   }
   // The same elements each time, so a block that only dims or lights isn't drawn again.
-  const blocks = new Map<number, ReactNode>();
+  const elements = new Map<number, ReactNode>();
   return {
     height,
     draw(i) {
-      const known = blocks.get(i);
+      const known = elements.get(i);
       if (known) return known;
       const canvases: ReactNode[] = [];
       const all = paragraphs(i);
@@ -71,7 +71,7 @@ export async function prepare(surah: number, width: number, fontSize: number, in
           </Canvas>,
         );
       }
-      blocks.set(i, canvases);
+      elements.set(i, canvases);
       return canvases;
     },
   };

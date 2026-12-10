@@ -85,11 +85,11 @@ const shapers = new WeakMap<Shaper, number>();
 let nextShaper = 0;
 
 /**
- * `surah` set in `width` with `shaper`. Settings are kept for the last few
- * surahs and sizes, so the ayat page opens at once on a surah the listen page
- * has already set.
+ * `surah`, its `blocks`, set in `width` with `shaper`. Settings are kept for
+ * the last few surahs and sizes, so the ayat page opens at once on a surah the
+ * listen page has already set.
  */
-export function setSurah(surah: number, width: number, shaper: Shaper): Promise<Setting> {
+export function setSurah(surah: number, blocks: Block[], width: number, shaper: Shaper): Promise<Setting> {
   if (!shapers.has(shaper)) shapers.set(shaper, nextShaper++);
   const id = `${surah}|${Math.round(width)}|${shapers.get(shaper)}`;
   const known = kept.get(id);
@@ -98,10 +98,8 @@ export function setSurah(surah: number, width: number, shaper: Shaper): Promise<
     kept.set(id, known);
     return known;
   }
-  const setting = loadAyat(surah).then((text) => measure(blocksOf(surah, text), width, shaper));
+  const setting = measure(blocks, width, shaper);
   kept.set(id, setting);
-  // A text that didn't load, as with no connection, is asked for again next time.
-  setting.catch(() => kept.get(id) === setting && kept.delete(id));
   if (kept.size > KEEP) kept.delete(kept.keys().next().value!);
   return setting;
 }

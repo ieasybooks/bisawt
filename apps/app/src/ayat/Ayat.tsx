@@ -8,7 +8,6 @@
 // chosen one, but on Android (Block).
 import { passes, type Pass, type Timing } from "@bisawt/catalog";
 import { keepAyahEnd } from "@bisawt/justify";
-import { loadAyat } from "@bisawt/quran";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import {
@@ -79,8 +78,7 @@ export function SetAhead({ surah }: { surah: number }) {
   const column = columnWidth(width);
   const fontSize = useTextSize(column);
   const { palette } = useTheme();
-  useDrawing(surah, web ? 0 : column, fontSize, palette.ink);
-  useEffect(() => void loadAyat(surah).catch(() => {}), [surah]);
+  useDrawing(surah, useBlocks(surah), web ? 0 : column, fontSize, palette.ink);
   return <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} />;
 }
 
@@ -129,14 +127,15 @@ export function Ayat({
   const [box, setBox] = useState({ width: 0, height: 0 });
   const column = columnWidth(box.width);
   const fontSize = useTextSize(column);
-  const blocks = useBlocks(surah) ?? NO_BLOCKS;
+  const loaded = useBlocks(surah);
+  const blocks = loaded ?? NO_BLOCKS;
   const recited = useMemo(() => timing && passes(timing), [timing]);
   const lit = Math.max(
     0,
     blocks.findIndex((b) => b.ayah === litBlock(surah, ayah, timing)),
   );
 
-  const drawn = useDrawing(surah, box.width > 0 ? column : 0, fontSize, palette.ink);
+  const drawn = useDrawing(surah, loaded, box.width > 0 ? column : 0, fontSize, palette.ink);
   /** The drawing on the page, which a drawing of a new size replaces only once the old has faded out. */
   const [shown, setShown] = useState<Drawn | null>(drawn);
   const drawing = shown?.surah === surah ? shown.drawing : null;
