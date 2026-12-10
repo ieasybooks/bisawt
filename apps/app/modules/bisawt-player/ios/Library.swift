@@ -103,12 +103,18 @@ final class Library: @unchecked Sendable {
     let changed = played.json != json
     // What stays is kept before the catalog it stays through: ended in between, the phone plays the catalog before
     // with the surahs these reciters stay on, which is what it played.
-    if let stay { try? stay.write(to: Self.keptStaying, options: .atomic) } else { try? FileManager.default.removeItem(at: Self.keptStaying) }
-    if next.json != fetched.wrapped.json { try? Data(next.json.utf8).write(to: Self.kept, options: .atomic) }
+    let stayKept = stay.map { (try? $0.write(to: Self.keptStaying, options: .atomic)) != nil } ?? Self.forget(Self.keptStaying)
+    // Without it, the catalog isn't kept either: the next launch plays the one before and fetches this one again.
+    if stayKept && next.json != fetched.wrapped.json { try? Data(next.json.utf8).write(to: Self.kept, options: .atomic) }
     fetched.wrapped = next
     stayingReciters = stay == nil ? [] : ids
     current.wrapped = played
     return changed
+  }
+
+  /// Removes a file, if it's there; says whether it's gone.
+  private static func forget(_ file: URL) -> Bool {
+    (try? FileManager.default.removeItem(at: file)) != nil || !FileManager.default.fileExists(atPath: file.path)
   }
 
   private static func read(_ data: Data, surahs: [Surah]) -> Read? {
