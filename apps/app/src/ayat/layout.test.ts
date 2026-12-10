@@ -26,3 +26,10 @@ test("a screen reader gets each ayah's letters whole, where the drawing writes a
   expect(first!.spoken).toContain("أَنزَلَ");
   expect(first!.spoken).not.toContain("\u034F");
 });
+
+test("a screen reader gets no hamza where the drawing has a madd sign on an alef", async () => {
+  const [, ...fatihah] = blocksOf(1, await loadAyat(1));
+  expect(fatihah.at(-1)!.text).toContain("ا\u034F\u0653");
+  expect(fatihah.at(-1)!.spoken).not.toContain("آ");
+  expect(fatihah.at(-1)!.spoken.normalize("NFC")).toBe(fatihah.at(-1)!.spoken);
+});

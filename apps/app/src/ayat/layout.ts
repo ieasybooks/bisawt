@@ -19,9 +19,10 @@ export type Block = { ayah: number; text: string; spoken: string };
  * The text as a screen reader gets it. DigitalKhatt writes a hamza or a mark
  * apart from its letter, behind a grapheme joiner («ا͏ٔ͏َ»), which keeps a
  * voice from reading the letter it makes (أ): without the joiners the two
- * join again.
+ * join again. The madd sign keeps its joiner: on its alef it would join into
+ * «آ», a hamza that isn't there («ٱلضَّا͏ٓلِّينَ» read as «ٱلضَّآلِّينَ»).
  */
-const speech = (text: string) => text.replace(/\u034F/g, "").normalize("NFC");
+const speech = (text: string) => text.replace(/\u034F(?!\u0653)/g, "").normalize("NFC");
 
 export function blocksOf(surah: number, text: readonly string[]): Block[] {
   const blocks = text.map((ayah, i) => ({ ayah: i + 1, text: withAyahEnd(ayah, i + 1), spoken: speech(ayah) }));
