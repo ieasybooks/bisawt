@@ -2,7 +2,6 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg from "react-native-svg";
 import { t, type Lang } from "../i18n";
 import { lineOf, MUTED, SECONDARY, useTheme } from "../theme";
-import { spoken } from "../ui/a11y";
 import { Arc } from "../ui/Arc";
 import { captionSize, FIXED_SCALE, uiFont } from "../ui/fonts";
 import { PauseIcon, PlayIcon } from "../ui/icons";
@@ -44,7 +43,7 @@ export function Ring({
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityLabel={t(lang, playing ? "pause" : "play")}
-        {...(Platform.OS === "web" ? { "aria-describedby": LINE_ID } : { accessibilityValue: { text: spoken(lang, ...line) } })}
+        {...(Platform.OS === "web" ? { "aria-describedby": LINE_ID } : { accessibilityValue: { text: line[0] } })}
         style={styles.ring}
         hitSlop={12}
       >
