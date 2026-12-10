@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { digits, t, type Lang } from "../i18n";
 import { ayahReached } from "../listen/recitation";
 import { alpha, MUTED, SECONDARY, useTheme } from "../theme";
+import { announce, spoken } from "../ui/a11y";
 import { captionSize, madinaName, madinaText, uiFont } from "../ui/fonts";
 import { useDismiss } from "../ui/dismiss";
 import { SearchIcon } from "../ui/icons";
@@ -44,6 +45,11 @@ export function Search({
   useEffect(() => {
     if (!open) setQuery("");
   }, [open]);
+  // A screen reader typing hears when nothing matches; the results themselves follow the field.
+  const none = query.trim() !== "" && matches.length === 0;
+  useEffect(() => {
+    if (none) announce(t(lang, "noResults"));
+  }, [none, lang]);
 
   if (!open) return null;
   const rtl = lang === "ar";
@@ -82,9 +88,7 @@ export function Search({
           {matches.map((match, i) => (
             <Result key={i} match={match} top={i === 0} lang={lang} state={state} reciters={reciters} onPress={() => onChoose(match)} />
           ))}
-          {query.trim() !== "" && matches.length === 0 && (
-            <Text style={[styles.none, { fontFamily: uiFont(lang), color: ink }]}>{t(lang, "noResults")}</Text>
-          )}
+          {none && <Text style={[styles.none, { fontFamily: uiFont(lang), color: ink }]}>{t(lang, "noResults")}</Text>}
         </ScrollView>
       </Page>
     </Animated.View>
@@ -114,22 +118,37 @@ function Result({
 
   let title: string;
   let line: string;
+  /** What a screen reader says: the surah's plain name and its number spelled out, where the row shows New Madina and a bare figure. */
+  let label: string;
   let surahTitle = false;
   if (match.kind === "reciter") {
     title = name(match.reciter);
     const surah = SURAHS[state.surah - 1]![lang];
     const ayah = ayahReached(state);
     line = ayah ? t(lang, "carriesOn", { surah, n: ayah }) : t(lang, "startsSurah", { surah });
+    label = spoken(lang, title, line);
   } else {
     surahTitle = true;
     title = lang === "ar" ? madinaName(SURAHS[match.surah - 1]!.ar) : SURAHS[match.surah - 1]!.en;
     const voice = t(lang, "byReciter", { reciter: name(match.kind === "pair" ? match.reciter : state.reciter) });
     const parts = match.kind === "pair" ? [voice] : [digits(match.surah, lang), voice];
     line = [...parts, from(place(match.surah))].filter(Boolean).join(" · ");
+    label = spoken(
+      lang,
+      SURAHS[match.surah - 1]![lang],
+      match.kind === "surah" && t(lang, "surahNumber", { n: match.surah }),
+      voice,
+      from(place(match.surah)),
+    );
   }
   const arabicTitle = surahTitle && lang === "ar";
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={[list.row, styles.result, { borderBottomColor: palette.sep }]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[list.row, styles.result, { borderBottomColor: palette.sep }]}
+    >
       {top && <View style={[styles.mark, { backgroundColor: palette.ink }]} />}
       <Text
         style={[
