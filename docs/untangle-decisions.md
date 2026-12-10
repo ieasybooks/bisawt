@@ -519,6 +519,23 @@ threading came from them. What they raised that stays is below.
 
 ## Left as they are, or for the owner
 
+- **QUA audio that isn't an MP3 isn't held to the floor.** Its frames don't
+  say what it holds, so a 16 kHz video stream would be re-encoded at 44.1 kHz
+  and pass. ffprobe could say its sample rate; the four QUA reciters' audio is
+  MP3 (Hassan Saleh, Islam Sobhi) or deleted here (Raad Al-Kurdi, Yasser
+  Al-Dosari), so it couldn't be checked against them.
+- **A surah v4 can't time at all, where QUA's timeline isn't taken, says
+  only the first.** Its report lists v4's problem, not why QUA's timeline
+  wasn't taken (no opinion times every pass, or QUA's is confirmed on too few
+  starts), as the code said on purpose: those timings are a problem already.
+  Saying why would add a problem line to such reports.
+- **Our own aligner isn't in this tree**: `scripts/align/align.py` is at commit
+  `3ca5990`, which no branch here holds, so `catalog/aligned.json` can't be
+  remade from this checkout.
+- The re-encodes' key covers the settings and the ffmpeg build, not the
+  muxer's flags (no header, no tags); `reencode.ts` says so, as
+  `sameRecording.ts` does of its measuring.
+
 - **Android keeps only what it streamed of a surah** (ExoPlayer reads about 50 s
   ahead), while iOS fetches the rest of the file as it plays. Resuming a surah
   half heard yesterday, offline, plays a minute and fails. Fixing it means a
@@ -1120,7 +1137,7 @@ as it was when it started.
   behaviour. `docs/catalog.md` states each rule as it is, with the numbers it
   rests on, and one list of who is left out and why in place of the dated logs.
 
-## Check: two independent reviews
+## Check: two rounds of independent reviews
 
 Two subagents read the builder as it stood after the first fixes, without this
 log: one for hidden and needless links, surplus and special cases, one for the
@@ -1128,6 +1145,28 @@ comments and the tests. From them: the repair stage in one function and who
 judges a taken surah, one tally, the floor in `reencoding`, QUA's riwayah,
 `quaEntries` in `qua.ts`, the failed decode, the uploader's retry, the edge
 tests for the copy check and the survey, and most of the false comments above.
+
+Two fresh ones read it again after those fixes, one for the code and one
+holding `docs/catalog.md` to it. From them:
+
+- **A QUA recording with several surahs in one file is refused.** The catalog
+  serves a surah's file whole, so such a recording (QUA's
+  `abdul_hamid_ghraio_2026_yt`: 114 surahs in 68 files) would play the surahs
+  before each one and keep its last ayah lit through those after, and passed
+  every check. The four listed have a file per surah.
+- **A download yt-dlp didn't finish is never taken for the audio**: only a
+  surah's file with an audio extension is, not the `.ytdl` beside a `.part`.
+- **The shift rule's window and agreement are worked out in `pauseCheck.ts`**
+  (`surahShift`, and the agreed starts counted from the starts), not by
+  `build.ts`; `betterShift` takes its window always.
+- `docs/catalog.md`: a QUA source that isn't an MP3 isn't held to the floor;
+  "none sides with v4" holds for v4's own words too; the basmala isn't held
+  to the pause check; a shift needs a quarter more of the starts in a pause,
+  not a quarter better; the survey's mark is 100 ms plus 0.01%; the problems
+  list missed two; the copy check's search, the repeats' half second, the
+  depth's fallback and the mended start's bounds were unstated; a reciter
+  whose source changes must be built; `unzip`, `ffprobe` and `yt-dlp` are
+  needed; Al-Matrood was missing from those left out.
 
 ## Left as they are, or for the owner
 
@@ -1162,8 +1201,8 @@ tests for the copy check and the survey, and most of the false comments above.
   their reports are identical but for Hassan Saleh's and Islam Sobhi's lines
   that name QUA's re-encoded files (above).
 - `scripts/catalog`, `upload-audio.ts` and `dev-audio.ts`: 2,874 lines of code
-  and 1,163 of tests before, 2,985 and 1,484 after; `build.ts` from 632 to
-  357. The added code is mostly the rules' own comments in the new modules
+  and 1,163 of tests before, 3,000 and 1,494 after; `build.ts` from 632 to
+  353. The added code is mostly the rules' own comments in the new modules
   and the repair decision moved out of `buildReciter`.
 - The import graph has no cycles. Only `build.ts` reads the stages together,
   and only its test imports it. `repairs.ts` reads the opinions,
