@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import type { ReactNode, Ref } from "react";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewInstance, type ViewStyle } from "react-native";
 import type { Lang } from "../i18n";
 import { useTheme } from "../theme";
 import { chosen } from "./a11y";
@@ -7,6 +7,7 @@ import { uiFont } from "./fonts";
 
 /** The mocks' pill: filled, outlined in ink when chosen, or a quiet outline for Cancel. */
 export function Chip({
+  ref,
   label,
   lang,
   on,
@@ -15,6 +16,7 @@ export function Chip({
   style,
   children,
 }: {
+  ref?: Ref<ViewInstance>;
   label: string;
   lang: Lang;
   on?: boolean;
@@ -28,6 +30,7 @@ export function Chip({
   const Box = onPress ? Pressable : View;
   return (
     <Box
+      ref={ref}
       onPress={onPress}
       accessibilityRole={onPress ? "button" : undefined}
       {...(on === undefined || !onPress ? {} : chosen(on))}

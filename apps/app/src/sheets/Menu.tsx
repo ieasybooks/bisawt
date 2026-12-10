@@ -4,14 +4,15 @@
 import { SURAHS, type Reciter } from "@bisawt/catalog";
 import type { Sleep, State } from "@bisawt/player";
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useState, type ReactNode } from "react";
-import { Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Platform, Pressable, Share, StyleSheet, Text, View, type TextInstance, type ViewInstance } from "react-native";
 import { clock, t, type Lang } from "../i18n";
 import { TEXTS } from "../about/texts";
 import { ayahReached } from "../listen/recitation";
 import { paths, SITE } from "../paths";
 import { FLAT, SECONDARY, THEMES, useTheme, type ThemeName } from "../theme";
 import { SKIES } from "../theme/sky";
+import { announce, focusOn, spoken } from "../ui/a11y";
 import { Chip } from "../ui/Chip";
 import { captionSize, uiFont } from "../ui/fonts";
 import { Sheet } from "../ui/Sheet";
@@ -67,6 +68,7 @@ export function Menu({
       if ((error as Error).name === "AbortError" || !navigator.clipboard) return;
       await navigator.clipboard.writeText(share.url);
       setCopied(true);
+      announce(t(lang, "linkCopied"));
       setTimeout(() => setCopied(false), 2000);
     }
   };
@@ -103,6 +105,14 @@ function SleepRow({ lang, state, setSleep }: { lang: Lang; state: State; setSlee
     return () => clearInterval(timer);
   }, [sleep.kind]);
   const text = { fontFamily: uiFont(lang), color: palette.ink };
+  // Setting a timer or cancelling it replaces the chips pressed: a screen reader's focus moves to what takes their place.
+  const said = useRef<TextInstance>(null);
+  const first = useRef<ViewInstance>(null);
+  const chose = useRef(false);
+  const pick = (next: Sleep) => {
+    chose.current = true;
+    setSleep(next);
+  };
 
   let line: ReactNode = null;
   if (sleep.kind === "surahEnd") line = t(lang, "sleepAtEnd", { surah: SURAHS[state.surah - 1]![lang] });
@@ -117,22 +127,31 @@ function SleepRow({ lang, state, setSleep }: { lang: Lang; state: State; setSlee
     );
   } else if (sleep.kind === "timer" && state.playing) line = t(lang, "sleepAyahEnd");
 
+  const set = line !== null;
+  useEffect(() => {
+    if (!chose.current) return;
+    chose.current = false;
+    focusOn(set ? said.current : first.current);
+  }, [set]);
+
   if (line)
     return (
       <View style={styles.sleeping}>
-        <Text style={[styles.sleepText, text]}>{line}</Text>
-        <Chip label={t(lang, "cancel")} lang={lang} quiet onPress={() => setSleep({ kind: "off" })} />
+        <Text ref={said} style={[styles.sleepText, text]} {...(Platform.OS === "web" ? { tabIndex: -1 } : {})}>
+          {line}
+        </Text>
+        <Chip label={t(lang, "cancel")} lang={lang} quiet onPress={() => pick({ kind: "off" })} />
       </View>
     );
   return (
     <View style={[styles.chips, styles.fill]}>
-      <Chip label={t(lang, "sleepEnd")} lang={lang} onPress={() => setSleep({ kind: "surahEnd" })} style={styles.grow} />
+      <Chip ref={first} label={t(lang, "sleepEnd")} lang={lang} onPress={() => pick({ kind: "surahEnd" })} style={styles.grow} />
       {TIMERS.map(([key, minutes]) => (
         <Chip
           key={key}
           label={t(lang, key)}
           lang={lang}
-          onPress={() => setSleep({ kind: "timer", endsAt: Date.now() + minutes * MINUTE })}
+          onPress={() => pick({ kind: "timer", endsAt: Date.now() + minutes * MINUTE })}
           style={styles.grow}
         />
       ))}
@@ -171,6 +190,7 @@ function Item({ label, note, lang, onPress }: { label: string; note?: string; la
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={spoken(lang, label, note)}
       style={[styles.item, { borderTopColor: palette.sep, minHeight: lang === "ar" ? 54 : 58 }]}
     >
       <Text style={[styles.itemLabel, { fontFamily: uiFont(lang), color: palette.ink }]}>{label}</Text>
