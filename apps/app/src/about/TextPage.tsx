@@ -16,6 +16,9 @@ import { BAR_BUTTON, BAR_TOP, GUTTER, Page } from "../ui/Page";
 import { useTitle } from "../ui/title";
 import { PAGES, TEXTS, UPDATED, runs, type PageName } from "./texts";
 
+/** The web's heading levels: the page's title over its sections. The phones have one kind of heading. */
+const level = (n: number) => (Platform.OS === "web" ? { "aria-level": n } : {});
+
 /** How far the prose fades in under the top bar, and out at the bottom of the screen, as in the mocks. */
 const FADE_TOP = 24;
 const FADE_BOTTOM = 48;
@@ -45,7 +48,7 @@ export function TextPage({ page }: { page: PageName }) {
         <Pressable onPress={back} hitSlop={14} accessibilityRole="button" accessibilityLabel={t(lang, "back")} style={BAR_BUTTON}>
           <BackIcon color={ink} rtl={lang === "ar"} />
         </Pressable>
-        <Text style={[styles.title, font("medium")]} accessibilityRole="header">
+        <Text style={[styles.title, font("medium")]} accessibilityRole="header" {...level(1)}>
           {text.title}
         </Text>
         <View style={BAR_BUTTON} />
@@ -57,7 +60,7 @@ export function TextPage({ page }: { page: PageName }) {
             {note ? <Text style={[styles.meta, font(), { fontSize: captionSize(lang) }]}>{note}</Text> : <View style={styles.gap} />}
             {text.sections.map((section) => (
               <View key={section.title}>
-                <Text style={[styles.h3, font("medium")]} accessibilityRole="header">
+                <Text style={[styles.h3, font("medium")]} accessibilityRole="header" {...level(2)}>
                   {section.title}
                 </Text>
                 {section.body.map((p) => (
