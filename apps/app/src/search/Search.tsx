@@ -60,7 +60,7 @@ export function Search({
       style={[StyleSheet.absoluteFill, { opacity: shown }]}
       accessibilityViewIsModal
       onAccessibilityEscape={onClose}
-      {...(web ? { role: "dialog", "aria-modal": true, "aria-label": t(lang, "search") } : {})}
+      {...(web ? { role: "dialog", "aria-label": t(lang, "search") } : {})}
     >
       <Page style={{ paddingTop: insets.top + 12 }}>
         <View style={styles.bar}>

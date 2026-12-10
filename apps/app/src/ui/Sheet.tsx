@@ -125,7 +125,7 @@ export function Sheet({
       <Animated.View
         ref={web ? start : undefined}
         onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
-        {...(web ? { role: "dialog", "aria-modal": true, "aria-label": label, tabIndex: -1 } : {})}
+        {...(web ? { role: "dialog", "aria-label": label, tabIndex: -1 } : {})}
         style={[
           styles.sheet,
           { backgroundColor: palette.sheet, paddingBottom: tall ? 0 : Math.max(insets.bottom, 16) + 20, transform: [{ translateY }] },

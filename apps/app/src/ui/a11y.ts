@@ -35,20 +35,26 @@ export function focusOn(target: HostInstance | null | undefined) {
 
 let region: HTMLElement | null = null;
 
-/**
- * Says `text` once, wherever the reader's focus is: what a tap did when
- * nothing in focus shows it. `now` cuts short what VoiceOver is saying.
- */
-export function announce(text: string, now = false) {
-  if (!web) return AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: !now });
+/** The web's live region, outside the app's views; made as the page loads, as one added just before it speaks can miss its first words. */
+function liveRegion(): HTMLElement {
   if (!region) {
     region = document.createElement("div");
     region.setAttribute("aria-live", "polite");
     Object.assign(region.style, { position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)" });
     document.body.appendChild(region);
   }
+  return region;
+}
+if (web && typeof document !== "undefined" && document.body) liveRegion();
+
+/**
+ * Says `text` once, wherever the reader's focus is: what a tap did when
+ * nothing in focus shows it. `now` cuts short what VoiceOver is saying.
+ */
+export function announce(text: string, now = false) {
+  if (!web) return AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: !now });
   // The same words are said again only if they come back after the region was emptied.
-  const live = region;
+  const live = liveRegion();
   live.textContent = "";
   setTimeout(() => (live.textContent = text), 100);
 }
