@@ -10,12 +10,11 @@
 //
 // Phones and simulators on other machines reach it through the tailnet.
 import { join } from "node:path";
+import { BUCKET } from "../apps/app/src/player/config.ts";
 import { FILES } from "./catalog/files.ts";
 import { CATALOG_FILE } from "./catalog/paths.ts";
 
 const PORT = Number(process.env.PORT ?? 8790);
-/** The bucket the apps read when nothing points them elsewhere (apps/app/src/player/config.ts). */
-const BUCKET = "https://bisawt-audio.ieasybooks.com";
 
 Bun.serve({
   port: PORT,

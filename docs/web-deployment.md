@@ -1,6 +1,6 @@
 # Web deployment
 
-bisawt.ieasybooks.com is the Expo app's web export, served by the `bisawt-web` Worker (`apps/app/wrangler.jsonc`): its files as Workers static assets, and every page by the Worker (`apps/app/worker/`), which writes each address's head into the page the export rendered for its kind. Recitations and the catalog come from `bisawt-audio.ieasybooks.com`, the `bisawt-audio` R2 bucket. [ieasybooks/infrastructure](https://github.com/ieasybooks/infrastructure) owns the zone, the bucket and the Worker's custom domain (`cloudflare/bisawt.tf`); this repository owns the Worker's code and assets. Both addresses move to bisawt.com once it's registered: then `SITE` in `apps/app/src/paths.ts` and `AUDIO_BASE` in `apps/app/src/player/config.ts` change with them.
+bisawt.ieasybooks.com is the Expo app's web export, served by the `bisawt-web` Worker (`apps/app/wrangler.jsonc`): its files as Workers static assets, and every page by the Worker (`apps/app/worker/`), which writes each address's head into the page the export rendered for its kind. Recitations and the catalog come from `bisawt-audio.ieasybooks.com`, the `bisawt-audio` R2 bucket. [ieasybooks/infrastructure](https://github.com/ieasybooks/infrastructure) owns the zone, the bucket and the Worker's custom domain (`cloudflare/bisawt.tf`); this repository owns the Worker's code and assets. Both addresses move to bisawt.com once it's registered: then `SITE` in `apps/app/src/paths.ts` and `BUCKET` in `apps/app/src/player/config.ts` change with them.
 
 ## Pages
 
