@@ -73,7 +73,7 @@ internal class Storage(context: Context, changed: () -> Unit) {
   private val fromDownloads: DataSource.Factory =
     CacheDataSource.Factory().setCache(downloaded).setCacheWriteDataSinkFactory(null).setUpstreamDataSourceFactory(PlaceholderDataSource.FACTORY)
 
-  /** Whether a surah plays with no connection. */
+  /** Whether a surah is whole on the phone, downloaded or kept as it streamed. */
   fun onPhone(audio: SurahAudio) = downloaded.isCached(audio.file, 0, audio.bytes) || streamed.isCached(audio.file, 0, audio.bytes)
 
   /** Whether a surah can start at `ms` with no connection from the part of it that came, though it isn't whole on the phone. */

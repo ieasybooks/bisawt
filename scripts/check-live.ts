@@ -21,7 +21,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SITE } from "../apps/app/src/paths";
 import { AUDIO_BASE } from "../apps/app/src/player/config";
-import { IMMUTABLE, REVALIDATE, shellPath, SITE_FILE, type Site } from "../apps/app/worker/site";
+import { IMMUTABLE, REVALIDATE, shellPath } from "../apps/app/worker/site";
 import { CATALOG_FILE } from "./catalog/paths.ts";
 import { DIST } from "./web-release.ts";
 
@@ -64,7 +64,6 @@ export async function liveProblems(site: string, dist: string, fetchFn: Fetch): 
     if ((await response.text()) !== readFileSync(join(dist, file), "utf8")) problems.push(`/${file} isn't this build's`);
   }
   const { reciters } = parseCatalog(JSON.parse(readFileSync(CATALOG_FILE, "utf8")));
-  const built = JSON.parse(readFileSync(join(dist, SITE_FILE), "utf8")) as Site;
   const reciter = reciters[0]!;
   const pages: [path: string, lang: string, canonical: string][] = [
     ["/ar", "ar", "/ar"],
@@ -79,7 +78,7 @@ export async function liveProblems(site: string, dist: string, fetchFn: Fetch): 
     if (!html.startsWith(`<!DOCTYPE html><html lang="${lang}"`)) problems.push(`${path} isn't in ${lang}`);
     if (!html.includes(`<link rel="canonical" href="${SITE}${canonical}"/>`))
       problems.push(`${path} doesn't name ${canonical} as its address`);
-    if (!response.headers.get("content-security-policy")?.includes(`media-src 'self' ${built.audio}`))
+    if (!response.headers.get("content-security-policy")?.includes(`media-src 'self' ${new URL(AUDIO_BASE).origin}`))
       problems.push(`${path} has no Content-Security-Policy for our storage`);
     if (response.headers.get("cache-control") !== REVALIDATE)
       problems.push(`${path} is cached as ${response.headers.get("cache-control")}`);

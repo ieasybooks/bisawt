@@ -4,7 +4,8 @@ import Foundation
 /// refreshed from our storage, which is kept for the next launch, so the car has
 /// everything even with no connection. A downloaded reciter it gives new files
 /// plays on from the surahs the phone has until they're on it too
-/// (Core/Staying.swift). Read from any thread.
+/// (Core/Staying.swift). Its reciters and JSON are read from any thread; it takes a catalog, and
+/// settles who stays, on the main thread.
 final class Library: @unchecked Sendable {
   /// Where the audio and the catalog are served, as Info.plist says (plugin/index.ts).
   static let base: URL = {

@@ -43,7 +43,7 @@ test("each kind of address answers with its page, in its language, under its own
     expect(r.status(), path).toBe(200);
     expect(header(r, "content-type"), path).toBe("text/html; charset=utf-8");
     expect(header(r, "cache-control"), path).toBe(REVALIDATE);
-    expect(header(r, "content-security-policy"), path).toContain(`media-src 'self' ${AUDIO_BASE}`);
+    expect(header(r, "content-security-policy"), path).toContain(`media-src 'self' ${new URL(AUDIO_BASE).origin}`);
     expect(await html(r), path).toEqual({ lang, dir: lang === "ar" ? "rtl" : "ltr", title, canonical: SITE + canonical });
   }
 });
