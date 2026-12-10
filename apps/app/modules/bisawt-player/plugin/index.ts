@@ -80,21 +80,11 @@ const withPageBack: ConfigPlugin = (config) =>
   withMainActivity(config, (config) => {
     const scheme = [config.scheme ?? []].flat()[0];
     if (!scheme) throw new Error("withPageBack: the app has no scheme to open a page by");
-    const line = `if (savedInstanceState != null) com.bisawt.player.Page.reopen(intent, savedInstanceState, "${scheme}")`;
+    const line = `com.bisawt.player.Page.created(this, savedInstanceState != null, "${scheme}")`;
     const lines = config.modResults.contents.split("\n");
     if (lines.some((l) => l.trim() === line)) return config;
     const at = lines.findIndex((l) => l.trim().startsWith("super.onCreate("));
-    const end = lines.findLastIndex((l) => l === "}");
-    if (at < 0 || end < 0) throw new Error("withPageBack: MainActivity isn't the class it expects");
-    lines.splice(
-      end,
-      0,
-      "",
-      "  override fun onSaveInstanceState(outState: Bundle) {",
-      "    super.onSaveInstanceState(outState)",
-      "    com.bisawt.player.Page.save(outState)",
-      "  }",
-    );
+    if (at < 0) throw new Error("withPageBack: MainActivity has no super.onCreate to come before");
     const indent = lines[at]!.match(/^\s*/)![0];
     lines.splice(
       at,

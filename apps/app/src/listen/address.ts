@@ -10,6 +10,7 @@ import type { Event, State } from "@bisawt/player";
 import { useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import type { Lang } from "../i18n";
+import { takeRestoredPage } from "../page";
 import { paths, surahOfSlug, surahPathOf, surahSlug } from "../paths";
 import { useHydrated } from "../ui/viewport";
 
@@ -43,11 +44,15 @@ export function useAddress({
 
   useEffect(() => {
     if (!live || path === null) return;
+    // A page Android brings back isn't a link: the player may have played on, or still be playing, since it was
+    // open, so it shows where the player is, and the address follows it below.
+    const restored = takeRestoredPage() === path;
     // Back on the listen page, a link to the surah last opened opens it again.
     if (!address) return void (settled.current = null);
     const key = keyOf(address.reciter, address.slug, address.ayah);
     if (settled.current === key) return;
     settled.current = key;
+    if (restored) return;
     const surah = surahOfSlug(address.slug);
     if (!surah) return router.replace(paths.listen(lang));
     const reciter = reciters.find((r) => r.id === address.reciter);
