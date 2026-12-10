@@ -173,8 +173,6 @@ export function Ayat({
     offset: 0,
     fading: false,
     placed: false,
-    /** The page faded out for the drawing just shown, which is placed without fading again. */
-    out: false,
     /** The focus is to go to the lit ayah once it is placed. */
     focusing: false,
     /** The page itself moved the focus, which isn't the keyboard taking the page over. */
@@ -249,34 +247,25 @@ export function Ayat({
     laid.current = [];
     fade.setValue(0);
   }, [surah, fade, m]);
-  // On the phones a drawing of a new size waits for the old one to fade out; one in another ink, or the
-  // first, takes its place at once.
+  // A drawing waits for what the page shows to fade out: the web's plain text, or the drawing at another
+  // size. The same lines in another ink take its place at once, as does a drawing while nothing is placed.
   useEffect(() => {
     if (drawn === shown) return;
-    if (!drawn || !shown || !m.placed || drawn.surah !== shown.surah || drawn.size === shown.size) return setShown(drawn);
+    const onPage = shown?.surah === drawn?.surah ? shown : null;
+    if (!drawn || !m.placed || onPage?.size === drawn.size) return setShown(drawn);
     let live = true;
     // Swapped even if the far return's fade cut this one short, as that one ends shown.
-    Animated.timing(fade, { toValue: 0, duration: reduce ? 0 : 150, useNativeDriver: !web }).start(() => {
-      if (!live) return;
-      m.out = true;
-      setShown(drawn);
-    });
+    Animated.timing(fade, { toValue: 0, duration: reduce ? 0 : 150, useNativeDriver: !web }).start(() => live && setShown(drawn));
     return () => {
       live = false;
     };
   }, [drawn, shown, fade, m, reduce]);
-  // Skia's lines replace the web's plain text, or come at a new size: fade across, placing the lit ayah again.
-  // The place is let go once the new lines are on the page, so the old ones are never placed again.
+  // New lines on the page: the lit ayah is placed again among them, which fades them in. Not before they
+  // are there, so the old ones are never placed again.
   const drawnShape = drawing ? `${surah}|${shown!.size}` : null;
   useEffect(() => {
-    if (!drawnShape || !m.placed) return;
-    if (m.out) {
-      m.out = false;
-      m.placed = false;
-      return;
-    }
-    Animated.timing(fade, { toValue: 0, duration: reduce ? 0 : 150, useNativeDriver: !web }).start(() => (m.placed = false));
-  }, [drawnShape, fade, m, reduce]);
+    if (drawnShape) m.placed = false;
+  }, [drawnShape, m]);
 
   useEffect(() => {
     if (!active || box.height === 0) return;
