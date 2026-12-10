@@ -77,6 +77,12 @@ const ar = {
   notFound: "لم نجد هذه الصفحة",
   notFoundNote: "لعلّ في العنوان خطأً.",
   toListen: "عد إلى الاستماع",
+  surahs: "السور",
+  reciting: "تُتلى الآن",
+  paused: "متوقّفة مؤقتًا",
+  needsNet: "تحتاج إلى اتصال",
+  playsSurah: "تشغيل هذه السورة",
+  opensAyat: "فتح آيات هذه السورة",
 } as const;
 
 export type StringKey = keyof typeof ar;
@@ -154,6 +160,12 @@ const en: Record<StringKey, string> = {
   notFound: "Page not found",
   notFoundNote: "The address may have a typo in it.",
   toListen: "Back to listening",
+  surahs: "Surahs",
+  reciting: "playing",
+  paused: "paused",
+  needsNet: "needs a connection",
+  playsSurah: "Plays this surah",
+  opensAyat: "Opens this surah's ayat",
 };
 
 const STRINGS: Record<Lang, Record<StringKey, string>> = { ar, en };

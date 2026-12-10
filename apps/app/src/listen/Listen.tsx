@@ -128,7 +128,9 @@ export function Listen() {
       />
     </View>
   );
-  const dial = <Dial surah={state.surah} lang={lang} onPlay={play} onOpen={open} playable={playable} active={!reading} />;
+  const dial = (
+    <Dial surah={state.surah} playing={state.playing} lang={lang} onPlay={play} onOpen={open} playable={playable} active={!reading} />
+  );
   const ayat = (
     <Ayat
       surah={state.surah}

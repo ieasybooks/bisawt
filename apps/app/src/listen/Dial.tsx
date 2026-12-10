@@ -1,6 +1,7 @@
 // The surah dial: a vertical tuner whose middle row is the surah in hand. Rows
 // grow and brighten as they near the middle, like a lens; the playing surah
 // stays bright wherever it is, and underlined when it isn't in the middle.
+// Screen readers and the keyboard turn it as one control, a surah at a time.
 import { SURAHS } from "@bisawt/catalog";
 import * as Haptics from "expo-haptics";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -17,6 +18,7 @@ import {
 } from "react-native";
 import { digits, t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
+import { announce, spoken } from "../ui/a11y";
 import { captionSize, madinaName, madinaText, uiFont } from "../ui/fonts";
 import { glide, RETURN_MS, useReduceMotion } from "../ui/motion";
 
@@ -32,9 +34,14 @@ const opacityAt = (d: number, playing: boolean) => (playing ? Math.max(0.92, 1 -
 /** On the web, rows snap to the middle with CSS (snapToInterval is the phones'). */
 const SNAP = { scrollSnapAlign: "center" } as object;
 const DISTANCES = [-REACH, -6.37, -6, -5, -4, -3, -2, -1, -0.51, -0.5, 0, 0.5, 0.51, 1, 2, 3, 4, 5, 6, 6.37, REACH];
+/** A screen reader's swipes turn the dial; on Android it has to be told they can. iOS asks for no list. */
+const ACTIONS = Platform.OS === "android" ? [{ name: "increment" }, { name: "decrement" }, { name: "activate" }] : [];
+/** The keyboard turns it as it looks: down the list to the surahs after. */
+const KEYS: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10, Home: -SURAHS.length, End: SURAHS.length };
 
 export function Dial({
   surah,
+  playing,
   lang,
   onPlay,
   onOpen,
@@ -43,6 +50,8 @@ export function Dial({
 }: {
   /** The playing surah. */
   surah: number;
+  /** Whether it is playing or paused. */
+  playing: boolean;
   lang: Lang;
   onPlay(surah: number): void;
   onOpen(): void;
@@ -64,6 +73,12 @@ export function Dial({
   const coasting = useRef(false);
   const timers = useRef({ end: 0 as ReturnType<typeof setTimeout> | 0, back: 0 as ReturnType<typeof setTimeout> | 0 });
   const centre = useRef(surah);
+  /** The surah in the middle, as screen readers are told it. */
+  const [middle, setMiddle] = useState(surah);
+  /** Where the dial is headed: the surah it rests on once still. A screen reader's swipe or a key steps on from it. */
+  const aim = useRef(surah);
+  /** Turned by a screen reader or the keyboard: it stays where they left it rather than going back by itself. */
+  const held = useRef(false);
   const [height, setHeight] = useState(0);
   const [placed, setPlaced] = useState(false);
   // The web snaps with CSS, which a glide has to turn off; the phones' snapToInterval only acts on a finger.
@@ -86,6 +101,7 @@ export function Dial({
     (n: number) => {
       stop();
       clearTimeout(timers.current.back);
+      aim.current = n;
       const from = offset.current;
       const distance = (n - 1) * row - from;
       if (Math.abs(distance) < 1) return;
@@ -124,7 +140,7 @@ export function Dial({
   const settle = useCallback(() => {
     clearTimeout(timers.current.end);
     timers.current.end = setTimeout(() => {
-      if (dragging.current) return;
+      if (dragging.current || held.current) return;
       const n = Math.round(offset.current / row) + 1;
       if (n !== surahNow.current) timers.current.back = setTimeout(() => glideTo(surahNow.current), RETURN_MS);
     }, 160);
@@ -140,10 +156,12 @@ export function Dial({
           const n = Math.min(SURAHS.length, Math.max(1, Math.round(at / row) + 1));
           if (n !== centre.current) {
             centre.current = n;
+            setMiddle(n);
             if (!web && (dragging.current || coasting.current)) void Haptics.selectionAsync();
           }
           // A glide's own scrolling. (A phone reports it a frame or two late, so it can't be told by its offset.)
           if (frame.current) return;
+          aim.current = n;
           setSnapping(true);
           clearTimeout(timers.current.back);
           settle();
@@ -167,6 +185,7 @@ export function Dial({
 
   const grab = () => {
     dragging.current = true;
+    held.current = false;
     stop();
     clearTimeout(timers.current.back);
   };
@@ -176,13 +195,73 @@ export function Dial({
   };
   /** A mouse wheel takes the dial from a glide, as a finger does. */
   const wheel = () => {
+    held.current = false;
     stop();
     setSnapping(true);
   };
 
+  /** What a screen reader says of surah `n`: its name and number, and whether it is the one playing or can't play now. */
+  const about = (n: number) =>
+    spoken(
+      lang,
+      SURAHS[n - 1]![lang],
+      t(lang, "surahNumber", { n }),
+      n === surah ? t(lang, playing ? "reciting" : "paused") : !playable(n) && t(lang, "needsNet"),
+    );
+  /**
+   * Turns the dial `by` surahs from where it is headed. iOS says where it lands only if told: VoiceOver reads
+   * the value before the turn reaches JavaScript. TalkBack and the web's screen readers read the new value.
+   */
+  const step = (by: number) => {
+    const n = Math.min(SURAHS.length, Math.max(1, aim.current + by));
+    held.current = true;
+    glideTo(n);
+    if (Platform.OS === "ios") announce(about(n), true);
+  };
+  const keys = {
+    onKeyDown: (e: { key: string; preventDefault(): void }) => {
+      if (e.key in KEYS) step(KEYS[e.key]!);
+      else if (e.key === "Enter" || e.key === " ") press(aim.current);
+      else return;
+      e.preventDefault();
+    },
+    // Let go, it goes back to the playing surah as after a finger.
+    onBlur: () => {
+      held.current = false;
+      settle();
+    },
+  } as object;
+
   return (
     // Under the ayat the dial is hidden from screen readers and the keyboard too.
-    <View style={styles.dial} onLayout={onLayout} pointerEvents={active ? "auto" : "none"} aria-hidden={!active}>
+    <View
+      style={styles.dial}
+      onLayout={onLayout}
+      pointerEvents={active ? "auto" : "none"}
+      aria-hidden={!active}
+      accessible={active}
+      accessibilityRole="adjustable"
+      accessibilityLabel={t(lang, "surahs")}
+      accessibilityHint={t(lang, middle === surah ? "opensAyat" : "playsSurah")}
+      accessibilityActions={ACTIONS}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === "increment") step(1);
+        else if (e.nativeEvent.actionName === "decrement") step(-1);
+        else if (e.nativeEvent.actionName === "activate") press(aim.current);
+      }}
+      onAccessibilityTap={() => press(aim.current)}
+      {...(web
+        ? {
+            tabIndex: active ? 0 : -1,
+            "aria-valuemin": 1,
+            "aria-valuemax": SURAHS.length,
+            "aria-valuenow": middle,
+            "aria-valuetext": about(middle),
+            "aria-orientation": "vertical",
+            ...keys,
+          }
+        : { accessibilityValue: { text: about(middle) } })}
+    >
       {height > 0 && (
         <Animated.ScrollView
           ref={scroll as never}
@@ -209,21 +288,14 @@ export function Dial({
           }}
           contentContainerStyle={{ paddingTop: pad, paddingBottom: pad }}
           style={web ? ({ scrollSnapType: snapping ? "y mandatory" : "none", scrollbarWidth: "none" } as object) : undefined}
-          accessibilityRole="list"
-          tabIndex={active ? 0 : -1}
+          // Its rows are for fingers and the mouse; the dial itself is the one control. (A scroll view takes
+          // aria-hidden on the web only.)
+          aria-hidden
+          importantForAccessibility="no-hide-descendants"
+          tabIndex={-1}
         >
           {SURAHS.map((_, i) => (
-            <Row
-              key={i}
-              n={i + 1}
-              y={y}
-              row={row}
-              lang={lang}
-              playing={i + 1 === surah}
-              dim={!playable(i + 1)}
-              reachable={active}
-              onPress={press}
-            />
+            <Row key={i} n={i + 1} y={y} row={row} lang={lang} playing={i + 1 === surah} dim={!playable(i + 1)} onPress={press} />
           ))}
         </Animated.ScrollView>
       )}
@@ -238,7 +310,6 @@ const Row = memo(function Row({
   lang,
   playing,
   dim,
-  reachable,
   onPress,
 }: {
   n: number;
@@ -247,7 +318,6 @@ const Row = memo(function Row({
   lang: Lang;
   playing: boolean;
   dim: boolean;
-  reachable: boolean;
   onPress(n: number): void;
 }) {
   const { palette } = useTheme();
@@ -264,18 +334,10 @@ const Row = memo(function Row({
       mark: by((d) => (playing && d > 0.5 ? 1 : 0)),
     };
   }, [n, y, row, playing]);
-  const name = lang === "ar" ? surah.ar : surah.en;
   return (
     <View style={[{ height: row }, dim && styles.dim, web && SNAP]}>
       <Animated.View style={[styles.lit, { opacity: lens.opacity }]}>
-        <Pressable
-          onPress={() => onPress(n)}
-          tabIndex={reachable ? 0 : -1}
-          style={styles.row}
-          accessibilityRole="button"
-          accessibilityLabel={`${name}${lang === "ar" ? "، " : ", "}${t(lang, "surahNumber", { n })}`}
-          accessibilityState={{ selected: playing }}
-        >
+        <Pressable onPress={() => onPress(n)} tabIndex={-1} style={styles.row}>
           <Animated.Text
             style={[styles.number, { fontFamily: uiFont(lang), fontSize: captionSize(lang), color: palette.ink, opacity: lens.number }]}
             allowFontScaling={false}

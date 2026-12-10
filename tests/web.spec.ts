@@ -15,9 +15,16 @@ async function open(page: Page, path: string) {
   await page.locator('[data-hydrated="true"]').waitFor();
 }
 
+/** The dial: one slider for screen readers and the keyboard, whose rows are for the mouse and fingers. */
+const dial = (page: Page) => page.getByRole("slider", { name: /^(Surahs|السور)$/ });
+/** The dial's scrolling list of rows. */
+const rows = (page: Page) => dial(page).locator("div").first();
+/** Surah `name`'s row on the dial, as a mouse clicks it. */
+const row = (page: Page, name: string) => dial(page).getByText(name, { exact: true });
+
 /** Waits until the dial has glided to where a tap sent it: a tap on the lit surah opens it only there. */
 async function still(page: Page) {
-  await page.getByRole("list").evaluate(async (list) => {
+  await rows(page).evaluate(async (list) => {
     for (let last = -1, same = 0; same < 10; last = list.scrollTop) {
       await new Promise(requestAnimationFrame);
       same = list.scrollTop === last ? same + 1 : 0;
@@ -38,8 +45,29 @@ test("opens on the last surah, and a tap on another surah takes the dial there",
   await open(page, "/en");
   await expect(ring(page)).toHaveText("Ayah 45 of 110");
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
-  await page.getByRole("button", { name: "Maryam, Surah 19" }).click();
+  await row(page, "Maryam").click();
   await expect(ring(page)).toContainText("of 98");
+});
+
+test("the dial is one control to screen readers and the keyboard, which turn it a surah at a time and play the one in the middle", async ({
+  page,
+}) => {
+  await open(page, "/ar");
+  await expect(dial(page)).toHaveAttribute("aria-valuetext", "الفاتحة، السورة ١، متوقّفة مؤقتًا");
+  await open(page, "/en");
+  await dial(page).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(dial(page)).toHaveAttribute("aria-valuetext", "Ali 'Imran, Surah 3");
+  // It stays where the keys left it, past the four seconds after which a finger's turn goes back.
+  await page.waitForTimeout(4500);
+  await expect(dial(page)).toHaveAttribute("aria-valuetext", "Ali 'Imran, Surah 3");
+  await page.keyboard.press("Enter");
+  await expect(ring(page)).toContainText("of 200");
+  await expect(dial(page)).toHaveAttribute("aria-valuetext", "Ali 'Imran, Surah 3, paused");
+  // Its 114 rows aren't in the way: the next stop is the ring.
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Play" })).toBeFocused();
 });
 
 test.describe("with Reduce Motion", () => {
@@ -47,11 +75,10 @@ test.describe("with Reduce Motion", () => {
 
   test("the dial goes back to the playing surah at once", async ({ page }) => {
     await open(page, "/en");
-    const dial = page.getByRole("list");
-    await dial.hover();
+    await rows(page).hover();
     await page.mouse.wheel(0, 500);
     // The dial waits four seconds once it stops, then goes back: every offset it shows on the way.
-    const offsets = await dial.evaluate(async (list) => {
+    const offsets = await rows(page).evaluate(async (list) => {
       const seen: number[] = [];
       const start = performance.now();
       while (performance.now() - start < 7000) {
@@ -69,7 +96,7 @@ test("the playing surah opens its ayat, which the back arrow closes", async ({ p
   test.skip(!isMobile, "wide windows always show the ayat beside the dial");
   await leftOff(page, "/en/alafasy/al-fatihah", 1);
   await open(page, "/ar");
-  await page.getByRole("button", { name: "الفاتحة، السورة ١" }).click();
+  await row(page, "الفاتحة").click();
   await expect(page).toHaveURL(/\/ar\/alafasy\/al-fatihah$/);
   await expect(page.getByRole("button", { name: /^الآية ٧:/ })).toBeAttached();
   await page.getByRole("button", { name: "رجوع" }).click();
@@ -79,7 +106,7 @@ test("the playing surah opens its ayat, which the back arrow closes", async ({ p
 test("on a wide screen another surah from a link's page starts at its own place, not the link's ayah", async ({ page, isMobile }) => {
   test.skip(isMobile, "phones cover the dial with the ayat");
   await open(page, "/en/alafasy/al-baqarah/200");
-  await page.getByRole("button", { name: "Ali 'Imran, Surah 3" }).click();
+  await row(page, "Ali 'Imran").click();
   await expect(page).toHaveURL(/\/en\/alafasy\/ali-imran$/);
   await page.waitForTimeout(1000);
   await expect(ring(page)).toHaveText(/^Ayah 1 of 200/);
@@ -89,14 +116,14 @@ test("a link to a reciter the catalog lacks opens the surah, and the address fol
   test.skip(isMobile, "phones cover the dial with the ayat");
   await open(page, "/en/nobody/al-kahf");
   await expect(ring(page)).toHaveText(/ of 110/);
-  await page.getByRole("button", { name: "Maryam, Surah 19" }).click();
+  await row(page, "Maryam").click();
   await expect(page).toHaveURL(/\/en\/muaiqly\/maryam$/);
 });
 
 test("on a wide screen the lit surah gives its address once, and Back leaves it", async ({ page, isMobile }) => {
   test.skip(isMobile, "phones open the ayat over the dial");
   await open(page, "/en");
-  const lit = page.getByRole("button", { name: "Al-Fatihah, Surah 1" });
+  const lit = row(page, "Al-Fatihah");
   await lit.click();
   await expect(page).toHaveURL(/\/en\/muaiqly\/al-fatihah$/);
   await lit.click();
@@ -107,14 +134,14 @@ test("on a wide screen the lit surah gives its address once, and Back leaves it"
 test("going forward to a surah's ayat opens that surah, though another played since", async ({ page, isMobile }) => {
   test.skip(!isMobile, "wide windows always show the ayat beside the dial");
   await open(page, "/en");
-  const kahf = page.getByRole("button", { name: "Al-Kahf, Surah 18" });
+  const kahf = row(page, "Al-Kahf");
   await kahf.click();
   await still(page);
   await kahf.click();
   await expect(page).toHaveURL(/\/al-kahf$/);
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(/\/en$/);
-  await page.getByRole("button", { name: "Maryam, Surah 19" }).click();
+  await row(page, "Maryam").click();
   await expect(ring(page)).toContainText("of 98");
   await page.goForward();
   await expect(page).toHaveURL(/\/al-kahf$/);
@@ -291,7 +318,7 @@ test("only the top bar in view can be reached, and the dial only when it shows",
   await open(page, "/en/alafasy/al-kahf");
   await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Search" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Maryam, Surah 19" })).toHaveCount(0);
+  await expect(dial(page)).toHaveCount(0);
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Back" })).toBeFocused();
 });
