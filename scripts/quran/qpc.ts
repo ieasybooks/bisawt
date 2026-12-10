@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { pinnedText, type Pinned } from "./pinned.ts";
 
-export const QPC: Pinned = {
+const QPC: Pinned = {
   url: "https://raw.githubusercontent.com/thetruetruth/quran-data-kfgqpc/e35e7b590ba68ff451f32aba92a8f078fd11966f/hafs/data/hafsData_v18.json",
   sha256: "5d8bb91726e482839d0057633cb1973031e4d706fa9604eea5e08892f20ba140",
 };

@@ -12,7 +12,7 @@ import type { Connection, Download, Player, Position } from "./api";
 type Change = "onState" | "onCatalog" | "onFavourites" | "onConnection" | "onOnPhone" | "onDownloads";
 
 /** The module as Swift and Kotlin define it. Objects cross as JSON. */
-export type NativePlayer = {
+type NativePlayer = {
   /** A JSON Event. */
   send(event: string): void;
   /** A JSON State. */

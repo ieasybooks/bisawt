@@ -14,12 +14,12 @@ import { REPO } from "../catalog/paths.ts";
 import { pinnedText, type Pinned } from "./pinned.ts";
 import { mismatches, qpcHafs } from "./qpc.ts";
 
-export const DIGITALKHATT: Pinned = {
+const DIGITALKHATT: Pinned = {
   url: "https://raw.githubusercontent.com/DigitalKhatt/digitalkhatt-js/be4e771fe0fd664042c11cc48c0b846e0e548a9b/apps/site-angular/src/app/services/quran_text_madina.ts",
   sha256: "555b4bbb9052e60165988a8c39784871c2235adbe0c83c69f450c85ad1633997",
 };
 
-export const TEXT_DIR = join(REPO, "packages", "quran", "text");
+const TEXT_DIR = join(REPO, "packages", "quran", "text");
 
 export type QuranText = { basmala: string; surahs: { title: string; ayat: string[] }[] };
 

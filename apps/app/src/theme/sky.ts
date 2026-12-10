@@ -107,7 +107,7 @@ export function skyAt(now: number, offsetMinutes: number, place: Place): Sky {
 }
 
 /** `a` turning into `b`. The ink is whichever of theirs reads better on the blended sky. */
-export function blend(a: Sky, b: Sky, k: number): Sky {
+function blend(a: Sky, b: Sky, k: number): Sky {
   if (a === b) return a;
   const sky = { t: mix(a.t, b.t, k), m: mix(a.m, b.m, k), l: mix(a.l, b.l, k), h: mix(a.h, b.h, k) };
   const reads = (ink: string) => Math.min(contrast(ink, sky.t), contrast(ink, sky.m));

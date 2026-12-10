@@ -7,7 +7,7 @@ import { launch, step, type Command, type Event, type Kept, type Recordings, typ
 /** A surah's file in a reciter's recording, with its length and its timing, which fits only that file. */
 export type Recording = Timing & { url: string; duration: number };
 /** What the lock screen shows. */
-export type Track = { title: string; artist: string; artwork?: string };
+type Track = { title: string; artist: string; artwork?: string };
 export type Source = {
   /** The catalog's reciters, in its order. */
   readonly reciters: readonly string[];
