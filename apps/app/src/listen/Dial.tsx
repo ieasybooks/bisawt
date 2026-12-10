@@ -4,7 +4,7 @@
 // Screen readers and the keyboard turn it as one control, a surah at a time.
 import { SURAHS } from "@bisawt/catalog";
 import * as Haptics from "expo-haptics";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type Ref } from "react";
 import {
   Animated,
   Platform,
@@ -15,6 +15,7 @@ import {
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ViewInstance,
 } from "react-native";
 import { digits, t, type Lang } from "../i18n";
 import { useTheme } from "../theme";
@@ -40,6 +41,7 @@ const ACTIONS = Platform.OS === "android" ? [{ name: "increment" }, { name: "dec
 const KEYS: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10, Home: -SURAHS.length, End: SURAHS.length };
 
 export function Dial({
+  ref,
   surah,
   playing,
   lang,
@@ -48,6 +50,7 @@ export function Dial({
   playable,
   active,
 }: {
+  ref?: Ref<ViewInstance>;
   /** The playing surah. */
   surah: number;
   /** Whether it is playing or paused. */
@@ -235,6 +238,7 @@ export function Dial({
   return (
     // Under the ayat the dial is hidden from screen readers and the keyboard too.
     <View
+      ref={ref}
       style={styles.dial}
       onLayout={onLayout}
       pointerEvents={active ? "auto" : "none"}

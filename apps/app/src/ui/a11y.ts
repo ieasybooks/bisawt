@@ -1,9 +1,26 @@
 // What screen readers get beyond each control's own label, role and state:
-// where their focus goes, and what is said without moving it.
+// where their focus goes, what is said without moving it, and whether one is on.
+import { useEffect, useState } from "react";
 import { AccessibilityInfo, Platform, type HostInstance } from "react-native";
 import type { Lang } from "../i18n";
 
 const web = Platform.OS === "web";
+
+/** Whether VoiceOver or TalkBack is on. Never on the web, where a page can't tell. */
+export function useScreenReader(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (web) return;
+    let live = true;
+    AccessibilityInfo.isScreenReaderEnabled().then((enabled) => live && setOn(enabled));
+    const subscription = AccessibilityInfo.addEventListener("screenReaderChanged", setOn);
+    return () => {
+      live = false;
+      subscription.remove();
+    };
+  }, []);
+  return on;
+}
 
 /**
  * Moves a screen reader's focus to `target`, and on the web the keyboard's
@@ -41,3 +58,10 @@ export function spoken(lang: Lang, ...parts: (string | null | undefined | false)
   const comma = lang === "ar" ? "، " : ", ";
   return parts.filter(Boolean).join(comma).replaceAll(" · ", comma);
 }
+
+/**
+ * Marks the chosen one of a set: the theme, the reciter, the ayah being
+ * recited. Selected on the phones; current on the web, where a button can't
+ * be selected.
+ */
+export const chosen = (on: boolean): object => (web ? { "aria-current": on } : { "aria-selected": on });

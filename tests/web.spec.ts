@@ -103,6 +103,20 @@ test("the playing surah opens its ayat, which the back arrow closes", async ({ p
   await expect(page).toHaveURL(/\/ar$/);
 });
 
+test("the ayat take the focus to the ayah being recited, and the back arrow gives it back to the dial", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "wide windows show the ayat beside the dial");
+  await leftOff(page, "/en/alafasy/al-kahf/10", 10);
+  await open(page, "/en");
+  await dial(page).focus();
+  await page.keyboard.press("Enter");
+  const lit = page.getByRole("button", { name: /^Ayah 10:/ });
+  await expect(lit).toBeFocused();
+  await expect(lit).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("button", { name: /^Ayah 11:/ })).toHaveAttribute("aria-current", "false");
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(dial(page)).toBeFocused();
+});
+
 test("on a wide screen another surah from a link's page starts at its own place, not the link's ayah", async ({ page, isMobile }) => {
   test.skip(isMobile, "phones cover the dial with the ayat");
   await open(page, "/en/alafasy/al-baqarah/200");

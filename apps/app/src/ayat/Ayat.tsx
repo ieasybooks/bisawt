@@ -3,11 +3,13 @@
 // scrolls, slowly, while it is recited. Scroll anywhere: four seconds after you
 // stop, it goes back to the ayah being recited, gliding when it is near and
 // fading across when it is far. Tap an ayah to play from its first word.
+// With a screen reader the page stays where the reader takes it: each ayah is
+// a button that says its number and text, and the one recited is selected.
 import { passes, type Pass, type Timing } from "@bisawt/catalog";
 import { keepAyahEnd } from "@bisawt/justify";
 import { loadAyat } from "@bisawt/quran";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   Animated,
   Platform,
@@ -26,6 +28,7 @@ import {
 import { t, type Lang } from "../i18n";
 import type { Position } from "../player/api";
 import { useTheme } from "../theme";
+import { chosen, focusOn, useScreenReader } from "../ui/a11y";
 import { MADINA } from "../ui/fonts";
 import { ease, FADE_MS, RETURN_MS, useReduceMotion } from "../ui/motion";
 import { Faded } from "../ui/Faded";
@@ -101,6 +104,7 @@ export function Ayat({
   onPlayAyah,
   lang,
   active,
+  opened,
 }: {
   surah: number;
   /** The player's ayah: 0 for the basmala, null before it. */
@@ -113,9 +117,13 @@ export function Ayat({
   lang: Lang;
   /** False while the page is closing, or another page covers it. */
   active: boolean;
+  /** Opened over the dial: a screen reader's focus goes to the ayah being recited once it is in place. */
+  opened: boolean;
 }) {
   const { palette } = useTheme();
   const reduce = useReduceMotion();
+  // VoiceOver and TalkBack scroll the page to the ayah they read: following the recitation would take it away.
+  const reader = useScreenReader();
   const clock = useClock(position, playing);
   const [box, setBox] = useState({ width: 0, height: 0 });
   const column = columnWidth(box.width);
@@ -167,7 +175,23 @@ export function Ayat({
     placed: false,
     /** The page faded out for the drawing just shown, which is placed without fading again. */
     out: false,
+    /** The focus is to go to the lit ayah once it is placed. */
+    focusing: false,
+    /** The page itself moved the focus, which isn't the keyboard taking the page over. */
+    ownFocus: false,
   }).current;
+  const litPress = useRef<ViewInstance>(null);
+  const focusLit = useCallback(() => {
+    m.focusing = false;
+    m.ownFocus = true;
+    focusOn(litPress.current);
+    m.ownFocus = false;
+  }, [m]);
+  useEffect(() => {
+    if (!opened) return;
+    if (m.placed) focusLit();
+    else m.focusing = true;
+  }, [opened, m, focusLit]);
   const [browsing, setBrowsing] = useState(false);
   const [range, setRange] = useState<[number, number]>([lit - 3, lit + 6]);
   const fade = useRef(new Animated.Value(0)).current;
@@ -270,6 +294,7 @@ export function Ayat({
           setScroll(target);
           reach(target);
           Animated.timing(fade, { toValue: 1, duration: reduce ? 0 : FADE_MS, easing: ease, useNativeDriver: !web }).start();
+          if (m.focusing) focusLit();
         }
         if (!m.follow && !m.dragging && now - m.lastUser > RETURN_MS) {
           m.follow = true;
@@ -277,7 +302,7 @@ export function Ayat({
           m.v = m.gv = 0;
           setBrowsing(false);
         }
-        if (m.follow && !m.fading) {
+        if (m.follow && !m.fading && !reader) {
           if (reduce) {
             m.y = target;
           } else if (Math.abs(target - m.y) > FAR * box.height) {
@@ -307,7 +332,7 @@ export function Ayat({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [active, box.height, goal, clock, drawing, reduce, setScroll, reach, fade, m]);
+  }, [active, box.height, goal, clock, drawing, reduce, reader, setScroll, reach, fade, m, focusLit]);
 
   // The screen stays on while the ayat are open and recited.
   useEffect(() => {
@@ -326,8 +351,8 @@ export function Ayat({
   // The keyboard takes the page over as a finger does: its focus on an ayah scrolls the page to it, as
   // do its arrow and page keys. A click focuses an ayah too, to play it, and doesn't.
   const focused = useCallback(() => {
-    if (!web || document.querySelector(":focus-visible")) touched();
-  }, [touched]);
+    if (!m.ownFocus && (!web || document.querySelector(":focus-visible"))) touched();
+  }, [touched, m]);
   const root = useRef<ViewInstance>(null);
   useEffect(() => {
     if (!web || !active) return;
@@ -409,6 +434,7 @@ export function Ayat({
                   ink={palette.ink}
                   drawing={drawing}
                   visible={i >= range[0] && i <= range[1]}
+                  pressRef={i === lit ? litPress : undefined}
                   onPress={tap}
                   onFocus={focused}
                   onLayout={drawing ? undefined : placed}
@@ -441,6 +467,7 @@ const Block = memo(function Block({
   ink,
   drawing,
   visible,
+  pressRef,
   onPress,
   onFocus,
   onLayout,
@@ -455,6 +482,7 @@ const Block = memo(function Block({
   ink: string;
   drawing: Drawing | null;
   visible: boolean;
+  pressRef?: Ref<ViewInstance>;
   onPress(i: number): void;
   /** A keyboard reaching the ayah, which scrolls the page to it. */
   onFocus(): void;
@@ -497,7 +525,14 @@ const Block = memo(function Block({
       style={{ opacity, marginBottom: gap, width }}
       onLayout={onLayout && ((e) => onLayout(i, e.nativeEvent.layout.y, e.nativeEvent.layout.height))}
     >
-      <Pressable onPress={press} onFocus={onFocus} accessibilityRole="button" accessibilityLabel={label}>
+      <Pressable
+        ref={pressRef}
+        onPress={press}
+        onFocus={onFocus}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        {...chosen(state === "lit")}
+      >
         {content}
       </Pressable>
     </Animated.View>

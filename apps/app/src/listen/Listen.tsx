@@ -62,6 +62,18 @@ export function Listen() {
   useAddress({ lang, path: covered ? null : pathname, state, reciters, send });
   const shown = useFade(reading);
   const ayatShown = useLingering(reading);
+  /** Ayat a link opened the app on, which keep the focus where any page starts: only ayat opened from the dial take it. */
+  const linked = useRef(reading);
+  useEffect(() => {
+    if (!reading) linked.current = false;
+  }, [reading]);
+  /** The dial, which a screen reader's focus goes back to once the ayat over it are gone. */
+  const dialRef = useRef<ViewInstance>(null);
+  const hadAyat = useRef(ayatShown);
+  useEffect(() => {
+    if (hadAyat.current && !ayatShown) focusOn(dialRef.current);
+    hadAyat.current = ayatShown;
+  }, [ayatShown]);
   /** How far a finger has carried the ayat back across, on the iPhone. */
   const swipe = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -145,7 +157,16 @@ export function Listen() {
     </View>
   );
   const dial = (
-    <Dial surah={state.surah} playing={state.playing} lang={lang} onPlay={play} onOpen={open} playable={playable} active={!reading} />
+    <Dial
+      ref={dialRef}
+      surah={state.surah}
+      playing={state.playing}
+      lang={lang}
+      onPlay={play}
+      onOpen={open}
+      playable={playable}
+      active={!reading}
+    />
   );
   const ayat = (
     <Ayat
@@ -157,6 +178,7 @@ export function Listen() {
       onPlayAyah={playAyah}
       lang={lang}
       active={!covered && (wide || reading)}
+      opened={reading && !linked.current}
     />
   );
   const ring = (
@@ -186,7 +208,13 @@ export function Listen() {
   return (
     <Page>
       {/* Under a sheet or search the page is hidden from screen readers, and on the web from the keyboard. */}
-      <View style={styles.fill} aria-hidden={sheet !== null} {...(web ? { inert: sheet !== null } : {})}>
+      <View
+        style={styles.fill}
+        aria-hidden={sheet !== null}
+        {...(web ? { inert: sheet !== null } : {})}
+        // VoiceOver's two-finger scrub closes the ayat, as the back arrow does.
+        onAccessibilityEscape={reading ? close : undefined}
+      >
         {header}
         {wide ? (
           <View style={styles.wide}>
