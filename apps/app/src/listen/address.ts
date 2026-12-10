@@ -76,8 +76,10 @@ export function useAddress({
 
   // The next surah began, or another voice took over: the open page's address says so, also when the
   // page comes back from another (About) that had no surah in its address. A link's own change waits
-  // until the player has made it, so the address isn't taken back.
+  // until the player has made it, so the address isn't taken back, and so does a page rendered ahead of
+  // time, whose player is the one it was rendered with until it hydrates.
   useEffect(() => {
+    if (!live) return;
     const target = opening.current;
     if (target) {
       if (target.surah === state.surah && target.reciter === state.reciter) opening.current = null;
@@ -95,5 +97,5 @@ export function useAddress({
     settled.current = keyOf(state.reciter, surahSlug(state.surah));
     router.replace(paths.surah(lang, state.reciter, state.surah));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.surah, state.reciter, path]);
+  }, [live, state.surah, state.reciter, path]);
 }
