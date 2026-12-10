@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Requirements
 import com.bisawt.player.core.Reciter
+import com.bisawt.player.core.SurahAudio
 import com.bisawt.player.core.waiting
 import java.util.concurrent.Executors
 import org.json.JSONObject
@@ -24,7 +25,8 @@ import org.json.JSONObject
  * they're removed. Each surah is a download keyed by its file. On mobile data the screens ask
  * first, and a reciter asked to wait for Wi-Fi does. A lost connection only pauses a download;
  * one the server can't give stops, and the surahs that arrived move to the 2 GB of surahs
- * played. Lives on the main thread.
+ * played. A downloaded reciter a refreshed catalog gives new files keeps the ones he has
+ * until the new ones are in and checked (CatalogStore.take). Lives on the main thread.
  */
 internal class Downloads(
   private val context: Context,
@@ -32,6 +34,8 @@ internal class Downloads(
   private val catalog: CatalogStore,
   private val connection: Connection,
   private val changed: (String) -> Unit,
+  /** A surah came in and was checked, or a reciter's download went. */
+  private val settled: () -> Unit,
 ) {
   private val saved = context.getSharedPreferences("bisawt-player", Context.MODE_PRIVATE)
   private val main = Handler(Looper.getMainLooper())
@@ -43,6 +47,8 @@ internal class Downloads(
   private val mismatches = HashMap<String, Int>()
   /** Reciters whose download stopped, while their surahs move. */
   private val stopping = HashSet<String>()
+  /** Surahs that came down and are being checked, by file. */
+  private val checking = HashSet<String>()
 
   val manager =
     DownloadManager(context, storage.database, storage.downloaded, storage.downloading, Runnable::run).apply {
@@ -56,6 +62,8 @@ internal class Downloads(
             retry()
             arrange()
             refresh()
+            // A reciter staying on the surahs he had may have had the new ones come in before the player last stopped.
+            settled()
           }
 
           override fun onDownloadChanged(downloadManager: DownloadManager, download: Download, finalException: Exception?) {
@@ -69,7 +77,10 @@ internal class Downloads(
             refresh()
           }
 
-          override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) = refresh()
+          override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) {
+            refresh()
+            settled()
+          }
 
           override fun onRequirementsStateChanged(downloadManager: DownloadManager, requirements: Requirements, notMetRequirements: Int) =
             refresh()
@@ -91,8 +102,21 @@ internal class Downloads(
 
   fun remove(reciter: Reciter) {
     forWifi(reciter.id, false)
-    reciter.surahs.forEach { manager.removeDownload(it.file) }
+    // The surahs he stays on, and the new ones coming.
+    (reciter.surahs + (catalog.fetchedReciter(reciter.id)?.surahs ?: emptyList())).forEach { manager.removeDownload(it.file) }
   }
+
+  /** The reciters with a download, whole or not. */
+  fun asked(): Set<String> {
+    val asked = HashSet<String>()
+    manager.downloadIndex.getDownloads().use {
+      while (it.moveToNext()) if (it.download.state != Download.STATE_REMOVING) asked += it.download.request.data.decodeToString()
+    }
+    return asked
+  }
+
+  /** Whether a surah came down whole and checked. */
+  fun has(audio: SurahAudio) = audio.file !in checking && manager.downloadIndex.getDownload(audio.file)?.state == Download.STATE_COMPLETED
 
   fun connectionChanged(kind: String) {
     if (kind != "offline") retry()
@@ -100,9 +124,12 @@ internal class Downloads(
     refresh()
   }
 
-  /** A refreshed catalog may replace a downloaded reciter's files, or take him out: the files it dropped go, and his new ones download. */
+  /**
+   * A refreshed catalog may replace a downloaded reciter's files, or take him out: his new files download, and the
+   * files neither it nor the catalog the player plays names go.
+   */
   fun catalogChanged() {
-    val files = catalog.catalog.reciters.flatMap { reciter -> reciter.surahs.map { it.file } }.toSet()
+    val files = catalog.files()
     val asked = HashSet<String>()
     manager.downloadIndex.getDownloads().use {
       while (it.moveToNext()) {
@@ -112,7 +139,7 @@ internal class Downloads(
         if (download.request.id !in files) manager.removeDownload(download.request.id)
       }
     }
-    if (catalog.catalog.reciters.filter { it.id in asked && it.id !in stopping }.map(::add).any { it }) carryOn()
+    if (asked.mapNotNull(catalog::fetchedReciter).filter { it.id !in stopping }.map(::add).any { it }) carryOn()
     refresh()
   }
 
@@ -141,9 +168,12 @@ internal class Downloads(
   /** A surah may come down as other bytes than the catalog's: it's fetched again, and the third time its reciter's download stops. */
   private fun check(download: Download) {
     val audio = surah(download) ?: return
+    checking += audio.file
     files.execute {
       val good = runCatching { storage.downloadedSha256(audio) == audio.sha256 }.getOrDefault(false)
-      if (!good)
+      main.post { checking -= audio.file }
+      if (good) main.post(settled)
+      else
         main.post {
           val times = (mismatches[audio.file] ?: 0) + 1
           mismatches[audio.file] = times
@@ -211,7 +241,11 @@ internal class Downloads(
 
   private fun forWifi(reciter: String, wifi: Boolean) = saved.edit().putStringSet(WIFI, if (wifi) forWifi() + reciter else forWifi() - reciter).apply()
 
-  private fun surah(download: Download) = catalog.reciter(download.request.data.decodeToString())?.surahs?.find { it.file == download.request.id }
+  /** A download's surah, as the fetched catalog has it, or as a reciter staying on his has it. */
+  private fun surah(download: Download): SurahAudio? {
+    val reciter = download.request.data.decodeToString()
+    return listOfNotNull(catalog.fetchedReciter(reciter), catalog.reciter(reciter)).firstNotNullOfOrNull { r -> r.surahs.find { it.file == download.request.id } }
+  }
 
   /** Says every reciter with a download, as the screens' Download type has it, in JSON. */
   private fun refresh() {

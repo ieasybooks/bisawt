@@ -5,12 +5,16 @@ import Foundation
 /// suspended. On mobile data the screens ask first; a download asked to wait for
 /// Wi-Fi runs in a session that never uses an expensive network. A lost connection
 /// only pauses a download; one the server can't give stops, and the surahs that
-/// arrived stay in the cache, as if played.
+/// arrived stay in the cache, as if played. A downloaded reciter a refreshed catalog
+/// gives new files keeps the ones he has until the new ones are in and checked
+/// (Library.settle).
 final class Downloads: NSObject {
   enum When: String { case now, wifi }
 
   /// JSON Record<reciter, Download>, for the screens.
   let status = Locked("{}")
+  /// The reciters asked for, downloaded whole or not.
+  let reciters = Locked<Set<String>>([])
   /// Called on the main thread; true when surahs came onto the phone or left it.
   var onChange: (_ onPhone: Bool) -> Void = { _ in }
 
@@ -43,6 +47,7 @@ final class Downloads: NSObject {
     self.cache = cache
     let saved = UserDefaults.standard.dictionary(forKey: Self.key) as? [String: String] ?? [:]
     asked = saved.compactMapValues(When.init(rawValue:))
+    reciters.wrapped = Set(asked.keys)
   }
 
   func start() {
@@ -119,11 +124,11 @@ final class Downloads: NSObject {
 
   // MARK: - On `queue`
 
-  /// The files the downloads asked for, by sha256.
+  /// The files the downloads asked for, as the fetched catalog has them, by sha256.
   private func wanted() -> [String: (reciter: String, audio: SurahAudio, when: When)] {
     var files: [String: (reciter: String, audio: SurahAudio, when: When)] = [:]
     for (id, when) in asked {
-      for audio in library.reciter(id)?.surahs ?? [] { files[audio.sha256] = (id, audio, when) }
+      for audio in library.fetchedReciter(id)?.surahs ?? [] { files[audio.sha256] = (id, audio, when) }
     }
     return files
   }
@@ -149,9 +154,10 @@ final class Downloads: NSObject {
       tasks[sha] = (task, file.when)
       task.resume()
     }
-    // A removed reciter's files, and files a refreshed catalog replaced.
+    // A removed reciter's files, and files a refreshed catalog replaced once the reciter no longer stays on them.
+    let staying = Set(asked.keys.flatMap { library.reciter($0)?.surahs.map(\.sha256) ?? [] })
     for file in (try? FileManager.default.contentsOfDirectory(at: Files.downloads, includingPropertiesForKeys: nil)) ?? []
-    where wanted[file.deletingPathExtension().lastPathComponent] == nil {
+    where wanted[file.deletingPathExtension().lastPathComponent] == nil && !staying.contains(file.deletingPathExtension().lastPathComponent) {
       try? FileManager.default.removeItem(at: file)
       onPhone = true
     }
@@ -183,6 +189,7 @@ final class Downloads: NSObject {
 
   private func save() {
     UserDefaults.standard.set(asked.mapValues(\.rawValue), forKey: Self.key)
+    reciters.wrapped = Set(asked.keys)
   }
 
   /// The server didn't give the catalog's file, which it may yet: three times, and the reciter's download stops.
@@ -192,7 +199,7 @@ final class Downloads: NSObject {
     log.error("download of \(reciter, privacy: .public) stopped: \(sha, privacy: .public) can't be fetched")
     asked[reciter] = nil
     save()
-    cache.give(library.reciter(reciter)?.surahs ?? [])
+    cache.give((library.reciter(reciter)?.surahs ?? []) + (library.fetchedReciter(reciter)?.surahs ?? []))
     sync()
   }
 }

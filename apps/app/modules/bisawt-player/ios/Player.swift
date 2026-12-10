@@ -68,11 +68,13 @@ final class Player: NSObject {
       emit(.connection)
       downloads.connectionChanged()
       // A phone that started offline, as in a tunnel or the car, refreshes once it's back.
-      if connection.value.wrapped != .offline { library.refresh(catalogChanged) }
+      if connection.value.wrapped != .offline { refresh() }
     }
     downloads.onChange = { [weak self] onPhone in
       self?.emit(.downloads)
-      if onPhone { self?.emit(.onPhone) }
+      guard onPhone else { return }
+      self?.emit(.onPhone)
+      self?.settle()
     }
     // The first state is ready for the screens before the audio is.
     publish()
@@ -82,7 +84,8 @@ final class Player: NSObject {
     onMain {
       self.setUp()
       launched.commands.forEach(self.run)
-      self.library.refresh(self.catalogChanged)
+      self.settle()
+      self.refresh()
     }
   }
 
@@ -303,8 +306,23 @@ final class Player: NSObject {
     }
   }
 
+  private func refresh() {
+    library.refresh(downloaded: { [downloads] in downloads.reciters.wrapped }) { [weak self] in
+      self?.send(.refreshed)
+      self?.catalogChanged()
+    }
+  }
+
+  /// A reciter staying on the surahs he had through a refresh takes the new ones once they're all in, or once his
+  /// download goes. The surah playing loads again only if it's one of them.
+  private func settle() {
+    let playing = library.audio(state.reciter, state.surah)
+    guard library.settle(downloaded: downloads.reciters.wrapped) else { return }
+    if library.audio(state.reciter, state.surah) != playing { send(.refreshed) }
+    catalogChanged()
+  }
+
   private func catalogChanged() {
-    send(.refreshed)
     emit(.catalog)
     emit(.onPhone)
     downloads.catalogChanged()

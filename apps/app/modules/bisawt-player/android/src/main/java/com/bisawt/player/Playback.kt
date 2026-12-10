@@ -260,14 +260,21 @@ class Playback private constructor(private val context: Context) {
     player.addListener(listener)
     session = SessionPlayer(this, player)
     reciterDownloads =
-      Downloads(context, storage, catalog, connection) { status ->
-        if (status != downloadStatus) {
-          downloadStatus = status
-          changed(Change.Downloads)
-        }
-        // A surah downloaded or removed changes what plays with no connection.
-        onPhoneChanged()
-      }
+      Downloads(
+        context,
+        storage,
+        catalog,
+        connection,
+        changed = { status ->
+          if (status != downloadStatus) {
+            downloadStatus = status
+            changed(Change.Downloads)
+          }
+          // A surah downloaded or removed changes what plays with no connection.
+          onPhoneChanged()
+        },
+        settled = ::settleCatalog,
+      )
     return this
   }
 
@@ -279,7 +286,7 @@ class Playback private constructor(private val context: Context) {
     if (Looper.myLooper() == Looper.getMainLooper()) run() else main.post(run)
   }
 
-  fun startDownload(reciter: String, wifi: Boolean) = onMain { catalog.reciter(reciter)?.let { downloads.start(it, wifi) } }
+  fun startDownload(reciter: String, wifi: Boolean) = onMain { catalog.fetchedReciter(reciter)?.let { downloads.start(it, wifi) } }
 
   /** Stops a reciter's download, or removes a kept one. */
   fun removeDownload(reciter: String) = onMain { catalog.reciter(reciter)?.let { downloads.remove(it) } }
@@ -328,13 +335,28 @@ class Playback private constructor(private val context: Context) {
           return@thread
         } ?: return@thread
       onMain {
-        catalog.use(fresh)
+        catalog.take(fresh, downloads.asked(), downloads::has)
         apply(Event.Refreshed)
-        downloads.catalogChanged()
-        changed(Change.Catalog)
-        onPhoneChanged()
+        catalogTaken()
       }
     }
+  }
+
+  /**
+   * A reciter staying on the surahs he had through a refresh takes the new ones once they're all in, or once his
+   * download goes. The surah playing loads again only if it's one of them.
+   */
+  private fun settleCatalog() {
+    val playing = catalog.recording(state.reciter, state.surah)
+    if (!catalog.settle(downloads.asked(), downloads::has)) return
+    if (catalog.recording(state.reciter, state.surah) != playing) apply(Event.Refreshed)
+    catalogTaken()
+  }
+
+  private fun catalogTaken() {
+    downloads.catalogChanged()
+    changed(Change.Catalog)
+    onPhoneChanged()
   }
 
   private fun now() = System.currentTimeMillis()
