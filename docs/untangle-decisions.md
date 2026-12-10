@@ -529,9 +529,11 @@ threading came from them. What they raised that stays is below.
   wasn't taken (no opinion times every pass, or QUA's is confirmed on too few
   starts), as the code said on purpose: those timings are a problem already.
   Saying why would add a problem line to such reports.
-- **Our own aligner isn't in this tree**: `scripts/align/align.py` is at commit
-  `3ca5990`, which no branch here holds, so `catalog/aligned.json` can't be
-  remade from this checkout.
+- **Our own aligner wasn't in this tree**: `scripts/align/align.py` was only at
+  commit `3ca5990`, which no branch held, so `catalog/aligned.json` couldn't be
+  remade from a checkout. Brought in after the round with the alignment test's
+  other scripts and its report, all but `check.ts`, which called the builder's
+  code as it was then.
 - The re-encodes' key covers the settings and the ffmpeg build, not the
   muxer's flags (no header, no tags); `reencode.ts` says so, as
   `sameRecording.ts` does of its measuring.

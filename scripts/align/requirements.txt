@@ -1,0 +1,12 @@
+# The alignment test's Python, in its own venv under ~/.cache/bisawt/align:
+#   uv venv --python 3.12 ~/.cache/bisawt/align/venv
+#   uv pip install --python ~/.cache/bisawt/align/venv/bin/python -r scripts/align/requirements.txt \
+#     --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.8.0
+transformers==4.57.1
+huggingface-hub==0.36.2
+safetensors==0.8.0
+numpy==2.5.5
+numba==0.68.1
+scipy==1.18.1
+uroman==1.3.1.1
