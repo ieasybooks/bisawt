@@ -141,6 +141,7 @@
     "style": "mujawwad",
     "reencode": [6, 7]
   },
+  { "id": "islam-sobhi", "qua": "islam_sobhi_way2quran", "name": { "ar": "إسلام صبحي", "en": "Islam Sobhi" }, "style": "murattal" },
   { "id": "shuraim", "recitation": "saud-shuraim/r1", "name": { "ar": "سعود الشريم", "en": "Saud Al-Shuraim" }, "style": "murattal" },
   {
     "id": "minshawi",
@@ -171,6 +172,12 @@
     "style": "murattal"
   },
   { "id": "raad-kurdi", "qua": "raad_al_kurdi_yt", "name": { "ar": "رعد محمد الكردي", "en": "Raad Al-Kurdi" }, "style": "murattal" },
+  {
+    "id": "hassan-saleh",
+    "qua": "hassan_mohammed_saleh_way2quran",
+    "name": { "ar": "حسن صالح", "en": "Hassan Saleh" },
+    "style": "murattal"
+  },
   { "id": "ali-jaber", "recitation": "ali-jaber/r1", "name": { "ar": "علي جابر", "en": "Ali Jaber" }, "style": "murattal" },
   {
     "id": "shatri",
@@ -202,6 +209,7 @@
     "name": { "ar": "محمود علي البنا", "en": "Mahmoud Ali Al-Banna" },
     "style": "murattal"
   },
+  { "id": "baleela", "recitation": "bandar-baleela/r1", "name": { "ar": "بندر بليلة", "en": "Bandar Baleela" }, "style": "murattal" },
   {
     "id": "zain-ahmad",
     "recitation": "zain-ahmad/r1",
@@ -243,6 +251,12 @@
     "style": "murattal"
   },
   { "id": "hani-rifai", "recitation": "hani-rifai/r1", "name": { "ar": "هاني الرفاعي", "en": "Hani Al-Rifai" }, "style": "murattal" },
+  {
+    "id": "haneef",
+    "recitation": "abdulwadood-haneef/r1",
+    "name": { "ar": "عبد الودود حنيف", "en": "Abdulwadood Haneef" },
+    "style": "murattal"
+  },
   { "id": "budair", "recitation": "salah-budair/r1", "name": { "ar": "صلاح البدير", "en": "Salah Al-Budair" }, "style": "murattal" },
   { "id": "naina", "recitation": "ahmad-naina/r1", "name": { "ar": "أحمد نعينع", "en": "Ahmad Nuaina" }, "style": "murattal" },
   { "id": "sayegh", "recitation": "tawfeeq-sayegh/r1", "name": { "ar": "توفيق الصايغ", "en": "Tawfeeq Al-Sayegh" }, "style": "murattal" },
@@ -285,25 +299,11 @@
     "style": "murattal"
   },
   { "id": "amer", "recitation": "ahmad-amer/r1", "name": { "ar": "أحمد عامر", "en": "Ahmad Amer" }, "style": "murattal" },
-  { "id": "islam-sobhi", "qua": "islam_sobhi_way2quran", "name": { "ar": "إسلام صبحي", "en": "Islam Sobhi" }, "style": "murattal" },
-  { "id": "baleela", "recitation": "bandar-baleela/r1", "name": { "ar": "بندر بليلة", "en": "Bandar Baleela" }, "style": "murattal" },
   { "id": "nabil-rifai", "recitation": "nabil-rifai/r1", "name": { "ar": "نبيل الرفاعي", "en": "Nabil Al-Rifai" }, "style": "murattal" },
-  {
-    "id": "haneef",
-    "recitation": "abdulwadood-haneef/r1",
-    "name": { "ar": "عبد الودود حنيف", "en": "Abdulwadood Haneef" },
-    "style": "murattal"
-  },
   {
     "id": "ibrahim-dosari",
     "recitation": "ibrahim-dosari/r2",
     "name": { "ar": "إبراهيم الدوسري", "en": "Ibrahim Al-Dosari" },
-    "style": "murattal"
-  },
-  {
-    "id": "hassan-saleh",
-    "qua": "hassan_mohammed_saleh_way2quran",
-    "name": { "ar": "حسن صالح", "en": "Hassan Saleh" },
     "style": "murattal"
   },
   { "id": "daghistani", "recitation": "zaki-daghistani/r1", "name": { "ar": "زكي داغستاني", "en": "Zaki Daghistani" }, "style": "murattal" }
