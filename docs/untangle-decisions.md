@@ -2412,3 +2412,216 @@ raised that stays is below.
   `ui/fonts`; `Block.tsx` imports `pitch.ts` and the drawing's type, not the
   page. Nothing imports anything more volatile than itself.
 - The contract, `packages/catalog/catalog.json` and the audio are unchanged.
+
+# Run 5: the car
+
+The `untangle-codebase` skill with both additions (Comments and Tests), from `feat/v1` at `156fdfc`, on what the car
+added or changed from `b8f4c03` on (about 35 commits by five agents: the test, the build, its review's fixes, an unslop
+round, and the reciters' groups with the Arabic check): the rules' one-step `playSurah` and Recent, the search and its
+ports, the car's rows in Swift and Kotlin, Android Auto, CarPlay, Siri, the plugins, the shared cases and their docs. It
+also took up the right-to-left question the reciters' round left.
+
+## Baseline
+
+- `bun run check`: typecheck and 374 tests pass; prettier is clean.
+- Kotlin: 150 tests. Swift: 19 tests.
+- Android Auto on Google's Desktop Head Unit (Android Auto 18.1 on a Play emulator), from a Release build of `156fdfc`,
+  with the phone in English and the app in Arabic.
+
+## The problems
+
+### Hidden links
+
+- The words the player shows itself were written three times: the car's `Words` in `Car.kt` and in `Car.swift`, copies
+  of eleven of `i18n.ts`'s, which nothing held to the app's ("from the app's own where it has them"). The «أبو» rule
+  that came the same day changed all three by hand (`b55e61a`).
+- Why a surah can't play, «تحتاج سورة الملك إلى اتصال بالإنترنت», was written in `i18n.ts`, in `Library.kt` for
+  Android Auto and in `Siri.swift` for Siri, pinned by no case. Android Auto's ayah buttons and its root named
+  themselves in `Library.kt`, apart from the car's words.
+- A recitation's media ID, `<reciter>/<surah>`, was built in `Car.kt`, `Car.swift`, `Library.kt`, `Playback.kt` and
+  `Siri.swift`, read back in `Library.kt` and twice in `Siri.swift`, and split again in `PlayAudio.swift` for the
+  reciter's ID. The two phones read one with an empty part differently.
+- What a spoken request plays, given what it names (the reciter in hand for a surah alone, the surah in hand for a
+  reciter alone, the one in hand for nothing said, nothing for words that name nothing), was decided in `Library.kt`
+  and in `Siri.swift`, pinned by no case, and the two differed on a request of spaces.
+- Android Auto's media service listed every list a car could hold, to ask Media3 which were held (`browsable`): it
+  numbered the surahs' groups again as `Car.kt` does, a group of reciters for every reciter, and both languages'
+  suffixes, so a change to the groups in core would have had cars stop hearing of a list's changes.
+- CarPlay kept its own list of tabs, and told a tab by its having an icon, where Android Auto reads the root's rows
+  from core. The tabs' words, after the first fix below, were looked up by the lists' ids, which tied the two.
+- iOS named a surah's picture by hand in `NowPlaying.swift`, where Android names it in core with a test that finds every
+  picture in the module's folder; `surah-art.ts` pointed at `Playback.kt`, where Android named it before.
+
+### Needless links
+
+- `PlayAudio.swift` read a reciter's ID out of the recitation's ID.
+- `plugin/carplay.ts` held Siri (its entitlement, Info.plist, the App Intent's file, the app delegate) and React
+  Native's late start, which is for the intents iOS runs in the phone's scene, not for CarPlay's.
+
+### Surplus
+
+- `RECENT`, exported from `@bisawt/player` for its own file.
+
+### Special cases
+
+- Goes: `chosen.ts` left the reciter out of a pair whose reciter is the one in hand; `Library.kt`'s paging, which gave
+  every page the whole list when one page could hold it; `onGetItem` giving a favourite's row (his style) for a
+  recitation's ID where any other reciter's gave his name; Swift's `letter` guarding an empty name the catalog's check
+  refuses.
+- Kept, the platforms': the language in a group's ID on Android Auto, which can't retitle an open list, and CarPlay's
+  reopening of one; a row that can't play now still playable on Android Auto, which opens anything else as a list;
+  `CarScreen`'s swallowed provider error, which means no car; the App Intent's schema-fixed properties; React Native's
+  late start; the CarPlay entitlement given to the Simulator's builds alone until Apple grants it.
+
+### Comments
+
+- False: `Car.kt` and `Car.swift` said the platforms' code only turns rows into items or templates; `surah-art.ts` named
+  `Playback.kt`; `Player.swift` left Siri out of who starts the player; `playSurah`'s reciter, in all three rules, was
+  "as the car and spoken requests ask", where search's pairs give one too; the media service's "as a place changes
+  with every ayah of the surah in hand", which the rows stopped showing in `7a6ed62`.
+- Restating: Now Playing's own description and its picture's.
+
+### Tests
+
+- `chosen.test.ts` pinned the left-out reciter above.
+- `voice.json` pinned what a request names, not what it plays; nothing pinned the refusal's words, a media ID read
+  back, or iOS's pictures.
+
+## The fixes
+
+- **The player's own words are one file every runtime reads** (`modules/bisawt-player/words.json`): the car's lists,
+  the title, the refusal, Android Auto's buttons and root, in both languages. Both phones bundle it, as they bundle
+  the surahs' names and the spellings, and fill a word in as `t()` does, the «أبو» rule included (`Core/Words.swift`,
+  `core/Words.kt`); `i18n.ts` takes the same words into its tables. `needsConnection` makes the refusal in core, and
+  `car.json` pins it. The tabs name their words by key.
+  - The three copies of the words; the refusal's three; the buttons' and the root's names.
+- **A recitation's media ID is the core's**, `Recitation.id` and its reading back, which Android Auto, the session,
+  CarPlay and Siri use; `car.json`'s runners read every row's ID back to what it plays, and both phones read an ID with
+  an empty part as naming nothing. Siri's `Item` carries the reciter's ID for the App Intent.
+  - The ID in nine places; `PlayAudio.swift`'s split.
+- **What a spoken request plays is the core's** (`asked`, on the search's `spoken`), and `voice.json` gives what each
+  request plays with a surah and a reciter in hand.
+  - The fill-in's two copies; the request of spaces.
+- **Android Auto tells the cars of the lists they subscribed to**: Media3 records a subscription and then calls the
+  library's `onSubscribe`, for Android Auto's old-style browser too (Media3 1.11.1's `MediaLibrarySessionImpl` and
+  legacy stub), so the library keeps the lists held with the rows their cars last heard of, tells them of a change,
+  and forgets a list no car holds. `browsable` goes, and nothing outside core numbers a group. `onGetItem` gives a
+  recitation as a recitation; a page is the page asked for.
+  - `browsable`; the paging; one ID, two items.
+- **CarPlay's tabs are the root's rows**, each a list whose parent is the root.
+- **Siri has its own plugin file** (`plugin/siri.ts`), with React Native's late start; a fresh iOS prebuild gives the
+  same project but for Xcode's random IDs.
+- **iOS names a surah's picture in core** (`Core/Artwork.swift`), with Android's test.
+- **Comments, `RECENT` and `chosen.ts`** as listed.
+
+## Bugs the checks found
+
+Each in its own commit:
+
+- **Android Auto threw on a recitation of a reciter the catalog no longer has**, offline: the library asked whether it
+  could play before anything asked whether the catalog had him, and `CatalogStore.recording` threw; Media3 caught and
+  logged it, and nothing played. A car can keep such an ID from before a refresh (Android Auto's home screen showed a
+  session's last items after the app was stopped). Seen on the emulator through Google's Media Controller Test app,
+  offline, asking for `gone/18`: the exception before, none after. Such an ID is now refused as one that names
+  nothing, as Siri refused it.
+- **An Arabic line of Android Auto's lists sat now and then on the right of the rest on a phone set to English** (the
+  question below).
+
+Along the way, in the refactors that made two copies one, and said in their commits: a request of spaces now plays
+the one in hand on iOS, as on Android, where iOS took it as words that name nothing; an ID with an empty part names
+nothing on iOS, as on Android; a pair picked in search names its voice even when the screen's state, a moment behind
+the player's, says it is the one in hand; a page after the first of a list that fits on one page is empty; a car no
+longer hears of a list once more just after subscribing.
+
+## The right-to-left question
+
+The reciters' round saw Android Auto lay rows out left to right on a phone set to English and read «الفاتحة – يونس»
+and «أ – ب» as backwards. On the head unit, from a Release build of `156fdfc`, with the phone in English and the app
+in Arabic, the shots enlarged: every Arabic line reads right to left within itself («الفاتحة» on the right of «يونس»,
+«أ» of «ب», «ماهر» of «المعيقلي», and «١–١٠» as one to ten). What runs left to right is Android Auto's layout, which
+follows the phone: the tabs, the rows' start, the chevrons. What was off is where a line sits: Android Auto sets some
+lines by the phone's direction and others by their own, so a row's detail sat now and then on the right under a title
+on the left, and Now Playing set its title on the right over its reciter on the left in one layout, and the other way
+round in another.
+
+Tried, in a Release build that read the choice from a system property: an isolate around each Arabic line (U+2067 …
+U+2069), a right-to-left mark before it, and no-break spaces. The isolate put every line where the phone's lines go,
+reading as before, with no boxes, Now Playing's included; the others changed nothing. Android Auto's lists now take
+it (`core/Isolated.kt`, with its test): a line whose direction differs from the phone's is isolated in its own, and
+only for Android Auto's own browser (Media3's `isAutoCompanionController`), as the phone draws its screens. Now
+Playing's title and reciter come from the media session, which a car's own displays and watches also read over
+Bluetooth, where nothing here shows how the marks would look, so they stay as they were. A line in the phone's
+direction is left alone, so a phone and an app in the same language show what they did. Not seen: a phone in Arabic
+with the app in English, as the emulator's Android Auto has only its English resources and stayed left to right with
+the phone in Arabic; there an English line isolated either sits where the phone's lines go, or where it sat before.
+CarPlay is left as it is: its lines can't be seen until Apple grants the entitlement, and the evidence is Android
+Auto's.
+
+## The lead's questions
+
+- **Anything decided in one platform's code that the cases don't pin?** Before: the refusal's words, what a spoken
+  request plays, a media ID read back and iOS's pictures; all four are in core now and pinned (`car.json`'s refusals
+  and IDs, `voice.json`, the artwork tests on both phones). Left to one platform, as each car's own: Android Auto's
+  language in a group's ID, its isolates and its paging; CarPlay's reopening of a group and its tabs' icons; and the
+  collation each phone orders names with, which `car.json`'s groups pin for both.
+- **Each name made in one place per runtime?** Now yes. Every word comes from `words.json`, and each name made of them
+  (a row's title and detail, «الكهف، الآية ١٠», «بصوت أبي بكر …», a group's title, the refusal) is made in
+  `Car.swift` or `Car.kt` on the phones and by `t()` on the screens. A surah's or a reciter's own name in the app's
+  language (Siri's item, the lock screen's artist) is the catalog's, picked where it's shown.
+- **Two notions of "a car is here"?** They answer two questions, and one can't do the other's work. The ayah buttons
+  ask whether Android Auto shows the app on a car's screen: Android Auto reads them from the platform's session, which
+  the lock screen shows too (the phone's media controls showed them while the head unit was connected), and only its
+  provider says it is projecting. The lists ask whether a browser holds them: Media3 tells every subscribed browser, a
+  car or not, of a change. Buttons by subscription would put them on the lock screen whenever any browser holds a
+  list; lists by projection would work every list out at every ayah while a car is connected and leave other browsers
+  unheard. The second is now Media3's own subscription rather than a list of every id.
+- **Does `plugin/carplay.ts` separate cleanly?** Yes: CarPlay (its scene and entitlement) and Siri (its entitlement,
+  Info.plist, the App Intent's file, the app delegate, and React Native's late start, which is for the intents iOS runs
+  in the phone's scene). The generated project is the same.
+
+## Check: a survey and a review
+
+A fresh subagent surveyed the car's code before the fixes, and its list matched this one; its four suspected bugs
+were the stale reciter (confirmed above), the request of spaces, the paging and the one ID with two items. A second
+read the round's commits after them: every string the car shows is the same, byte for byte. From it, done: the
+isolates kept off the media session (they were on it), a second car subscribing to a list no longer hiding a change
+from the first, the IDs with an empty part, and two comments in the native rules. Said here: the refactors' small
+changes in behaviour, above. Left: `voice.json`'s cases keep one surah and one reciter in hand, so a request wrongly
+naming Al-Mulk or Minshawi would pass as the one in hand; no request in them names either.
+
+## Left as they are, or for the owner
+
+- **The search's native `search`** is used by no screen or car on the phones; only `spoken` is. It stays: it is what
+  holds the ported folding, keys and spellings to the screens' through `search.json`, and `spoken` stands on them.
+- **`car.json`'s 55 reciters are a copy of the catalog's**, so a new reciter changes the real groups with every case
+  green; the cases pin the rule with today's names, and `byName.test.ts` the picker's order against them.
+- The search's data checks (every surah by its names, every spelling) are written in each runner, as the cases can't
+  list them; the bundled files are listed in the plugin and in Gradle, one list per build system.
+- **The web's lock screen** shows the surah's name without the ayah, where the phones show «الكهف، الآية ١٠»; the web
+  has no car.
+- Kotlin's `Shelf` takes its collation and Swift's sorts with its own: Android's is ICU's, which the JVM's isn't, so
+  the tests give Kotlin ICU4J.
+- **Now Playing's alignment on a phone set to English**, above: for the owner, once a car's own displays can be seen.
+
+## Result
+
+- `bun run check`: typecheck and 374 tests pass at every commit; prettier is clean at every commit. Kotlin's and
+  Swift's tests pass at every commit too: Kotlin 150 to 153 (the refusals, the isolates), Swift 19 to 21 (the
+  refusals, the pictures), and both phones read every row's ID back.
+- Playwright on the dev server: 51 runs pass and 9 are skipped, as at run 4; the hosting checks: 22 pass, 2 are
+  skipped.
+  `bun run web:build` writes the same 12 pages, 2 not-found pages and 303 files.
+- Android Auto on the head unit, from the round's Release builds, with no JavaScript running: from a cold start, each
+  tab, a group, a surah picked from it, a reciter's group, the ayah buttons, next and previous from the wheel, the
+  open Recent list following the surah played, the lists in English, and spoken requests in both languages through
+  the Media Controller Test app, one starting the app; offline, an ID of a reciter the catalog lacks refused without
+  an exception. Shots: `~/.cache/bisawt/shots/untangle-car/`.
+- iOS: the Release build for the Simulator, whose Now Playing log gave «الفاتحة، الآية ١» with the surah's picture
+  from the shared words and the core's name for it, and an unsigned device build. CarPlay and Siri can't be seen here.
+- Lines (code / tests), before and after: TypeScript 1,387 / 158 to 1,371 / 156; Swift 1,657 / 295 to 1,711 / 321;
+  Kotlin 1,524 / 207 to 1,568 / 221; the plugins and Gradle 402 to 416; the shared cases and data 6,623 to 6,679
+  (`words.json` 37 of them). The words left three copies for one file and a reader on each phone (`Words`, with the
+  case rule `t()` has), the isolates and the pictures' tests added code, and the plugins' split a header.
+- The import graph: each phone's `Language` reads `words.json` and hands the core its `Words`, and `i18n.ts` imports
+  the module's `words.json`, the direction the words go; nothing imports anything more volatile than itself.
+- The contract, `packages/catalog/catalog.json` and the audio are unchanged.

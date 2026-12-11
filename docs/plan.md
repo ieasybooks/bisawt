@@ -288,4 +288,9 @@ Then the car's reciters came in groups, and its Arabic was checked:
 - **A group open when the language changes**: CarPlay opens it again under its new title. Android Auto can't give an open list a new title, so there the group stays in its language until you leave it.
 - **Arabic**: four surah names now write their hamza as the mushaf's headings do («إبراهيم», «الإنسان», «الانفطار», «الانشقاق»), with their pictures drawn again, and a reciter whose name starts with «أبو» is «أبي» after «بصوت» or «تنزيل» and «أبا» after «نزّل».
 
+Then the car's code was untangled (`docs/untangle-decisions.md`, run 5), with what it shows unchanged but for two fixes:
+
+- **Arabic on a phone set to English** already read right to left in Android Auto, «الفاتحة – يونس» and «أ – ب» included. What was off is where a line sat: Android Auto put some Arabic lines on the right beside others on the left. In its lists each now sits where the phone's own lines do. Now Playing, whose title and reciter still sit apart, is left as it was, as its words also go to a car's own displays over Bluetooth, which we can't see; so is CarPlay, until it can be seen.
+- **A car asking, offline, for a reciter a refreshed catalog dropped** is refused, where the player failed with an error.
+
 _Agreed in conversation, 6–8 December 2026. Screens are from the working mocks, with Mishary Alafasy's recitation of Al-Baqarah. The mocks still centre the ayat; v1 justifies them._
