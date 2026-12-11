@@ -13,10 +13,19 @@ import com.google.common.util.concurrent.ListenableFuture
 /**
  * The player as the lock screen, the notification and headphones see it. Their presses
  * go through the rules: play and pause, and next and previous, which move by surah. It
- * offers no seeking, so no buttons skip by seconds.
+ * offers no seeking, so no buttons skip by seconds. It shows the surah in hand with the
+ * ayah being recited, which the player tells it of (reshow).
  */
 internal class SessionPlayer(private val playback: Playback, player: Player) : ForwardingSimpleBasePlayer(player) {
-  override fun getState(): State = super.getState().buildUpon().setAvailableCommands(COMMANDS).build()
+  override fun getState(): State {
+    val state = super.getState()
+    val shown =
+      state.playlist.mapIndexed { i, item -> if (i == state.currentMediaItemIndex) item.buildUpon().setMediaMetadata(playback.shown()).build() else item }
+    return state.buildUpon().setAvailableCommands(COMMANDS).setPlaylist(shown).build()
+  }
+
+  /** Shows the player again, at another ayah or in another language. */
+  fun reshow() = invalidateState()
 
   override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
     playback.press(playWhenReady)
