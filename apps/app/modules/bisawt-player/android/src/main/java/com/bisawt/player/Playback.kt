@@ -24,6 +24,7 @@ import com.bisawt.player.core.Kept
 import com.bisawt.player.core.Recordings
 import com.bisawt.player.core.State
 import com.bisawt.player.core.SurahAudio
+import com.bisawt.player.core.artworkFile
 import com.bisawt.player.core.keptFrom
 import com.bisawt.player.core.launch
 import com.bisawt.player.core.nowPlayingTitle
@@ -161,12 +162,23 @@ class Playback private constructor(private val context: Context) {
   internal fun shownId() = "${state.reciter}/${state.surah}"
 
   /** The last surah's picture, read again only for another surah: the title changes with every ayah. */
-  private var artwork: Pair<Int, ByteArray>? = null
+  private var artwork: Pair<Int, ByteArray?>? = null
 
-  /** A surah's picture, as the module bundles it (android/build.gradle). */
-  private fun artwork(surah: Int): ByteArray =
-    artwork?.takeIf { it.first == surah }?.second
-      ?: context.assets.open("artwork/%03d.webp".format(surah)).use { it.readBytes() }.also { artwork = surah to it }
+  /**
+   * A surah's picture, as the module bundles it (android/build.gradle), or none where the app has none: the session
+   * reads it on the main thread at every change, where a throw would stop the app.
+   */
+  private fun artwork(surah: Int): ByteArray? {
+    artwork?.takeIf { it.first == surah }?.let { return it.second }
+    val bytes =
+      try {
+        context.assets.open(artworkFile(surah)).use { it.readBytes() }
+      } catch (e: IOException) {
+        null
+      }
+    artwork = surah to bytes
+    return bytes
+  }
 
   /** Calls `listener` on the main thread with each change, until the returned function is called. */
   fun listen(listener: (Change) -> Unit): () -> Unit {
