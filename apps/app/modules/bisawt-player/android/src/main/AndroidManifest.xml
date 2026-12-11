@@ -6,9 +6,11 @@
   <uses-permission android:name="android.permission.WAKE_LOCK" />
 
   <application>
+    <!-- A media library: Android Auto, and other browsers, find it by either action, Media3's or the platform's. -->
     <service android:name="com.bisawt.player.PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
       <intent-filter>
-        <action android:name="androidx.media3.session.MediaSessionService" />
+        <action android:name="androidx.media3.session.MediaLibraryService" />
+        <action android:name="android.media.browse.MediaBrowserService" />
       </intent-filter>
     </service>
     <service android:name="com.bisawt.player.DownloadsService" android:exported="false" android:foregroundServiceType="dataSync" />

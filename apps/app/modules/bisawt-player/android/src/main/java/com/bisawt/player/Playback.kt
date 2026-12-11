@@ -133,6 +133,13 @@ class Playback private constructor(private val context: Context) {
       else if (!play) player.pause()
     }
 
+  /** Plays a reciter's surah, as the car asks: from its place, in his voice. */
+  internal fun play(reciter: String, surah: Int) =
+    onMain {
+      if (reciter != state.reciter) apply(Event.SwitchReciter(reciter))
+      apply(Event.PlaySurah(surah, now()))
+    }
+
   /**
    * The surah in hand as the lock screen, the notification and the car show it: its name with the ayah being recited,
    * as CarPlay shows no ayah's text, and the reciter, in the app's language.

@@ -4,6 +4,7 @@ package com.bisawt.player
 
 import androidx.annotation.OptIn
 import androidx.media3.common.ForwardingSimpleBasePlayer
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.bisawt.player.core.Event
@@ -11,10 +12,10 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
 /**
- * The player as the lock screen, the notification and headphones see it. Their presses
- * go through the rules: play and pause, and next and previous, which move by surah. It
- * offers no seeking, so no buttons skip by seconds. It shows the surah in hand with the
- * ayah being recited, which the player tells it of (reshow).
+ * The player as the lock screen, the notification, headphones and the car see it. Their presses
+ * go through the rules: play and pause, next and previous, which move by surah, and a surah the
+ * car plays. It offers no seeking, so no buttons skip by seconds. It shows the surah in hand with
+ * the ayah being recited, which the player tells it of (reshow).
  */
 internal class SessionPlayer(private val playback: Playback, player: Player) : ForwardingSimpleBasePlayer(player) {
   override fun getState(): State {
@@ -26,6 +27,12 @@ internal class SessionPlayer(private val playback: Playback, player: Player) : F
 
   /** Shows the player again, at another ayah or in another language. */
   fun reshow() = invalidateState()
+
+  // The car's choice, as Library.onSetMediaItems gives it.
+  override fun handleSetMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<*> {
+    mediaItems.firstOrNull()?.let { Recitation.of(it.mediaId) }?.let { playback.play(it.reciter, it.surah) }
+    return Futures.immediateVoidFuture()
+  }
 
   override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
     playback.press(playWhenReady)
@@ -57,6 +64,7 @@ internal class SessionPlayer(private val playback: Playback, player: Player) : F
           COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
           COMMAND_SEEK_TO_PREVIOUS,
           COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+          COMMAND_SET_MEDIA_ITEM,
           COMMAND_GET_CURRENT_MEDIA_ITEM,
           COMMAND_GET_TIMELINE,
           COMMAND_GET_METADATA,
