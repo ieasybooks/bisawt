@@ -77,7 +77,7 @@ fun carList(id: String, shelf: Shelf): List<CarSection>? {
           state.recent.mapNotNull { played ->
             val reciter = byId[played.reciter] ?: return@mapNotNull null
             val current = played.surah == state.surah && played.reciter == state.reciter
-            recitation(played, name(played.surah), current, words.byReciter.replace("{reciter}", nameOf(reciter)), place(played.surah))
+            recitation(played, name(played.surah), current, words.byReciter.replace("{reciter}", genitive(nameOf(reciter))), place(played.surah))
           }
       )
     id == CarLists.SURAHS ->
@@ -189,6 +189,12 @@ fun nowPlayingTitle(surah: Surah, ayah: Int?, english: Boolean): String {
   if (ayah == null || ayah < 1) return name
   return (if (english) ENGLISH else ARABIC).ayahOfSurah.replace("{surah}", name).replace("{n}", digits(ayah, english))
 }
+
+/**
+ * A reciter's name after «بصوت», in the genitive: a name that starts with «أبو», one of the five nouns, is «أبي» there
+ * («بصوت أبي بكر الشاطري»), as the app writes it (apps/app/src/i18n.ts). The name alone stays «أبو بكر الشاطري».
+ */
+private fun genitive(name: String) = if (name.startsWith("أبو ")) "أبي " + name.removePrefix("أبو ") else name
 
 /** A number as the app writes it: in Arabic-Indic digits in Arabic. */
 fun digits(n: Int, english: Boolean) = if (english) n.toString() else n.toString().map { '٠' + (it - '0') }.joinToString("")

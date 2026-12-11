@@ -816,6 +816,82 @@
       ]
     },
     {
+      "name": "a reciter whose name starts with «أبو» is «أبي» after «بصوت», as Arabic writes the name there; his own row keeps «أبو»",
+      "given": {
+        "recent": [
+          {
+            "surah": 36,
+            "reciter": "shatri"
+          },
+          {
+            "surah": 18,
+            "reciter": "alafasy"
+          }
+        ]
+      },
+      "list": "recent",
+      "expect": [
+        {
+          "title": null,
+          "rows": [
+            {
+              "id": "shatri/36",
+              "title": "يس",
+              "detail": "بصوت أبي بكر الشاطري",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 36,
+                "reciter": "shatri"
+              }
+            },
+            {
+              "id": "alafasy/18",
+              "title": "الكهف",
+              "detail": "بصوت مشاري العفاسي",
+              "enabled": true,
+              "current": true,
+              "plays": {
+                "surah": 18,
+                "reciter": "alafasy"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "in English, the name as it is",
+      "given": {
+        "lang": "en",
+        "recent": [
+          {
+            "surah": 36,
+            "reciter": "shatri"
+          }
+        ]
+      },
+      "list": "recent",
+      "expect": [
+        {
+          "title": null,
+          "rows": [
+            {
+              "id": "shatri/36",
+              "title": "Ya-Sin",
+              "detail": "Abu Bakr Al-Shatri",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 36,
+                "reciter": "shatri"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "a surah in Recent whose reciter the catalog lacks isn't listed",
       "given": {
         "recent": [

@@ -1,5 +1,7 @@
 // The interface's words in Arabic and English. The ayat and surah names come
 // from @bisawt/quran and @bisawt/catalog; reciters' names from the catalog.
+// An Arabic string marks the case the word before a name puts it in:
+// {reciter:gen} after «بصوت» or «تنزيل», {reciter:acc} after a verb.
 export const LANGS = ["ar", "en"] as const;
 export type Lang = (typeof LANGS)[number];
 export const isLang = (value: unknown): value is Lang => LANGS.includes(value as Lang);
@@ -35,8 +37,8 @@ const ar = {
   cancel: "إلغاء",
   downloads: "التنزيلات",
   share: "مشاركة",
-  shareWhat: "{surah} · من الآية {n} · بصوت {reciter}",
-  shareSurah: "{surah} · بصوت {reciter}",
+  shareWhat: "{surah} · من الآية {n} · بصوت {reciter:gen}",
+  shareSurah: "{surah} · بصوت {reciter:gen}",
   linkCopied: "نُسخ الرابط",
   theme: "المظهر",
   sky: "السماء",
@@ -56,16 +58,16 @@ const ar = {
   waitingWifi: "ينتظر الواي فاي",
   removing: "يُحذف…",
   remove: "حذف",
-  download: "نزّل {reciter}",
-  stopDownload: "أوقف تنزيل {reciter}",
-  removeDownload: "احذف تنزيل {reciter}",
+  download: "نزّل {reciter:acc}",
+  stopDownload: "أوقف تنزيل {reciter:gen}",
+  removeDownload: "احذف تنزيل {reciter:gen}",
   onCellular: "أنت على بيانات الجوال، وحجم التنزيل {size}",
   downloadNow: "نزّل الآن",
   waitForWifi: "انتظر الواي فاي",
   cacheNote: "يحفظ جهازك ما سمعته حديثًا، إلى ٢ غ.ب، ويحذف الأقدم أولًا. أما التنزيلات فتبقى حتى تحذفها.",
   needsConnection: "تحتاج سورة {surah} إلى اتصال بالإنترنت",
   searchHint: "سورة أو قارئ",
-  byReciter: "بصوت {reciter}",
+  byReciter: "بصوت {reciter:gen}",
   fromAyah: "من الآية {n}",
   carriesOn: "يكمل سورة {surah} من الآية {n}",
   startsSurah: "يبدأ سورة {surah}",
@@ -74,8 +76,8 @@ const ar = {
   updated: "آخر تحديث: {date}",
   tagline: "استمع إلى القرآن الكريم",
   siteDescription: "اختر القارئ والسورة، وتابع الآيات وهي تُتلى، مجانًا بلا إعلانات ولا تسجيل.",
-  surahDescription: "استمع إلى سورة {surah} {style} بصوت {reciter}، وتابع آياتها وهي تُتلى.",
-  ayahDescription: "استمع إلى سورة {surah} من الآية {n} {style} بصوت {reciter}، وتابع آياتها وهي تُتلى.",
+  surahDescription: "استمع إلى سورة {surah} {style} بصوت {reciter:gen}، وتابع آياتها وهي تُتلى.",
+  ayahDescription: "استمع إلى سورة {surah} من الآية {n} {style} بصوت {reciter:gen}، وتابع آياتها وهي تُتلى.",
   recitedMurattal: "مرتّلةً",
   recitedMujawwad: "مجوّدةً",
   ayahOfSurah: "{surah}، الآية {n}",
@@ -90,7 +92,7 @@ const ar = {
   opensAyat: "فتح آيات هذه السورة",
   favourited: "أُضيف إلى المفضّلة",
   unfavourited: "أُزيل من المفضّلة",
-  confirmRemove: "اضغط مرة أخرى لحذف تنزيل {reciter}",
+  confirmRemove: "اضغط مرة أخرى لحذف تنزيل {reciter:gen}",
 } as const;
 
 type StringKey = keyof typeof ar;
@@ -189,11 +191,23 @@ export function digits(value: number | string, lang: Lang): string {
 }
 
 export function t(lang: Lang, key: StringKey, vars: Record<string, string | number> = {}): string {
-  return STRINGS[lang][key].replace(/\{(\w+)\}/g, (_, name: string) => {
+  return STRINGS[lang][key].replace(/\{(\w+)(?::(acc|gen))?\}/g, (_, name: string, governed?: Governed) => {
     const value = vars[name];
-    return value === undefined ? "" : typeof value === "number" ? digits(value, lang) : value;
+    if (value === undefined) return "";
+    if (typeof value === "number") return digits(value, lang);
+    return governed ? inCase(value, governed) : value;
   });
 }
+
+/** The case a word puts the name after it in: accusative after a verb, genitive after a preposition or a noun it completes. */
+type Governed = "acc" | "gen";
+
+/**
+ * A name in the case the word before it puts it in. Unvowelled, only a name that starts with «أبو», one of the five
+ * nouns, shows it: «نزّل أبا بكر الشاطري», «بصوت أبي بكر الشاطري». The name alone, in a row or as the artist, stays
+ * «أبو بكر الشاطري».
+ */
+const inCase = (name: string, governed: Governed) => name.replace(/^أبو /, governed === "acc" ? "أبا " : "أبي ");
 
 /** A time on the ring: 4:05, or 1:02:09 past an hour. */
 export function clock(ms: number, lang: Lang): string {

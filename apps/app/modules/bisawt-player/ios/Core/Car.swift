@@ -85,7 +85,8 @@ func carList(_ id: String, _ shelf: Shelf) -> [CarSection]? {
           guard let reciter = byId[played.reciter] else { return nil }
           let current = played.surah == state.surah && played.reciter == state.reciter
           return recitation(
-            played, name(played.surah), current, [words.byReciter.replacingOccurrences(of: "{reciter}", with: nameOf(reciter)), place(played.surah)])
+            played, name(played.surah), current,
+            [words.byReciter.replacingOccurrences(of: "{reciter}", with: genitive(nameOf(reciter))), place(played.surah)])
         }
       )
     ])
@@ -211,6 +212,12 @@ func nowPlayingTitle(_ surah: Surah, ayah: Int?, english: Bool) -> String {
   guard let ayah, ayah >= 1 else { return name }
   return (english ? Words.english : Words.arabic).ayahOfSurah.replacingOccurrences(of: "{surah}", with: name)
     .replacingOccurrences(of: "{n}", with: digits(ayah, english: english))
+}
+
+/// A reciter's name after «بصوت», in the genitive: a name that starts with «أبو», one of the five nouns, is «أبي» there
+/// («بصوت أبي بكر الشاطري»), as the app writes it (apps/app/src/i18n.ts). The name alone stays «أبو بكر الشاطري».
+private func genitive(_ name: String) -> String {
+  name.hasPrefix("أبو ") ? "أبي " + name.dropFirst("أبو ".count) : name
 }
 
 /// A number as the app writes it: in Arabic-Indic digits in Arabic.
