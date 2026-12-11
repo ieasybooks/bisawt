@@ -110,7 +110,8 @@ internal class Library(context: Context, private val playback: Playback) : Media
 
   /**
    * A surah picked from a list, or asked for by voice, plays through the rules (SessionPlayer). One that names nothing
-   * is refused; one that can't play now is refused saying why, as the phone's dial says it.
+   * the catalog has, as a row kept from before a refresh, is refused; one that can't play now is refused saying why, as
+   * the phone's dial says it.
    */
   override fun onSetMediaItems(
     mediaSession: MediaSession,
@@ -121,7 +122,7 @@ internal class Library(context: Context, private val playback: Playback) : Media
   ): ListenableFuture<MediaItemsWithStartPosition> {
     val asked = mediaItems.firstOrNull()
     val recitation =
-      asked?.let { recitationOf(it.mediaId) ?: it.requestMetadata.searchQuery?.let(::requested) }
+      asked?.let { recitationOf(it.mediaId) ?: it.requestMetadata.searchQuery?.let(::requested) }?.takeIf { playback.catalog.reciter(it.reciter) != null }
         ?: return Futures.immediateFailedFuture(UnsupportedOperationException("nothing to play in $asked"))
     if (!playback.playable(recitation.reciter, recitation.surah)) {
       val why = needsConnection(playback.catalog.surahs[recitation.surah - 1], english, playback.language.words)
