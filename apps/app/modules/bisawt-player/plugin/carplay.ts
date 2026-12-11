@@ -1,12 +1,20 @@
-import { IOSConfig, withEntitlementsPlist, withFinalizedMod, withInfoPlist, type ConfigPlugin } from "expo/config-plugins";
+import {
+  IOSConfig,
+  withAppDelegate,
+  withEntitlementsPlist,
+  withFinalizedMod,
+  withInfoPlist,
+  withXcodeProject,
+  type ConfigPlugin,
+} from "expo/config-plugins";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 /**
- * What the iOS project carries for CarPlay, which plays with no JavaScript running: CarPlay's scene
- * (ios/CarPlay.swift) and its entitlement.
+ * What the iOS project carries for CarPlay and Siri, which play with no JavaScript running: CarPlay's scene
+ * (ios/CarPlay.swift), its entitlement, and Siri's requests to play (ios/Siri.swift).
  */
-const withCarPlay: ConfigPlugin = (config) => withCarPlayEntitlement(withCarPlayScene(config));
+const withCarPlay: ConfigPlugin = (config) => withSiri(withCarPlayEntitlement(withCarPlayScene(config)));
 
 /**
  * Apple grants the CarPlay audio entitlement on request, and a device build that asks for it before then can't be
@@ -66,6 +74,53 @@ const withCarPlayEntitlement: ConfigPlugin = (config) => {
       return config;
     },
   ]);
+};
+
+/**
+ * Siri hands its requests to play to the app itself, with no extension: the app says it takes them, in its
+ * English name too, as its own is Arabic, and its delegate gives them to the player's handler. iOS 27 also asks the
+ * app's own App Intent, which the app's target builds.
+ */
+const withSiri: ConfigPlugin = (config) => {
+  config = withEntitlementsPlist(config, (config) => {
+    config.modResults["com.apple.developer.siri"] = true;
+    return config;
+  });
+  config = withInfoPlist(config, (config) => {
+    config.modResults.INIntentsSupported = ["INPlayMediaIntent"];
+    config.modResults.INSupportedMediaCategories = ["INMediaCategoryGeneral"];
+    config.modResults.INAlternativeAppNames = [{ INAlternativeAppName: "Bisawt" }];
+    return config;
+  });
+  config = withXcodeProject(config, (config) => {
+    // iOS 27's App Intent, which Xcode reads from the app's own target (ios/App/PlayAudio.swift).
+    const { platformProjectRoot, projectName } = config.modRequest;
+    const filepath = path.relative(platformProjectRoot, path.join(import.meta.dirname, "../ios/App/PlayAudio.swift"));
+    if (!config.modResults.hasFile(filepath))
+      IOSConfig.XcodeUtils.addBuildSourceFileToGroup({ filepath, groupName: projectName!, project: config.modResults });
+    return config;
+  });
+  return withAppDelegate(config, (config) => {
+    const lines = config.modResults.contents.split("\n");
+    if (lines.some((l) => l.includes("handlerFor intent: INIntent"))) return config;
+    const end = lines.findIndex((l) => l.startsWith("class ReactNativeDelegate"));
+    const close = lines.slice(0, end).findLastIndex((l) => l === "}");
+    const imports = lines.findIndex((l) => l.startsWith("import "));
+    if (end < 0 || close < 0 || imports < 0) throw new Error("withSiri: AppDelegate.swift isn't the file it expects");
+    lines.splice(
+      close,
+      0,
+      "",
+      "  // Siri's requests to play, which the player takes with no JavaScript running (withSiri in bisawt-player's plugin).",
+      "  @objc func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {",
+      "    Siri.handler(for: intent)",
+      "  }",
+    );
+    // Expo's generated module list imports the module as internal, which every import of it in the target must match.
+    lines.splice(imports, 0, "internal import BisawtPlayer", "import Intents");
+    config.modResults.contents = lines.join("\n");
+    return config;
+  });
 };
 
 export default withCarPlay;
