@@ -1,10 +1,15 @@
+@file:OptIn(UnstableApi::class)
+
 package com.bisawt.player
 
 import android.app.PendingIntent
 import android.content.Context
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import com.bisawt.player.core.CarSection
 
 /**
  * Keeps playback going with the app in the background or closed, and carries the media session the lock screen, the
@@ -26,12 +31,18 @@ class PlaybackService : MediaLibraryService() {
     val buttons = { shown: Boolean -> library.setMediaButtonPreferences(if (shown) Library.buttons(playback.language.english) else emptyList()) }
     val car = CarScreen(this, buttons)
     carScreen = car
-    // The car hears of a list again only when its rows changed, as a place changes with every ayah of the surah in hand.
-    val lists = Library.LISTS_BROWSED.associateWithTo(HashMap()) { browsing.list(it) }
+    // A car hears of a list again only when its rows changed, as a place changes with every ayah of the surah in hand.
+    // Only the lists a car holds are worked out, so with no car the ayat and the downloads' ticks cost nothing here; a
+    // list let go is forgotten, so a car that takes it again hears of its next change.
+    val lists = HashMap<String, List<CarSection>?>()
     stopListening =
       playback.listen { change ->
         if (change == Playback.Change.Lang) buttons(car.shown)
         for (id in Library.LISTS_BROWSED) {
+          if (library.getSubscribedControllers(id).isEmpty()) {
+            lists.remove(id)
+            continue
+          }
           val rows = browsing.list(id)
           if (lists.put(id, rows) != rows) library.notifyChildrenChanged(id, rows?.sumOf { it.rows.size } ?: 0, null)
         }
