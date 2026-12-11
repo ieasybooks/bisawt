@@ -32,14 +32,12 @@ extension Player {
     for command in skipping + [center.changePlaybackPositionCommand] { command.isEnabled = false }
   }
 
-  /// The surah's name and the ayah as the title, the reciter as the artist, in the app's language, and the surah's
-  /// picture.
   func updateNowPlaying() {
     let english = language.english
     let reciter = library.reciter(state.reciter)!
     let elapsed = avPlayer.currentTime().seconds
     var info: [String: Any] = [
-      MPMediaItemPropertyTitle: nowPlayingTitle(library.surahs[state.surah - 1], ayah: state.ayah, english: english),
+      MPMediaItemPropertyTitle: nowPlayingTitle(library.surahs[state.surah - 1], ayah: state.ayah, english: english, words: language.words),
       MPMediaItemPropertyArtist: english ? reciter.name.en : reciter.name.ar,
       MPMediaItemPropertyPlaybackDuration: Double(library.audio(state.reciter, state.surah).duration) / 1000,
       MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed.isFinite ? elapsed : 0,

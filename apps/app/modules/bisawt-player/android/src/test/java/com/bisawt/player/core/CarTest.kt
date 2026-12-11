@@ -33,6 +33,7 @@ class CarTest(@Suppress("unused") private val name: String, private val case: JS
     val shelf =
       Shelf(
         english = lang == "en",
+        words = words,
         state = State(given.getString("reciter"), given.getInt("surah"), null, false, placesFrom(given.getJSONObject("places")), Sleep.Off, recentFrom(given.getJSONArray("recent"))),
         favourites = given.getJSONArray("favourites").strings(),
         reciters = reciters,
@@ -61,16 +62,25 @@ class CarTest(@Suppress("unused") private val name: String, private val case: JS
     )
 }
 
-/** The lock screen's and the car's titles, from car.json's titles. */
+/** The names car.json gives a surah the player plays, or can't: its titles and refusals. */
 class TitleTest {
+  private val cases = JSONObject(File(repo, "apps/app/modules/bisawt-player/car.json").readText())
+  private val surahs = parseSurahs(File(repo, "packages/catalog/src/surahs.json").readText())
+
   @Test
   fun `the title carries the ayah being recited`() {
-    val cases = JSONObject(File(repo, "apps/app/modules/bisawt-player/car.json").readText())
-    val surahs = parseSurahs(File(repo, "packages/catalog/src/surahs.json").readText())
     for (c in cases.getJSONArray("titles").objects()) {
       val ayah = if (c.isNull("ayah")) null else c.getInt("ayah")
-      assertEquals(c.toString(), c.getString("title"), nowPlayingTitle(surahs[c.getInt("surah") - 1], ayah, c.getString("lang") == "en"))
+      assertEquals(c.toString(), c.getString("title"), nowPlayingTitle(surahs[c.getInt("surah") - 1], ayah, c.getString("lang") == "en", words))
     }
   }
+
+  @Test
+  fun `a surah that can't play says why`() {
+    for (c in cases.getJSONArray("refusals").objects())
+      assertEquals(c.toString(), c.getString("says"), needsConnection(surahs[c.getInt("surah") - 1], c.getString("lang") == "en", words))
+  }
 }
+
+private val words = Words(File(repo, "apps/app/modules/bisawt-player/words.json").readText())
 

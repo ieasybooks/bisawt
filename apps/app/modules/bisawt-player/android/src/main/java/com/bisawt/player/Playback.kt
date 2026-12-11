@@ -152,7 +152,7 @@ class Playback private constructor(private val context: Context) {
     val english = language.english
     val reciter = catalog.reciter(state.reciter)!!.name
     return MediaMetadata.Builder()
-      .setTitle(nowPlayingTitle(catalog.surahs[state.surah - 1], state.ayah, english))
+      .setTitle(nowPlayingTitle(catalog.surahs[state.surah - 1], state.ayah, english, language.words))
       .setArtist(if (english) reciter.en else reciter.ar)
       .setArtworkData(artwork(state.surah), MediaMetadata.PICTURE_TYPE_FRONT_COVER)
       .build()

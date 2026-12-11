@@ -54,12 +54,13 @@ const withBackgroundAudio: ConfigPlugin = (config) =>
   });
 
 /**
- * The player reads the catalog the app ships, the surahs' names, and the
- * spellings a spoken request's names are found by, with no JavaScript running
- * (ios/Library.swift), so the app bundles packages/catalog's own files and
- * packages/quran's spellings; and the lock screen and the car show the surahs'
- * pictures (ios/NowPlaying.swift), which the app keeps as the module's folder
- * of them. The project refers to them where they are, so a build always has
+ * The player reads the catalog the app ships, the surahs' names, the spellings
+ * a spoken request's names are found by and its own words, with no JavaScript
+ * running (ios/Library.swift, ios/Language.swift), so the app bundles
+ * packages/catalog's own files, packages/quran's spellings and the module's
+ * words.json; and the lock screen and the car show the surahs' pictures
+ * (ios/NowPlaying.swift), which the app keeps as the module's folder of them.
+ * The project refers to them where they are, so a build always has
  * the current ones. Android's module bundles them itself (android/build.gradle).
  */
 const withCatalog: ConfigPlugin = (config) =>
@@ -75,6 +76,7 @@ const withCatalog: ConfigPlugin = (config) =>
       [path.join(catalog, "src/surahs.json"), "text.json"],
       [path.join(quran, "surah-spellings.json"), "text.json"],
       [path.join(quran, "reciter-spellings.json"), "text.json"],
+      [path.join(import.meta.dirname, "../words.json"), "text.json"],
       // A folder reference, which the app keeps whole as artwork/.
       [path.join(import.meta.dirname, "../artwork"), "folder"],
     ];

@@ -1,12 +1,13 @@
 // What the car shows, the same in CarPlay and Android Auto (android/.../core/Car.kt): three
 // tabs, Recent, the surahs and the reciters, both in groups, as lists of rows made from
-// what the player keeps. Both cars run modules/bisawt-player/car.json, so CarPlay's code
-// only turns rows into templates.
+// what the player keeps; and the names the player gives a surah it plays, or can't. Both
+// phones run modules/bisawt-player/car.json.
 import Foundation
 
 /// What the car's lists are made from, as the player has it.
 struct Shelf {
   let english: Bool
+  let words: Words
   /// The reciter and the surah in hand, the places and Recent.
   let state: State
   /// In the order they were chosen.
@@ -49,7 +50,7 @@ enum CarLists {
 
 /// The list the car browses by `id`, in sections, or nil where `id` names none.
 func carList(_ id: String, _ shelf: Shelf) -> [CarSection]? {
-  let words = shelf.english ? Words.english : Words.arabic
+  func say(_ key: String, _ values: [String: Any] = [:]) -> String { shelf.words.say(key, english: shelf.english, values) }
   let state = shelf.state
   let byId = Dictionary(shelf.reciters.map { ($0.id, $0) }) { first, _ in first }
   let number = { (n: Int) in digits(n, english: shelf.english) }
@@ -64,19 +65,19 @@ func carList(_ id: String, _ shelf: Shelf) -> [CarSection]? {
   // The surah in hand's place is the ayah being recited, which Now Playing shows; in a row it would change the list with
   // every ayah while the car is driven.
   let place = { (surah: Int) in
-    surah == state.surah ? nil : state.places[surah].map { words.fromAyah.replacingOccurrences(of: "{n}", with: number($0)) }
+    surah == state.surah ? nil : state.places[surah].map { say("fromAyah", ["n": $0]) }
   }
   // A surah in a voice; one that can't play now says so in place of its last part, as the phone dims it.
   let recitation = { (played: Recitation, title: String, current: Bool, parts: [String?]) -> CarRow in
     let playable = shelf.playable(played.reciter, played.surah)
-    let detail = playable ? line(parts) : line(parts.dropLast() + [words.needsNet])
+    let detail = playable ? line(parts) : line(parts.dropLast() + [say("needsNet")])
     return CarRow(id: "\(played.reciter)/\(played.surah)", title: title, detail: detail, enabled: playable, current: current, plays: played)
   }
   let list = { (sections: [(String?, [CarRow])]) in sections.filter { !$0.1.isEmpty }.map { CarSection(title: $0.0, rows: $0.1) } }
 
   switch id {
   case CarLists.root:
-    return list([(nil, [opens(CarLists.recent, words.recent), opens(CarLists.surahs, words.surahs), opens(CarLists.reciters, words.reciters)])])
+    return list([(nil, [opens(CarLists.recent, say("recent")), opens(CarLists.surahs, say("surahs")), opens(CarLists.reciters, say("reciters"))])])
   case CarLists.recent:
     return list([
       (
@@ -86,7 +87,7 @@ func carList(_ id: String, _ shelf: Shelf) -> [CarSection]? {
           let current = played.surah == state.surah && played.reciter == state.reciter
           return recitation(
             played, name(played.surah), current,
-            [words.byReciter.replacingOccurrences(of: "{reciter}", with: genitive(nameOf(reciter))), place(played.surah)])
+            [say("byReciter", ["reciter": nameOf(reciter)]), place(played.surah)])
         }
       )
     ])
@@ -110,7 +111,7 @@ func carList(_ id: String, _ shelf: Shelf) -> [CarSection]? {
     let row = { (reciter: Reciter) in
       recitation(
         Recitation(surah: state.surah, reciter: reciter.id), nameOf(reciter), reciter.id == state.reciter,
-        [reciter.style == .mujawwad ? words.mujawwad : words.murattal])
+        [say(reciter.style.rawValue)])
     }
     let groups = reciterGroups(sorted.map(nameOf))
     guard id == CarLists.reciters else {
@@ -121,7 +122,7 @@ func carList(_ id: String, _ shelf: Shelf) -> [CarSection]? {
     let rows = groups.enumerated().map { opens(CarLists.reciterGroup + String($0.offset + 1), $0.element.title) }
     let favoured = sorted.filter { shelf.favourites.contains($0.id) }
     if favoured.isEmpty { return list([(nil, rows)]) }
-    return list([(words.favourites, favoured.map(row)), (words.allReciters, rows)])
+    return list([(say("favourites"), favoured.map(row)), (say("allReciters"), rows)])
   default:
     guard id.hasPrefix(CarLists.group), let first = Int(id.dropFirst(CarLists.group.count)),
       (1...surahCount).contains(first), (first - 1) % CarLists.groupSize == 0
@@ -207,38 +208,18 @@ private func mark(_ name: String, _ count: Int) -> String {
 
 /// The title the lock screen and the car show: the surah's name and the ayah being recited, as CarPlay shows no
 /// ayah's text («الكهف، الآية ١٠», "Al-Kahf, ayah 10"), or the name alone before ayah 1.
-func nowPlayingTitle(_ surah: Surah, ayah: Int?, english: Bool) -> String {
+func nowPlayingTitle(_ surah: Surah, ayah: Int?, english: Bool, words: Words) -> String {
   let name = english ? surah.en : surah.ar
   guard let ayah, ayah >= 1 else { return name }
-  return (english ? Words.english : Words.arabic).ayahOfSurah.replacingOccurrences(of: "{surah}", with: name)
-    .replacingOccurrences(of: "{n}", with: digits(ayah, english: english))
+  return words.say("ayahOfSurah", english: english, ["surah": name, "n": ayah])
 }
 
-/// A reciter's name after «بصوت», in the genitive: a name that starts with «أبو», one of the five nouns, is «أبي» there
-/// («بصوت أبي بكر الشاطري»), as the app writes it (apps/app/src/i18n.ts). The name alone stays «أبو بكر الشاطري».
-private func genitive(_ name: String) -> String {
-  name.hasPrefix("أبو ") ? "أبي " + name.dropFirst("أبو ".count) : name
-}
-
-/// A number as the app writes it: in Arabic-Indic digits in Arabic.
-func digits(_ n: Int, english: Bool) -> String {
-  english ? String(n) : String(String(n).unicodeScalars.map { Character(Unicode.Scalar($0.value - 0x30 + 0x660)!) })
+/// Why a surah can't play now, as Siri and Android Auto say it when asked for one: «تحتاج سورة الملك إلى اتصال
+/// بالإنترنت», as the phone's dial says it.
+func needsConnection(_ surah: Surah, english: Bool, words: Words) -> String {
+  words.say("needsConnection", english: english, ["surah": english ? surah.en : surah.ar])
 }
 
 private func opens(_ id: String, _ title: String, _ detail: String? = nil) -> CarRow {
   CarRow(id: id, title: title, detail: detail, enabled: true, current: false, plays: nil)
-}
-
-/// The car's words, from the app's own (apps/app/src/i18n.ts) where it has them.
-private struct Words {
-  let recent, surahs, reciters, favourites, allReciters, byReciter, fromAyah, needsNet, murattal, mujawwad, ayahOfSurah: String
-
-  static let arabic = Words(
-    recent: "ما سمعته حديثًا", surahs: "السور", reciters: "القرّاء", favourites: "المفضّلة", allReciters: "كل القرّاء",
-    byReciter: "بصوت {reciter}", fromAyah: "من الآية {n}", needsNet: "تحتاج إلى اتصال", murattal: "مرتّل", mujawwad: "مجوّد",
-    ayahOfSurah: "{surah}، الآية {n}")
-  static let english = Words(
-    recent: "Recent", surahs: "Surahs", reciters: "Reciters", favourites: "Favourites", allReciters: "All reciters",
-    byReciter: "{reciter}", fromAyah: "from ayah {n}", needsNet: "needs a connection", murattal: "Murattal", mujawwad: "Mujawwad",
-    ayahOfSurah: "{surah}, ayah {n}")
 }

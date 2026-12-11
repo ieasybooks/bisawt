@@ -53,8 +53,9 @@ final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
   private func shelf() -> Shelf {
     let player = Player.shared
     return Shelf(
-      english: player.language.english, state: player.state, favourites: player.favourites.list.wrapped,
-      reciters: player.library.reciters, surahs: player.library.surahs, playable: player.playable)
+      english: player.language.english, words: player.language.words, state: player.state,
+      favourites: player.favourites.list.wrapped, reciters: player.library.reciters, surahs: player.library.surahs,
+      playable: player.playable)
   }
 
   /// Shows a template's list again where its rows changed, and a tab's title, which the root's rows give. Says whether

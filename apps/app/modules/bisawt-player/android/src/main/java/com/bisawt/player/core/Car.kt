@@ -1,12 +1,13 @@
 // What the car shows, the same in Android Auto and CarPlay (ios/Core/Car.swift): three
 // tabs, Recent, the surahs and the reciters, both in groups, as lists of rows made from
-// what the player keeps. Both cars run modules/bisawt-player/car.json, so the platform's
-// code only turns rows into media items or templates.
+// what the player keeps; and the names the player gives a surah it plays, or can't. Both
+// phones run modules/bisawt-player/car.json.
 package com.bisawt.player.core
 
 /** What the car's lists are made from, as the player has it. */
 class Shelf(
   val english: Boolean,
+  val words: Words,
   /** The reciter and the surah in hand, the places and Recent. */
   val state: State,
   /** In the order they were chosen. */
@@ -48,7 +49,7 @@ object CarLists {
 
 /** The list the car browses by `id`, in sections, or null where `id` names none. */
 fun carList(id: String, shelf: Shelf): List<CarSection>? {
-  val words = if (shelf.english) ENGLISH else ARABIC
+  fun say(key: String, vararg values: Pair<String, Any>) = shelf.words.say(key, shelf.english, *values)
   val state = shelf.state
   val byId = shelf.reciters.associateBy { it.id }
   fun number(n: Int) = digits(n, shelf.english)
@@ -59,25 +60,25 @@ fun carList(id: String, shelf: Shelf): List<CarSection>? {
     parts.filterNotNull().joinToString(" · ").ifEmpty { null }?.replaceFirstChar { if (shelf.english) it.uppercaseChar() else it }
   // The surah in hand's place is the ayah being recited, which Now Playing shows; in a row it would change the list
   // with every ayah while the car is driven.
-  fun place(surah: Int) = state.places[surah]?.takeIf { surah != state.surah }?.let { words.fromAyah.replace("{n}", number(it)) }
+  fun place(surah: Int) = state.places[surah]?.takeIf { surah != state.surah }?.let { say("fromAyah", "n" to it) }
   /** A surah in a voice; one that can't play now says so in place of its last part, as the phone dims it. */
   fun recitation(recitation: Recitation, title: String, current: Boolean, vararg parts: String?): CarRow {
     val playable = shelf.playable(recitation.reciter, recitation.surah)
-    val detail = if (playable) line(*parts) else line(*parts.dropLast(1).toTypedArray(), words.needsNet)
+    val detail = if (playable) line(*parts) else line(*parts.dropLast(1).toTypedArray(), say("needsNet"))
     return CarRow("${recitation.reciter}/${recitation.surah}", title, detail, playable, current, recitation)
   }
   fun list(vararg sections: Pair<String?, List<CarRow>>) = sections.filter { it.second.isNotEmpty() }.map { CarSection(it.first, it.second) }
 
   return when {
     id == CarLists.ROOT ->
-      list(null to listOf(CarLists.RECENT to words.recent, CarLists.SURAHS to words.surahs, CarLists.RECITERS to words.reciters).map { (tab, title) -> opens(tab, title) })
+      list(null to listOf(opens(CarLists.RECENT, say("recent")), opens(CarLists.SURAHS, say("surahs")), opens(CarLists.RECITERS, say("reciters"))))
     id == CarLists.RECENT ->
       list(
         null to
           state.recent.mapNotNull { played ->
             val reciter = byId[played.reciter] ?: return@mapNotNull null
             val current = played.surah == state.surah && played.reciter == state.reciter
-            recitation(played, name(played.surah), current, words.byReciter.replace("{reciter}", genitive(nameOf(reciter))), place(played.surah))
+            recitation(played, name(played.surah), current, say("byReciter", "reciter" to nameOf(reciter)), place(played.surah))
           }
       )
     id == CarLists.SURAHS ->
@@ -100,16 +101,13 @@ fun carList(id: String, shelf: Shelf): List<CarSection>? {
     id == CarLists.RECITERS || id.startsWith(CarLists.RECITER_GROUP) -> {
       // Each carries the surah in hand on in his voice, from its place, as the phone's picker does.
       val sorted = shelf.reciters.sortedWith(compareBy(shelf.byName, ::nameOf))
-      val row = { reciter: Reciter ->
-        val style = if (reciter.style == "mujawwad") words.mujawwad else words.murattal
-        recitation(Recitation(state.surah, reciter.id), nameOf(reciter), reciter.id == state.reciter, style)
-      }
+      val row = { reciter: Reciter -> recitation(Recitation(state.surah, reciter.id), nameOf(reciter), reciter.id == state.reciter, say(reciter.style)) }
       val groups = reciterGroups(sorted.map(::nameOf))
       if (id == CarLists.RECITERS) {
         // Every reciter has his group, favourites too, as the picker lists them again under all the reciters.
         val rows = groups.mapIndexed { i, group -> opens(CarLists.RECITER_GROUP + (i + 1), group.title) }
         val favoured = sorted.filter { it.id in shelf.favourites }
-        if (favoured.isEmpty()) list(null to rows) else list(words.favourites to favoured.map(row), words.allReciters to rows)
+        if (favoured.isEmpty()) list(null to rows) else list(say("favourites") to favoured.map(row), say("allReciters") to rows)
       } else {
         val group = id.removePrefix(CarLists.RECITER_GROUP).toIntOrNull()?.let { groups.getOrNull(it - 1) } ?: return null
         list(null to sorted.subList(group.first, group.last + 1).map(row))
@@ -184,64 +182,16 @@ private fun mark(name: String, words: Int) = if (words == 0) letter(name) else n
  * The title the lock screen, the notification and the car show: the surah's name and the ayah being recited, as
  * CarPlay shows no ayah's text («الكهف، الآية ١٠», "Al-Kahf, ayah 10"), or the name alone before ayah 1.
  */
-fun nowPlayingTitle(surah: Surah, ayah: Int?, english: Boolean): String {
+fun nowPlayingTitle(surah: Surah, ayah: Int?, english: Boolean, words: Words): String {
   val name = if (english) surah.en else surah.ar
   if (ayah == null || ayah < 1) return name
-  return (if (english) ENGLISH else ARABIC).ayahOfSurah.replace("{surah}", name).replace("{n}", digits(ayah, english))
+  return words.say("ayahOfSurah", english, "surah" to name, "n" to ayah)
 }
 
 /**
- * A reciter's name after «بصوت», in the genitive: a name that starts with «أبو», one of the five nouns, is «أبي» there
- * («بصوت أبي بكر الشاطري»), as the app writes it (apps/app/src/i18n.ts). The name alone stays «أبو بكر الشاطري».
+ * Why a surah can't play now, as Android Auto and Siri say it when asked for one: «تحتاج سورة الملك إلى اتصال
+ * بالإنترنت», as the phone's dial says it.
  */
-private fun genitive(name: String) = if (name.startsWith("أبو ")) "أبي " + name.removePrefix("أبو ") else name
-
-/** A number as the app writes it: in Arabic-Indic digits in Arabic. */
-fun digits(n: Int, english: Boolean) = if (english) n.toString() else n.toString().map { '٠' + (it - '0') }.joinToString("")
+fun needsConnection(surah: Surah, english: Boolean, words: Words) = words.say("needsConnection", english, "surah" to if (english) surah.en else surah.ar)
 
 private fun opens(id: String, title: String, detail: String? = null) = CarRow(id, title, detail, enabled = true, current = false, plays = null)
-
-/** The car's words, from the app's own (apps/app/src/i18n.ts) where it has them. */
-private class Words(
-  val recent: String,
-  val surahs: String,
-  val reciters: String,
-  val favourites: String,
-  val allReciters: String,
-  val byReciter: String,
-  val fromAyah: String,
-  val needsNet: String,
-  val murattal: String,
-  val mujawwad: String,
-  val ayahOfSurah: String,
-)
-
-private val ARABIC =
-  Words(
-    recent = "ما سمعته حديثًا",
-    surahs = "السور",
-    reciters = "القرّاء",
-    favourites = "المفضّلة",
-    allReciters = "كل القرّاء",
-    byReciter = "بصوت {reciter}",
-    fromAyah = "من الآية {n}",
-    needsNet = "تحتاج إلى اتصال",
-    murattal = "مرتّل",
-    mujawwad = "مجوّد",
-    ayahOfSurah = "{surah}، الآية {n}",
-  )
-
-private val ENGLISH =
-  Words(
-    recent = "Recent",
-    surahs = "Surahs",
-    reciters = "Reciters",
-    favourites = "Favourites",
-    allReciters = "All reciters",
-    byReciter = "{reciter}",
-    fromAyah = "from ayah {n}",
-    needsNet = "needs a connection",
-    murattal = "Murattal",
-    mujawwad = "Mujawwad",
-    ayahOfSurah = "{surah}, ayah {n}",
-  )

@@ -53,8 +53,7 @@ public enum Siri {
       let player = Player.shared
       guard player.library.reciter(reciter) != nil else { return .unknown }
       guard player.playable(reciter, surah) else {
-        let name = player.library.surahs[surah - 1]
-        return .cantPlay(player.language.english ? "\(name.en) needs an internet connection" : "تحتاج سورة \(name.ar) إلى اتصال بالإنترنت")
+        return .cantPlay(needsConnection(player.library.surahs[surah - 1], english: player.language.english, words: player.language.words))
       }
       player.send(.playSurah(surah: surah, reciter: reciter, now: now()))
       return .playing

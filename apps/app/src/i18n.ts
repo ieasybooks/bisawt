@@ -1,7 +1,11 @@
 // The interface's words in Arabic and English. The ayat and surah names come
 // from @bisawt/quran and @bisawt/catalog; reciters' names from the catalog.
-// An Arabic string marks the case the word before a name puts it in:
+// The words the phones' players show themselves, in the car and on the lock
+// screen, are theirs (modules/bisawt-player/words.json), and the screens show
+// them too. An Arabic string marks the case the word before a name puts it in:
 // {reciter:gen} after «بصوت» or «تنزيل», {reciter:acc} after a verb.
+import player from "../modules/bisawt-player/words.json";
+
 export const LANGS = ["ar", "en"] as const;
 export type Lang = (typeof LANGS)[number];
 export const isLang = (value: unknown): value is Lang => LANGS.includes(value as Lang);
@@ -11,9 +15,7 @@ export const dirOf = (lang: Lang) => (lang === "ar" ? "rtl" : "ltr");
 export const LANG_NAMES: Record<Lang, string> = { ar: "العربية", en: "English" };
 
 const ar = {
-  appName: "بصوت",
-  murattal: "مرتّل",
-  mujawwad: "مجوّد",
+  ...player.ar,
   ayahOf: "الآية {n} من {count}",
   basmala: "البسملة",
   timeOf: "{t} من {d}",
@@ -47,8 +49,6 @@ const ar = {
   language: "اللغة",
   pickerCarryOn: "تستمر سورة {surah} من الآية {n} بصوت من تختاره",
   pickerStart: "تبدأ سورة {surah} بصوت من تختاره",
-  favourites: "المفضّلة",
-  allReciters: "كل القرّاء",
   favourite: "أضف إلى المفضّلة",
   unfavourite: "أزل من المفضّلة",
   onPhone: "على جهازك",
@@ -65,10 +65,7 @@ const ar = {
   downloadNow: "نزّل الآن",
   waitForWifi: "انتظر الواي فاي",
   cacheNote: "يحفظ جهازك ما سمعته حديثًا، إلى ٢ غ.ب، ويحذف الأقدم أولًا. أما التنزيلات فتبقى حتى تحذفها.",
-  needsConnection: "تحتاج سورة {surah} إلى اتصال بالإنترنت",
   searchHint: "سورة أو قارئ",
-  byReciter: "بصوت {reciter:gen}",
-  fromAyah: "من الآية {n}",
   carriesOn: "يكمل سورة {surah} من الآية {n}",
   startsSurah: "يبدأ سورة {surah}",
   noResults: "لا سورة ولا قارئ بهذا الاسم",
@@ -80,14 +77,11 @@ const ar = {
   ayahDescription: "استمع إلى سورة {surah} من الآية {n} {style} بصوت {reciter:gen}، وتابع آياتها وهي تُتلى.",
   recitedMurattal: "مرتّلةً",
   recitedMujawwad: "مجوّدةً",
-  ayahOfSurah: "{surah}، الآية {n}",
   notFound: "لم نجد هذه الصفحة",
   notFoundNote: "لعلّ في العنوان خطأً.",
   toListen: "عد إلى الاستماع",
-  surahs: "السور",
   reciting: "تُتلى الآن",
   paused: "متوقّفة مؤقتًا",
-  needsNet: "تحتاج إلى اتصال",
   playsSurah: "تشغيل هذه السورة",
   opensAyat: "فتح آيات هذه السورة",
   favourited: "أُضيف إلى المفضّلة",
@@ -98,9 +92,7 @@ const ar = {
 type StringKey = keyof typeof ar;
 
 const en: Record<StringKey, string> = {
-  appName: "Bisawt",
-  murattal: "Murattal",
-  mujawwad: "Mujawwad",
+  ...player.en,
   ayahOf: "Ayah {n} of {count}",
   basmala: "Basmala",
   timeOf: "{t} of {d}",
@@ -134,8 +126,6 @@ const en: Record<StringKey, string> = {
   language: "Language",
   pickerCarryOn: "{surah} carries on from ayah {n} in the voice you pick",
   pickerStart: "{surah} starts in the voice you pick",
-  favourites: "Favourites",
-  allReciters: "All reciters",
   favourite: "Add to favourites",
   unfavourite: "Remove from favourites",
   onPhone: "On this phone",
@@ -152,10 +142,7 @@ const en: Record<StringKey, string> = {
   downloadNow: "Download now",
   waitForWifi: "Wait for Wi-Fi",
   cacheNote: "Your phone keeps what you played recently, up to 2 GB, dropping the oldest first. Downloads stay until you remove them.",
-  needsConnection: "{surah} needs an internet connection",
   searchHint: "A surah or a reciter",
-  byReciter: "{reciter}",
-  fromAyah: "from ayah {n}",
   carriesOn: "Carries on {surah} from ayah {n}",
   startsSurah: "Starts {surah}",
   noResults: "No surah or reciter by that name",
@@ -167,14 +154,11 @@ const en: Record<StringKey, string> = {
   ayahDescription: "Listen to Surah {surah} from ayah {n} in {reciter}'s {style} recitation, and follow its ayat as they're recited.",
   recitedMurattal: "murattal",
   recitedMujawwad: "mujawwad",
-  ayahOfSurah: "{surah}, ayah {n}",
   notFound: "Page not found",
   notFoundNote: "The address may have a typo in it.",
   toListen: "Back to listening",
-  surahs: "Surahs",
   reciting: "playing",
   paused: "paused",
-  needsNet: "needs a connection",
   playsSurah: "Plays this surah",
   opensAyat: "Opens this surah's ayat",
   favourited: "Added to favourites",

@@ -28,7 +28,9 @@ import com.bisawt.player.core.Names
 import com.bisawt.player.core.Recitation
 import com.bisawt.player.core.SURAH_COUNT
 import com.bisawt.player.core.Shelf
+import com.bisawt.player.core.Words
 import com.bisawt.player.core.carList
+import com.bisawt.player.core.needsConnection
 import com.bisawt.player.core.spoken
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
@@ -126,8 +128,7 @@ internal class Library(context: Context, private val playback: Playback) : Media
       asked?.let { recitationOf(it.mediaId) ?: it.requestMetadata.searchQuery?.let(::requested) }
         ?: return Futures.immediateFailedFuture(UnsupportedOperationException("nothing to play in $asked"))
     if (!playback.playable(recitation.reciter, recitation.surah)) {
-      val surah = playback.catalog.surahs[recitation.surah - 1]
-      val why = if (english) "${surah.en} needs an internet connection" else "تحتاج سورة ${surah.ar} إلى اتصال بالإنترنت"
+      val why = needsConnection(playback.catalog.surahs[recitation.surah - 1], english, playback.language.words)
       mediaSession.sendError(SessionError(SessionError.ERROR_IO, why))
       return Futures.immediateFailedFuture(UnsupportedOperationException(why))
     }
@@ -176,7 +177,15 @@ internal class Library(context: Context, private val playback: Playback) : Media
     val lang = if (english) "en" else "ar"
     val collator = Collator.getInstance(Locale.forLanguageTag(lang))
     val shelf =
-      Shelf(english, playback.state, playback.favourites.list, playback.catalog.catalog.reciters, playback.catalog.surahs, playback::playable) { a, b ->
+      Shelf(
+        english,
+        playback.language.words,
+        playback.state,
+        playback.favourites.list,
+        playback.catalog.catalog.reciters,
+        playback.catalog.surahs,
+        playback::playable,
+      ) { a, b ->
         collator.compare(a, b)
       }
     val group = { row: CarRow -> row.id.startsWith(CarLists.GROUP) || row.id.startsWith(CarLists.RECITER_GROUP) }
@@ -241,7 +250,7 @@ internal class Library(context: Context, private val playback: Playback) : Media
       .build()
   }
 
-  private fun root() = item(CarRow(CarLists.ROOT, if (english) "Bisawt" else "بصوت", null, enabled = true, current = false, plays = null))
+  private fun root() = item(CarRow(CarLists.ROOT, playback.language.words.say("appName", english), null, enabled = true, current = false, plays = null))
 
   companion object {
     private val LISTS =
@@ -260,15 +269,15 @@ internal class Library(context: Context, private val playback: Playback) : Media
      * The two buttons that step back and on by ayah, beside next and previous, which move by surah, in the overflow
      * slots, so they never take next and previous's places.
      */
-    fun buttons(english: Boolean) =
+    fun buttons(words: Words, english: Boolean) =
       listOf(
         CommandButton.Builder(CommandButton.ICON_SKIP_BACK)
-          .setDisplayName(if (english) "Previous ayah" else "الآية السابقة")
+          .setDisplayName(words.say("previousAyah", english))
           .setSessionCommand(STEP_BACK)
           .setSlots(CommandButton.SLOT_OVERFLOW)
           .build(),
         CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD)
-          .setDisplayName(if (english) "Next ayah" else "الآية التالية")
+          .setDisplayName(words.say("nextAyah", english))
           .setSessionCommand(STEP_ON)
           .setSlots(CommandButton.SLOT_OVERFLOW)
           .build(),

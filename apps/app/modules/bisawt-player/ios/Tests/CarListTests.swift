@@ -47,6 +47,11 @@ struct CarCases: Decodable, Sendable {
     let ayah: Int?
     let title: String
   }
+  struct Refusal: Decodable, Sendable {
+    let lang: String
+    let surah: Int
+    let says: String
+  }
   struct Listed: Decodable, Sendable {
     struct Name: Decodable, Sendable {
       let ar: String
@@ -60,6 +65,7 @@ struct CarCases: Decodable, Sendable {
   let start: Given
   let cases: [Case]
   let titles: [Title]
+  let refusals: [Refusal]
 
   static let shared = try! load(CarCases.self, "apps/app/modules/bisawt-player/car.json")
 }
@@ -73,7 +79,7 @@ func carLists(_ c: CarCases.Case) {
   let reciters = CarCases.shared.reciters.map { Reciter(id: $0.id, name: .init(ar: $0.name.ar, en: $0.name.en), style: $0.style, surahs: []) }
   let unplayable = given.unplayable ?? [:]
   let shelf = Shelf(
-    english: given.lang == "en", state: state, favourites: given.favourites ?? [], reciters: reciters, surahs: surahs,
+    english: given.lang == "en", words: words, state: state, favourites: given.favourites ?? [], reciters: reciters, surahs: surahs,
     playable: { reciter, surah in !(unplayable[reciter] ?? []).contains(surah) })
   let expected = c.expect?.map { section in
     CarSection(
@@ -87,6 +93,14 @@ func carLists(_ c: CarCases.Case) {
 
 @Test func titlesTheAyahBeingRecited() {
   for c in CarCases.shared.titles {
-    #expect(nowPlayingTitle(surahs[c.surah - 1], ayah: c.ayah, english: c.lang == "en") == c.title)
+    #expect(nowPlayingTitle(surahs[c.surah - 1], ayah: c.ayah, english: c.lang == "en", words: words) == c.title)
   }
 }
+
+@Test func saysWhyASurahCantPlay() {
+  for c in CarCases.shared.refusals {
+    #expect(needsConnection(surahs[c.surah - 1], english: c.lang == "en", words: words) == c.says)
+  }
+}
+
+private let words = try! Words(Data(contentsOf: repo.appendingPathComponent("apps/app/modules/bisawt-player/words.json")))

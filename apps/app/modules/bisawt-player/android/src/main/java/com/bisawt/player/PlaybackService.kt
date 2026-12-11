@@ -28,7 +28,8 @@ class PlaybackService : MediaLibraryService() {
     val library = MediaLibrarySession.Builder(this, playback.sessionPlayer, browsing).setSessionActivity(openApp(this)).build()
     session = library
     // The ayah buttons only while Android Auto shows the app (CarScreen), in the app's language.
-    val buttons = { shown: Boolean -> library.setMediaButtonPreferences(if (shown) Library.buttons(playback.language.english) else emptyList()) }
+    val language = playback.language
+    val buttons = { shown: Boolean -> library.setMediaButtonPreferences(if (shown) Library.buttons(language.words, language.english) else emptyList()) }
     val car = CarScreen(this, buttons)
     carScreen = car
     // A car hears of a list again only when its rows changed, as a place changes with every ayah of the surah in hand.
