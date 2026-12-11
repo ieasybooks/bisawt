@@ -19,12 +19,17 @@ class PlaybackService : MediaLibraryService() {
   override fun onCreate() {
     super.onCreate()
     val playback = Playback.get(this)
-    val library = MediaLibrarySession.Builder(this, playback.sessionPlayer, Library(playback)).setSessionActivity(openApp(this)).build()
+    val library =
+      MediaLibrarySession.Builder(this, playback.sessionPlayer, Library(playback))
+        .setSessionActivity(openApp(this))
+        .setMediaButtonPreferences(Library.buttons(playback.language.english))
+        .build()
     session = library
-    // The car's list follows the language and the playing reciter.
+    // The car's list and buttons follow the language, and the list the playing reciter.
     var reciter = playback.state.reciter
     stopListening =
       playback.listen { change ->
+        if (change == Playback.Change.Lang) library.setMediaButtonPreferences(Library.buttons(playback.language.english))
         if (change == Playback.Change.Lang || playback.state.reciter != reciter) library.notifyChildrenChanged(Library.SURAHS, SURAH_COUNT, null)
         reciter = playback.state.reciter
       }

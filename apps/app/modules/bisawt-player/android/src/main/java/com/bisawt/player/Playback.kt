@@ -140,6 +140,9 @@ class Playback private constructor(private val context: Context) {
       apply(Event.PlaySurah(surah, now()))
     }
 
+  /** Steps back or on by ayah from where the player is, as the car's buttons do. */
+  internal fun stepAyah(by: Int) = onMain { apply(Event.StepAyah(by, player.currentPosition)) }
+
   /**
    * The surah in hand as the lock screen, the notification and the car show it: its name with the ayah being recited,
    * as CarPlay shows no ayah's text, and the reciter, in the app's language.

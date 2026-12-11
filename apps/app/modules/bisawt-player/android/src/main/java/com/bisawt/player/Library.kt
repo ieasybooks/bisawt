@@ -2,17 +2,22 @@
 
 package com.bisawt.player
 
+import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSession.ConnectionResult
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.bisawt.player.core.SURAH_COUNT
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
@@ -34,11 +39,30 @@ internal data class Recitation(val reciter: String, val surah: Int) {
 
 /**
  * What Android Auto browses and asks for, answered by the player with no JavaScript running: the playing reciter's
- * surahs, and a surah picked there. Media3 calls it on the main thread.
+ * surahs, a surah picked there, and the two buttons that step by ayah. Media3 calls it on the main thread.
  */
 internal class Library(private val playback: Playback) : MediaLibrarySession.Callback {
   private val english
     get() = playback.language.english
+
+  override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): ConnectionResult =
+    ConnectionResult.AcceptedResultBuilder(session, controller)
+      .setAvailableSessionCommands(ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(STEP_BACK).add(STEP_ON).build())
+      .build()
+
+  override fun onCustomCommand(
+    session: MediaSession,
+    controller: MediaSession.ControllerInfo,
+    customCommand: SessionCommand,
+    args: Bundle,
+  ): ListenableFuture<SessionResult> {
+    when (customCommand.customAction) {
+      STEP_BACK.customAction -> playback.stepAyah(-1)
+      STEP_ON.customAction -> playback.stepAyah(1)
+      else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+    }
+    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+  }
 
   override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?) =
     Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, if (english) "Bisawt" else "بصوت"), params))
@@ -108,5 +132,26 @@ internal class Library(private val playback: Playback) : MediaLibrarySession.Cal
   companion object {
     private const val ROOT = "root"
     const val SURAHS = "surahs"
+
+    private val STEP_BACK = SessionCommand("com.bisawt.player.STEP_AYAH_BACK", Bundle.EMPTY)
+    private val STEP_ON = SessionCommand("com.bisawt.player.STEP_AYAH_ON", Bundle.EMPTY)
+
+    /**
+     * The two buttons that step back and on by ayah, beside next and previous, which move by surah. Android Auto shows
+     * the session's own, which the phone's media controls show too.
+     */
+    fun buttons(english: Boolean) =
+      listOf(
+        CommandButton.Builder(CommandButton.ICON_SKIP_BACK)
+          .setDisplayName(if (english) "Previous ayah" else "الآية السابقة")
+          .setSessionCommand(STEP_BACK)
+          .setSlots(CommandButton.SLOT_OVERFLOW)
+          .build(),
+        CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD)
+          .setDisplayName(if (english) "Next ayah" else "الآية التالية")
+          .setSessionCommand(STEP_ON)
+          .setSlots(CommandButton.SLOT_OVERFLOW)
+          .build(),
+      )
   }
 }
