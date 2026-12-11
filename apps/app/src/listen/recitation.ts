@@ -2,6 +2,7 @@
 // the player gives them: the ayah the listener has reached, and what can play
 // with no connection.
 import type { State } from "@bisawt/player";
+import type { Match } from "@bisawt/quran";
 import { useCallback, useEffect, useState } from "react";
 import { useConnection, useOnPhone } from "../player";
 
@@ -17,6 +18,16 @@ export function usePlayable(reciter: string): (surah: number) => boolean {
   const offline = useConnection() === "offline";
   const here = useOnPhone(reciter);
   return useCallback((surah: number) => !offline || here.has(surah), [offline, here]);
+}
+
+/**
+ * Whether the surah search's `match` names can play now, in the pair's voice or the one in hand (`reciter`). A reciter
+ * alone names none.
+ */
+export function useMatchPlayable(match: Match | undefined, reciter: string): boolean {
+  const playable = usePlayable(match?.kind === "pair" ? match.reciter : reciter);
+  if (!match) return false;
+  return match.kind === "reciter" || playable(match.surah);
 }
 
 /** How long a note on why something can't play stays. */

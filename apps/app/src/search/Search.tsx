@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { digits, t, type Lang } from "../i18n";
-import { ayahReached } from "../listen/recitation";
+import { ayahReached, useMatchPlayable } from "../listen/recitation";
 import { alpha, MUTED, SECONDARY, useTheme } from "../theme";
 import { announce, spoken } from "../ui/a11y";
 import { captionSize, FIXED_SCALE, madinaName, madinaText, uiFont } from "../ui/fonts";
@@ -34,13 +34,15 @@ export function Search({
   lang: Lang;
   state: State;
   reciters: readonly Reciter[];
-  onChoose(match: Match): void;
+  /** With whether the surah it names can play now. */
+  onChoose(match: Match, playable: boolean): void;
 }) {
   const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const shown = useFade(open, 220);
   const [query, setQuery] = useState("");
   const matches = useMemo(() => (query.trim() ? search(query, reciters).slice(0, SHOWN) : []), [query, reciters]);
+  const topPlayable = useMatchPlayable(matches[0], state.reciter);
   useDismiss(open, onClose);
   useEffect(() => {
     if (!open) setQuery("");
@@ -75,7 +77,7 @@ export function Search({
               returnKeyType="go"
               autoCorrect={false}
               autoCapitalize="none"
-              onSubmitEditing={() => matches[0] && onChoose(matches[0])}
+              onSubmitEditing={() => matches[0] && onChoose(matches[0], topPlayable)}
               accessibilityLabel={t(lang, "search")}
               maxFontSizeMultiplier={FIXED_SCALE}
               style={[styles.input, { color: ink, fontFamily: uiFont(lang), textAlign: rtl ? "right" : "left" }, web && NO_OUTLINE]}
@@ -89,7 +91,15 @@ export function Search({
         </View>
         <ScrollView style={styles.list} contentContainerStyle={styles.results} keyboardShouldPersistTaps="handled">
           {matches.map((match, i) => (
-            <Result key={i} match={match} top={i === 0} lang={lang} state={state} reciters={reciters} onPress={() => onChoose(match)} />
+            <Result
+              key={i}
+              match={match}
+              top={i === 0}
+              lang={lang}
+              state={state}
+              reciters={reciters}
+              onPress={(playable) => onChoose(match, playable)}
+            />
           ))}
           {none && <Text style={[styles.none, { fontFamily: uiFont(lang), color: ink }]}>{t(lang, "noResults")}</Text>}
         </ScrollView>
@@ -111,9 +121,10 @@ function Result({
   lang: Lang;
   state: State;
   reciters: readonly Reciter[];
-  onPress(): void;
+  onPress(playable: boolean): void;
 }) {
   const { palette } = useTheme();
+  const playable = useMatchPlayable(match, state.reciter);
   const name = (id: string) => reciters.find((r) => r.id === id)?.name[lang] ?? id;
   const place = (surah: number) => state.places[surah];
   const from = (ayah: number | undefined) => (ayah ? t(lang, "fromAyah", { n: ayah }) : null);
@@ -147,7 +158,7 @@ function Result({
   const arabicTitle = surahTitle && lang === "ar";
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => onPress(playable)}
       accessibilityRole="button"
       accessibilityLabel={label}
       style={[list.row, styles.result, { borderBottomColor: palette.sep }]}

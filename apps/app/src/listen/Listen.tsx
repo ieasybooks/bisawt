@@ -26,6 +26,7 @@ import { useWindowWidth, WIDE } from "../ui/viewport";
 import { useAddress } from "./address";
 import { Dial } from "./Dial";
 import { Header } from "./Header";
+import { chosen } from "./chosen";
 import { useNote, usePlayable } from "./recitation";
 import { Ring } from "./Ring";
 import { stoppedOffline } from "./stopped";
@@ -159,15 +160,13 @@ export function Listen() {
     [],
   );
   const choose = useCallback(
-    (match: Match) => {
+    (match: Match, playable: boolean) => {
       setSheet(null);
-      // Whether another voice's surah can play now isn't known here: the rules leave it alone if it can't.
-      if (match.kind === "pair" && match.reciter !== state.reciter)
-        send({ type: "playSurah", surah: match.surah, reciter: match.reciter, now: Date.now() });
-      else if (match.kind === "reciter" && match.reciter !== state.reciter) send({ type: "switchReciter", reciter: match.reciter });
-      else if (match.kind !== "reciter") play(match.surah);
+      const picked = chosen(match, state, playable, Date.now());
+      if (picked && "cantPlay" in picked) cantPlay(picked.cantPlay);
+      else if (picked) send(picked);
     },
-    [send, play, state.reciter],
+    [send, cantPlay, state],
   );
 
   const header = (
