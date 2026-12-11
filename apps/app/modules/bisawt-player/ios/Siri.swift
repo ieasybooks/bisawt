@@ -41,8 +41,7 @@ public enum Siri {
     return await MainActor.run {
       let player = Player.shared
       guard player.library.reciter(String(parts[0])) != nil else { return false }
-      if player.state.reciter != parts[0] { player.send(.switchReciter(String(parts[0]))) }
-      player.send(.playSurah(surah: surah, now: now()))
+      player.send(.playSurah(surah: surah, reciter: String(parts[0]), now: now()))
       return true
     }
   }
