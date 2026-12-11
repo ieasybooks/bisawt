@@ -8,7 +8,7 @@ For each reciter and surah, the catalog holds the exact audio file, when each ay
 
 ## What the app ships
 
-- `SURAHS` (`packages/catalog/src/surahs.json`): the 114 surahs with their Arabic and English names, one spelling each, and their ayah counts, from quran.com's chapter list, with the counts checked against DigitalKhatt's text.
+- `SURAHS` (`packages/catalog/src/surahs.json`): the 114 surahs with their Arabic and English names, one spelling each, and their ayah counts, from quran.com's chapter list, with the counts checked against DigitalKhatt's text. The Arabic names write their first hamza as the mushaf's surah headings do («إبراهيم», «الإنسان», «الانفطار», «الانشقاق»); search finds them whatever their hamza.
 - `catalog.json`: the reciters and their timings. The app bundles it, so even a first launch from the car has everything, and refreshes it from our storage, so a new reciter or a timing fix needs no store update. A phone keeps the catalog it plays from its first launch on, so the copy an app update brings is read only by a phone launched for the first time; the others take what changed from our storage, where a downloaded reciter stays on the files he has until his new ones are in. Read it with `parseCatalog`, which leaves out a reciter whose entry is broken rather than failing the rest. The iOS and Android players read it with their own ports of `parseCatalog` and `ayahAt`, and all three run `packages/catalog/src/cases.json`, so they agree on what each time recites and on which reciters are broken: a check added here needs a case there.
 
 The Quran's text and the search spellings are in `packages/quran`: [quran.md](quran.md).

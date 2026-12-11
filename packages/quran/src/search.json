@@ -31,8 +31,10 @@
         { "queries": ["المومنون"], "first": { "kind": "surah", "surah": 23 } },
         { "queries": ["الضحي"], "first": { "kind": "surah", "surah": 93 } },
         { "queries": ["الاسراء"], "first": { "kind": "surah", "surah": 17 } },
-        { "queries": ["إبراهيم"], "first": { "kind": "surah", "surah": 14 } },
-        { "queries": ["الإنشقاق", "الانشقاق"], "first": { "kind": "surah", "surah": 84 } },
+        { "queries": ["إبراهيم", "ابراهيم"], "first": { "kind": "surah", "surah": 14 } },
+        { "queries": ["الإنسان", "الانسان"], "first": { "kind": "surah", "surah": 76 } },
+        { "queries": ["الانفطار", "الإنفطار"], "first": { "kind": "surah", "surah": 82 } },
+        { "queries": ["الانشقاق", "الإنشقاق"], "first": { "kind": "surah", "surah": 84 } },
         { "queries": ["آل عمران", "ال عمران"], "first": { "kind": "surah", "surah": 3 } }
       ]
     },
