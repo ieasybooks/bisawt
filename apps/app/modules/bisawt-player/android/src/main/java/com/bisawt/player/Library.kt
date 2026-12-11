@@ -26,7 +26,6 @@ import com.bisawt.player.core.CarSection
 import com.bisawt.player.core.Catalog
 import com.bisawt.player.core.Names
 import com.bisawt.player.core.Recitation
-import com.bisawt.player.core.SURAH_COUNT
 import com.bisawt.player.core.Shelf
 import com.bisawt.player.core.Words
 import com.bisawt.player.core.asked
@@ -54,6 +53,9 @@ internal class Library(context: Context, private val playback: Playback) : Media
 
   /** The names spoken requests are matched against, for the catalog they were made from. */
   private var names: Pair<Catalog, Names>? = null
+
+  /** The lists cars have subscribed to, by id, with the rows they last heard of (tell). */
+  private val held = HashMap<String, List<CarSection>?>()
 
   private val english
     get() = playback.language.english
@@ -94,18 +96,47 @@ internal class Library(context: Context, private val playback: Playback) : Media
   ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
     val sections = list(parentId) ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
     val items = sections.flatMap { section -> section.rows.map { item(it, section.title) } }
-    val shown = if (pageSize in 1 until items.size) items.drop(page * pageSize).take(pageSize) else items
+    val shown = items.drop(minOf(page.toLong() * pageSize, items.size.toLong()).toInt()).take(pageSize)
     return Futures.immediateFuture(LibraryResult.ofItemList(shown, params))
   }
 
-  // A list too, by its row in the list above it, in the language it was listed in: Media3 takes a car's subscription to
-  // a list, which tells the car when its rows change, only when the list's own item is browsable.
+  // A recitation, or a list by its row in the list above it, in the language it was listed in: Media3 takes a car's
+  // subscription to a list, which tells the car when its rows change, only when the list's own item is browsable.
   override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> {
     val listedIn = mediaId.substringAfter(LISTED_IN, "").let { if (it.isEmpty()) "" else LISTED_IN + it }
-    val listed =
-      listOf(CarLists.ROOT, CarLists.SURAHS, CarLists.RECITERS).flatMap { list(it + listedIn).orEmpty() }.flatMap { it.rows }.firstOrNull { it.id == mediaId }
-    val item = if (mediaId == CarLists.ROOT) root() else listed?.let { item(it) } ?: recitationOf(mediaId)?.let(::item)
+    val opens = { listOf(CarLists.ROOT, CarLists.SURAHS, CarLists.RECITERS).flatMap { list(it + listedIn).orEmpty() }.flatMap { it.rows }.firstOrNull { it.id == mediaId } }
+    val item = if (mediaId == CarLists.ROOT) root() else recitationOf(mediaId)?.let(::item) ?: opens()?.let { item(it) }
     return Futures.immediateFuture(item?.let { LibraryResult.ofItem(it, null) } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
+  }
+
+  override fun onSubscribe(
+    session: MediaLibrarySession,
+    browser: MediaSession.ControllerInfo,
+    parentId: String,
+    params: LibraryParams?,
+  ): ListenableFuture<LibraryResult<Void>> {
+    // A list another car holds keeps the rows it last heard of, so a change it hasn't heard of yet still reaches it.
+    held.getOrPut(parentId) { list(parentId) }
+    return super.onSubscribe(session, browser, parentId, params)
+  }
+
+  /**
+   * Tells the cars of each list they hold whose rows changed since they last heard, and forgets a list no car holds any
+   * more. The player tells of a change at every ayah and every tick of a download, which most lists don't show, and with
+   * no car holding a list, none is worked out.
+   */
+  fun tell(session: MediaLibrarySession) {
+    for ((id, rows) in held.entries.toList()) {
+      if (session.getSubscribedControllers(id).isEmpty()) {
+        held.remove(id)
+        continue
+      }
+      val now = list(id)
+      if (now != rows) {
+        held[id] = now
+        session.notifyChildrenChanged(id, now?.sumOf { it.rows.size } ?: 0, null)
+      }
+    }
   }
 
   /**
@@ -153,23 +184,12 @@ internal class Library(context: Context, private val playback: Playback) : Media
   ) = Futures.immediateFuture(LibraryResult.ofItemList(listOfNotNull(requested(query)?.let(::item)), params))
 
   /**
-   * Every list the car can browse, which the service tells it of when they change: each group in both languages, and no
-   * more groups of reciters than reciters.
-   */
-  fun browsable(): List<String> {
-    val groups =
-      (1..SURAH_COUNT step CarLists.GROUP_SIZE).map { CarLists.GROUP + it } +
-        (1..playback.catalog.catalog.reciters.size).map { CarLists.RECITER_GROUP + it }
-    return listOf(CarLists.ROOT, CarLists.RECENT, CarLists.SURAHS, CarLists.RECITERS) + groups.flatMap { listOf("$it${LISTED_IN}ar", "$it${LISTED_IN}en") }
-  }
-
-  /**
    * The list the car browses by `id`, as the player has things now; null where `id` names none. Android Auto titles a
    * list it opens with the title of its row, once, so a group's id carries the language it was listed in, and a group
    * open when the language changes stays in it until it's left, rather than show the new language's rows, or a group of
    * reciters another group's, under the old title.
    */
-  fun list(id: String): List<CarSection>? {
+  private fun list(id: String): List<CarSection>? {
     val english = id.substringAfter(LISTED_IN, "").ifEmpty { null }?.let { it == "en" } ?: this.english
     val lang = if (english) "en" else "ar"
     val collator = Collator.getInstance(Locale.forLanguageTag(lang))
