@@ -8,30 +8,31 @@ public enum Siri {
   /// What handles `intent`, for the app delegate's application(_:handlerFor:).
   public static func handler(for intent: INIntent) -> Any? { intent is INPlayMediaIntent ? PlayMedia() : nil }
 
-  /// A surah in a reciter's voice, as Siri shows it: `id` is "<reciter>/<surah>".
-  public struct Recitation: Sendable {
+  /// A surah in a reciter's voice, as Siri shows it.
+  public struct Item: Sendable {
+    /// Its media ID (Core/Car.swift).
     public let id: String
     public let title: String
     public let reciter: String
+    public let reciterId: String
   }
 
   /// The recitation `text` asks for, the playing surah or reciter standing in for one it leaves out; nil if it names
   /// neither. With no text, what the player has. `via` names the intent in the log, to tell which of the two Siri used.
-  public static func recitation(for text: String, via intent: String) async -> Recitation? {
+  public static func item(for text: String, via intent: String) async -> Item? {
     log.info("Siri, by \(intent, privacy: .public): \(text, privacy: .public)")
     return await MainActor.run {
       let player = Player.shared
       let asked = spoken(text, in: player.library.names)
       if !text.isEmpty && asked == Spoken() { return nil }
-      return recitation(asked.reciter ?? player.state.reciter, asked.surah ?? player.state.surah)
+      return item(Recitation(surah: asked.surah ?? player.state.surah, reciter: asked.reciter ?? player.state.reciter))
     }
   }
 
   /// The recitation `id` names, if the catalog has it.
-  public static func recitation(id: String) async -> Recitation? {
-    let parts = id.split(separator: "/")
-    guard parts.count == 2, let surah = Int(parts[1]), (1...surahCount).contains(surah) else { return nil }
-    return await MainActor.run { recitation(String(parts[0]), surah) }
+  public static func item(id: String) async -> Item? {
+    guard let recitation = Recitation(id: id) else { return nil }
+    return await MainActor.run { item(recitation) }
   }
 
   /// What asking to play a recitation came to.
@@ -46,26 +47,26 @@ public enum Siri {
   /// Plays the recitation `id` names, from the surah's place. One that can't play now is refused saying why, as
   /// Android Auto does: the rules would leave it alone, and Siri would say it plays while nothing does.
   public static func play(_ id: String) async -> Played {
-    let parts = id.split(separator: "/")
-    guard parts.count == 2, let surah = Int(parts[1]), (1...surahCount).contains(surah) else { return .unknown }
-    let reciter = String(parts[0])
+    guard let recitation = Recitation(id: id) else { return .unknown }
     return await MainActor.run {
       let player = Player.shared
-      guard player.library.reciter(reciter) != nil else { return .unknown }
-      guard player.playable(reciter, surah) else {
-        return .cantPlay(needsConnection(player.library.surahs[surah - 1], english: player.language.english, words: player.language.words))
+      guard player.library.reciter(recitation.reciter) != nil else { return .unknown }
+      guard player.playable(recitation.reciter, recitation.surah) else {
+        let surah = player.library.surahs[recitation.surah - 1]
+        return .cantPlay(needsConnection(surah, english: player.language.english, words: player.language.words))
       }
-      player.send(.playSurah(surah: surah, reciter: reciter, now: now()))
+      player.send(.playSurah(surah: recitation.surah, reciter: recitation.reciter, now: now()))
       return .playing
     }
   }
 
-  @MainActor private static func recitation(_ reciter: String, _ surah: Int) -> Recitation? {
+  @MainActor private static func item(_ recitation: Recitation) -> Item? {
     let player = Player.shared
-    guard let found = player.library.reciter(reciter) else { return nil }
+    guard let reciter = player.library.reciter(recitation.reciter) else { return nil }
     let english = player.language.english
-    let name = player.library.surahs[surah - 1]
-    return Recitation(id: "\(reciter)/\(surah)", title: english ? name.en : name.ar, reciter: english ? found.name.en : found.name.ar)
+    let surah = player.library.surahs[recitation.surah - 1]
+    return Item(
+      id: recitation.id, title: english ? surah.en : surah.ar, reciter: english ? reciter.name.en : reciter.name.ar, reciterId: reciter.id)
   }
 }
 
@@ -75,7 +76,7 @@ private final class PlayMedia: NSObject, INPlayMediaIntentHandling {
     let search = intent.mediaSearch
     let text = [search?.mediaName, search?.artistName, search?.albumName].compactMap { $0 }.joined(separator: " ")
     Task {
-      guard let found = await Siri.recitation(for: text, via: "INPlayMediaIntent") else { return completion([.unsupported()]) }
+      guard let found = await Siri.item(for: text, via: "INPlayMediaIntent") else { return completion([.unsupported()]) }
       let item = INMediaItem(identifier: found.id, title: found.title, type: .unknown, artwork: nil, artist: found.reciter)
       completion(INPlayMediaMediaItemResolutionResult.successes(with: [item]))
     }

@@ -65,7 +65,7 @@ fun carList(id: String, shelf: Shelf): List<CarSection>? {
   fun recitation(recitation: Recitation, title: String, current: Boolean, vararg parts: String?): CarRow {
     val playable = shelf.playable(recitation.reciter, recitation.surah)
     val detail = if (playable) line(*parts) else line(*parts.dropLast(1).toTypedArray(), say("needsNet"))
-    return CarRow("${recitation.reciter}/${recitation.surah}", title, detail, playable, current, recitation)
+    return CarRow(recitation.id, title, detail, playable, current, recitation)
   }
   fun list(vararg sections: Pair<String?, List<CarRow>>) = sections.filter { it.second.isNotEmpty() }.map { CarSection(it.first, it.second) }
 
@@ -193,5 +193,15 @@ fun nowPlayingTitle(surah: Surah, ayah: Int?, english: Boolean, words: Words): S
  * بالإنترنت», as the phone's dial says it.
  */
 fun needsConnection(surah: Surah, english: Boolean, words: Words) = words.say("needsConnection", english, "surah" to if (english) surah.en else surah.ar)
+
+/** A recitation's media ID, as the car's rows, the media session and Siri name it: "<reciter>/<surah>". */
+val Recitation.id
+  get() = "$reciter/$surah"
+
+/** The recitation a media ID names, or null for one that names a list or a surah the Quran hasn't. */
+fun recitationOf(id: String): Recitation? {
+  val (reciter, surah) = id.split('/').takeIf { it.size == 2 } ?: return null
+  return surah.toIntOrNull()?.takeIf { it in 1..SURAH_COUNT }?.let { Recitation(it, reciter) }
+}
 
 private fun opens(id: String, title: String, detail: String? = null) = CarRow(id, title, detail, enabled = true, current = false, plays = null)

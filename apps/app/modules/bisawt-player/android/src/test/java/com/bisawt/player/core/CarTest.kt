@@ -44,6 +44,7 @@ class CarTest(@Suppress("unused") private val name: String, private val case: JS
       )
     val expected = if (case.isNull("expect")) null else case.getJSONArray("expect").objects().map(::sectionFrom)
     assertEquals(expected, carList(case.getString("list"), shelf))
+    for (row in expected.orEmpty().flatMap { it.rows }) assertEquals(row.id, row.plays, recitationOf(row.id))
   }
 
   private fun sectionFrom(json: JSONObject) =

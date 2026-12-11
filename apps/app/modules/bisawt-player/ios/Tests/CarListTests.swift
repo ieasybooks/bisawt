@@ -89,6 +89,7 @@ func carLists(_ c: CarCases.Case) {
       })
   }
   #expect(carList(c.list, shelf) == expected)
+  for row in expected?.flatMap(\.rows) ?? [] { #expect(Recitation(id: row.id) == row.plays, "\(row.id)") }
 }
 
 @Test func titlesTheAyahBeingRecited() {

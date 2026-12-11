@@ -21,10 +21,12 @@ import androidx.media3.extractor.mp3.Mp3Extractor
 import com.bisawt.player.core.Command
 import com.bisawt.player.core.Event
 import com.bisawt.player.core.Kept
+import com.bisawt.player.core.Recitation
 import com.bisawt.player.core.Recordings
 import com.bisawt.player.core.State
 import com.bisawt.player.core.SurahAudio
 import com.bisawt.player.core.artworkFile
+import com.bisawt.player.core.id
 import com.bisawt.player.core.keptFrom
 import com.bisawt.player.core.launch
 import com.bisawt.player.core.nowPlayingTitle
@@ -159,7 +161,7 @@ class Playback private constructor(private val context: Context) {
   }
 
   /** The surah in hand's media ID, as the car's rows name a recitation (core/Car.kt). */
-  internal fun shownId() = "${state.reciter}/${state.surah}"
+  internal fun shownId() = Recitation(state.surah, state.reciter).id
 
   /** The last surah's picture, read again only for another surah: the title changes with every ayah. */
   private var artwork: Pair<Int, ByteArray?>? = null

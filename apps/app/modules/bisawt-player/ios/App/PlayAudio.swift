@@ -25,26 +25,25 @@ struct RecitationEntity: AppEntity {
 
   var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)", subtitle: "\(artistName)") }
 
-  init(_ recitation: Siri.Recitation) {
-    id = recitation.id
-    title = recitation.title
-    artistName = recitation.reciter
-    artists = [ReciterEntity(id: String(recitation.id.split(separator: "/")[0]), name: recitation.reciter)]
+  init(_ item: Siri.Item) {
+    id = item.id
+    title = item.title
+    artistName = item.reciter
+    artists = [ReciterEntity(id: item.reciterId, name: item.reciter)]
     composers = []
   }
-
 }
 
 /// What the listener said, as a recitation.
 @available(iOS 27.0, *)
 struct RecitationQuery: EntityStringQuery {
   func entities(matching text: String) async throws -> [RecitationEntity] {
-    await Siri.recitation(for: text, via: "PlayAudioIntent").map { [RecitationEntity($0)] } ?? []
+    await Siri.item(for: text, via: "PlayAudioIntent").map { [RecitationEntity($0)] } ?? []
   }
 
   func entities(for identifiers: [String]) async throws -> [RecitationEntity] {
     var found: [RecitationEntity] = []
-    for id in identifiers { if let recitation = await Siri.recitation(id: id) { found.append(RecitationEntity(recitation)) } }
+    for id in identifiers { if let item = await Siri.item(id: id) { found.append(RecitationEntity(item)) } }
     return found
   }
 }

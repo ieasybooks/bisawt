@@ -30,19 +30,15 @@ import com.bisawt.player.core.SURAH_COUNT
 import com.bisawt.player.core.Shelf
 import com.bisawt.player.core.Words
 import com.bisawt.player.core.carList
+import com.bisawt.player.core.id
 import com.bisawt.player.core.needsConnection
+import com.bisawt.player.core.recitationOf
 import com.bisawt.player.core.spoken
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.text.Collator
 import java.util.Locale
-
-/** The recitation a car's row plays, by its media ID, "<reciter>/<surah>" (core/Car.kt), or null for one that opens a list. */
-internal fun recitationOf(id: String): Recitation? {
-  val (reciter, surah) = id.split('/').takeIf { it.size == 2 } ?: return null
-  return surah.toIntOrNull()?.takeIf { it in 1..SURAH_COUNT }?.let { Recitation(it, reciter) }
-}
 
 /**
  * What Android Auto browses and asks for, answered by the player with no JavaScript running: the car's lists, made by
@@ -237,7 +233,7 @@ internal class Library(context: Context, private val playback: Playback) : Media
     val surah = playback.catalog.surahs[recitation.surah - 1]
     val reciter = playback.catalog.reciter(recitation.reciter)?.name
     return MediaItem.Builder()
-      .setMediaId("${recitation.reciter}/${recitation.surah}")
+      .setMediaId(recitation.id)
       .setMediaMetadata(
         MediaMetadata.Builder()
           .setTitle(if (english) surah.en else surah.ar)

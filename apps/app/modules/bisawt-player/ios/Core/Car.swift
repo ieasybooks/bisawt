@@ -71,7 +71,7 @@ func carList(_ id: String, _ shelf: Shelf) -> [CarSection]? {
   let recitation = { (played: Recitation, title: String, current: Bool, parts: [String?]) -> CarRow in
     let playable = shelf.playable(played.reciter, played.surah)
     let detail = playable ? line(parts) : line(parts.dropLast() + [say("needsNet")])
-    return CarRow(id: "\(played.reciter)/\(played.surah)", title: title, detail: detail, enabled: playable, current: current, plays: played)
+    return CarRow(id: played.id, title: title, detail: detail, enabled: playable, current: current, plays: played)
   }
   let list = { (sections: [(String?, [CarRow])]) in sections.filter { !$0.1.isEmpty }.map { CarSection(title: $0.0, rows: $0.1) } }
 
@@ -218,6 +218,18 @@ func nowPlayingTitle(_ surah: Surah, ayah: Int?, english: Bool, words: Words) ->
 /// بالإنترنت», as the phone's dial says it.
 func needsConnection(_ surah: Surah, english: Bool, words: Words) -> String {
   words.say("needsConnection", english: english, ["surah": english ? surah.en : surah.ar])
+}
+
+extension Recitation {
+  /// Its media ID, as the car's rows, the phone's Now Playing and Siri name it: "<reciter>/<surah>".
+  var id: String { "\(reciter)/\(surah)" }
+
+  /// The recitation a media ID names, nil for one that names a list or a surah the Quran hasn't.
+  init?(id: String) {
+    let parts = id.split(separator: "/", omittingEmptySubsequences: false)
+    guard parts.count == 2, let surah = Int(parts[1]), (1...surahCount).contains(surah) else { return nil }
+    self.init(surah: surah, reciter: String(parts[0]))
+  }
 }
 
 private func opens(_ id: String, _ title: String, _ detail: String? = nil) -> CarRow {
