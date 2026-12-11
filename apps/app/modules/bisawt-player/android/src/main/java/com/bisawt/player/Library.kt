@@ -100,10 +100,12 @@ internal class Library(context: Context, private val playback: Playback) : Media
     return Futures.immediateFuture(LibraryResult.ofItemList(shown, params))
   }
 
-  // A list too, by its row in the list above it: Media3 takes a car's subscription to a list, which tells the car when
-  // its rows change, only when the list's own item is browsable.
+  // A list too, by its row in the list above it, in the language it was listed in: Media3 takes a car's subscription to
+  // a list, which tells the car when its rows change, only when the list's own item is browsable.
   override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> {
-    val listed = listOf(CarLists.ROOT, CarLists.SURAHS, CarLists.RECITERS).flatMap { list(it).orEmpty() }.flatMap { it.rows }.firstOrNull { it.id == mediaId }
+    val listedIn = mediaId.substringAfter(LISTED_IN, "").let { if (it.isEmpty()) "" else LISTED_IN + it }
+    val listed =
+      listOf(CarLists.ROOT, CarLists.SURAHS, CarLists.RECITERS).flatMap { list(it + listedIn).orEmpty() }.flatMap { it.rows }.firstOrNull { it.id == mediaId }
     val item = if (mediaId == CarLists.ROOT) root() else listed?.let { item(it) } ?: recitationOf(mediaId)?.let(::item)
     return Futures.immediateFuture(item?.let { LibraryResult.ofItem(it, null) } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
   }
@@ -152,22 +154,35 @@ internal class Library(context: Context, private val playback: Playback) : Media
     params: LibraryParams?,
   ) = Futures.immediateFuture(LibraryResult.ofItemList(listOfNotNull(requested(query)?.let(::item)), params))
 
-  /** Every list the car can browse, which the service tells it of when they change: no more groups of reciters than reciters. */
-  fun browsable(): List<String> =
-    listOf(CarLists.ROOT, CarLists.RECENT, CarLists.SURAHS, CarLists.RECITERS) +
+  /**
+   * Every list the car can browse, which the service tells it of when they change: each group in both languages, and no
+   * more groups of reciters than reciters.
+   */
+  fun browsable(): List<String> {
+    val groups =
       (1..SURAH_COUNT step CarLists.GROUP_SIZE).map { CarLists.GROUP + it } +
-      (1..playback.catalog.catalog.reciters.size).map { CarLists.RECITER_GROUP + it }
+        (1..playback.catalog.catalog.reciters.size).map { CarLists.RECITER_GROUP + it }
+    return listOf(CarLists.ROOT, CarLists.RECENT, CarLists.SURAHS, CarLists.RECITERS) + groups.flatMap { listOf("$it${LISTED_IN}ar", "$it${LISTED_IN}en") }
+  }
 
-  /** The list the car browses by `id`, as the player has things now; null where `id` names none. */
+  /**
+   * The list the car browses by `id`, as the player has things now; null where `id` names none. Android Auto titles a
+   * list it opens with the title of its row, once, so a group's id carries the language it was listed in, and a group
+   * open when the language changes stays in it until it's left, rather than show the new language's rows, or a group of
+   * reciters another group's, under the old title.
+   */
   fun list(id: String): List<CarSection>? {
+    val english = id.substringAfter(LISTED_IN, "").ifEmpty { null }?.let { it == "en" } ?: this.english
     val lang = if (english) "en" else "ar"
     val collator = Collator.getInstance(Locale.forLanguageTag(lang))
-    return carList(
-      id,
+    val shelf =
       Shelf(english, playback.state, playback.favourites.list, playback.catalog.catalog.reciters, playback.catalog.surahs, playback::playable) { a, b ->
         collator.compare(a, b)
-      },
-    )
+      }
+    val group = { row: CarRow -> row.id.startsWith(CarLists.GROUP) || row.id.startsWith(CarLists.RECITER_GROUP) }
+    return carList(id.substringBefore(LISTED_IN), shelf)?.map { section ->
+      section.copy(rows = section.rows.map { if (group(it)) it.copy(id = it.id + LISTED_IN + lang) else it })
+    }
   }
 
   /**
@@ -234,6 +249,9 @@ internal class Library(context: Context, private val playback: Playback) : Media
         putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
         putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
       }
+
+    /** Between a group's id and the language it was listed in: surahs:11@en. */
+    private const val LISTED_IN = "@"
 
     private val STEP_BACK = SessionCommand("com.bisawt.player.STEP_AYAH_BACK", Bundle.EMPTY)
     private val STEP_ON = SessionCommand("com.bisawt.player.STEP_AYAH_ON", Bundle.EMPTY)

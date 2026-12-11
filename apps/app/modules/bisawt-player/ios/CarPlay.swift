@@ -9,12 +9,16 @@ final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
   private var interface: CPInterfaceController?
   private var stopListening: (() -> Void)?
 
-  /// What a template lists, kept as its userInfo: the list's id, and the sections it shows, so a change they don't show
-  /// leaves it alone.
+  /// What a template lists, kept as its userInfo: the list's id, the list whose row opened it, which names it, and the
+  /// sections it shows, so a change they don't show leaves it alone.
   private final class Listed {
     let id: String
+    let parent: String?
     var sections: [CarSection]?
-    init(_ id: String) { self.id = id }
+    init(_ id: String, parent: String? = nil) {
+      self.id = id
+      self.parent = parent
+    }
   }
 
   func templateApplicationScene(_ scene: CPTemplateApplicationScene, didConnect interface: CPInterfaceController) {
@@ -34,10 +38,11 @@ final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
     self.interface = nil
   }
 
-  /// The list `id` names, as a template that knows it; a tab, under its icon, or a group, under its title.
-  private func list(_ id: String, title: String? = nil) -> CPListTemplate {
+  /// The list `id` names, as a template that knows it; a tab, under its icon, or a group, under the title of its row in
+  /// `parent`.
+  private func list(_ id: String, title: String? = nil, parent: String? = nil) -> CPListTemplate {
     let template = CPListTemplate(title: title, sections: [])
-    template.userInfo = Listed(id)
+    template.userInfo = Listed(id, parent: parent)
     if let icon = Self.icons[id] { template.tabImage = UIImage(systemName: icon) }
     show(template, shelf())
     return template
@@ -63,7 +68,8 @@ final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
     let sections = carList(listed.id, shelf) ?? []
     guard listed.sections != sections else { return retitled }
     listed.sections = sections
-    template.updateSections(sections.map { section in CPListSection(items: section.rows.map(item), header: section.title, sectionIndexTitle: nil) })
+    template.updateSections(
+      sections.map { section in CPListSection(items: section.rows.map { item($0, in: listed.id) }, header: section.title, sectionIndexTitle: nil) })
     return retitled
   }
 
@@ -76,10 +82,39 @@ final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
       if retitled { bar.updateTemplates(bar.templates) }
     }
     for case let template as CPListTemplate in interface.templates { show(template, shelf) }
+    retitle(shelf)
   }
 
-  /// A row: a group opens its surahs; a surah plays in its voice, from its place, and opens Now Playing.
-  private func item(_ row: CarRow) -> CPListItem {
+  /// CarPlay gives a list its title once, so a group whose row has a new title, in another language, is opened again in
+  /// its place under it, with what was opened over it, such as Now Playing.
+  private func retitle(_ shelf: Shelf) {
+    guard let interface else { return }
+    let stack = interface.templates
+    let stale = stack.indices.dropFirst().first { i in
+      opened(stack[i], shelf).map { $0.title != (stack[i] as? CPListTemplate)?.title } ?? false
+    }
+    guard let stale else { return }
+    let again = stack[stale...].map { template in
+      opened(template, shelf).map { list($0.id, title: $0.title, parent: $0.parent) as CPTemplate } ?? template
+    }
+    interface.pop(to: stack[stale - 1], animated: false) { [weak self] _, _ in self?.push(again[...]) }
+  }
+
+  /// A group a row opened: its id, the list of its row, and that row's title now.
+  private func opened(_ template: CPTemplate, _ shelf: Shelf) -> (id: String, parent: String, title: String?)? {
+    guard let listed = (template as? CPListTemplate)?.userInfo as? Listed, let parent = listed.parent else { return nil }
+    return (listed.id, parent, carList(parent, shelf)?.flatMap(\.rows).first { $0.id == listed.id }?.title)
+  }
+
+  /// Pushes templates one after another, each once the one before is shown.
+  private func push(_ templates: ArraySlice<CPTemplate>) {
+    guard let next = templates.first else { return }
+    interface?.pushTemplate(next, animated: false) { [weak self] _, _ in self?.push(templates.dropFirst()) }
+  }
+
+  /// A row of the list `parent`: a group opens its surahs or reciters; a surah plays in its voice, from its place, and
+  /// opens Now Playing.
+  private func item(_ row: CarRow, in parent: String) -> CPListItem {
     let item = CPListItem(text: row.title, detailText: row.detail)
     item.isEnabled = row.enabled
     item.isPlaying = row.current
@@ -93,7 +128,7 @@ final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
       item.accessoryType = .disclosureIndicator
       item.handler = { [weak self] _, done in
         guard let self else { return done() }
-        interface?.pushTemplate(list(row.id, title: row.title), animated: true, completion: nil)
+        interface?.pushTemplate(list(row.id, title: row.title, parent: parent), animated: true, completion: nil)
         done()
       }
     }
