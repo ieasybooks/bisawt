@@ -9,13 +9,13 @@ final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
   private var interface: CPInterfaceController?
   private var stopListening: (() -> Void)?
 
-  /// What a template lists, kept as its userInfo: the list's id, the list whose row opened it, which names it, and the
-  /// sections it shows, so a change they don't show leaves it alone.
+  /// What a template lists, kept as its userInfo: the list's id, the list whose row opened it, which names it (the
+  /// root's for a tab), and the sections it shows, so a change they don't show leaves it alone.
   private final class Listed {
     let id: String
-    let parent: String?
+    let parent: String
     var sections: [CarSection]?
-    init(_ id: String, parent: String? = nil) {
+    init(_ id: String, parent: String) {
       self.id = id
       self.parent = parent
     }
@@ -24,7 +24,7 @@ final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
   func templateApplicationScene(_ scene: CPTemplateApplicationScene, didConnect interface: CPInterfaceController) {
     log.info("CarPlay connected")
     self.interface = interface
-    let tabs = [CarLists.recent, CarLists.surahs, CarLists.reciters].map { list($0) }
+    let tabs = (carList(CarLists.root, shelf()) ?? []).flatMap(\.rows).map { list($0.id, parent: CarLists.root) }
     interface.setRootTemplate(CPTabBarTemplate(templates: tabs), animated: false, completion: nil)
     CPNowPlayingTemplate.shared.updateNowPlayingButtons([step(-1, "gobackward"), step(1, "goforward")])
     // Recent, the places, the reciter in hand, the favourites, the language and what can play now all change rows.
@@ -38,12 +38,12 @@ final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
     self.interface = nil
   }
 
-  /// The list `id` names, as a template that knows it; a tab, under its icon, or a group, under the title of its row in
-  /// `parent`.
-  private func list(_ id: String, title: String? = nil, parent: String? = nil) -> CPListTemplate {
+  /// The list `id` names, as a template that knows it: a tab, under its icon, or a group, under `title`, the title of
+  /// its row in `parent`.
+  private func list(_ id: String, title: String? = nil, parent: String) -> CPListTemplate {
     let template = CPListTemplate(title: title, sections: [])
     template.userInfo = Listed(id, parent: parent)
-    if let icon = Self.icons[id] { template.tabImage = UIImage(systemName: icon) }
+    if parent == CarLists.root { template.tabImage = Self.icons[id].flatMap { UIImage(systemName: $0) } }
     show(template, shelf())
     return template
   }
@@ -63,7 +63,7 @@ final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
   @discardableResult
   private func show(_ template: CPListTemplate, _ shelf: Shelf) -> Bool {
     guard let listed = template.userInfo as? Listed else { return false }
-    let tab = Self.icons[listed.id] == nil ? nil : carList(CarLists.root, shelf)?.flatMap(\.rows).first { $0.id == listed.id }?.title
+    let tab = listed.parent == CarLists.root ? carList(CarLists.root, shelf)?.flatMap(\.rows).first { $0.id == listed.id }?.title : nil
     let retitled = tab != nil && template.tabTitle != tab
     if retitled { template.tabTitle = tab }
     let sections = carList(listed.id, shelf) ?? []
@@ -103,8 +103,8 @@ final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
 
   /// A group a row opened: its id, the list of its row, and that row's title now.
   private func opened(_ template: CPTemplate, _ shelf: Shelf) -> (id: String, parent: String, title: String?)? {
-    guard let listed = (template as? CPListTemplate)?.userInfo as? Listed, let parent = listed.parent else { return nil }
-    return (listed.id, parent, carList(parent, shelf)?.flatMap(\.rows).first { $0.id == listed.id }?.title)
+    guard let listed = (template as? CPListTemplate)?.userInfo as? Listed, listed.parent != CarLists.root else { return nil }
+    return (listed.id, listed.parent, carList(listed.parent, shelf)?.flatMap(\.rows).first { $0.id == listed.id }?.title)
   }
 
   /// Pushes templates one after another, each once the one before is shown.
