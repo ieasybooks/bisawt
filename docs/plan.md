@@ -271,6 +271,15 @@ Later that day the car was built on both platforms:
 - **CarPlay** is built from the same lists, but can't be seen until Apple grants the entitlement.
 - **The lock screen and the car** show the surah's picture and the title «الكهف، الآية ١٠».
 - **Siri** finds what was asked with the screens' own search, now also in Swift and Kotlin. On iOS the app's JavaScript starts only when its page comes to the front, so Siri starts the player alone. Siri still waits for a test on your iPhone.
-- **Still open:** the streaming fault the Android test saw once didn't come back in twelve tries. A link that starts the iOS app opens it on its last surah, not the link's surah, as it did before. And a store build will need Siri turned on for the app's ID and a fresh profile, then CarPlay's once Apple grants it.
+- **Still open:** the streaming fault the Android test saw once didn't come back in twelve tries. And a store build will need Siri turned on for the app's ID and a fresh profile, then CarPlay's once Apple grants it.
+
+A review of the build then found five faults, now fixed:
+
+- **Android stopped at launch on a phone set to Arabic (Saudi Arabia or Egypt), Persian or Bengali**, which write numbers in their own digits: it looked for the surah's picture under those digits.
+- **Search:** a surah and a reciter picked together that can't play with no connection did nothing; it says why again.
+- **Siri** said a surah played when it couldn't, with no connection and not on the phone; it now refuses, and on iOS 27 says the surah needs a connection.
+- **Android Auto's ayah buttons** could stay on the lock screen after the car went, and the car's lists were worked out at every ayah with no car connected.
+
+Links on iOS open the link's surah on the Simulator: from a cold start, on the first launch, and after Siri's way of starting the app in the background. The earlier note that they opened the last surah didn't hold.
 
 _Agreed in conversation, 6–8 December 2026. Screens are from the working mocks, with Mishary Alafasy's recitation of Al-Baqarah. The mocks still centre the ayat; v1 justifies them._
