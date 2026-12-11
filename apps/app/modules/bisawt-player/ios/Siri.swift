@@ -34,15 +34,30 @@ public enum Siri {
     return await MainActor.run { recitation(String(parts[0]), surah) }
   }
 
-  /// Plays the recitation `id` names, from the surah's place.
-  public static func play(_ id: String) async -> Bool {
+  /// What asking to play a recitation came to.
+  public enum Played: Sendable, Equatable {
+    case playing
+    /// The catalog has no such recitation.
+    case unknown
+    /// The surah can't play now, with no connection and not on the phone: why, in the app's language.
+    case cantPlay(String)
+  }
+
+  /// Plays the recitation `id` names, from the surah's place. One that can't play now is refused saying why, as
+  /// Android Auto does: the rules would leave it alone, and Siri would say it plays while nothing does.
+  public static func play(_ id: String) async -> Played {
     let parts = id.split(separator: "/")
-    guard parts.count == 2, let surah = Int(parts[1]) else { return false }
+    guard parts.count == 2, let surah = Int(parts[1]), (1...surahCount).contains(surah) else { return .unknown }
+    let reciter = String(parts[0])
     return await MainActor.run {
       let player = Player.shared
-      guard player.library.reciter(String(parts[0])) != nil else { return false }
-      player.send(.playSurah(surah: surah, reciter: String(parts[0]), now: now()))
-      return true
+      guard player.library.reciter(reciter) != nil else { return .unknown }
+      guard player.playable(reciter, surah) else {
+        let name = player.library.surahs[surah - 1]
+        return .cantPlay(player.language.english ? "\(name.en) needs an internet connection" : "تحتاج سورة \(name.ar) إلى اتصال بالإنترنت")
+      }
+      player.send(.playSurah(surah: surah, reciter: reciter, now: now()))
+      return .playing
     }
   }
 
@@ -70,7 +85,8 @@ private final class PlayMedia: NSObject, INPlayMediaIntentHandling {
   func handle(intent: INPlayMediaIntent, completion: @escaping (INPlayMediaIntentResponse) -> Void) {
     Task {
       let played = await Siri.play(intent.mediaItems?.first?.identifier ?? "")
-      completion(INPlayMediaIntentResponse(code: played ? .success : .failure, userActivity: nil))
+      // The older intent has no words of the app's own for a failure.
+      completion(INPlayMediaIntentResponse(code: played == .playing ? .success : .failure, userActivity: nil))
     }
   }
 }

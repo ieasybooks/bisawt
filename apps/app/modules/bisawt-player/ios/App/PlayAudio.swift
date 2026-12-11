@@ -129,10 +129,20 @@ struct PlayAudioIntent: AppIntent {
   var queueLocation: QueueLocation?
 
   func perform() async throws -> some IntentResult {
-    guard case .song(let recitation) = audioEntity, await Siri.play(recitation.id) else { throw PlayError.notFound }
-    return .result()
+    guard case .song(let recitation) = audioEntity else { throw PlayError.notFound }
+    switch await Siri.play(recitation.id) {
+    case .playing: return .result()
+    case .unknown: throw PlayError.notFound
+    case .cantPlay(let why): throw CantPlay(why: why)
+    }
   }
 
   enum PlayError: Error { case notFound }
+
+  /// A surah that can't play now, and why, which Siri says.
+  struct CantPlay: Error, CustomLocalizedStringResourceConvertible {
+    let why: String
+    var localizedStringResource: LocalizedStringResource { "\(why)" }
+  }
 }
 #endif
