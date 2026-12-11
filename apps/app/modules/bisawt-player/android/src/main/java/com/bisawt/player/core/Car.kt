@@ -1,7 +1,7 @@
 // What the car shows, the same in Android Auto and CarPlay (ios/Core/Car.swift): three
-// tabs, Recent, the surahs in groups and the reciters, as lists of rows made from what
-// the player keeps. Both cars run modules/bisawt-player/car.json, so the platform's code
-// only turns rows into media items or templates.
+// tabs, Recent, the surahs and the reciters, both in groups, as lists of rows made from
+// what the player keeps. Both cars run modules/bisawt-player/car.json, so the platform's
+// code only turns rows into media items or templates.
 package com.bisawt.player.core
 
 /** What the car's lists are made from, as the player has it. */
@@ -41,6 +41,8 @@ object CarLists {
   const val RECITERS = "reciters"
   /** A group of surahs is named by its first: some cars list only 12 rows while driving. */
   const val GROUP = "surahs:"
+  /** A group of reciters by its place among them, from 1, as which reciters it holds depends on the language. */
+  const val RECITER_GROUP = "reciters:"
   const val GROUP_SIZE = 10
 }
 
@@ -95,19 +97,88 @@ fun carList(id: String, shelf: Shelf): List<CarSection>? {
           }
       )
     }
-    id == CarLists.RECITERS -> {
+    id == CarLists.RECITERS || id.startsWith(CarLists.RECITER_GROUP) -> {
       // Each carries the surah in hand on in his voice, from its place, as the phone's picker does.
       val sorted = shelf.reciters.sortedWith(compareBy(shelf.byName, ::nameOf))
       val row = { reciter: Reciter ->
         val style = if (reciter.style == "mujawwad") words.mujawwad else words.murattal
         recitation(Recitation(state.surah, reciter.id), nameOf(reciter), reciter.id == state.reciter, style)
       }
-      val (favoured, others) = sorted.partition { it.id in shelf.favourites }
-      if (favoured.isEmpty()) list(null to others.map(row)) else list(words.favourites to favoured.map(row), words.otherReciters to others.map(row))
+      val groups = reciterGroups(sorted.map(::nameOf))
+      if (id == CarLists.RECITERS) {
+        // Every reciter has his group, favourites too, as the picker lists them again under all the reciters.
+        val rows = groups.mapIndexed { i, group -> opens(CarLists.RECITER_GROUP + (i + 1), group.title) }
+        val favoured = sorted.filter { it.id in shelf.favourites }
+        if (favoured.isEmpty()) list(null to rows) else list(words.favourites to favoured.map(row), words.allReciters to rows)
+      } else {
+        val group = id.removePrefix(CarLists.RECITER_GROUP).toIntOrNull()?.let { groups.getOrNull(it - 1) } ?: return null
+        list(null to sorted.subList(group.first, group.last + 1).map(row))
+      }
     }
     else -> null
   }
 }
+
+/** A group of the reciters: where it starts and ends among them, and its name. */
+private class ReciterGroup(val first: Int, val last: Int, val title: String)
+
+/** What a grouping costs: more groups first, then groups of under five, then longer names, then uneven sizes. */
+private data class Grouping(val groups: Int, val short: Int, val words: Int, val squares: Int) : Comparable<Grouping> {
+  override fun compareTo(other: Grouping) = compareValuesBy(this, other, Grouping::groups, Grouping::short, Grouping::words, Grouping::squares)
+}
+
+/**
+ * The reciters' names, in the order the car lists them, in groups of up to ten, as few as can be: some cars list only
+ * 12 rows while driving. A group is named by the first letters of its first and last reciters («أ – ب», "S – Z"), or,
+ * where one letter has more than ten, by as many of their words as tell them from their neighbours in the next group
+ * («ص – عبد الرحمن», "A – Abdullah"). Of the fewest groups, it takes those with none under five, then the shortest
+ * names, then the most even sizes.
+ */
+private fun reciterGroups(names: List<String>): List<ReciterGroup> {
+  val count = names.size
+  // How much of each name tells it from the one before: 0 for its first letter, n for its first n words.
+  val apart = List(count) { i -> if (i == 0) 0 else apart(names[i - 1], names[i]) }
+  // The best grouping of the first i names, and where its last group starts.
+  val best = arrayOfNulls<Pair<Grouping, Int>>(count + 1)
+  best[0] = Grouping(0, 0, 0, 0) to 0
+  for (end in 1..count) {
+    for (start in maxOf(0, end - CarLists.GROUP_SIZE) until end) {
+      val (before, _) = best[start] ?: continue
+      val size = end - start
+      val cost =
+        Grouping(before.groups + 1, before.short + maxOf(0, SMALL_GROUP - size), before.words + apart[start], before.squares + size * size)
+      if (best[end].let { it == null || cost < it.first }) best[end] = cost to start
+    }
+  }
+  val groups = mutableListOf<ReciterGroup>()
+  var end = count
+  while (end > 0) {
+    val start = best[end]!!.second
+    val from = mark(names[start], apart[start])
+    val to = mark(names[end - 1], if (end == count) 0 else apart[end])
+    groups.add(0, ReciterGroup(start, end - 1, if (from == to) from else "$from – $to"))
+    end = start
+  }
+  return groups
+}
+
+/** A group of fewer is one a reciter is hard to look for in. */
+private const val SMALL_GROUP = 5
+
+/** How much of `name` tells it from `before`: 0 when its first letter does, n when its first n words do. */
+private fun apart(before: String, name: String): Int {
+  if (letter(before) != letter(name)) return 0
+  val a = before.split(' ')
+  val b = name.split(' ')
+  // A reciter's two recordings share a name no word tells apart: parting them costs more than any name that one does.
+  return (0 until maxOf(a.size, b.size)).firstOrNull { a.getOrNull(it) != b.getOrNull(it) }?.plus(1) ?: (b.size + 1)
+}
+
+/** A name's first letter, as the order has it: Arabic's alif in any of its forms is one letter, shown «أ». */
+private fun letter(name: String) = name.first().let { if (it in "اأإآٱ") "أ" else it.uppercase() }
+
+/** The part of `name` a group's title shows: its first letter for 0, or its first `words` words. */
+private fun mark(name: String, words: Int) = if (words == 0) letter(name) else name.split(' ').take(words).joinToString(" ")
 
 /**
  * The title the lock screen, the notification and the car show: the surah's name and the ayah being recited, as
@@ -130,7 +201,7 @@ private class Words(
   val surahs: String,
   val reciters: String,
   val favourites: String,
-  val otherReciters: String,
+  val allReciters: String,
   val byReciter: String,
   val fromAyah: String,
   val needsNet: String,
@@ -145,7 +216,7 @@ private val ARABIC =
     surahs = "السور",
     reciters = "القرّاء",
     favourites = "المفضّلة",
-    otherReciters = "بقية القرّاء",
+    allReciters = "كل القرّاء",
     byReciter = "بصوت {reciter}",
     fromAyah = "من الآية {n}",
     needsNet = "تحتاج إلى اتصال",
@@ -160,7 +231,7 @@ private val ENGLISH =
     surahs = "Surahs",
     reciters = "Reciters",
     favourites = "Favourites",
-    otherReciters = "Other reciters",
+    allReciters = "All reciters",
     byReciter = "{reciter}",
     fromAyah = "from ayah {n}",
     needsNet = "needs a connection",

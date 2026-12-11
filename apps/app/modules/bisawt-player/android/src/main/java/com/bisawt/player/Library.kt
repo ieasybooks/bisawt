@@ -103,7 +103,7 @@ internal class Library(context: Context, private val playback: Playback) : Media
   // A list too, by its row in the list above it: Media3 takes a car's subscription to a list, which tells the car when
   // its rows change, only when the list's own item is browsable.
   override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> {
-    val listed = (list(CarLists.ROOT).orEmpty() + list(CarLists.SURAHS).orEmpty()).flatMap { it.rows }.firstOrNull { it.id == mediaId }
+    val listed = listOf(CarLists.ROOT, CarLists.SURAHS, CarLists.RECITERS).flatMap { list(it).orEmpty() }.flatMap { it.rows }.firstOrNull { it.id == mediaId }
     val item = if (mediaId == CarLists.ROOT) root() else listed?.let { item(it) } ?: recitationOf(mediaId)?.let(::item)
     return Futures.immediateFuture(item?.let { LibraryResult.ofItem(it, null) } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
   }
@@ -151,6 +151,12 @@ internal class Library(context: Context, private val playback: Playback) : Media
     pageSize: Int,
     params: LibraryParams?,
   ) = Futures.immediateFuture(LibraryResult.ofItemList(listOfNotNull(requested(query)?.let(::item)), params))
+
+  /** Every list the car can browse, which the service tells it of when they change: no more groups of reciters than reciters. */
+  fun browsable(): List<String> =
+    listOf(CarLists.ROOT, CarLists.RECENT, CarLists.SURAHS, CarLists.RECITERS) +
+      (1..SURAH_COUNT step CarLists.GROUP_SIZE).map { CarLists.GROUP + it } +
+      (1..playback.catalog.catalog.reciters.size).map { CarLists.RECITER_GROUP + it }
 
   /** The list the car browses by `id`, as the player has things now; null where `id` names none. */
   fun list(id: String): List<CarSection>? {
@@ -223,11 +229,6 @@ internal class Library(context: Context, private val playback: Playback) : Media
   private fun root() = item(CarRow(CarLists.ROOT, if (english) "Bisawt" else "بصوت", null, enabled = true, current = false, plays = null))
 
   companion object {
-    /** Every list the car can browse, which the service tells it of when they change. */
-    val LISTS_BROWSED: List<String> =
-      listOf(CarLists.ROOT, CarLists.RECENT, CarLists.SURAHS, CarLists.RECITERS) +
-        (1..SURAH_COUNT step CarLists.GROUP_SIZE).map { CarLists.GROUP + it }
-
     private val LISTS =
       Bundle().apply {
         putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)

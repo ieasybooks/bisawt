@@ -1,7 +1,7 @@
 // What the car shows, the same in CarPlay and Android Auto (android/.../core/Car.kt): three
-// tabs, Recent, the surahs in groups and the reciters, as lists of rows made from what
-// the player keeps. Both cars run modules/bisawt-player/car.json, so CarPlay's code only
-// turns rows into templates.
+// tabs, Recent, the surahs and the reciters, both in groups, as lists of rows made from
+// what the player keeps. Both cars run modules/bisawt-player/car.json, so CarPlay's code
+// only turns rows into templates.
 import Foundation
 
 /// What the car's lists are made from, as the player has it.
@@ -42,6 +42,8 @@ enum CarLists {
   static let reciters = "reciters"
   /// A group of surahs is named by its first: some cars list only 12 rows while driving.
   static let group = "surahs:"
+  /// A group of reciters by its place among them, from 1, as which reciters it holds depends on the language.
+  static let reciterGroup = "reciters:"
   static let groupSize = 10
 }
 
@@ -97,7 +99,7 @@ func carList(_ id: String, _ shelf: Shelf) -> [CarSection]? {
         }
       )
     ])
-  case CarLists.reciters:
+  case _ where id == CarLists.reciters || id.hasPrefix(CarLists.reciterGroup):
     // Each carries the surah in hand on in his voice, from its place, as the phone's picker does.
     let locale = Locale(identifier: shelf.english ? "en" : "ar")
     let sorted = shelf.reciters.enumerated().sorted { a, b in
@@ -109,10 +111,16 @@ func carList(_ id: String, _ shelf: Shelf) -> [CarSection]? {
         Recitation(surah: state.surah, reciter: reciter.id), nameOf(reciter), reciter.id == state.reciter,
         [reciter.style == .mujawwad ? words.mujawwad : words.murattal])
     }
+    let groups = reciterGroups(sorted.map(nameOf))
+    guard id == CarLists.reciters else {
+      guard let n = Int(id.dropFirst(CarLists.reciterGroup.count)), groups.indices.contains(n - 1) else { return nil }
+      return list([(nil, sorted[groups[n - 1].reciters].map(row))])
+    }
+    // Every reciter has his group, favourites too, as the picker lists them again under all the reciters.
+    let rows = groups.enumerated().map { opens(CarLists.reciterGroup + String($0.offset + 1), $0.element.title) }
     let favoured = sorted.filter { shelf.favourites.contains($0.id) }
-    let others = sorted.filter { !shelf.favourites.contains($0.id) }
-    if favoured.isEmpty { return list([(nil, others.map(row))]) }
-    return list([(words.favourites, favoured.map(row)), (words.otherReciters, others.map(row))])
+    if favoured.isEmpty { return list([(nil, rows)]) }
+    return list([(words.favourites, favoured.map(row)), (words.allReciters, rows)])
   default:
     guard id.hasPrefix(CarLists.group), let first = Int(id.dropFirst(CarLists.group.count)),
       (1...surahCount).contains(first), (first - 1) % CarLists.groupSize == 0
@@ -126,6 +134,74 @@ func carList(_ id: String, _ shelf: Shelf) -> [CarSection]? {
       )
     ])
   }
+}
+
+/// A group of the reciters: where it starts and ends among them, and its name.
+private struct ReciterGroup {
+  let reciters: ClosedRange<Int>
+  let title: String
+}
+
+/// The reciters' names, in the order the car lists them, in groups of up to ten, as few as can be: some cars list only
+/// 12 rows while driving. A group is named by the first letters of its first and last reciters («أ – ب», "S – Z"), or,
+/// where one letter has more than ten, by as many of their words as tell them from their neighbours in the next group
+/// («ص – عبد الرحمن», "A – Abdullah"). Of the fewest groups, it takes those with none under five, then the shortest
+/// names, then the most even sizes.
+private func reciterGroups(_ names: [String]) -> [ReciterGroup] {
+  let count = names.count
+  // How much of each name tells it from the one before: 0 for its first letter, n for its first n words.
+  let apart = names.indices.map { $0 == 0 ? 0 : wordsApart(names[$0 - 1], names[$0]) }
+  // The best grouping of the first i names, the fewest groups first, then groups of under five, longer names, uneven
+  // sizes; and where its last group starts.
+  var best: [(cost: (groups: Int, short: Int, words: Int, squares: Int), start: Int)?] = Array(repeating: nil, count: count + 1)
+  best[0] = ((0, 0, 0, 0), 0)
+  for end in stride(from: 1, through: count, by: 1) {
+    for start in max(0, end - CarLists.groupSize)..<end {
+      guard let before = best[start]?.cost else { continue }
+      let size = end - start
+      let cost = (
+        groups: before.groups + 1, short: before.short + max(0, smallGroup - size), words: before.words + apart[start],
+        squares: before.squares + size * size
+      )
+      if let other = best[end]?.cost, !(cost < other) { continue }
+      best[end] = (cost, start)
+    }
+  }
+  var groups: [ReciterGroup] = []
+  var end = count
+  while end > 0 {
+    let start = best[end]!.start
+    let from = mark(names[start], apart[start])
+    let to = mark(names[end - 1], end == count ? 0 : apart[end])
+    groups.insert(ReciterGroup(reciters: start...(end - 1), title: from == to ? from : "\(from) – \(to)"), at: 0)
+    end = start
+  }
+  return groups
+}
+
+/// A group of fewer is one a reciter is hard to look for in.
+private let smallGroup = 5
+
+/// How much of `name` tells it from `before`: 0 when its first letter does, n when its first n words do.
+private func wordsApart(_ before: String, _ name: String) -> Int {
+  guard letter(before) == letter(name) else { return 0 }
+  let a = wordsOf(before)
+  let b = wordsOf(name)
+  // A reciter's two recordings share a name no word tells apart: parting them costs more than any name that one does.
+  return (0..<max(a.count, b.count)).first { $0 >= a.count || $0 >= b.count || a[$0] != b[$0] }.map { $0 + 1 } ?? b.count + 1
+}
+
+/// A name's first letter, as the order has it: Arabic's alif in any of its forms is one letter, shown «أ».
+private func letter(_ name: String) -> String {
+  guard let first = name.first else { return "" }
+  return "اأإآٱ".contains(first) ? "أ" : first.uppercased()
+}
+
+private func wordsOf(_ name: String) -> [String] { name.split(separator: " ", omittingEmptySubsequences: false).map(String.init) }
+
+/// The part of `name` a group's title shows: its first letter for 0, or its first `count` words.
+private func mark(_ name: String, _ count: Int) -> String {
+  count == 0 ? letter(name) : wordsOf(name).prefix(count).joined(separator: " ")
 }
 
 /// The title the lock screen and the car show: the surah's name and the ayah being recited, as CarPlay shows no
@@ -148,14 +224,14 @@ private func opens(_ id: String, _ title: String, _ detail: String? = nil) -> Ca
 
 /// The car's words, from the app's own (apps/app/src/i18n.ts) where it has them.
 private struct Words {
-  let recent, surahs, reciters, favourites, otherReciters, byReciter, fromAyah, needsNet, murattal, mujawwad, ayahOfSurah: String
+  let recent, surahs, reciters, favourites, allReciters, byReciter, fromAyah, needsNet, murattal, mujawwad, ayahOfSurah: String
 
   static let arabic = Words(
-    recent: "ما سمعته حديثًا", surahs: "السور", reciters: "القرّاء", favourites: "المفضّلة", otherReciters: "بقية القرّاء",
+    recent: "ما سمعته حديثًا", surahs: "السور", reciters: "القرّاء", favourites: "المفضّلة", allReciters: "كل القرّاء",
     byReciter: "بصوت {reciter}", fromAyah: "من الآية {n}", needsNet: "تحتاج إلى اتصال", murattal: "مرتّل", mujawwad: "مجوّد",
     ayahOfSurah: "{surah}، الآية {n}")
   static let english = Words(
-    recent: "Recent", surahs: "Surahs", reciters: "Reciters", favourites: "Favourites", otherReciters: "Other reciters",
+    recent: "Recent", surahs: "Surahs", reciters: "Reciters", favourites: "Favourites", allReciters: "All reciters",
     byReciter: "{reciter}", fromAyah: "from ayah {n}", needsNet: "needs a connection", murattal: "Murattal", mujawwad: "Mujawwad",
     ayahOfSurah: "{surah}, ayah {n}")
 }

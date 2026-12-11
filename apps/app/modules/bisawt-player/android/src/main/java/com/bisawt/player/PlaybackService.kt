@@ -38,7 +38,7 @@ class PlaybackService : MediaLibraryService() {
     stopListening =
       playback.listen { change ->
         if (change == Playback.Change.Lang) buttons(car.shown)
-        for (id in Library.LISTS_BROWSED) {
+        for (id in browsing.browsable()) {
           if (library.getSubscribedControllers(id).isEmpty()) {
             lists.remove(id)
             continue

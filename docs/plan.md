@@ -64,7 +64,7 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 
 ### Car
 
-- CarPlay and Android Auto with three tabs: Recent, Surahs and Reciters, with your favourite reciters at the top of Reciters. Surahs come in groups, because some cars show only 12 rows while driving.
+- CarPlay and Android Auto with three tabs: Recent, Surahs and Reciters, with your favourite reciters at the top of Reciters. Surahs and reciters come in groups of up to ten, because some cars show only 12 rows while driving.
 - Next and previous move by surah everywhere: the wheel, the car's screen and the lock screen. Two extra buttons on the car's screen step back and forward by ayah.
 - CarPlay doesn't allow ayah text, so the title on Now Playing carries the ayah number.
 - Voice requests in English and Arabic.
