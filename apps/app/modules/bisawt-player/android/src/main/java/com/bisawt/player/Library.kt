@@ -108,7 +108,10 @@ internal class Library(context: Context, private val playback: Playback) : Media
     return Futures.immediateFuture(item?.let { LibraryResult.ofItem(it, null) } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
   }
 
-  /** A surah picked from a list, or asked for by voice, plays through the rules (SessionPlayer). One that names nothing is refused. */
+  /**
+   * A surah picked from a list, or asked for by voice, plays through the rules (SessionPlayer). One that names nothing
+   * is refused; one that can't play now is refused saying why, as the phone's dial says it.
+   */
   override fun onSetMediaItems(
     mediaSession: MediaSession,
     controller: MediaSession.ControllerInfo,
@@ -117,9 +120,16 @@ internal class Library(context: Context, private val playback: Playback) : Media
     startPositionMs: Long,
   ): ListenableFuture<MediaItemsWithStartPosition> {
     val asked = mediaItems.firstOrNull()
-    val recitation = asked?.let { recitationOf(it.mediaId) ?: it.requestMetadata.searchQuery?.let(::requested) }
-    return if (recitation == null) Futures.immediateFailedFuture(UnsupportedOperationException("nothing to play in $asked"))
-    else Futures.immediateFuture(MediaItemsWithStartPosition(listOf(item(recitation)), C.INDEX_UNSET, C.TIME_UNSET))
+    val recitation =
+      asked?.let { recitationOf(it.mediaId) ?: it.requestMetadata.searchQuery?.let(::requested) }
+        ?: return Futures.immediateFailedFuture(UnsupportedOperationException("nothing to play in $asked"))
+    if (!playback.playable(recitation.reciter, recitation.surah)) {
+      val surah = playback.catalog.surahs[recitation.surah - 1]
+      val why = if (english) "${surah.en} needs an internet connection" else "تحتاج سورة ${surah.ar} إلى اتصال بالإنترنت"
+      mediaSession.sendError(SessionError(SessionError.ERROR_IO, why))
+      return Futures.immediateFailedFuture(UnsupportedOperationException(why))
+    }
+    return Futures.immediateFuture(MediaItemsWithStartPosition(listOf(item(recitation)), C.INDEX_UNSET, C.TIME_UNSET))
   }
 
   // The car's own search, from its search button, finds what the same words spoken would play.
@@ -172,8 +182,9 @@ internal class Library(context: Context, private val playback: Playback) : Media
   }
 
   /**
-   * A row as a media item. One that can't play now is neither played nor opened, as CarPlay leaves it unpicked. Its
-   * section's title is the group Android Auto shows it under, and the one in hand carries the mark of it.
+   * A row as a media item. Android Auto opens one it can't play as a list, so one that can't play now plays, and
+   * picking it says why (onSetMediaItems). Its section's title is the group Android Auto shows it under, and the one in
+   * hand carries the mark of it.
    */
   private fun item(row: CarRow, section: String? = null): MediaItem =
     MediaItem.Builder()
@@ -184,7 +195,7 @@ internal class Library(context: Context, private val playback: Playback) : Media
           .setSubtitle(row.detail)
           .setArtworkData(if (row.current) playing else null, MediaMetadata.PICTURE_TYPE_OTHER)
           .setIsBrowsable(row.plays == null)
-          .setIsPlayable(row.plays != null && row.enabled)
+          .setIsPlayable(row.plays != null)
           .setMediaType(if (row.plays == null) MediaMetadata.MEDIA_TYPE_FOLDER_MIXED else MediaMetadata.MEDIA_TYPE_MUSIC)
           .setExtras(section?.let { Bundle().apply { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, it) } })
           .build()
