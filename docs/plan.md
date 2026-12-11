@@ -266,7 +266,7 @@ On 11 December the car's first test ran on both platforms:
 
 Later that day the car was built on both platforms:
 
-- **Both cars show the same lists**, made in Swift and in Kotlin from one set of cases: Recent, the surahs last played, each in its voice and from its place; the surahs in twelve groups of ten, named by their first and last surah; and the reciters as the phone's picker lists them, favourites first. Picking a reciter carries the surah in hand on at the same ayah. The one in hand is marked, and one that can't play with no connection says so.
+- **Both cars show the same lists**, made in Swift and in Kotlin from one set of cases: Recent, the surahs last played, each in its voice and from its place; the surahs in twelve groups of ten, named by their first and last surah; and the reciters as the phone's picker lists them, favourites first. Picking a reciter carries the surah in hand on at the same ayah. The one in hand is marked, and its place is left to Now Playing, so no row changes with every ayah; one that can't play with no connection says so.
 - **Android Auto** showed all of it in Google's Desktop Head Unit from a cold start with no JavaScript, in Arabic and English and offline, and spoken requests in both languages played what they named. Android Auto reads its buttons from the same place as the phone's lock screen, so the ayah buttons show only while Android Auto is on a car's screen. The Queue button is gone, as there is no queue.
 - **CarPlay** is built from the same lists, but can't be seen until Apple grants the entitlement.
 - **The lock screen and the car** show the surah's picture and the title «الكهف، الآية ١٠».

@@ -59,7 +59,11 @@ func carList(_ id: String, _ shelf: Shelf) -> [CarSection]? {
     guard let first = joined.first else { return nil }
     return shelf.english ? first.uppercased() + joined.dropFirst() : joined
   }
-  let place = { (surah: Int) in state.places[surah].map { words.fromAyah.replacingOccurrences(of: "{n}", with: number($0)) } }
+  // The surah in hand's place is the ayah being recited, which Now Playing shows; in a row it would change the list with
+  // every ayah while the car is driven.
+  let place = { (surah: Int) in
+    surah == state.surah ? nil : state.places[surah].map { words.fromAyah.replacingOccurrences(of: "{n}", with: number($0)) }
+  }
   // A surah in a voice; one that can't play now says so in place of its last part, as the phone dims it.
   let recitation = { (played: Recitation, title: String, current: Bool, parts: [String?]) -> CarRow in
     let playable = shelf.playable(played.reciter, played.surah)

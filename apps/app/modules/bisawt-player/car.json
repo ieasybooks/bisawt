@@ -158,7 +158,7 @@
       ]
     },
     {
-      "name": "Recent lists the surahs last played, newest first, each in its voice from its place",
+      "name": "Recent lists the surahs last played, newest first, each in its voice from its place, but for the surah in hand's, which Now Playing shows",
       "given": {
         "recent": [
           {
@@ -187,7 +187,7 @@
             {
               "id": "alafasy/18",
               "title": "الكهف",
-              "detail": "بصوت مشاري العفاسي · من الآية ١٠",
+              "detail": "بصوت مشاري العفاسي",
               "enabled": true,
               "current": true,
               "plays": {
@@ -252,7 +252,7 @@
             {
               "id": "alafasy/18",
               "title": "Al-Kahf",
-              "detail": "Mishary Alafasy · from ayah 10",
+              "detail": "Mishary Alafasy",
               "enabled": true,
               "current": true,
               "plays": {
@@ -279,6 +279,55 @@
               "current": false,
               "plays": {
                 "surah": 36,
+                "reciter": "ayyub"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the surah in hand has no place in Recent in another voice either: its place is the ayah being recited, and would change the row with every ayah",
+      "given": {
+        "recent": [
+          {
+            "surah": 18,
+            "reciter": "muaiqly"
+          },
+          {
+            "surah": 2,
+            "reciter": "ayyub"
+          }
+        ],
+        "places": {
+          "18": 10,
+          "2": 5
+        }
+      },
+      "list": "recent",
+      "expect": [
+        {
+          "title": null,
+          "rows": [
+            {
+              "id": "muaiqly/18",
+              "title": "الكهف",
+              "detail": "بصوت ماهر المعيقلي",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 18,
+                "reciter": "muaiqly"
+              }
+            },
+            {
+              "id": "ayyub/2",
+              "title": "البقرة",
+              "detail": "بصوت محمد أيوب · من الآية ٥",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 2,
                 "reciter": "ayyub"
               }
             }
@@ -655,7 +704,7 @@
       ]
     },
     {
-      "name": "a group lists its surahs in the voice in hand, each with its place, and marks the surah in hand",
+      "name": "a group lists its surahs in the voice in hand, each with its place but for the surah in hand's, which Now Playing shows, and marks the surah in hand",
       "given": {
         "places": {
           "18": 10,
@@ -747,7 +796,7 @@
             {
               "id": "alafasy/18",
               "title": "الكهف",
-              "detail": "من الآية ١٠",
+              "detail": null,
               "enabled": true,
               "current": true,
               "plays": {
@@ -875,7 +924,7 @@
             {
               "id": "alafasy/18",
               "title": "Al-Kahf",
-              "detail": "From ayah 10",
+              "detail": null,
               "enabled": true,
               "current": true,
               "plays": {
@@ -1006,7 +1055,7 @@
             {
               "id": "alafasy/18",
               "title": "الكهف",
-              "detail": "من الآية ١٠",
+              "detail": null,
               "enabled": true,
               "current": true,
               "plays": {

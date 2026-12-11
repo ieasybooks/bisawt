@@ -55,7 +55,9 @@ fun carList(id: String, shelf: Shelf): List<CarSection>? {
   // A line starts with a capital, as the app's do; its parts are the app's own strings.
   fun line(vararg parts: String?) =
     parts.filterNotNull().joinToString(" · ").ifEmpty { null }?.replaceFirstChar { if (shelf.english) it.uppercaseChar() else it }
-  fun place(surah: Int) = state.places[surah]?.let { words.fromAyah.replace("{n}", number(it)) }
+  // The surah in hand's place is the ayah being recited, which Now Playing shows; in a row it would change the list
+  // with every ayah while the car is driven.
+  fun place(surah: Int) = state.places[surah]?.takeIf { surah != state.surah }?.let { words.fromAyah.replace("{n}", number(it)) }
   /** A surah in a voice; one that can't play now says so in place of its last part, as the phone dims it. */
   fun recitation(recitation: Recitation, title: String, current: Boolean, vararg parts: String?): CarRow {
     val playable = shelf.playable(recitation.reciter, recitation.surah)
