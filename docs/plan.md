@@ -282,4 +282,10 @@ A review of the build then found five faults, now fixed:
 
 Links on iOS open the link's surah on the Simulator: from a cold start, on the first launch, and after Siri's way of starting the app in the background. The earlier note that they opened the last surah didn't hold.
 
+Then the car's reciters came in groups, and its Arabic was checked:
+
+- **Reciters in groups**, as the surahs are: your favourites first, then all the reciters in as few groups of up to ten as fit, named by the first letters of their first and last reciters, or by their first words where one letter has more than ten. Today that is six groups in each language, «أ – ب» to «مشاري – ي» and "A – Abdullah" to "S – Z", so six favourites and the six groups fill the twelve rows some cars show while driving.
+- **A group open when the language changes**: CarPlay opens it again under its new title. Android Auto can't give an open list a new title, so there the group stays in its language until you leave it.
+- **Arabic**: four surah names now write their hamza as the mushaf's headings do («إبراهيم», «الإنسان», «الانفطار», «الانشقاق»), with their pictures drawn again, and a reciter whose name starts with «أبو» is «أبي» after «بصوت» or «تنزيل» and «أبا» after «نزّل».
+
 _Agreed in conversation, 6–8 December 2026. Screens are from the working mocks, with Mishary Alafasy's recitation of Al-Baqarah. The mocks still centre the ayat; v1 justifies them._
