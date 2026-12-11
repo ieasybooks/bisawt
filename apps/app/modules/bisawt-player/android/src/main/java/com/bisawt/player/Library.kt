@@ -82,7 +82,7 @@ internal class Library(context: Context, private val playback: Playback) : Media
   // Lists of rows, not Android Auto's grid of pictures, as CarPlay lists them.
   override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?) =
     Futures.immediateFuture(
-      LibraryResult.ofItem(root(), LibraryParams.Builder().setExtras(LISTS).build())
+      LibraryResult.ofItem(root(session.isAutoCompanionController(browser)), LibraryParams.Builder().setExtras(LISTS).build())
     )
 
   // Android Auto shows the root's rows as tabs.
@@ -95,7 +95,8 @@ internal class Library(context: Context, private val playback: Playback) : Media
     params: LibraryParams?,
   ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
     val sections = list(parentId) ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
-    val items = sections.flatMap { section -> section.rows.map { item(it, section.title) } }
+    val car = session.isAutoCompanionController(browser)
+    val items = sections.flatMap { section -> section.rows.map { item(it, car, section.title) } }
     val shown = items.drop(minOf(page.toLong() * pageSize, items.size.toLong()).toInt()).take(pageSize)
     return Futures.immediateFuture(LibraryResult.ofItemList(shown, params))
   }
@@ -105,7 +106,8 @@ internal class Library(context: Context, private val playback: Playback) : Media
   override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> {
     val listedIn = mediaId.substringAfter(LISTED_IN, "").let { if (it.isEmpty()) "" else LISTED_IN + it }
     val opens = { listOf(CarLists.ROOT, CarLists.SURAHS, CarLists.RECITERS).flatMap { list(it + listedIn).orEmpty() }.flatMap { it.rows }.firstOrNull { it.id == mediaId } }
-    val item = if (mediaId == CarLists.ROOT) root() else recitationOf(mediaId)?.let(::item) ?: opens()?.let { item(it) }
+    val car = session.isAutoCompanionController(browser)
+    val item = if (mediaId == CarLists.ROOT) root(car) else recitationOf(mediaId)?.let { item(it, car) } ?: opens()?.let { item(it, car) }
     return Futures.immediateFuture(item?.let { LibraryResult.ofItem(it, null) } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
   }
 
@@ -160,7 +162,7 @@ internal class Library(context: Context, private val playback: Playback) : Media
       mediaSession.sendError(SessionError(SessionError.ERROR_IO, why))
       return Futures.immediateFailedFuture(UnsupportedOperationException(why))
     }
-    return Futures.immediateFuture(MediaItemsWithStartPosition(listOf(item(recitation)), C.INDEX_UNSET, C.TIME_UNSET))
+    return Futures.immediateFuture(MediaItemsWithStartPosition(listOf(item(recitation, car = false)), C.INDEX_UNSET, C.TIME_UNSET))
   }
 
   // The car's own search, from its search button, finds what the same words spoken would play.
@@ -181,7 +183,7 @@ internal class Library(context: Context, private val playback: Playback) : Media
     page: Int,
     pageSize: Int,
     params: LibraryParams?,
-  ) = Futures.immediateFuture(LibraryResult.ofItemList(listOfNotNull(requested(query)?.let(::item)), params))
+  ) = Futures.immediateFuture(LibraryResult.ofItemList(listOfNotNull(requested(query)?.let { item(it, session.isAutoCompanionController(browser)) }), params))
 
   /**
    * The list the car browses by `id`, as the player has things now; null where `id` names none. Android Auto titles a
@@ -223,34 +225,34 @@ internal class Library(context: Context, private val playback: Playback) : Media
   /**
    * A row as a media item. Android Auto opens one it can't play as a list, so one that can't play now plays, and
    * picking it says why (onSetMediaItems). Its section's title is the group Android Auto shows it under, and the one in
-   * hand carries the mark of it.
+   * hand carries the mark of it. `car`: whether Android Auto asks (line).
    */
-  private fun item(row: CarRow, section: String? = null): MediaItem =
+  private fun item(row: CarRow, car: Boolean, section: String? = null): MediaItem =
     MediaItem.Builder()
       .setMediaId(row.id)
       .setMediaMetadata(
         MediaMetadata.Builder()
-          .setTitle(row.title)
-          .setSubtitle(row.detail)
+          .setTitle(line(row.title, car))
+          .setSubtitle(row.detail?.let { line(it, car) })
           .setArtworkData(if (row.current) playing else null, MediaMetadata.PICTURE_TYPE_OTHER)
           .setIsBrowsable(row.plays == null)
           .setIsPlayable(row.plays != null)
           .setMediaType(if (row.plays == null) MediaMetadata.MEDIA_TYPE_FOLDER_MIXED else MediaMetadata.MEDIA_TYPE_MUSIC)
-          .setExtras(section?.let { Bundle().apply { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, it) } })
+          .setExtras(section?.let { Bundle().apply { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, line(it, car)) } })
           .build()
       )
       .build()
 
   /** A recitation asked for by voice or by ID: the surah's name, and the reciter's, in the app's language. */
-  private fun item(recitation: Recitation): MediaItem {
+  private fun item(recitation: Recitation, car: Boolean): MediaItem {
     val surah = playback.catalog.surahs[recitation.surah - 1]
     val reciter = playback.catalog.reciter(recitation.reciter)?.name
     return MediaItem.Builder()
       .setMediaId(recitation.id)
       .setMediaMetadata(
         MediaMetadata.Builder()
-          .setTitle(if (english) surah.en else surah.ar)
-          .setSubtitle(if (english) reciter?.en else reciter?.ar)
+          .setTitle(line(if (english) surah.en else surah.ar, car))
+          .setSubtitle((if (english) reciter?.en else reciter?.ar)?.let { line(it, car) })
           .setIsBrowsable(false)
           .setIsPlayable(true)
           .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
@@ -259,7 +261,15 @@ internal class Library(context: Context, private val playback: Playback) : Media
       .build()
   }
 
-  private fun root() = item(CarRow(CarLists.ROOT, playback.language.words.say("appName", english), null, enabled = true, current = false, plays = null))
+  private fun root(car: Boolean) =
+    item(CarRow(CarLists.ROOT, playback.language.words.say("appName", english), null, enabled = true, current = false, plays = null), car)
+
+  /**
+   * A line of a list as Android Auto gets it, isolated where it runs against the phone's language (core/Isolated.kt),
+   * which the phone draws. Any other browser, such as a car's own system over Bluetooth, gets it as it is: nothing here
+   * shows how its screen takes the marks.
+   */
+  private fun line(text: String, car: Boolean) = if (car) playback.language.isolated(text) else text
 
   companion object {
     private val LISTS =
