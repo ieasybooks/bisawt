@@ -2366,6 +2366,9 @@ raised that stays is below.
   ayat stay invisible until the next surah or size. The fix stops the fade in
   the cleanup and places the page again, which has to agree with the far
   return's own fade on the same value; for the lead, with the phones at hand.
+  Fixed after the run (`6fa827a`): the cut-short fade's cleanup fades the page
+  back in, so no placing is needed; a drawing of a third size fades it out
+  again from there.
 - On the phones `LoadAhead` also works out the playing surah's blocks, which
   are always at hand there (under a millisecond), to keep one loader; New
   Madina failing to load there (it ships with the app) is told by the page
