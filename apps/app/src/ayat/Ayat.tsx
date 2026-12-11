@@ -261,11 +261,18 @@ export function Ayat({
     if (drawn === shown) return;
     const onPage = shown?.surah === drawn?.surah ? shown : null;
     if (!drawn || !onPage || !m.placed || sameSize(onPage, drawn)) return setShown(drawn);
-    let live = true;
+    let fading = true;
     // Swapped even if the far return's fade cut this one short, as that one ends shown.
-    Animated.timing(fade, { toValue: 0, duration: reduce ? 0 : 150, useNativeDriver: !web }).start(() => live && setShown(drawn));
+    Animated.timing(fade, { toValue: 0, duration: reduce ? 0 : 150, useNativeDriver: !web }).start(() => {
+      if (fading) setShown(drawn);
+      fading = false;
+    });
+    // Cut short by another drawing, as when the size changes back: the page, still placed among the old lines,
+    // fades back in, or the drawing of yet another size fades it out again from where it is.
     return () => {
-      live = false;
+      if (!fading) return;
+      fading = false;
+      Animated.timing(fade, { toValue: 1, duration: reduce ? 0 : 150, useNativeDriver: !web }).start();
     };
   }, [drawn, shown, fade, m, reduce]);
   // A drawing of a new size in place of the old (the phones'): the lit ayah is placed among its lines, which
