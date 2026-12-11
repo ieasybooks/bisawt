@@ -16,6 +16,12 @@ export type Recordings = {
 
 export type Sleep = { kind: "off" } | { kind: "surahEnd" } | { kind: "timer"; endsAt: number };
 
+/** A surah in a reciter's voice. */
+export type Recitation = { surah: number; reciter: string };
+
+/** How many surahs Recent keeps. */
+export const RECENT = 12;
+
 export type State = {
   reciter: string;
   surah: number;
@@ -25,18 +31,22 @@ export type State = {
   /** The ayah to resume each surah at, kept for any reciter. A surah not yet at ayah 1, or finished, has none. */
   places: Readonly<Record<number, number>>;
   sleep: Sleep;
+  /** The surahs last played, newest first, each once, in the voice it last played in: the car's Recent. */
+  recent: readonly Recitation[];
 };
 
-/** What a player keeps between launches: where it was, and each surah's place. */
-export type Kept = Pick<State, "reciter" | "surah" | "places">;
+/** What a player keeps between launches: where it was, each surah's place, and Recent, which the web, with no car,
+ *  doesn't keep. */
+export type Kept = Pick<State, "reciter" | "surah" | "places"> & Partial<Pick<State, "recent">>;
 
 export type Event =
   /** The player took a catalog refreshed from our storage, which may give the surah another file. */
   | { type: "refreshed" }
   /** A link opens its surah, paused, at its ayah, or at the surah's place without one. */
   | { type: "open"; surah: number; ayah: number | null }
-  /** Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then. */
-  | { type: "playSurah"; surah: number; now: number }
+  /** Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
+   *  A surah plays from its place, in `reciter`'s voice where one is given, as the car and spoken requests ask. */
+  | { type: "playSurah"; surah: number; reciter?: string; now: number }
   | { type: "toggle"; now: number }
   | { type: "next" }
   | { type: "previous" }
@@ -87,17 +97,30 @@ export function launch(kept: Kept | null, recordings: Recordings): Step {
   const reciter = kept && recordings.reciters.includes(kept.reciter) ? kept.reciter : recordings.reciters[0]!;
   const surah = kept && kept.surah >= 1 && kept.surah <= SURAHS.length ? kept.surah : 1;
   const places = kept?.places ?? {};
+  const recent = inCatalog(kept?.recent ?? [], recordings);
   const ms = startOf(recordings.timing(reciter, surah), places[surah] ?? null);
   return {
-    state: at({ reciter, surah, ayah: null, playing: false, places, sleep: { kind: "off" } }, surah, ms, recordings),
+    state: at({ reciter, surah, ayah: null, playing: false, places, sleep: { kind: "off" }, recent }, surah, ms, recordings),
     commands: [{ type: "load", reciter, surah, ms, play: false }],
   };
 }
+
+/** Recent without the reciters the catalog no longer has. */
+const inCatalog = (recent: readonly Recitation[], recordings: Recordings) => recent.filter((r) => recordings.reciters.includes(r.reciter));
 
 /** Whether a sleep timer has run out: the first ayah to start after it isn't recited. */
 export const timerDone = (sleep: Sleep, now: number) => sleep.kind === "timer" && now >= sleep.endsAt;
 
 export function step(state: State, event: Event, recordings: Recordings): Step {
+  const next = move(state, event, recordings);
+  // A surah joins Recent, or moves to its front, as it starts to play, in another voice too, or plays on into it.
+  const { surah, reciter, playing } = next.state;
+  if (!playing || (state.playing && state.surah === surah && state.reciter === reciter)) return next;
+  const recent = [{ surah, reciter }, ...next.state.recent.filter((r) => r.surah !== surah)].slice(0, RECENT);
+  return { state: { ...next.state, recent }, commands: next.commands };
+}
+
+function move(state: State, event: Event, recordings: Recordings): Step {
   const timing = (surah = state.surah) => recordings.timing(state.reciter, surah);
   const known = (reciter: string) => recordings.reciters.includes(reciter);
   // Starting to play after the timer ran out turns it off, so it never stops playback later.
@@ -105,14 +128,15 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
 
   // A surah that can't play now, as with no connection, opens paused where it would have played, so play picks up
   // there once it can.
-  const open = (surah: number, play: boolean, ms: number): Step => {
-    const playing = play && recordings.playable(state.reciter, surah);
+  const open = (surah: number, play: boolean, ms: number, reciter = state.reciter): Step => {
+    const playing = play && recordings.playable(reciter, surah);
     return {
-      state: { ...at(state, surah, ms, recordings), playing },
-      commands: [{ type: "load", reciter: state.reciter, surah, ms, play: playing }],
+      state: { ...at({ ...state, reciter }, surah, ms, recordings), playing },
+      commands: [{ type: "load", reciter, surah, ms, play: playing }],
     };
   };
-  const resume = (surah: number, play: boolean) => open(surah, play, startOf(timing(surah), state.places[surah] ?? null));
+  const resume = (surah: number, play: boolean, reciter = state.reciter) =>
+    open(surah, play, startOf(recordings.timing(reciter, surah), state.places[surah] ?? null), reciter);
   const seek = (ms: number, play: boolean): Step => ({
     state: { ...at(state, state.surah, ms, recordings), playing: play },
     commands: [{ type: "seek", ms }, ...(play && !state.playing ? [{ type: "play" } as const] : [])],
@@ -126,9 +150,10 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
 
   switch (event.type) {
     case "refreshed": {
-      // The surah loads again at the same ayah; a reciter the catalog no longer has hands it to its first.
+      // The surah loads again at the same ayah; a reciter the catalog no longer has hands it to its first, and leaves
+      // Recent.
       const reciter = known(state.reciter) ? state.reciter : recordings.reciters[0]!;
-      return step(state, { type: "switchReciter", reciter }, recordings);
+      return move({ ...state, recent: inCatalog(state.recent, recordings) }, { type: "switchReciter", reciter }, recordings);
     }
     case "open": {
       // A link opens paused on the phones as in a browser, which won't play a page nobody has touched yet. One to
@@ -144,12 +169,14 @@ export function step(state: State, event: Event, recordings: Recordings): Step {
     }
     case "playSurah": {
       // A surah that can't play now is left alone, as the dial does: playing it would only open it paused.
-      if (!(event.surah >= 1 && event.surah <= SURAHS.length) || !recordings.playable(state.reciter, event.surah))
+      const { surah, reciter = state.reciter } = event;
+      if (!(surah >= 1 && surah <= SURAHS.length) || !known(reciter) || !recordings.playable(reciter, surah))
         return { state, commands: [] };
       const sleep = awake(event.now);
-      if (event.surah === state.surah)
+      if (surah === state.surah && reciter === state.reciter)
         return state.playing ? { state, commands: [] } : { state: { ...state, playing: true, sleep }, commands: [{ type: "play" }] };
-      const opened = resume(event.surah, true);
+      // Another surah, or the same in another voice, which carries on at the same ayah, its place.
+      const opened = resume(surah, true, reciter);
       return { state: { ...opened.state, sleep }, commands: opened.commands };
     }
     case "toggle":

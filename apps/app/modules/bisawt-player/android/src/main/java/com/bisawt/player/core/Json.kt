@@ -2,6 +2,7 @@
 // screens, what is kept on the phone, and what cases.json holds.
 package com.bisawt.player.core
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 fun State.toJson(): JSONObject =
@@ -12,10 +13,17 @@ fun State.toJson(): JSONObject =
     .put("playing", playing)
     .put("places", places.toJson())
     .put("sleep", sleep.toJson())
+    .put("recent", recent.toJson())
 
-fun keptFrom(json: JSONObject) = Kept(json.getString("reciter"), json.getInt("surah"), placesFrom(json.getJSONObject("places")))
+// A player kept no Recent before there was one, as the web keeps none.
+fun keptFrom(json: JSONObject) =
+  Kept(json.getString("reciter"), json.getInt("surah"), placesFrom(json.getJSONObject("places")), json.optJSONArray("recent")?.let(::recentFrom) ?: emptyList())
 
-fun Kept.toJson(): JSONObject = JSONObject().put("reciter", reciter).put("surah", surah).put("places", places.toJson())
+fun Kept.toJson(): JSONObject = JSONObject().put("reciter", reciter).put("surah", surah).put("places", places.toJson()).put("recent", recent.toJson())
+
+fun recentFrom(json: JSONArray) = List(json.length()) { json.getJSONObject(it).let { r -> Recitation(r.getInt("surah"), r.getString("reciter")) } }
+
+private fun List<Recitation>.toJson() = JSONArray(map { JSONObject().put("surah", it.surah).put("reciter", it.reciter) })
 
 // JSON keys are strings; a surah is a number everywhere else.
 internal fun placesFrom(json: JSONObject) = json.keys().asSequence().associate { it.toInt() to json.getInt(it) }
@@ -41,7 +49,7 @@ fun eventFrom(json: JSONObject): Event =
   when (val type = json.getString("type")) {
     "refreshed" -> Event.Refreshed
     "open" -> Event.Open(json.getInt("surah"), if (json.isNull("ayah")) null else json.getInt("ayah"))
-    "playSurah" -> Event.PlaySurah(json.getInt("surah"), json.getLong("now"))
+    "playSurah" -> Event.PlaySurah(json.getInt("surah"), json.getLong("now"), if (json.isNull("reciter")) null else json.getString("reciter"))
     "toggle" -> Event.Toggle(json.getLong("now"))
     "next" -> Event.Next
     "previous" -> Event.Previous

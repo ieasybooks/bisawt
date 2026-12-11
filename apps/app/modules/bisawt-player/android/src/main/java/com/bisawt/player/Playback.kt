@@ -134,11 +134,7 @@ class Playback private constructor(private val context: Context) {
     }
 
   /** Plays a reciter's surah, as the car asks: from its place, in his voice. */
-  internal fun play(reciter: String, surah: Int) =
-    onMain {
-      if (reciter != state.reciter) apply(Event.SwitchReciter(reciter))
-      apply(Event.PlaySurah(surah, now()))
-    }
+  internal fun play(reciter: String, surah: Int) = onMain { apply(Event.PlaySurah(surah, now(), reciter)) }
 
   /** Steps back or on by ayah from where the player is, as the car's buttons do. */
   internal fun stepAyah(by: Int) = onMain { apply(Event.StepAyah(by, player.currentPosition)) }
@@ -176,7 +172,7 @@ class Playback private constructor(private val context: Context) {
     // Before the screens hear of the state, so they read the position it goes with.
     position = Position(player.currentPosition, catalog.recording(state.reciter, state.surah).duration)
     if (moved) {
-      saved.edit().putString(KEPT, Kept(next.reciter, next.surah, next.places).toJson().toString()).apply()
+      saved.edit().putString(KEPT, Kept(next.reciter, next.surah, next.places, next.recent).toJson().toString()).apply()
       session.reshow()
       changed(Change.State)
     }

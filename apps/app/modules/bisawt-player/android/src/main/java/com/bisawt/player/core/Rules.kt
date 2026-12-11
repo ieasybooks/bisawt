@@ -23,6 +23,12 @@ sealed interface Sleep {
   data class Timer(val endsAt: Long) : Sleep
 }
 
+/** A surah in a reciter's voice. */
+data class Recitation(val surah: Int, val reciter: String)
+
+/** How many surahs Recent keeps. */
+const val RECENT_COUNT = 12
+
 data class State(
   val reciter: String,
   val surah: Int,
@@ -32,10 +38,12 @@ data class State(
   /** The ayah to resume each surah at, kept for any reciter. A surah not yet at ayah 1, or finished, has none. */
   val places: Map<Int, Int>,
   val sleep: Sleep,
+  /** The surahs last played, newest first, each once, in the voice it last played in: the car's Recent. */
+  val recent: List<Recitation>,
 )
 
-/** What a player keeps between launches: where it was, and each surah's place. */
-data class Kept(val reciter: String, val surah: Int, val places: Map<Int, Int>)
+/** What a player keeps between launches: where it was, each surah's place, and Recent. */
+data class Kept(val reciter: String, val surah: Int, val places: Map<Int, Int>, val recent: List<Recitation>)
 
 sealed interface Event {
   /** The player took a catalog refreshed from our storage, which may give the surah another file. */
@@ -44,8 +52,11 @@ sealed interface Event {
   /** A link opens its surah, paused, at its ayah, or at the surah's place without one. */
   data class Open(val surah: Int, val ayah: Int?) : Event
 
-  // Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
-  data class PlaySurah(val surah: Int, val now: Long) : Event
+  /**
+   * Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then. A
+   * surah plays from its place, in `reciter`'s voice where one is given, as the car and spoken requests ask.
+   */
+  data class PlaySurah(val surah: Int, val now: Long, val reciter: String? = null) : Event
 
   data class Toggle(val now: Long) : Event
 
@@ -104,12 +115,25 @@ fun launch(kept: Kept?, recordings: Recordings): Step {
   val reciter = kept?.reciter?.takeIf { it in recordings.reciters } ?: recordings.reciters.first()
   val surah = kept?.surah?.takeIf { it in 1..SURAH_COUNT } ?: 1
   val places = kept?.places ?: emptyMap()
+  val recent = inCatalog(kept?.recent ?: emptyList(), recordings)
   val ms = startOf(recordings.timing(reciter, surah), places[surah])
-  val state = State(reciter, surah, null, false, places, Sleep.Off)
+  val state = State(reciter, surah, null, false, places, Sleep.Off, recent)
   return Step(at(state, surah, ms, recordings), listOf(Command.Load(reciter, surah, ms, false)))
 }
 
+/** Recent without the reciters the catalog no longer has. */
+private fun inCatalog(recent: List<Recitation>, recordings: Recordings) = recent.filter { it.reciter in recordings.reciters }
+
 fun step(state: State, event: Event, recordings: Recordings): Step {
+  val next = move(state, event, recordings)
+  // A surah joins Recent, or moves to its front, as it starts to play, in another voice too, or plays on into it.
+  val now = next.state
+  if (!now.playing || (state.playing && state.surah == now.surah && state.reciter == now.reciter)) return next
+  val recent = (listOf(Recitation(now.surah, now.reciter)) + now.recent.filter { it.surah != now.surah }).take(RECENT_COUNT)
+  return next.copy(state = now.copy(recent = recent))
+}
+
+private fun move(state: State, event: Event, recordings: Recordings): Step {
   fun timing(surah: Int = state.surah) = recordings.timing(state.reciter, surah)
   val stay = Step(state, emptyList())
   val reciters = recordings.reciters
@@ -120,11 +144,12 @@ fun step(state: State, event: Event, recordings: Recordings): Step {
 
   // A surah that can't play now, as with no connection, opens paused where it would have played, so play picks up there
   // once it can.
-  fun open(surah: Int, play: Boolean, ms: Long): Step {
-    val playing = play && recordings.playable(state.reciter, surah)
-    return Step(at(state, surah, ms, recordings).copy(playing = playing), listOf(Command.Load(state.reciter, surah, ms, playing)))
+  fun open(surah: Int, play: Boolean, ms: Long, reciter: String = state.reciter): Step {
+    val playing = play && recordings.playable(reciter, surah)
+    return Step(at(state.copy(reciter = reciter), surah, ms, recordings).copy(playing = playing), listOf(Command.Load(reciter, surah, ms, playing)))
   }
-  fun resume(surah: Int, play: Boolean) = open(surah, play, startOf(timing(surah), state.places[surah]))
+  fun resume(surah: Int, play: Boolean, reciter: String = state.reciter) =
+    open(surah, play, startOf(recordings.timing(reciter, surah), state.places[surah]), reciter)
   fun seek(ms: Long, play: Boolean) =
     Step(
       at(state, state.surah, ms, recordings).copy(playing = play),
@@ -138,8 +163,13 @@ fun step(state: State, event: Event, recordings: Recordings): Step {
   fun Step.with(sleep: Sleep) = Step(this.state.copy(sleep = sleep), commands)
 
   return when (event) {
-    // The surah loads again at the same ayah; a reciter the catalog no longer has hands it to its first.
-    Event.Refreshed -> step(state, Event.SwitchReciter(if (state.reciter in reciters) state.reciter else reciters.first()), recordings)
+    // The surah loads again at the same ayah; a reciter the catalog no longer has hands it to its first, and leaves Recent.
+    Event.Refreshed ->
+      move(
+        state.copy(recent = inCatalog(state.recent, recordings)),
+        Event.SwitchReciter(if (state.reciter in reciters) state.reciter else reciters.first()),
+        recordings,
+      )
     // A link opens paused on the phones as in a browser, which won't play a page nobody has touched yet. One to the
     // open surah without an ayah, as opening its ayat writes, leaves the player as it is.
     is Event.Open ->
@@ -159,10 +189,12 @@ fun step(state: State, event: Event, recordings: Recordings): Step {
       }
     is Event.PlaySurah -> {
       val sleep = awake(event.now)
+      val reciter = event.reciter ?: state.reciter
       when {
         // A surah that can't play now is left alone, as the dial does: playing it would only open it paused.
-        event.surah !in 1..SURAH_COUNT || !recordings.playable(state.reciter, event.surah) -> stay
-        event.surah != state.surah -> resume(event.surah, true).with(sleep)
+        event.surah !in 1..SURAH_COUNT || reciter !in reciters || !recordings.playable(reciter, event.surah) -> stay
+        // Another surah, or the same in another voice, which carries on at the same ayah, its place.
+        event.surah != state.surah || reciter != state.reciter -> resume(event.surah, true, reciter).with(sleep)
         state.playing -> stay
         else -> Step(state.copy(playing = true, sleep = sleep), listOf(Command.Play))
       }

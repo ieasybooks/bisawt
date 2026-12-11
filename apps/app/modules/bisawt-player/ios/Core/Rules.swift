@@ -10,6 +10,15 @@ enum Sleep: Equatable, Sendable {
   case timer(endsAt: Int)
 }
 
+/// A surah in a reciter's voice.
+struct Recitation: Equatable, Sendable {
+  var surah: Int
+  var reciter: String
+}
+
+/// How many surahs Recent keeps.
+let recentCount = 12
+
 struct State: Equatable, Sendable {
   var reciter: String
   var surah: Int
@@ -19,13 +28,16 @@ struct State: Equatable, Sendable {
   /// The ayah to resume each surah at, kept for any reciter. A surah not yet at ayah 1, or finished, has none.
   var places: [Int: Int]
   var sleep: Sleep
+  /// The surahs last played, newest first, each once, in the voice it last played in: the car's Recent.
+  var recent: [Recitation]
 }
 
-/// What a player keeps between launches: where it was, and each surah's place.
+/// What a player keeps between launches: where it was, each surah's place, and Recent.
 struct Kept: Equatable, Sendable {
   var reciter: String
   var surah: Int
   var places: [Int: Int]
+  var recent: [Recitation]
 }
 
 /// Times are milliseconds: `ms` in the surah's file, `now` since 1970.
@@ -35,7 +47,8 @@ enum Event: Equatable, Sendable {
   /// A link opens its surah, paused, at its ayah, or at the surah's place without one.
   case open(surah: Int, ayah: Int?)
   /// Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
-  case playSurah(surah: Int, now: Int)
+  /// A surah plays from its place, in `reciter`'s voice where one is given, as the car and spoken requests ask.
+  case playSurah(surah: Int, reciter: String? = nil, now: Int)
   case toggle(now: Int)
   case next
   case previous
@@ -77,12 +90,22 @@ struct Rules {
     let reciter = kept.flatMap { reciters.contains($0.reciter) ? $0.reciter : nil } ?? reciters[0]
     let surah = kept.flatMap { (1...surahCount).contains($0.surah) ? $0.surah : nil } ?? 1
     let places = kept?.places ?? [:]
+    let recent = inCatalog(kept?.recent ?? [], reciters)
     let ms = startOf(timings(reciter, surah), places[surah])
-    let state = State(reciter: reciter, surah: surah, ayah: nil, playing: false, places: places, sleep: .off)
+    let state = State(reciter: reciter, surah: surah, ayah: nil, playing: false, places: places, sleep: .off, recent: recent)
     return Step(state: at(state, surah, ms), commands: [.load(reciter: reciter, surah: surah, ms: ms, play: false)])
   }
 
   func step(_ state: State, _ event: Event) -> Step {
+    var next = move(state, event)
+    // A surah joins Recent, or moves to its front, as it starts to play, in another voice too, or plays on into it.
+    let now = next.state
+    guard now.playing, !(state.playing && state.surah == now.surah && state.reciter == now.reciter) else { return next }
+    next.state.recent = Array(([Recitation(surah: now.surah, reciter: now.reciter)] + now.recent.filter { $0.surah != now.surah }).prefix(recentCount))
+    return next
+  }
+
+  private func move(_ state: State, _ event: Event) -> Step {
     let timing = { (surah: Int) in timings(state.reciter, surah) }
     let reciters = self.reciters()
     // A sleep timer ends at the end of an ayah: the first ayah to start after it runs out isn't recited.
@@ -95,12 +118,16 @@ struct Rules {
 
     // A surah that can't play now, as with no connection, opens paused where it would have played, so play picks up
     // there once it can.
-    let open = { (surah: Int, play: Bool, ms: Int) -> Step in
-      var next = at(state, surah, ms)
-      next.playing = play && playable(state.reciter, surah)
-      return Step(state: next, commands: [.load(reciter: state.reciter, surah: surah, ms: ms, play: next.playing)])
+    let open = { (surah: Int, play: Bool, ms: Int, reciter: String) -> Step in
+      var next = state
+      next.reciter = reciter
+      next = at(next, surah, ms)
+      next.playing = play && playable(reciter, surah)
+      return Step(state: next, commands: [.load(reciter: reciter, surah: surah, ms: ms, play: next.playing)])
     }
-    let resume = { (surah: Int, play: Bool) in open(surah, play, startOf(timing(surah), state.places[surah])) }
+    let resume = { (surah: Int, play: Bool, reciter: String) in
+      open(surah, play, startOf(timings(reciter, surah), state.places[surah]), reciter)
+    }
     let seek = { (ms: Int, play: Bool) -> Step in
       var next = at(state, state.surah, ms)
       next.playing = play
@@ -108,7 +135,7 @@ struct Rules {
     }
     // The next surah from its beginning, whatever place it had, and the finished one without a place.
     let finish = { (play: Bool) -> Step in
-      var next = open(state.surah + 1, play, 0)
+      var next = open(state.surah + 1, play, 0, state.reciter)
       next.state.places[state.surah] = nil
       return next
     }
@@ -116,30 +143,35 @@ struct Rules {
 
     switch event {
     case .refreshed:
-      // The surah loads again at the same ayah; a reciter the catalog no longer has hands it to its first.
-      return step(state, .switchReciter(reciters.contains(state.reciter) ? state.reciter : reciters[0]))
+      // The surah loads again at the same ayah; a reciter the catalog no longer has hands it to its first, and leaves
+      // Recent.
+      var kept = state
+      kept.recent = inCatalog(state.recent, reciters)
+      return move(kept, .switchReciter(reciters.contains(state.reciter) ? state.reciter : reciters[0]))
     case .open(let surah, let linked):
       // A link opens paused on the phones as in a browser, which won't play a page nobody has touched yet. One to
       // the open surah without an ayah, as opening its ayat writes, leaves the player as it is.
       guard (1...surahCount).contains(surah) else { return unchanged }
       // An ayah the surah doesn't have counts as none.
       let ayah = linked.flatMap { $0 >= 1 && $0 <= timing(surah).ayat.count ? $0 : nil }
-      if surah != state.surah { return open(surah, false, startOf(timing(surah), ayah ?? state.places[surah])) }
+      if surah != state.surah { return open(surah, false, startOf(timing(surah), ayah ?? state.places[surah]), state.reciter) }
       guard ayah != nil else { return unchanged }
       var sought = seek(startOf(timing(surah), ayah), false)
       if state.playing { sought.commands.insert(.pause, at: 0) }
       return sought
-    case .playSurah(let surah, let now):
+    case .playSurah(let surah, let voice, let now):
       // A surah that can't play now is left alone, as the dial does: playing it would only open it paused.
-      guard (1...surahCount).contains(surah), playable(state.reciter, surah) else { return unchanged }
-      if surah == state.surah {
+      let reciter = voice ?? state.reciter
+      guard (1...surahCount).contains(surah), reciters.contains(reciter), playable(reciter, surah) else { return unchanged }
+      if surah == state.surah && reciter == state.reciter {
         if state.playing { return unchanged }
         var next = state
         next.playing = true
         next.sleep = awake(now)
         return Step(state: next, commands: [.play])
       }
-      var opened = resume(surah, true)
+      // Another surah, or the same in another voice, which carries on at the same ayah, its place.
+      var opened = resume(surah, true, reciter)
       opened.state.sleep = awake(now)
       return opened
     case .toggle(let now):
@@ -150,9 +182,9 @@ struct Rules {
       next.sleep = awake(now)
       return Step(state: next, commands: [.play])
     case .next:
-      return state.surah < surahCount ? resume(state.surah + 1, state.playing) : unchanged
+      return state.surah < surahCount ? resume(state.surah + 1, state.playing, state.reciter) : unchanged
     case .previous:
-      return state.surah > 1 ? resume(state.surah - 1, state.playing) : unchanged
+      return state.surah > 1 ? resume(state.surah - 1, state.playing, state.reciter) : unchanged
     case .stepAyah(let by, let ms):
       // A step moves by ayah, to the ayah's own first word, so stepping on from the basmala goes forward. Of an ayah
       // recited more than once it takes the pass nearest in the step's direction: on, the first to start after the
@@ -229,6 +261,9 @@ struct Rules {
   }
 }
 
+/// Recent without the reciters the catalog no longer has.
+private func inCatalog(_ recent: [Recitation], _ reciters: [String]) -> [Recitation] { recent.filter { reciters.contains($0.reciter) } }
+
 /// Where playing from an ayah, or resuming at it, starts: its first recitation. Ayah 1 starts with the file, so its
 /// basmala plays too.
 private func startOf(_ timing: Timing, _ ayah: Int?) -> Int {
@@ -271,7 +306,7 @@ extension Sleep: Codable {
 }
 
 extension State: Encodable {
-  private enum Keys: String, CodingKey { case reciter, surah, ayah, playing, places, sleep }
+  private enum Keys: String, CodingKey { case reciter, surah, ayah, playing, places, sleep, recent }
 
   func encode(to encoder: Encoder) throws {
     var json = encoder.container(keyedBy: Keys.self)
@@ -282,17 +317,22 @@ extension State: Encodable {
     try json.encode(playing, forKey: .playing)
     try json.encode(places: places, forKey: .places)
     try json.encode(sleep, forKey: .sleep)
+    try json.encode(recent, forKey: .recent)
   }
 }
 
+extension Recitation: Codable {}
+
 extension Kept: Codable {
-  private enum Keys: String, CodingKey { case reciter, surah, places }
+  private enum Keys: String, CodingKey { case reciter, surah, places, recent }
 
   init(from decoder: Decoder) throws {
     let json = try decoder.container(keyedBy: Keys.self)
     reciter = try json.decode(String.self, forKey: .reciter)
     surah = try json.decode(Int.self, forKey: .surah)
     places = try json.places(forKey: .places)
+    // A player kept none before Recent was, as the web keeps none.
+    recent = try json.decodeIfPresent([Recitation].self, forKey: .recent) ?? []
   }
 
   func encode(to encoder: Encoder) throws {
@@ -300,6 +340,7 @@ extension Kept: Codable {
     try json.encode(reciter, forKey: .reciter)
     try json.encode(surah, forKey: .surah)
     try json.encode(places: places, forKey: .places)
+    try json.encode(recent, forKey: .recent)
   }
 }
 
@@ -331,7 +372,8 @@ extension Event: Decodable {
     switch try json.decode(String.self, forKey: .type) {
     case "refreshed": self = .refreshed
     case "open": self = .open(surah: try int(.surah), ayah: try json.decodeIfPresent(Int.self, forKey: .ayah))
-    case "playSurah": self = .playSurah(surah: try int(.surah), now: try int(.now))
+    case "playSurah":
+      self = .playSurah(surah: try int(.surah), reciter: try json.decodeIfPresent(String.self, forKey: .reciter), now: try int(.now))
     case "toggle": self = .toggle(now: try int(.now))
     case "next": self = .next
     case "previous": self = .previous

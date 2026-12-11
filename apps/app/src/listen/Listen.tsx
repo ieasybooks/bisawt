@@ -161,11 +161,11 @@ export function Listen() {
   const choose = useCallback(
     (match: Match) => {
       setSheet(null);
-      if (match.kind !== "surah" && match.reciter !== state.reciter) {
-        send({ type: "switchReciter", reciter: match.reciter });
-        // Whether another voice's surah can play now isn't known here: the rules leave it alone if it can't.
-        if (match.kind === "pair") send({ type: "playSurah", surah: match.surah, now: Date.now() });
-      } else if (match.kind !== "reciter") play(match.surah);
+      // Whether another voice's surah can play now isn't known here: the rules leave it alone if it can't.
+      if (match.kind === "pair" && match.reciter !== state.reciter)
+        send({ type: "playSurah", surah: match.surah, reciter: match.reciter, now: Date.now() });
+      else if (match.kind === "reciter" && match.reciter !== state.reciter) send({ type: "switchReciter", reciter: match.reciter });
+      else if (match.kind !== "reciter") play(match.surah);
     },
     [send, play, state.reciter],
   );

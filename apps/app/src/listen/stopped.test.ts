@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { paths } from "../paths";
 import { stoppedOffline } from "./stopped";
 
-const playing: State = { reciter: "a", surah: 2, ayah: 286, playing: true, places: {}, sleep: { kind: "off" } };
+const playing: State = { reciter: "a", surah: 2, ayah: 286, playing: true, places: {}, sleep: { kind: "off" }, recent: [] };
 const next: State = { ...playing, surah: 3, ayah: null, playing: false };
 const listed = [{ id: "a" }, { id: "b" }];
 const offline = () => false;

@@ -351,7 +351,7 @@ final class Player: NSObject {
   }
 
   private func save() {
-    let kept = Kept(reciter: state.reciter, surah: state.surah, places: state.places)
+    let kept = Kept(reciter: state.reciter, surah: state.surah, places: state.places, recent: state.recent)
     UserDefaults.standard.set(try? JSONEncoder().encode(kept), forKey: Self.saved)
   }
 

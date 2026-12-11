@@ -91,4 +91,5 @@ private fun stateFrom(json: JSONObject) =
     playing = json.getBoolean("playing"),
     places = placesFrom(json.getJSONObject("places")),
     sleep = sleepFrom(json.getJSONObject("sleep")),
+    recent = recentFrom(json.getJSONArray("recent")),
   )
