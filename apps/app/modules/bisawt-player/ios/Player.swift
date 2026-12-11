@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import MediaPlayer
 
 /// What changed, named as the screens' events.
 enum Change: String, CaseIterable {
@@ -48,6 +49,9 @@ final class Player: NSObject {
   private var timeControlStatus: NSKeyValueObservation?
   private var timeObserver: Any?
   private let listeners = Locked([UUID: (Change) -> Void]())
+  /// The last surah's picture on the lock screen, made again only for another surah, as the title changes with every
+  /// ayah (NowPlaying.swift).
+  var shownArtwork: (surah: Int, artwork: MPMediaItemArtwork)?
 
   private static let saved = "bisawt.player"
 

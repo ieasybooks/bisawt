@@ -142,7 +142,7 @@ class Playback private constructor(private val context: Context) {
 
   /**
    * The surah in hand as the lock screen, the notification and the car show it: its name with the ayah being recited,
-   * as CarPlay shows no ayah's text, and the reciter, in the app's language.
+   * as CarPlay shows no ayah's text, the reciter, in the app's language, and the surah's picture.
    */
   internal fun shown(): MediaMetadata {
     val english = language.english
@@ -150,8 +150,17 @@ class Playback private constructor(private val context: Context) {
     return MediaMetadata.Builder()
       .setTitle(nowPlayingTitle(catalog.surahs[state.surah - 1], state.ayah, english))
       .setArtist(if (english) reciter.en else reciter.ar)
+      .setArtworkData(artwork(state.surah), MediaMetadata.PICTURE_TYPE_FRONT_COVER)
       .build()
   }
+
+  /** The last surah's picture, read again only for another surah: the title changes with every ayah. */
+  private var artwork: Pair<Int, ByteArray>? = null
+
+  /** A surah's picture, as the module bundles it (android/build.gradle). */
+  private fun artwork(surah: Int): ByteArray =
+    artwork?.takeIf { it.first == surah }?.second
+      ?: context.assets.open("artwork/%03d.webp".format(surah)).use { it.readBytes() }.also { artwork = surah to it }
 
   /** Calls `listener` on the main thread with each change, until the returned function is called. */
   fun listen(listener: (Change) -> Unit): () -> Unit {

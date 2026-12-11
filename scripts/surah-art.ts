@@ -1,7 +1,10 @@
-// Draws the 114 pictures of the surahs that link previews show (src/pages.ts):
-// each surah's name in New Madina on the Sky theme's morning sky (the mocks'
-// Sky), with Skia's WebAssembly build, the engine the app draws its ayat with.
-// They go to apps/app/assets, where the web release takes them.
+// Draws the 114 pictures of the surahs: each surah's name in New Madina on the
+// Sky theme's morning sky (the mocks' Sky), with Skia's WebAssembly build, the
+// engine the app draws its ayat with. Link previews show them as PNGs from
+// apps/app/assets, where the web release takes them (src/pages.ts); the phones'
+// lock screen and the car show the same as WebP, which the player's module
+// bundles from modules/bisawt-player/artwork (a tenth of a megabyte each way
+// would be 2 MB in each app; WebP at 90 keeps them under 0.8 MB, alike to the eye).
 //   bun scripts/surah-art.ts
 import { SURAHS } from "@bisawt/catalog";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -42,7 +45,7 @@ function word(text: string, size: number) {
   return paragraph;
 }
 
-function picture(name: string): Uint8Array {
+function picture(name: string, format: "png" | "webp"): Uint8Array {
   const words = name.split(" ");
   // Measure at a reference size, then set the name to fill its width.
   const natural = words.map((w) => word(w, 100));
@@ -74,15 +77,22 @@ function picture(name: string): Uint8Array {
     p.delete();
   }
   surface.flush();
-  const png = surface.makeImageSnapshot().encodeToBytes()!;
+  const image = surface.makeImageSnapshot();
+  const bytes = format === "png" ? image.encodeToBytes()! : image.encodeToBytes(CK.ImageFormat.WEBP, 90)!;
+  image.delete();
   paint.delete();
   surface.delete();
-  return png;
+  return bytes;
 }
 
+const ARTWORK = join(APP, "modules/bisawt-player/artwork");
+/** As the players name them: ios/NowPlaying.swift, android/.../Playback.kt. */
+const artworkName = (surah: number) => `${String(surah).padStart(3, "0")}.webp`;
+mkdirSync(ARTWORK, { recursive: true });
 SURAHS.forEach((surah, i) => {
   const file = join(APP, "assets", surahPicture(i + 1));
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, picture(surah.ar));
+  writeFileSync(file, picture(surah.ar, "png"));
+  writeFileSync(join(ARTWORK, artworkName(i + 1)), picture(surah.ar, "webp"));
 });
-console.log(`${SURAHS.length} pictures in apps/app/assets/surahs`);
+console.log(`${SURAHS.length} pictures in apps/app/assets/surahs and apps/app/modules/bisawt-player/artwork`);

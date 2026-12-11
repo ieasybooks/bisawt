@@ -54,9 +54,10 @@ const withBackgroundAudio: ConfigPlugin = (config) =>
  * The player reads the catalog the app ships, the surahs' names, and the
  * spellings a spoken request's names are found by, with no JavaScript running
  * (ios/Library.swift), so the app bundles packages/catalog's own files and
- * packages/quran's spellings. The project refers to them where they are, so a
- * build always has the current ones. Android's module bundles them itself
- * (android/build.gradle).
+ * packages/quran's spellings; and the lock screen and the car show the surahs'
+ * pictures (ios/NowPlaying.swift), which the app keeps as the module's folder
+ * of them. The project refers to them where they are, so a build always has
+ * the current ones. Android's module bundles them itself (android/build.gradle).
  */
 const withCatalog: ConfigPlugin = (config) =>
   withXcodeProject(config, (config) => {
@@ -67,18 +68,20 @@ const withCatalog: ConfigPlugin = (config) =>
     // @bisawt/quran's entry, src/index.ts, is beside the spellings.
     const quran = path.dirname(modules.resolve("@bisawt/quran"));
     const files = [
-      path.join(catalog, "catalog.json"),
-      path.join(catalog, "src/surahs.json"),
-      path.join(quran, "surah-spellings.json"),
-      path.join(quran, "reciter-spellings.json"),
+      [path.join(catalog, "catalog.json"), "text.json"],
+      [path.join(catalog, "src/surahs.json"), "text.json"],
+      [path.join(quran, "surah-spellings.json"), "text.json"],
+      [path.join(quran, "reciter-spellings.json"), "text.json"],
+      // A folder reference, which the app keeps whole as artwork/.
+      [path.join(import.meta.dirname, "../artwork"), "folder"],
     ];
-    for (const file of files) {
-      const filepath = path.relative(platformProjectRoot, file);
+    for (const [file, type] of files) {
+      const filepath = path.relative(platformProjectRoot, file!);
       IOSConfig.XcodeUtils.addResourceFileToGroup({ filepath, groupName: "", isBuildFile: true, project });
-      // The xcode package doesn't know JSON, and writes its unknown fields as "undefined".
+      // The xcode package knows neither JSON nor folders, and writes its unknown fields as "undefined".
       for (const ref of Object.values(project.pbxFileReferenceSection()) as Record<string, unknown>[]) {
         if (ref.path !== `"${filepath}"`) continue;
-        ref.lastKnownFileType = "text.json";
+        ref.lastKnownFileType = type;
         for (const field of ["fileEncoding", "explicitFileType", "includeInIndex"]) delete ref[field];
       }
     }
