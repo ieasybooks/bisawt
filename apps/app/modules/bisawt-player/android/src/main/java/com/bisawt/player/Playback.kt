@@ -26,6 +26,7 @@ import com.bisawt.player.core.State
 import com.bisawt.player.core.SurahAudio
 import com.bisawt.player.core.keptFrom
 import com.bisawt.player.core.launch
+import com.bisawt.player.core.nowPlayingTitle
 import com.bisawt.player.core.step
 import com.bisawt.player.core.toJson
 import java.io.IOException
@@ -145,11 +146,11 @@ class Playback private constructor(private val context: Context) {
    */
   internal fun shown(): MediaMetadata {
     val english = language.english
-    val surah = catalog.surahs[state.surah - 1].let { if (english) it.en else it.ar }
     val reciter = catalog.reciter(state.reciter)!!.name
-    val ayah = state.ayah?.takeIf { it >= 1 }?.let(language::digits)
-    val title = if (ayah == null) surah else if (english) "$surah, ayah $ayah" else "$surah، الآية $ayah"
-    return MediaMetadata.Builder().setTitle(title).setArtist(if (english) reciter.en else reciter.ar).build()
+    return MediaMetadata.Builder()
+      .setTitle(nowPlayingTitle(catalog.surahs[state.surah - 1], state.ayah, english))
+      .setArtist(if (english) reciter.en else reciter.ar)
+      .build()
   }
 
   /** Calls `listener` on the main thread with each change, until the returned function is called. */

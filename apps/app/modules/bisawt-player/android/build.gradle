@@ -17,7 +17,7 @@ android {
     unitTests.all {
       systemProperty 'bisawt.repo', repo.absolutePath
       // The tests read the shared cases and the catalog as they run, so Gradle runs them again when these change.
-      inputs.files("$repo/packages/player/src/cases.json", "$repo/packages/catalog/src/cases.json", "$repo/apps/app/modules/bisawt-player/staying.json", "$repo/apps/app/modules/bisawt-player/voice.json", "$repo/packages/catalog/catalog.json", "$repo/packages/catalog/src/surahs.json", "$repo/packages/quran/src/surah-spellings.json", "$repo/packages/quran/src/reciter-spellings.json")
+      inputs.files("$repo/packages/player/src/cases.json", "$repo/packages/catalog/src/cases.json", "$repo/apps/app/modules/bisawt-player/staying.json", "$repo/apps/app/modules/bisawt-player/voice.json", "$repo/apps/app/modules/bisawt-player/car.json", "$repo/packages/catalog/catalog.json", "$repo/packages/catalog/src/surahs.json", "$repo/packages/quran/src/surah-spellings.json", "$repo/packages/quran/src/reciter-spellings.json")
     }
   }
 }
@@ -59,4 +59,6 @@ dependencies {
   testImplementation 'junit:junit:4.13.2'
   // Android's own org.json is a stub in unit tests.
   testImplementation 'org.json:json:20250517'
+  // Android's collation is ICU's, which the car's lists order reciters by.
+  testImplementation 'com.ibm.icu:icu4j:77.1'
 }

@@ -16,9 +16,6 @@ internal class Language(context: Context, private val changed: () -> Unit) {
   val english
     get() = code == "en"
 
-  /** A number as the app writes it: in Arabic-Indic digits in Arabic. */
-  fun digits(n: Int) = if (english) n.toString() else n.toString().map { '٠' + (it - '0') }.joinToString("")
-
   @Synchronized
   fun set(lang: String) {
     require(lang == "ar" || lang == "en") { "the app speaks Arabic or English, not $lang" }

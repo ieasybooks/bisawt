@@ -32,11 +32,3 @@ private func asked(_ text: String) -> VoiceRequest { voiceRequest(text, surahs: 
   #expect(asked("") == VoiceRequest())
   #expect(asked("115") == VoiceRequest())
 }
-
-@Test func titlesTheAyahBeingRecited() {
-  let kahf = surahs[17]
-  #expect(nowPlayingTitle(kahf, ayah: 10, english: true) == "Al-Kahf · 10")
-  #expect(nowPlayingTitle(kahf, ayah: 110, english: false) == "الكهف · ١١٠")
-  #expect(nowPlayingTitle(kahf, ayah: 0, english: true) == "Al-Kahf")
-  #expect(nowPlayingTitle(kahf, ayah: nil, english: false) == "الكهف")
-}
