@@ -1,7 +1,7 @@
 // The search: surahs and reciters, found by number or by name in any common spelling, Arabic or English, while the
 // name is still being typed. packages/quran/src/search.ts in Kotlin, step for step, so that the car finds what the
 // screens do; every search runs packages/quran/src/search.json (SearchTest), which holds them to the same answers. On
-// top of it, `spoken`: what a request said to the car's assistant names. See docs/quran.md.
+// top of it, `asked`: what a request said to the car's assistant asks to play. See docs/quran.md.
 package com.bisawt.player.core
 
 import java.text.Normalizer
@@ -157,6 +157,9 @@ class Names(surahs: List<Surah>, val reciters: List<Reciter>, surahSpellings: St
       all.keys().asSequence().flatMap { style -> texts(all, style).flatMap { words(it) }.filter { !it.article }.map { squeeze(it.text) to style } }.toMap()
     }
 
+  /** Whether a reciter has the recordings `styles` ask for: any, where they ask for none. */
+  internal fun recites(id: String, styles: Set<String>) = styles.isEmpty() || reciters[listed.getValue(id)].style in styles
+
   private fun texts(json: JSONObject, key: String) = json.optJSONArray(key)?.let { list -> List(list.length()) { list.getString(it) } } ?: emptyList()
 }
 
@@ -196,13 +199,11 @@ fun search(query: String, names: Names): List<Match> {
   if (all.isEmpty()) return names.reciters.filter { it.style in styles }.map { Match.Reciter(it.id) }
   val listed = names.listed
   val inStyle = { match: Match ->
-    val reciter =
-      when (match) {
-        is Match.Surah -> null
-        is Match.Pair -> match.reciter
-        is Match.Reciter -> match.reciter
-      }
-    reciter == null || styles.isEmpty() || names.reciters[listed.getValue(reciter)].style in styles
+    when (match) {
+      is Match.Surah -> true
+      is Match.Pair -> names.recites(match.reciter, styles)
+      is Match.Reciter -> names.recites(match.reciter, styles)
+    }
   }
   // Equally good matches: surahs in order, each with its reciters in the list's order, then the reciters.
   val place = { m: Match ->
@@ -243,8 +244,20 @@ fun search(query: String, names: Names): List<Match> {
   return ranked.map { it.match }.distinct().filter(inStyle)
 }
 
+/**
+ * What a request said to the car's assistant or to Siri asks to play, as it passes it on: the surah and the reciter it
+ * names, the one in hand (`inHand`) standing in for the one it leaves out. A request with nothing said ("Play Bisawt")
+ * plays the one in hand; one whose words name neither asks for nothing (null). modules/bisawt-player/voice.json holds the
+ * cases.
+ */
+fun asked(request: String, names: Names, inHand: Recitation): Recitation? {
+  val (surah, reciter) = spoken(request, names)
+  if (surah == null && reciter == null && request.isNotBlank()) return null
+  return Recitation(surah ?: inHand.surah, reciter ?: inHand.reciter)
+}
+
 /** What a spoken request names: a surah, a reciter, both, or neither (null). */
-data class Spoken(val surah: Int? = null, val reciter: String? = null)
+private data class Spoken(val surah: Int? = null, val reciter: String? = null)
 
 /**
  * What a request said to the car's assistant or to Siri names, as it passes it on: "Play Surah Al-Kahf by Mishary
@@ -255,9 +268,9 @@ data class Spoken(val surah: Int? = null, val reciter: String? = null)
  * words wins; then the one with the longest name in it, so where two names overlap the longer one wins ("Ibrahim
  * Al-Dosari" is the reciter, not Surah Ibrahim by Yasser Al-Dosari); then the one named best; then the first, a surah
  * before a reciter, each where the request says it first, of reciters named alike the first in the catalog. A style word
- * keeps that style's recording, as in the search. modules/bisawt-player/voice.json holds the cases.
+ * keeps that style's recording, as in the search.
  */
-fun spoken(request: String, names: Names): Spoken {
+private fun spoken(request: String, names: Names): Spoken {
   val (all, styles) = styled(words(request), names)
   class Named(val match: Match, val from: Int, val to: Int, val quality: Int) {
     val size
@@ -273,7 +286,7 @@ fun spoken(request: String, names: Names): Spoken {
       val found = find(all.subList(i, j + 1), names)
       for (s in found.surahs) if (s.quality == ALL) surahs += Named(Match.Surah(s.what), i, j, s.quality)
       for (r in found.reciters)
-        if (r.quality >= WORDS && (styles.isEmpty() || names.reciters[names.listed.getValue(r.what)].style in styles))
+        if (r.quality >= WORDS && names.recites(r.what, styles))
           reciters += Named(Match.Reciter(r.what), i, j, r.quality)
     }
   }

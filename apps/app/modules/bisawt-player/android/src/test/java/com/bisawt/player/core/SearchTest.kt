@@ -56,12 +56,15 @@ class SearchTest {
   }
 
   @Test
-  fun `a spoken request names the surah and the reciter it says`() {
-    val cases = JSONObject(File(repo, "apps/app/modules/bisawt-player/voice.json").readText()).getJSONArray("cases").objects()
-    val asked = { c: JSONObject -> c.getString("name") to c.getString("query") }
+  fun `a spoken request plays what it names, and the one in hand for what it leaves out`() {
+    val voice = JSONObject(File(repo, "apps/app/modules/bisawt-player/voice.json").readText())
+    val recitation = { json: JSONObject -> Recitation(json.getInt("surah"), json.getString("reciter")) }
+    val inHand = recitation(voice.getJSONObject("inHand"))
+    val cases = voice.getJSONArray("cases").objects()
+    val said = { c: JSONObject -> c.getString("name") to c.getString("query") }
     assertEquals(
-      cases.map { asked(it) to Spoken(if (it.isNull("surah")) null else it.getInt("surah"), if (it.isNull("reciter")) null else it.getString("reciter")) },
-      cases.map { asked(it) to spoken(it.getString("query"), names) },
+      cases.map { said(it) to it.optJSONObject("plays")?.let(recitation) },
+      cases.map { said(it) to asked(it.getString("query"), names, inHand) },
     )
   }
 }

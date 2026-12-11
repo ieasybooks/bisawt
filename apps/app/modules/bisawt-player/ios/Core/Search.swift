@@ -1,7 +1,7 @@
 // The search: surahs and reciters, found by number or by name in any common spelling, Arabic or English, while the
 // name is still being typed. A port of packages/quran/src/search.ts, step for step, so that Siri and the car find what
 // the screens do; every search runs packages/quran/src/search.json, which holds them to the same answers. On top of it,
-// `spoken`: what a request said to Siri or the car's assistant names. See docs/quran.md.
+// `asked`: what a request said to Siri or the car's assistant asks to play. See docs/quran.md.
 import Foundation
 
 /// What a search finds: a surah and a reciter together, a surah, or a reciter.
@@ -355,8 +355,18 @@ func search(_ query: String, in names: Names) -> [Match] {
   return ranked.map(\.match).filter { seen.insert($0).inserted && inStyle($0) }
 }
 
+/// What a request said to Siri or the car's assistant asks to play, as it passes it on: the surah and the reciter it
+/// names, the one in hand (`inHand`) standing in for the one it leaves out. A request with nothing said ("Play Bisawt")
+/// plays the one in hand; one whose words name neither asks for nothing (nil). modules/bisawt-player/voice.json holds the
+/// cases.
+func asked(_ request: String, in names: Names, inHand: Recitation) -> Recitation? {
+  let named = spoken(request, in: names)
+  if named.surah == nil && named.reciter == nil && !request.allSatisfy(\.isWhitespace) { return nil }
+  return Recitation(surah: named.surah ?? inHand.surah, reciter: named.reciter ?? inHand.reciter)
+}
+
 /// What a spoken request names: a surah, a reciter, both, or neither (nil).
-struct Spoken: Equatable, Sendable {
+private struct Spoken {
   var surah: Int?
   var reciter: String?
 }
@@ -369,9 +379,8 @@ struct Spoken: Equatable, Sendable {
 /// most of its words wins; then the one with the longest name in it, so where two names overlap the longer one wins
 /// ("Ibrahim Al-Dosari" is the reciter, not Surah Ibrahim by Yasser Al-Dosari); then the one named best; then the
 /// first, a surah before a reciter, each where the request says it first, of reciters named alike the first in the
-/// catalog. A style word keeps that style's recording, as in the search. modules/bisawt-player/voice.json holds the
-/// cases.
-func spoken(_ request: String, in names: Names) -> Spoken {
+/// catalog. A style word keeps that style's recording, as in the search.
+private func spoken(_ request: String, in names: Names) -> Spoken {
   let (all, styles) = styled(words(request), names)
   struct Named {
     let match: Match
@@ -394,13 +403,13 @@ func spoken(_ request: String, in names: Names) -> Spoken {
   func score(_ reading: [Named]) -> [Int] {
     [reading.map(\.run.count).reduce(0, +), reading.map(\.run.count).max()!, reading.map(\.quality).reduce(0, +)]
   }
-  var asked = Spoken()
+  var said = Spoken()
   for named in readings.max(by: { score($0).lexicographicallyPrecedes(score($1)) }) ?? [] {
     switch named.match {
-    case .surah(let surah): asked.surah = surah
-    case .reciter(let reciter): asked.reciter = reciter
+    case .surah(let surah): said.surah = surah
+    case .reciter(let reciter): said.reciter = reciter
     case .pair: break
     }
   }
-  return asked
+  return said
 }

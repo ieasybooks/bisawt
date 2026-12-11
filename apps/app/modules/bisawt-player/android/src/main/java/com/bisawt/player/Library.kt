@@ -29,11 +29,11 @@ import com.bisawt.player.core.Recitation
 import com.bisawt.player.core.SURAH_COUNT
 import com.bisawt.player.core.Shelf
 import com.bisawt.player.core.Words
+import com.bisawt.player.core.asked
 import com.bisawt.player.core.carList
 import com.bisawt.player.core.id
 import com.bisawt.player.core.needsConnection
 import com.bisawt.player.core.recitationOf
-import com.bisawt.player.core.spoken
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -120,10 +120,10 @@ internal class Library(context: Context, private val playback: Playback) : Media
     startIndex: Int,
     startPositionMs: Long,
   ): ListenableFuture<MediaItemsWithStartPosition> {
-    val asked = mediaItems.firstOrNull()
+    val picked = mediaItems.firstOrNull()
     val recitation =
-      asked?.let { recitationOf(it.mediaId) ?: it.requestMetadata.searchQuery?.let(::requested) }?.takeIf { playback.catalog.reciter(it.reciter) != null }
-        ?: return Futures.immediateFailedFuture(UnsupportedOperationException("nothing to play in $asked"))
+      picked?.let { recitationOf(it.mediaId) ?: it.requestMetadata.searchQuery?.let(::requested) }?.takeIf { playback.catalog.reciter(it.reciter) != null }
+        ?: return Futures.immediateFailedFuture(UnsupportedOperationException("nothing to play in $picked"))
     if (!playback.playable(recitation.reciter, recitation.surah)) {
       val why = needsConnection(playback.catalog.surahs[recitation.surah - 1], english, playback.language.words)
       mediaSession.sendError(SessionError(SessionError.ERROR_IO, why))
@@ -191,16 +191,8 @@ internal class Library(context: Context, private val playback: Playback) : Media
     }
   }
 
-  /**
-   * What a spoken request asks to play: the surah and the reciter it names, with the playing reciter for a surah alone
-   * and the surah in hand for a reciter alone. Nothing said plays on ("Play Bisawt"); something said that names neither
-   * asks for nothing.
-   */
-  private fun requested(query: String): Recitation? {
-    val (surah, reciter) = spoken(query, names())
-    if (query.isNotBlank() && surah == null && reciter == null) return null
-    return Recitation(surah ?: playback.state.surah, reciter ?: playback.state.reciter)
-  }
+  /** What a spoken request asks to play (core/Search.kt). */
+  private fun requested(query: String) = asked(query, names(), Recitation(playback.state.surah, playback.state.reciter))
 
   private fun names(): Names {
     val catalog = playback.catalog.catalog

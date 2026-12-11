@@ -75,11 +75,11 @@ The phones' players carry the same search, ported step for step to Swift and Kot
 
 ## Spoken requests
 
-What Siri or the car's assistant passes on («شغّل سورة الكهف بصوت مشاري العفاسي», "Play Surah Al-Kahf by Mishary Alafasy on Bisawt") is matched by `spoken`, on the phones only, from the search's own words and keys. It names a surah, a reciter, both or neither:
+What Siri or the car's assistant passes on («شغّل سورة الكهف بصوت مشاري العفاسي», "Play Surah Al-Kahf by Mishary Alafasy on Bisawt") is read by `asked`, on the phones only, from the search's own words and keys. It names a surah, a reciter, both or neither:
 
 - Only whole words count, as speech has no half-said word; a surah counts only by its whole name, in any spelling, or its number, as the words of its other names («أم القرآن», «هل أتى») are everyday words in a request. A reciter counts by any run of his name's words: Alafasy.
 - Words that name nothing are left out: «شغّل», "Play", "on Bisawt".
 - Of the ways to read a request (a surah, a reciter, or one of each on words apart), the one that accounts for most of its words wins; then the one with the longest name, so «علي جابر» is the reciter, not Ali 'Imran, and "Ibrahim Al-Dosari" the reciter, while "Surah Ibrahim by Yasser Al-Dosari" is Ibrahim by Yasser Al-Dosari.
 - A style word keeps that style's recording, as in the search.
 
-`apps/app/modules/bisawt-player/voice.json` holds its cases.
+It plays what it names, the surah or the reciter in hand standing in for the one it leaves out: a surah alone plays in the voice in hand, and a reciter alone carries the surah in hand on. A request with nothing said ("Play Bisawt") plays the one in hand, and one whose words name nothing plays nothing. `apps/app/modules/bisawt-player/voice.json` holds its cases.

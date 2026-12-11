@@ -17,15 +17,14 @@ public enum Siri {
     public let reciterId: String
   }
 
-  /// The recitation `text` asks for, the playing surah or reciter standing in for one it leaves out; nil if it names
-  /// neither. With no text, what the player has. `via` names the intent in the log, to tell which of the two Siri used.
+  /// What `text` asks to play (Core/Search.swift's asked); nil if it names nothing. `via` names the intent in the log,
+  /// to tell which of the two Siri used.
   public static func item(for text: String, via intent: String) async -> Item? {
     log.info("Siri, by \(intent, privacy: .public): \(text, privacy: .public)")
     return await MainActor.run {
       let player = Player.shared
-      let asked = spoken(text, in: player.library.names)
-      if !text.isEmpty && asked == Spoken() { return nil }
-      return item(Recitation(surah: asked.surah ?? player.state.surah, reciter: asked.reciter ?? player.state.reciter))
+      let inHand = Recitation(surah: player.state.surah, reciter: player.state.reciter)
+      return asked(text, in: player.library.names, inHand: inHand).flatMap { item($0) }
     }
   }
 

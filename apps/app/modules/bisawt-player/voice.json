@@ -1,75 +1,90 @@
 {
-  "about": "A spoken request in the car, or to Siri, reaches the phone's player as text, which names a surah, a reciter, both or neither. A phone's player matches it with spoken, on top of its port of the screens' search (iOS's Core/Search.swift, Android's android/.../core/Search.kt), against packages/catalog/catalog.json's reciters, the surahs' names in packages/catalog/src/surahs.json and the spellings in packages/quran/src, and runs these. Each case gives a request as the assistant passes it on, and the surah (a number) and the reciter (an id) it names, null for what it doesn't.",
+  "about": "A spoken request in the car, or to Siri, reaches the phone's player as text, which names a surah, a reciter, both or neither. A phone's player works out what it asks to play with asked, on top of its port of the screens' search (iOS's Core/Search.swift, Android's android/.../core/Search.kt), against packages/catalog/catalog.json's reciters, the surahs' names in packages/catalog/src/surahs.json and the spellings in packages/quran/src, and runs these. inHand is the surah and the reciter the player has in hand. Each case gives a request as the assistant passes it on, and what it plays: the surah (a number) and the reciter (an id) it names, the one in hand's for what it leaves out, or null for a request whose words name neither.",
+  "inHand": { "surah": 67, "reciter": "minshawi" },
   "cases": [
-    { "name": "a surah by a reciter", "query": "Surah Al-Kahf by Mishary Alafasy", "surah": 18, "reciter": "alafasy" },
-    { "name": "the same in Arabic", "query": "شغّل سورة الكهف بصوت مشاري العفاسي", "surah": 18, "reciter": "alafasy" },
-    { "name": "the words around the names", "query": "Play Surah Al-Kahf by Mishary Alafasy on Bisawt", "surah": 18, "reciter": "alafasy" },
-    { "name": "the reciter first, by one of his names", "query": "Alafasy reciting Yaseen", "surah": 36, "reciter": "alafasy" },
-    { "name": "a spelling the search knows", "query": "سورة ياسين بصوت السديس", "surah": 36, "reciter": "sudais" },
-    { "name": "a surah alone", "query": "Al-Kahf", "surah": 18, "reciter": null },
-    { "name": "a surah alone in Arabic", "query": "سورة يس", "surah": 36, "reciter": null },
-    { "name": "a surah by its number", "query": "Surah 18", "surah": 18, "reciter": null },
-    { "name": "a surah by its number in Arabic-Indic digits", "query": "سورة ١٨", "surah": 18, "reciter": null },
-    { "name": "a reciter alone", "query": "Mishary Alafasy", "surah": null, "reciter": "alafasy" },
-    { "name": "a reciter alone in Arabic, by his last name", "query": "بصوت العفاسي", "surah": null, "reciter": "alafasy" },
-    { "name": "a reciter with two recordings: the first", "query": "Abdul Basit", "surah": null, "reciter": "abdulbasit" },
+    { "name": "a surah by a reciter", "query": "Surah Al-Kahf by Mishary Alafasy", "plays": { "surah": 18, "reciter": "alafasy" } },
+    { "name": "the same in Arabic", "query": "شغّل سورة الكهف بصوت مشاري العفاسي", "plays": { "surah": 18, "reciter": "alafasy" } },
+    {
+      "name": "the words around the names",
+      "query": "Play Surah Al-Kahf by Mishary Alafasy on Bisawt",
+      "plays": { "surah": 18, "reciter": "alafasy" }
+    },
+    {
+      "name": "the reciter first, by one of his names",
+      "query": "Alafasy reciting Yaseen",
+      "plays": { "surah": 36, "reciter": "alafasy" }
+    },
+    { "name": "a spelling the search knows", "query": "سورة ياسين بصوت السديس", "plays": { "surah": 36, "reciter": "sudais" } },
+    { "name": "a surah alone plays in the voice in hand", "query": "Al-Kahf", "plays": { "surah": 18, "reciter": "minshawi" } },
+    { "name": "a surah alone in Arabic", "query": "سورة يس", "plays": { "surah": 36, "reciter": "minshawi" } },
+    { "name": "a surah by its number", "query": "Surah 18", "plays": { "surah": 18, "reciter": "minshawi" } },
+    { "name": "a surah by its number in Arabic-Indic digits", "query": "سورة ١٨", "plays": { "surah": 18, "reciter": "minshawi" } },
+    {
+      "name": "a reciter alone carries the surah in hand on in his voice",
+      "query": "Mishary Alafasy",
+      "plays": { "surah": 67, "reciter": "alafasy" }
+    },
+    { "name": "a reciter alone in Arabic, by his last name", "query": "بصوت العفاسي", "plays": { "surah": 67, "reciter": "alafasy" } },
+    { "name": "a reciter with two recordings: the first", "query": "Abdul Basit", "plays": { "surah": 67, "reciter": "abdulbasit" } },
     {
       "name": "a style word keeps that style's recording",
       "query": "سورة الرحمن بصوت عبد الباسط مجود",
-      "surah": 55,
-      "reciter": "abdulbasit-mujawwad"
+      "plays": { "surah": 55, "reciter": "abdulbasit-mujawwad" }
     },
     {
       "name": "a surah's name inside a reciter's is the reciter's",
       "query": "Ibrahim Al-Dosari",
-      "surah": null,
-      "reciter": "ibrahim-dosari"
+      "plays": { "surah": 67, "reciter": "ibrahim-dosari" }
     },
     {
       "name": "a surah named apart from a reciter whose name holds it",
       "query": "Surah Ibrahim by Yasser Al-Dosari",
-      "surah": 14,
-      "reciter": "yasser-dosari"
+      "plays": { "surah": 14, "reciter": "yasser-dosari" }
     },
-    { "name": "a reciter's first name that is a surah's", "query": "Saad Al-Ghamdi", "surah": null, "reciter": "ghamdi" },
+    { "name": "a reciter's first name that is a surah's", "query": "Saad Al-Ghamdi", "plays": { "surah": 67, "reciter": "ghamdi" } },
     {
       "name": "a word of the surah's name in the reciter's, said apart",
       "query": "سورة الرحمن بصوت عبد الرحمن السديس",
-      "surah": 55,
-      "reciter": "sudais"
+      "plays": { "surah": 55, "reciter": "sudais" }
     },
-    { "name": "the same in Arabic, without the verb", "query": "سورة الكهف بصوت مشاري العفاسي", "surah": 18, "reciter": "alafasy" },
+    {
+      "name": "the same in Arabic, without the verb",
+      "query": "سورة الكهف بصوت مشاري العفاسي",
+      "plays": { "surah": 18, "reciter": "alafasy" }
+    },
     {
       "name": "the reciter first, each name with its article apart",
       "query": "Mishary Al Afasy Al Kahf",
-      "surah": 18,
-      "reciter": "alafasy"
+      "plays": { "surah": 18, "reciter": "alafasy" }
     },
-    { "name": "a reciter by his whole name", "query": "Yaseen by Maher Al-Muaiqly", "surah": 36, "reciter": "muaiqly" },
-    { "name": "no word between the names", "query": "سورة آل عمران محمود خليل الحصري", "surah": 3, "reciter": "husary" },
-    { "name": "a surah whose name holds a word of the reciter's", "query": "Al Imran by Ali Jaber", "surah": 3, "reciter": "ali-jaber" },
-    { "name": "a surah alone, by its whole name", "query": "Al-Baqarah", "surah": 2, "reciter": null },
-    { "name": "a number alone", "query": "18", "surah": 18, "reciter": null },
-    { "name": "a number alone in Arabic-Indic digits", "query": "١٨", "surah": 18, "reciter": null },
-    { "name": "a reciter alone, by one of his names", "query": "Alafasy", "surah": null, "reciter": "alafasy" },
-    { "name": "a reciter whose name holds a word of a surah's", "query": "Ali Jaber", "surah": null, "reciter": "ali-jaber" },
+    { "name": "a reciter by his whole name", "query": "Yaseen by Maher Al-Muaiqly", "plays": { "surah": 36, "reciter": "muaiqly" } },
+    { "name": "no word between the names", "query": "سورة آل عمران محمود خليل الحصري", "plays": { "surah": 3, "reciter": "husary" } },
+    {
+      "name": "a surah whose name holds a word of the reciter's",
+      "query": "Al Imran by Ali Jaber",
+      "plays": { "surah": 3, "reciter": "ali-jaber" }
+    },
+    { "name": "a surah alone, by its whole name", "query": "Al-Baqarah", "plays": { "surah": 2, "reciter": "minshawi" } },
+    { "name": "a number alone", "query": "18", "plays": { "surah": 18, "reciter": "minshawi" } },
+    { "name": "a number alone in Arabic-Indic digits", "query": "١٨", "plays": { "surah": 18, "reciter": "minshawi" } },
+    { "name": "a reciter alone, by one of his names", "query": "Alafasy", "plays": { "surah": 67, "reciter": "alafasy" } },
+    { "name": "a reciter whose name holds a word of a surah's", "query": "Ali Jaber", "plays": { "surah": 67, "reciter": "ali-jaber" } },
     {
       "name": "a reciter alone in Arabic, by his whole name",
       "query": "الشيخ عبد الباسط عبد الصمد",
-      "surah": null,
-      "reciter": "abdulbasit"
+      "plays": { "surah": 67, "reciter": "abdulbasit" }
     },
-    { "name": "a surah's whole name, not a word of a reciter's", "query": "سورة الرحمن", "surah": 55, "reciter": null },
+    { "name": "a surah's whole name, not a word of a reciter's", "query": "سورة الرحمن", "plays": { "surah": 55, "reciter": "minshawi" } },
     {
       "name": "a word of a surah's other name doesn't name it: «أم القرآن»",
       "query": "شغّل القرآن بصوت العفاسي",
-      "surah": null,
-      "reciter": "alafasy"
+      "plays": { "surah": 67, "reciter": "alafasy" }
     },
-    { "name": "half a word names nothing", "query": "Surah Kah", "surah": null, "reciter": null },
-    { "name": "names it doesn't know", "query": "Bohemian Rhapsody", "surah": null, "reciter": null },
-    { "name": "a number that is no surah's", "query": "115", "surah": null, "reciter": null },
-    { "name": "nothing named", "query": "something to relax to", "surah": null, "reciter": null },
-    { "name": "nothing said", "query": "", "surah": null, "reciter": null }
+    { "name": "half a word names nothing", "query": "Surah Kah", "plays": null },
+    { "name": "names it doesn't know", "query": "Bohemian Rhapsody", "plays": null },
+    { "name": "a number that is no surah's", "query": "115", "plays": null },
+    { "name": "words that name nothing play nothing", "query": "something to relax to", "plays": null },
+    { "name": "nothing said plays the one in hand", "query": "", "plays": { "surah": 67, "reciter": "minshawi" } },
+    { "name": "nothing said but a space", "query": " ", "plays": { "surah": 67, "reciter": "minshawi" } }
   ]
 }

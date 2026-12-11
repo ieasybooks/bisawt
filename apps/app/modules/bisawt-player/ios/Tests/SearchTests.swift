@@ -22,15 +22,15 @@ struct SearchCases: Decodable, Sendable {
   static let shared = try! load(SearchCases.self, "packages/quran/src/search.json")
 }
 
-/// apps/app/modules/bisawt-player/voice.json: the phones' spoken requests.
+/// apps/app/modules/bisawt-player/voice.json: the phones' spoken requests. How a case runs is in its "about".
 struct VoiceCases: Decodable, Sendable {
   struct Case: Decodable, Sendable, CustomTestStringConvertible {
     let name: String
     let query: String
-    let surah: Int?
-    let reciter: String?
+    let plays: Recitation?
     var testDescription: String { name }
   }
+  let inHand: Recitation
   let cases: [Case]
 
   static let shared = try! load(VoiceCases.self, "apps/app/modules/bisawt-player/voice.json")
@@ -97,7 +97,7 @@ func searching(_ c: SearchCases.Case) {
 
 @Test(arguments: VoiceCases.shared.cases)
 func spokenRequests(_ c: VoiceCases.Case) {
-  #expect(spoken(c.query, in: names) == Spoken(surah: c.surah, reciter: c.reciter))
+  #expect(asked(c.query, in: names, inHand: VoiceCases.shared.inHand) == c.plays)
 }
 
 /// A match as search.json writes it, as search.ts's Match.
