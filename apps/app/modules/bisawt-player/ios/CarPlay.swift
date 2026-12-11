@@ -1,8 +1,9 @@
 import CarPlay
 
-/// CarPlay's screen: the playing reciter's surahs, and Now Playing. CarPlay starts the app in this scene alone when
-/// the phone's app isn't open, and only the phone's scene starts React Native (Expo's SceneDelegate), so this talks to
-/// the player itself, which it starts if nothing has. Info.plist names it (plugin/carplay.ts).
+/// CarPlay's screen: the playing reciter's surahs, and Now Playing with a step back and on by ayah beside next and
+/// previous by surah (NowPlaying.swift). CarPlay starts the app in this scene alone when the phone's app isn't
+/// open, and only the phone's scene starts React Native (Expo's SceneDelegate), so this talks to the player itself,
+/// which it starts if nothing has. Info.plist names it (plugin/carplay.ts).
 @objc(BisawtCarPlayScene)
 final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
   private var interface: CPInterfaceController?
@@ -11,6 +12,7 @@ final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
     log.info("CarPlay connected")
     self.interface = interface
     interface.setRootTemplate(surahs(), animated: false, completion: nil)
+    CPNowPlayingTemplate.shared.updateNowPlayingButtons([step(-1, "gobackward"), step(1, "goforward")])
   }
 
   func templateApplicationScene(_ scene: CPTemplateApplicationScene, didDisconnectInterfaceController interface: CPInterfaceController) {
@@ -34,5 +36,10 @@ final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
       return item
     }
     return CPListTemplate(title: english ? reciter.name.en : reciter.name.ar, sections: [CPListSection(items: items)])
+  }
+
+  /// A button that steps back or on by ayah from where the player is.
+  private func step(_ by: Int, _ symbol: String) -> CPNowPlayingImageButton {
+    CPNowPlayingImageButton(image: UIImage(systemName: symbol)!) { _ in Player.shared.stepAyah(by: by) }
   }
 }

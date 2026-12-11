@@ -14,7 +14,7 @@ enum Change: String, CaseIterable {
 
 /// Bisawt's player: the rules in Core driving an AVPlayer. It starts once per
 /// process, from whichever needs it first (the app's module, the downloads iOS
-/// wakes the app for, and the car's scene later), so the lock screen and the car
+/// wakes the app for, and CarPlay's scene), so the lock screen and the car
 /// work with no JavaScript running. It lives on the main thread; what the
 /// JavaScript thread reads is kept in `Locked` copies.
 final class Player: NSObject {
@@ -132,6 +132,11 @@ final class Player: NSObject {
       // Paused already by a call, and now by the listener too, so it stays paused when the call ends.
       resumeAfterInterruption = false
     }
+  }
+
+  /// A step back or on by ayah from outside the screens, as the car's buttons, from where the playhead is.
+  func stepAyah(by: Int) {
+    onMain { self.send(.stepAyah(by: by, ms: self.playhead(at: self.avPlayer.currentTime()) ?? self.position.wrapped["ms"] ?? 0)) }
   }
 
   /// The surahs of `reciter` that play with no connection.
@@ -255,11 +260,16 @@ final class Player: NSObject {
   }
 
   private func moved(to time: CMTime) {
-    // A loading file and a seek under way read where the player isn't going to be.
-    guard pendingStart == nil, seeking == 0, avPlayer.currentItem?.status == .readyToPlay, time.isNumeric else { return }
-    let ms = Int((time.seconds * 1000).rounded())
+    guard let ms = playhead(at: time) else { return }
     position.update { $0["ms"] = ms }
     send(.position(ms: ms, now: now()))
+  }
+
+  /// `time` on the playhead in whole milliseconds, unless a loading file or a seek under way has it read where the
+  /// player isn't going to be.
+  private func playhead(at time: CMTime) -> Int? {
+    guard pendingStart == nil, seeking == 0, avPlayer.currentItem?.status == .readyToPlay, time.isNumeric else { return nil }
+    return Int((time.seconds * 1000).rounded())
   }
 
   @objc private func ended(_ notification: Notification) {

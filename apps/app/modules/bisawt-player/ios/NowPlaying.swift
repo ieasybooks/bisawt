@@ -1,8 +1,8 @@
 import AVFoundation
 import MediaPlayer
 
-/// The lock screen, Control Center, headphones and the steering wheel: they show
-/// the surah and the reciter, and next and previous move by surah.
+/// The lock screen, Control Center, headphones, the steering wheel and CarPlay: they show
+/// the surah, the ayah and the reciter, and next and previous move by surah.
 extension Player {
   func setUpRemoteCommands() {
     let center = MPRemoteCommandCenter.shared()
@@ -31,14 +31,13 @@ extension Player {
     for command in skipping + [center.changePlaybackPositionCommand] { command.isEnabled = false }
   }
 
-  /// The surah's name as the title and the reciter as the artist, in the app's language.
+  /// The surah's name and the ayah as the title and the reciter as the artist, in the app's language.
   func updateNowPlaying() {
     let english = language.english
-    let surah = library.surahs[state.surah - 1]
     let reciter = library.reciter(state.reciter)!
     let elapsed = avPlayer.currentTime().seconds
     let info: [String: Any] = [
-      MPMediaItemPropertyTitle: english ? surah.en : surah.ar,
+      MPMediaItemPropertyTitle: nowPlayingTitle(library.surahs[state.surah - 1], ayah: state.ayah, english: english),
       MPMediaItemPropertyArtist: english ? reciter.name.en : reciter.name.ar,
       MPMediaItemPropertyPlaybackDuration: Double(library.audio(state.reciter, state.surah).duration) / 1000,
       MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed.isFinite ? elapsed : 0,
