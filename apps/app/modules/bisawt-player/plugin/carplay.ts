@@ -1,6 +1,7 @@
 import {
   IOSConfig,
   withAppDelegate,
+  withDangerousMod,
   withEntitlementsPlist,
   withFinalizedMod,
   withInfoPlist,
@@ -12,9 +13,10 @@ import path from "node:path";
 
 /**
  * What the iOS project carries for CarPlay and Siri, which play with no JavaScript running: CarPlay's scene
- * (ios/CarPlay.swift), its entitlement, and Siri's requests to play (ios/Siri.swift).
+ * (ios/CarPlay.swift), its entitlement, Siri's requests to play (ios/Siri.swift), and React Native started only for
+ * the phone's screen.
  */
-const withCarPlay: ConfigPlugin = (config) => withSiri(withCarPlayEntitlement(withCarPlayScene(config)));
+const withCarPlay: ConfigPlugin = (config) => withLateReactNative(withSiri(withCarPlayEntitlement(withCarPlayScene(config))));
 
 /**
  * Apple grants the CarPlay audio entitlement on request, and a device build that asks for it before then can't be
@@ -122,5 +124,43 @@ const withSiri: ConfigPlugin = (config) => {
     return config;
   });
 };
+
+/**
+ * iOS connects the phone's scene in the background to run the app's intents with the app closed, as for Siri or
+ * Shortcuts, and Expo's scene delegate starts React Native as the scene connects, though nothing shows and the player
+ * needs no JavaScript. It starts once the scene comes to the front instead, which follows the connection at once when
+ * the app opens on the screen, so Siri and the car play as soon as the player alone is ready. A scene connects
+ * "unattached" either way, so the connection can't tell the two apart.
+ */
+const withLateReactNative: ConfigPlugin = (config) =>
+  withDangerousMod(config, [
+    "ios",
+    (config) => {
+      const file = path.join(config.modRequest.platformProjectRoot, config.modRequest.projectName!, "SceneDelegate.swift");
+      const text = readFileSync(file, "utf8");
+      if (text.includes(LATE[0]!)) return config;
+      const at = "  // Extension point for config plugins.\n";
+      if (!text.includes(at)) throw new Error("withLateReactNative: SceneDelegate.swift isn't the file it expects");
+      writeFileSync(file, text.replace(at, at + "\n" + LATE.join("\n") + "\n"));
+      return config;
+    },
+  ]);
+
+const LATE = [
+  "  // React Native starts once the scene comes to the front (withLateReactNative in bisawt-player's plugin).",
+  "  private var connection: (session: UISceneSession, options: UIScene.ConnectionOptions)?",
+  "",
+  "  override func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {",
+  "    connection = (session, connectionOptions)",
+  "  }",
+  "",
+  "  override func sceneWillEnterForeground(_ scene: UIScene) {",
+  "    if let connection {",
+  "      self.connection = nil",
+  "      super.scene(scene, willConnectTo: connection.session, options: connection.options)",
+  "    }",
+  "    super.sceneWillEnterForeground(scene)",
+  "  }",
+];
 
 export default withCarPlay;
