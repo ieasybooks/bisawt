@@ -54,7 +54,8 @@ sealed interface Event {
 
   /**
    * Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then. A
-   * surah plays from its place, in `reciter`'s voice where one is given, as the car and spoken requests ask.
+   * surah plays from its place, in `reciter`'s voice where one is given, as the car, a spoken request and a pair picked
+   * in search ask.
    */
   data class PlaySurah(val surah: Int, val now: Long, val reciter: String? = null) : Event
 

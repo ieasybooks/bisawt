@@ -11,6 +11,5 @@ import type { Match } from "@bisawt/quran";
 export function chosen(match: Match, state: State, playable: boolean, now: number): Event | { cantPlay: number } | null {
   if (match.kind === "reciter") return match.reciter === state.reciter ? null : { type: "switchReciter", reciter: match.reciter };
   if (!playable) return { cantPlay: match.surah };
-  const voice = match.kind === "pair" && match.reciter !== state.reciter ? { reciter: match.reciter } : {};
-  return { type: "playSurah", surah: match.surah, ...voice, now };
+  return { type: "playSurah", surah: match.surah, ...(match.kind === "pair" && { reciter: match.reciter }), now };
 }

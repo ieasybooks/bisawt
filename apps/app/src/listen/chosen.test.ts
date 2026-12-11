@@ -21,10 +21,8 @@ test("a surah and a reciter that can't play now say why, as the dial does", () =
   expect(chosen({ kind: "pair", surah: 19, reciter: "alafasy" }, state, false, now)).toEqual({ cantPlay: 19 });
 });
 
-test("a surah alone, or with the reciter in hand, plays in the voice in hand", () => {
-  const plays = { type: "playSurah", surah: 19, now };
-  expect(chosen({ kind: "surah", surah: 19 }, state, true, now)).toEqual(plays);
-  expect(chosen({ kind: "pair", surah: 19, reciter: "alafasy" }, state, true, now)).toEqual(plays);
+test("a surah alone plays in the voice in hand", () => {
+  expect(chosen({ kind: "surah", surah: 19 }, state, true, now)).toEqual({ type: "playSurah", surah: 19, now });
   expect(chosen({ kind: "surah", surah: 19 }, state, false, now)).toEqual({ cantPlay: 19 });
 });
 

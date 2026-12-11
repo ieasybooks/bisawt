@@ -47,7 +47,8 @@ enum Event: Equatable, Sendable {
   /// A link opens its surah, paused, at its ayah, or at the surah's place without one.
   case open(surah: Int, ayah: Int?)
   /// Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
-  /// A surah plays from its place, in `reciter`'s voice where one is given, as the car and spoken requests ask.
+  /// A surah plays from its place, in `reciter`'s voice where one is given, as the car, a spoken request and a pair
+  /// picked in search ask.
   case playSurah(surah: Int, reciter: String? = nil, now: Int)
   case toggle(now: Int)
   case next

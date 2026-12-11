@@ -20,7 +20,7 @@ export type Sleep = { kind: "off" } | { kind: "surahEnd" } | { kind: "timer"; en
 export type Recitation = { surah: number; reciter: string };
 
 /** How many surahs Recent keeps. */
-export const RECENT = 12;
+const RECENT = 12;
 
 export type State = {
   reciter: string;
@@ -45,7 +45,8 @@ export type Event =
   /** A link opens its surah, paused, at its ayah, or at the surah's place without one. */
   | { type: "open"; surah: number; ayah: number | null }
   /** Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
-   *  A surah plays from its place, in `reciter`'s voice where one is given, as the car and spoken requests ask. */
+   *  A surah plays from its place, in `reciter`'s voice where one is given, as the car, a spoken request and a pair
+   *  picked in search ask. */
   | { type: "playSurah"; surah: number; reciter?: string; now: number }
   | { type: "toggle"; now: number }
   | { type: "next" }

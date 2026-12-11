@@ -195,7 +195,7 @@ private func wordsApart(_ before: String, _ name: String) -> Int {
 
 /// A name's first letter, as the order has it: Arabic's alif in any of its forms is one letter, shown «أ».
 private func letter(_ name: String) -> String {
-  guard let first = name.first else { return "" }
+  let first = name.first!
   return "اأإآٱ".contains(first) ? "أ" : first.uppercased()
 }
 
