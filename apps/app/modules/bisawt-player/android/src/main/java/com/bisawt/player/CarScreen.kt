@@ -8,7 +8,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
-import kotlin.concurrent.thread
+import java.util.concurrent.Executors
 
 /**
  * Whether Android Auto shows the app on a car's screen, as Android Auto's own provider says, which androidx.car.app's
@@ -19,6 +19,13 @@ import kotlin.concurrent.thread
 internal class CarScreen(context: Context, private val changed: (Boolean) -> Unit) {
   private val context = context.applicationContext
   private val main = Handler(Looper.getMainLooper())
+
+  /**
+   * Reads the provider one question at a time, so the answers reach the main thread in the order the broadcasts came
+   * and the last one stands: a thread each could leave the ayah buttons on the lock screen after the car went, or off
+   * in the car.
+   */
+  private val reader = Executors.newSingleThreadExecutor { Thread(it, "car screen") }
 
   /** Main thread. */
   var shown = false
@@ -36,11 +43,14 @@ internal class CarScreen(context: Context, private val changed: (Boolean) -> Uni
     ask()
   }
 
-  fun release() = context.unregisterReceiver(receiver)
+  fun release() {
+    context.unregisterReceiver(receiver)
+    reader.shutdown()
+  }
 
   // A provider of another app, read off the main thread.
   private fun ask() {
-    thread(name = "car screen") {
+    reader.execute {
       val projecting =
         runCatching { context.contentResolver.query(PROVIDER, arrayOf(STATE), null, null, null) }
           .getOrNull()
