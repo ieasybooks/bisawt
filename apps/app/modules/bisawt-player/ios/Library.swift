@@ -39,6 +39,8 @@ final class Library: @unchecked Sendable {
   /// Where a catalog to take is worked out and kept (take), one at a time, each from the one before: the JSON passes
   /// that make the catalog played with a staying reciter held the main thread for a fifth of a second on a simulator.
   private let queue = DispatchQueue(label: "bisawt.catalog")
+  /// The names spoken requests are found by, for the reciters they were worked out from.
+  private let named = Locked<Names?>(nil)
 
   init() {
     surahs = try! JSONDecoder().decode([Surah].self, from: Data(contentsOf: Self.bundled("surahs")))
@@ -64,6 +66,20 @@ final class Library: @unchecked Sendable {
   var reciters: [Reciter] { current.wrapped.reciters }
 
   func reciter(_ id: String) -> Reciter? { current.wrapped.byId[id] }
+
+  /// The names spoken requests are found by (Core/Search.swift), for the catalog played: worked out once for each, from
+  /// the spellings the app bundles from packages/quran (plugin/index.ts).
+  var names: Names {
+    let reciters = reciters
+    return named.update { named in
+      if let named, named.reciters == reciters { return named }
+      let names = try! Names(
+        surahs: surahs, reciters: reciters, surahSpellings: Data(contentsOf: Self.bundled("surah-spellings")),
+        reciterSpellings: Data(contentsOf: Self.bundled("reciter-spellings")))
+      named = names
+      return names
+    }
+  }
 
   /// A reciter as the fetched catalog has him, which may differ from the one the player plays while he stays.
   func fetchedReciter(_ id: String) -> Reciter? { fetched.wrapped.byId[id] }
@@ -145,7 +161,7 @@ final class Library: @unchecked Sendable {
     return Read(json: String(decoding: data, as: UTF8.self), reciters: reciters, byId: byId)
   }
 
-  /// The app bundles packages/catalog's JSON (plugin/index.ts).
+  /// The app bundles packages/catalog's JSON, and packages/quran's spellings (plugin/index.ts).
   private static func bundled(_ name: String) -> URL {
     guard let url = Bundle.main.url(forResource: name, withExtension: "json") else { fatalError("\(name).json isn't in the app") }
     return url

@@ -21,8 +21,8 @@ public enum Siri {
     log.info("Siri, by \(intent, privacy: .public): \(text, privacy: .public)")
     return await MainActor.run {
       let player = Player.shared
-      let asked = voiceRequest(text, surahs: player.library.surahs, reciters: player.library.reciters)
-      if !text.isEmpty && asked == VoiceRequest() { return nil }
+      let asked = spoken(text, in: player.library.names)
+      if !text.isEmpty && asked == Spoken() { return nil }
       return recitation(asked.reciter ?? player.state.reciter, asked.surah ?? player.state.surah)
     }
   }

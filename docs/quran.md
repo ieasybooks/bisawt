@@ -70,3 +70,16 @@ Spellings that folding already reaches are left out. The tests check that every 
 - **A surah and a reciter:** the query is split in two, in every place and either order. When one side names a surah or a reciter in whole words, and the other matches the other kind, even by its start, the pair is a match. The order is: what the whole query names in full, the pairs, the rest of what the whole query matches, and then what each side matches on its own, so «الكهف السديس» gives Al-Kahf by Sudais, then Al-Kahf, then Sudais.
 - **Style:** murattal, mujawwad, «مرتل» or «مجود» keeps that style's reciters: «الحصري مجود» is Husary's mujawwad recording.
 - Equally good matches keep the surahs' order and the reciters' list order, surahs first.
+
+The phones' players carry the same search, ported step for step to Swift and Kotlin (`Core/Search.swift` and `core/Search.kt` in `apps/app/modules/bisawt-player`), for Siri and the car, which run with no JavaScript. `packages/quran/src/search.json` holds the cases all three run.
+
+## Spoken requests
+
+What Siri or the car's assistant passes on («شغّل سورة الكهف بصوت مشاري العفاسي», "Play Surah Al-Kahf by Mishary Alafasy on Bisawt") is matched by `spoken`, on the phones only, from the search's own words and keys. It names a surah, a reciter, both or neither:
+
+- Only whole words count, as speech has no half-said word; a surah counts only by its whole name, in any spelling, or its number, as the words of its other names («أم القرآن», «هل أتى») are everyday words in a request. A reciter counts by any run of his name's words: Alafasy.
+- Words that name nothing are left out: «شغّل», "Play", "on Bisawt".
+- Of the ways to read a request (a surah, a reciter, or one of each on words apart), the one that accounts for most of its words wins; then the one with the longest name, so «علي جابر» is the reciter, not Ali 'Imran, and "Ibrahim Al-Dosari" the reciter, while "Surah Ibrahim by Yasser Al-Dosari" is Ibrahim by Yasser Al-Dosari.
+- A style word keeps that style's recording, as in the search.
+
+`apps/app/modules/bisawt-player/voice.json` holds its cases.

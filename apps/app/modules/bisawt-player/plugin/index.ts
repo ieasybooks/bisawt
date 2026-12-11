@@ -51,17 +51,28 @@ const withBackgroundAudio: ConfigPlugin = (config) =>
   });
 
 /**
- * The player reads the catalog the app ships, and the surahs' names, with no
- * JavaScript running (ios/Library.swift), so the app bundles packages/catalog's
- * own files. The project refers to them where they are, so a build always has
- * the current ones. Android's module bundles them itself (android/build.gradle).
+ * The player reads the catalog the app ships, the surahs' names, and the
+ * spellings a spoken request's names are found by, with no JavaScript running
+ * (ios/Library.swift), so the app bundles packages/catalog's own files and
+ * packages/quran's spellings. The project refers to them where they are, so a
+ * build always has the current ones. Android's module bundles them itself
+ * (android/build.gradle).
  */
 const withCatalog: ConfigPlugin = (config) =>
   withXcodeProject(config, (config) => {
     const { projectRoot, platformProjectRoot } = config.modRequest;
     const project = config.modResults;
-    const catalog = path.dirname(createRequire(path.join(projectRoot, "package.json")).resolve("@bisawt/catalog/catalog.json"));
-    for (const file of [path.join(catalog, "catalog.json"), path.join(catalog, "src/surahs.json")]) {
+    const modules = createRequire(path.join(projectRoot, "package.json"));
+    const catalog = path.dirname(modules.resolve("@bisawt/catalog/catalog.json"));
+    // @bisawt/quran's entry, src/index.ts, is beside the spellings.
+    const quran = path.dirname(modules.resolve("@bisawt/quran"));
+    const files = [
+      path.join(catalog, "catalog.json"),
+      path.join(catalog, "src/surahs.json"),
+      path.join(quran, "surah-spellings.json"),
+      path.join(quran, "reciter-spellings.json"),
+    ];
+    for (const file of files) {
       const filepath = path.relative(platformProjectRoot, file);
       IOSConfig.XcodeUtils.addResourceFileToGroup({ filepath, groupName: "", isBuildFile: true, project });
       // The xcode package doesn't know JSON, and writes its unknown fields as "undefined".

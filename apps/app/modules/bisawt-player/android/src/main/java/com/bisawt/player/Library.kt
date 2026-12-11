@@ -22,7 +22,7 @@ import androidx.media3.session.SessionResult
 import com.bisawt.player.core.Catalog
 import com.bisawt.player.core.Names
 import com.bisawt.player.core.SURAH_COUNT
-import com.bisawt.player.core.asked
+import com.bisawt.player.core.spoken
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -140,7 +140,7 @@ internal class Library(context: Context, private val playback: Playback) : Media
    * asks for nothing.
    */
   private fun requested(query: String): Recitation? {
-    val (surah, reciter) = asked(query, names())
+    val (surah, reciter) = spoken(query, names())
     if (query.isNotBlank() && surah == null && reciter == null) return null
     return Recitation(reciter ?: playback.state.reciter, surah ?: playback.state.surah)
   }
