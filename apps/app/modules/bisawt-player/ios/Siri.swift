@@ -2,7 +2,7 @@ import Intents
 
 /// Siri's requests to play: "Play Surah Al-Kahf by Mishary Alafasy in Bisawt", «شغّل سورة الكهف بصوت مشاري العفاسي».
 /// iOS hands them to the app, starting it in the background if it isn't running, so they play with no JavaScript, as
-/// from the car: the older media intent through the app delegate (plugin/carplay.ts), and iOS 27's App Intent
+/// from the car: the older media intent through the app delegate (plugin/siri.ts), and iOS 27's App Intent
 /// through ios/App/PlayAudio.swift, both with what this finds and plays.
 public enum Siri {
   /// What handles `intent`, for the app delegate's application(_:handlerFor:).

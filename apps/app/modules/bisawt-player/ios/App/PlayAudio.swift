@@ -1,7 +1,7 @@
 // iOS 27's App Intent for Siri's requests to play audio. Its schema (.audio.playAudio) fixes every parameter and
 // property below, as Xcode's App Intents metadata check says, though a recitation has no album, composer or queue:
 // Siri finds what the listener asked for by the song's string query, and the intent plays it. Built into the app's
-// own target rather than the module's, where Xcode reads App Intents (plugin/carplay.ts), and only with an SDK that
+// own target rather than the module's, where Xcode reads App Intents (plugin/siri.ts), and only with an SDK that
 // has it, as iOS 27's.
 #if canImport(MediaIntents)
 import AppIntents

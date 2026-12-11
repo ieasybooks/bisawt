@@ -11,13 +11,16 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import withAndroidAuto from "./android-auto.ts";
 import withCarPlay from "./carplay.ts";
+import withSiriRequests from "./siri.ts";
 
 /**
  * What the app's iOS and Android projects carry for the player, which runs with no JavaScript (the lock screen,
- * the car), and for the module's other work: the page, or the link, Android's activity opens.
+ * the car, Siri), and for the module's other work: the page, or the link, Android's activity opens.
  */
 const withPlayer: ConfigPlugin<{ audioBase: string }> = (config, { audioBase }) =>
-  withCarPlay(withAndroidAuto(withLateLink(withPageBack(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase)))))));
+  withSiriRequests(
+    withCarPlay(withAndroidAuto(withLateLink(withPageBack(withCatalog(withBackgroundAudio(withAudioBase(config, audioBase))))))),
+  );
 
 /**
  * Where the audio and the catalog are served. Both players read it from their app's own manifest under this
