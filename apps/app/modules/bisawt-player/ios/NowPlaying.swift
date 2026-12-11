@@ -52,11 +52,9 @@ extension Player {
     log.debug("now playing: \(info.description, privacy: .public)")
   }
 
-  /// A surah's picture, as the plugin bundles it (withCatalog in plugin/index.ts).
   private func artwork(_ surah: Int) -> MPMediaItemArtwork? {
     if let kept = shownArtwork, kept.surah == surah { return kept.artwork }
-    let name = String(format: "%03d", surah)
-    guard let path = Bundle.main.path(forResource: name, ofType: "webp", inDirectory: "artwork"), let image = UIImage(contentsOfFile: path) else {
+    guard let image = UIImage(contentsOfFile: Bundle.main.bundleURL.appendingPathComponent(artworkFile(surah)).path) else {
       log.error("no picture for surah \(surah, privacy: .public)")
       return nil
     }

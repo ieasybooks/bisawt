@@ -86,7 +86,7 @@ function picture(name: string, format: "png" | "webp"): Uint8Array {
 }
 
 const ARTWORK = join(APP, "modules/bisawt-player/artwork");
-/** As the players name them: ios/NowPlaying.swift, android/.../Playback.kt. */
+/** As the players name them: Core/Artwork.swift and core/Artwork.kt, whose tests find each one here. */
 const artworkName = (surah: number) => `${String(surah).padStart(3, "0")}.webp`;
 mkdirSync(ARTWORK, { recursive: true });
 SURAHS.forEach((surah, i) => {
