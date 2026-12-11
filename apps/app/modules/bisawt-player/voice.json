@@ -1,0 +1,44 @@
+{
+  "about": "A spoken request in the car reaches the phone's player as text, which names a surah, a reciter, both or neither. A phone's player matches it (Android's in android/.../core/Voice.kt), against packages/catalog/catalog.json's reciters, the surahs' names in packages/catalog/src/surahs.json and the spellings in packages/quran/src, and runs these. Each case gives a request as the assistant passes it on, and the surah (a number) and the reciter (an id) it names, null for what it doesn't.",
+  "cases": [
+    { "name": "a surah by a reciter", "query": "Surah Al-Kahf by Mishary Alafasy", "surah": 18, "reciter": "alafasy" },
+    { "name": "the same in Arabic", "query": "شغّل سورة الكهف بصوت مشاري العفاسي", "surah": 18, "reciter": "alafasy" },
+    { "name": "the words around the names", "query": "Play Surah Al-Kahf by Mishary Alafasy on Bisawt", "surah": 18, "reciter": "alafasy" },
+    { "name": "the reciter first, by one of his names", "query": "Alafasy reciting Yaseen", "surah": 36, "reciter": "alafasy" },
+    { "name": "a spelling the search knows", "query": "سورة ياسين بصوت السديس", "surah": 36, "reciter": "sudais" },
+    { "name": "a surah alone", "query": "Al-Kahf", "surah": 18, "reciter": null },
+    { "name": "a surah alone in Arabic", "query": "سورة يس", "surah": 36, "reciter": null },
+    { "name": "a surah by its number", "query": "Surah 18", "surah": 18, "reciter": null },
+    { "name": "a surah by its number in Arabic-Indic digits", "query": "سورة ١٨", "surah": 18, "reciter": null },
+    { "name": "a reciter alone", "query": "Mishary Alafasy", "surah": null, "reciter": "alafasy" },
+    { "name": "a reciter alone in Arabic, by his last name", "query": "بصوت العفاسي", "surah": null, "reciter": "alafasy" },
+    { "name": "a reciter with two recordings: the first", "query": "Abdul Basit", "surah": null, "reciter": "abdulbasit" },
+    {
+      "name": "a style word keeps that style's recording",
+      "query": "سورة الرحمن بصوت عبد الباسط مجود",
+      "surah": 55,
+      "reciter": "abdulbasit-mujawwad"
+    },
+    {
+      "name": "a surah's name inside a reciter's is the reciter's",
+      "query": "Ibrahim Al-Dosari",
+      "surah": null,
+      "reciter": "ibrahim-dosari"
+    },
+    {
+      "name": "a surah named apart from a reciter whose name holds it",
+      "query": "Surah Ibrahim by Yasser Al-Dosari",
+      "surah": 14,
+      "reciter": "yasser-dosari"
+    },
+    { "name": "a reciter's first name that is a surah's", "query": "Saad Al-Ghamdi", "surah": null, "reciter": "ghamdi" },
+    {
+      "name": "a word of the surah's name in the reciter's, said apart",
+      "query": "سورة الرحمن بصوت عبد الرحمن السديس",
+      "surah": 55,
+      "reciter": "sudais"
+    },
+    { "name": "nothing named", "query": "something to relax to", "surah": null, "reciter": null },
+    { "name": "nothing said", "query": "", "surah": null, "reciter": null }
+  ]
+}

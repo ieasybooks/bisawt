@@ -20,7 +20,7 @@ class PlaybackService : MediaLibraryService() {
     super.onCreate()
     val playback = Playback.get(this)
     val library =
-      MediaLibrarySession.Builder(this, playback.sessionPlayer, Library(playback))
+      MediaLibrarySession.Builder(this, playback.sessionPlayer, Library(this, playback))
         .setSessionActivity(openApp(this))
         .setMediaButtonPreferences(Library.buttons(playback.language.english))
         .build()

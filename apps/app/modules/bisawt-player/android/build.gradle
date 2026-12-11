@@ -17,12 +17,12 @@ android {
     unitTests.all {
       systemProperty 'bisawt.repo', repo.absolutePath
       // The tests read the shared cases and the catalog as they run, so Gradle runs them again when these change.
-      inputs.files("$repo/packages/player/src/cases.json", "$repo/packages/catalog/src/cases.json", "$repo/apps/app/modules/bisawt-player/staying.json", "$repo/packages/catalog/catalog.json", "$repo/packages/catalog/src/surahs.json")
+      inputs.files("$repo/packages/player/src/cases.json", "$repo/packages/catalog/src/cases.json", "$repo/apps/app/modules/bisawt-player/staying.json", "$repo/apps/app/modules/bisawt-player/voice.json", "$repo/packages/catalog/catalog.json", "$repo/packages/catalog/src/surahs.json", "$repo/packages/quran/src/surah-spellings.json", "$repo/packages/quran/src/reciter-spellings.json")
     }
   }
 }
 
-// The app carries the catalog, so even a first launch from the car has everything.
+// The app carries the catalog, so even a first launch from the car has everything, and the spellings a spoken request's names are found by.
 abstract class BundleCatalog extends DefaultTask {
   @InputFiles
   abstract ConfigurableFileCollection getSources()
@@ -43,7 +43,7 @@ abstract class BundleCatalog extends DefaultTask {
 }
 
 def bundleCatalog = tasks.register('bundleCatalog', BundleCatalog) {
-  sources.from("$repo/packages/catalog/catalog.json", "$repo/packages/catalog/src/surahs.json")
+  sources.from("$repo/packages/catalog/catalog.json", "$repo/packages/catalog/src/surahs.json", "$repo/packages/quran/src/surah-spellings.json", "$repo/packages/quran/src/reciter-spellings.json")
   outputDir = layout.buildDirectory.dir('generated/catalog')
 }
 
