@@ -134,6 +134,9 @@ class Playback private constructor(private val context: Context) {
       else if (!play) player.pause()
     }
 
+  /** Whether a reciter's surah can play now, as the rules ask: with a connection, or with no connection from the phone. */
+  internal fun playable(reciter: String, surah: Int) = recordings.playable(reciter, surah)
+
   /** Plays a reciter's surah, as the car asks: from its place, in his voice. */
   internal fun play(reciter: String, surah: Int) = onMain { apply(Event.PlaySurah(surah, now(), reciter)) }
 
@@ -153,6 +156,9 @@ class Playback private constructor(private val context: Context) {
       .setArtworkData(artwork(state.surah), MediaMetadata.PICTURE_TYPE_FRONT_COVER)
       .build()
   }
+
+  /** The surah in hand's media ID, as the car's rows name a recitation (core/Car.kt). */
+  internal fun shownId() = "${state.reciter}/${state.surah}"
 
   /** The last surah's picture, read again only for another surah: the title changes with every ayah. */
   private var artwork: Pair<Int, ByteArray>? = null

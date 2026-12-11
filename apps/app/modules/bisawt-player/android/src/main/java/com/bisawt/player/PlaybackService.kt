@@ -5,7 +5,6 @@ import android.content.Context
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import com.bisawt.player.core.SURAH_COUNT
 
 /**
  * Keeps playback going with the app in the background or closed, and carries the media session the lock screen, the
@@ -15,23 +14,27 @@ import com.bisawt.player.core.SURAH_COUNT
 class PlaybackService : MediaLibraryService() {
   private var session: MediaLibrarySession? = null
   private var stopListening: (() -> Unit)? = null
+  private var carScreen: CarScreen? = null
 
   override fun onCreate() {
     super.onCreate()
     val playback = Playback.get(this)
-    val library =
-      MediaLibrarySession.Builder(this, playback.sessionPlayer, Library(this, playback))
-        .setSessionActivity(openApp(this))
-        .setMediaButtonPreferences(Library.buttons(playback.language.english))
-        .build()
+    val browsing = Library(this, playback)
+    val library = MediaLibrarySession.Builder(this, playback.sessionPlayer, browsing).setSessionActivity(openApp(this)).build()
     session = library
-    // The car's list and buttons follow the language, and the list the playing reciter.
-    var reciter = playback.state.reciter
+    // The ayah buttons only while Android Auto shows the app (CarScreen), in the app's language.
+    val buttons = { shown: Boolean -> library.setMediaButtonPreferences(if (shown) Library.buttons(playback.language.english) else emptyList()) }
+    val car = CarScreen(this, buttons)
+    carScreen = car
+    // The car hears of a list again only when its rows changed, as a place changes with every ayah of the surah in hand.
+    val lists = Library.LISTS_BROWSED.associateWithTo(HashMap()) { browsing.list(it) }
     stopListening =
       playback.listen { change ->
-        if (change == Playback.Change.Lang) library.setMediaButtonPreferences(Library.buttons(playback.language.english))
-        if (change == Playback.Change.Lang || playback.state.reciter != reciter) library.notifyChildrenChanged(Library.SURAHS, SURAH_COUNT, null)
-        reciter = playback.state.reciter
+        if (change == Playback.Change.Lang) buttons(car.shown)
+        for (id in Library.LISTS_BROWSED) {
+          val rows = browsing.list(id)
+          if (lists.put(id, rows) != rows) library.notifyChildrenChanged(id, rows?.sumOf { it.rows.size } ?: 0, null)
+        }
       }
     // The ب with its dot as the notification's small icon (scripts/icons.ts), where Media3 shows its play symbol.
     setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.bisawt_notification) })
@@ -42,6 +45,7 @@ class PlaybackService : MediaLibraryService() {
   // The player outlives the service: the app and the next service run on it.
   override fun onDestroy() {
     stopListening?.invoke()
+    carScreen?.release()
     session?.release()
     session = null
     super.onDestroy()

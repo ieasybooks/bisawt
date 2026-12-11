@@ -14,14 +14,18 @@ import com.google.common.util.concurrent.ListenableFuture
 /**
  * The player as the lock screen, the notification, headphones and the car see it. Their presses
  * go through the rules: play and pause, next and previous, which move by surah, and a surah the
- * car plays. It offers no seeking, so no buttons skip by seconds. It shows the surah in hand with
- * the ayah being recited, which the player tells it of (reshow).
+ * car plays. It offers no seeking, so no buttons skip by seconds, and no queue, which the plan
+ * hasn't, so Android Auto shows no Queue button. It shows the surah in hand with the ayah being
+ * recited, which the player tells it of (reshow), under the ID the car's rows give it.
  */
 internal class SessionPlayer(private val playback: Playback, player: Player) : ForwardingSimpleBasePlayer(player) {
   override fun getState(): State {
     val state = super.getState()
     val shown =
-      state.playlist.mapIndexed { i, item -> if (i == state.currentMediaItemIndex) item.buildUpon().setMediaMetadata(playback.shown()).build() else item }
+      state.playlist.mapIndexed { i, item ->
+        if (i != state.currentMediaItemIndex) item
+        else item.buildUpon().setMediaItem(item.mediaItem.buildUpon().setMediaId(playback.shownId()).build()).setMediaMetadata(playback.shown()).build()
+      }
     return state.buildUpon().setAvailableCommands(COMMANDS).setPlaylist(shown).build()
   }
 
@@ -30,7 +34,7 @@ internal class SessionPlayer(private val playback: Playback, player: Player) : F
 
   // The car's choice, as Library.onSetMediaItems gives it.
   override fun handleSetMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<*> {
-    mediaItems.firstOrNull()?.let { Recitation.of(it.mediaId) }?.let { playback.play(it.reciter, it.surah) }
+    mediaItems.firstOrNull()?.let { recitationOf(it.mediaId) }?.let { playback.play(it.reciter, it.surah) }
     return Futures.immediateVoidFuture()
   }
 
@@ -66,7 +70,6 @@ internal class SessionPlayer(private val playback: Playback, player: Player) : F
           COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
           COMMAND_SET_MEDIA_ITEM,
           COMMAND_GET_CURRENT_MEDIA_ITEM,
-          COMMAND_GET_TIMELINE,
           COMMAND_GET_METADATA,
           COMMAND_GET_AUDIO_ATTRIBUTES,
         )
