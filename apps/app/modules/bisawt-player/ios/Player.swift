@@ -59,10 +59,7 @@ final class Player: NSObject {
     rules = Rules(
       reciters: { [library] in library.reciters.map(\.id) },
       timings: { [library] reciter, surah in library.audio(reciter, surah).timing },
-      playable: { [library, connection, held] reciter, surah in
-        let audio = library.audio(reciter, surah)
-        return connection.value.wrapped != .offline || Files.onPhone(audio) != nil || held.wrapped == audio.sha256
-      })
+      playable: { [library, connection, held] reciter, surah in Self.playable(library.audio(reciter, surah), connection, held) })
     let launched = rules.launch(Self.kept())
     state = launched.state
     downloads = Downloads(library: library, connection: connection, cache: cache)
@@ -141,6 +138,14 @@ final class Player: NSObject {
   /// A step back or on by ayah from outside the screens, as the car's buttons, from where the playhead is.
   func stepAyah(by: Int) {
     onMain { self.send(.stepAyah(by: by, ms: self.playhead(at: self.avPlayer.currentTime()) ?? self.position.wrapped["ms"] ?? 0)) }
+  }
+
+  /// Whether a reciter's surah can play now, as the rules ask: with a connection, from its file on the phone, or from
+  /// what the player holds of it.
+  func playable(_ reciter: String, _ surah: Int) -> Bool { Self.playable(library.audio(reciter, surah), connection, held) }
+
+  private static func playable(_ audio: SurahAudio, _ connection: Connection, _ held: Locked<String?>) -> Bool {
+    connection.value.wrapped != .offline || Files.onPhone(audio) != nil || held.wrapped == audio.sha256
   }
 
   /// The surahs of `reciter` that play with no connection.

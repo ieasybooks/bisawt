@@ -1,41 +1,103 @@
 import CarPlay
 
-/// CarPlay's screen: the playing reciter's surahs, and Now Playing with a step back and on by ayah beside next and
-/// previous by surah (NowPlaying.swift). CarPlay starts the app in this scene alone when the phone's app isn't
-/// open, and only the phone's scene starts React Native (Expo's SceneDelegate), so this talks to the player itself,
-/// which it starts if nothing has. Info.plist names it (plugin/carplay.ts).
+/// CarPlay's screens: three tabs, Recent, the surahs in groups and the reciters, each a list of the rows Core/Car.swift
+/// makes, and Now Playing with a step back and on by ayah beside next and previous by surah (NowPlaying.swift).
+/// CarPlay starts the app in this scene alone when the phone's app isn't open, and only the phone's scene starts React
+/// Native, so this talks to the player itself, which it starts if nothing has. Info.plist names it (plugin/carplay.ts).
 @objc(BisawtCarPlayScene)
 final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
   private var interface: CPInterfaceController?
+  private var stopListening: (() -> Void)?
+
+  /// What a template lists, kept as its userInfo: the list's id, and the sections it shows, so a change they don't show
+  /// leaves it alone.
+  private final class Listed {
+    let id: String
+    var sections: [CarSection]?
+    init(_ id: String) { self.id = id }
+  }
 
   func templateApplicationScene(_ scene: CPTemplateApplicationScene, didConnect interface: CPInterfaceController) {
     log.info("CarPlay connected")
     self.interface = interface
-    interface.setRootTemplate(surahs(), animated: false, completion: nil)
+    let tabs = [CarLists.recent, CarLists.surahs, CarLists.reciters].map { list($0) }
+    interface.setRootTemplate(CPTabBarTemplate(templates: tabs), animated: false, completion: nil)
     CPNowPlayingTemplate.shared.updateNowPlayingButtons([step(-1, "gobackward"), step(1, "goforward")])
+    // Recent, the places, the reciter in hand, the favourites, the language and what can play now all change rows.
+    stopListening = Player.shared.listen { [weak self] _ in self?.refresh() }
   }
 
   func templateApplicationScene(_ scene: CPTemplateApplicationScene, didDisconnectInterfaceController interface: CPInterfaceController) {
     log.info("CarPlay disconnected")
+    stopListening?()
+    stopListening = nil
     self.interface = nil
   }
 
-  /// The playing reciter's surahs, as many as CarPlay lists, in the app's language. A surah picked plays from its
-  /// place and opens Now Playing.
-  private func surahs() -> CPListTemplate {
+  /// The list `id` names, as a template that knows it; a tab, under its icon, or a group, under its title.
+  private func list(_ id: String, title: String? = nil) -> CPListTemplate {
+    let template = CPListTemplate(title: title, sections: [])
+    template.userInfo = Listed(id)
+    if let icon = Self.icons[id] { template.tabImage = UIImage(systemName: icon) }
+    show(template, shelf())
+    return template
+  }
+
+  private static let icons = [CarLists.recent: "clock", CarLists.surahs: "list.bullet", CarLists.reciters: "person.2"]
+
+  private func shelf() -> Shelf {
     let player = Player.shared
-    let english = player.language.english
-    let reciter = player.library.reciter(player.state.reciter)!
-    let items = player.library.surahs.prefix(CPListTemplate.maximumItemCount).enumerated().map { index, surah in
-      let item = CPListItem(text: english ? surah.en : surah.ar, detailText: nil)
+    return Shelf(
+      english: player.language.english, state: player.state, favourites: player.favourites.list.wrapped,
+      reciters: player.library.reciters, surahs: player.library.surahs, playable: player.playable)
+  }
+
+  /// Shows a template's list again where its rows changed, and a tab's title, which the root's rows give. Says whether
+  /// the tab's title changed.
+  @discardableResult
+  private func show(_ template: CPListTemplate, _ shelf: Shelf) -> Bool {
+    guard let listed = template.userInfo as? Listed else { return false }
+    let tab = Self.icons[listed.id] == nil ? nil : carList(CarLists.root, shelf)?.flatMap(\.rows).first { $0.id == listed.id }?.title
+    let retitled = tab != nil && template.tabTitle != tab
+    if retitled { template.tabTitle = tab }
+    let sections = carList(listed.id, shelf) ?? []
+    guard listed.sections != sections else { return retitled }
+    listed.sections = sections
+    template.updateSections(sections.map { section in CPListSection(items: section.rows.map(item), header: section.title, sectionIndexTitle: nil) })
+    return retitled
+  }
+
+  private func refresh() {
+    guard let interface else { return }
+    let shelf = shelf()
+    if let bar = interface.rootTemplate as? CPTabBarTemplate {
+      // The tab bar shows a tab's new title, after a change of language, only once it's given its tabs again.
+      let retitled = bar.templates.compactMap { $0 as? CPListTemplate }.map { show($0, shelf) }.contains(true)
+      if retitled { bar.updateTemplates(bar.templates) }
+    }
+    for case let template as CPListTemplate in interface.templates { show(template, shelf) }
+  }
+
+  /// A row: a group opens its surahs; a surah plays in its voice, from its place, and opens Now Playing.
+  private func item(_ row: CarRow) -> CPListItem {
+    let item = CPListItem(text: row.title, detailText: row.detail)
+    item.isEnabled = row.enabled
+    item.isPlaying = row.current
+    if let plays = row.plays {
       item.handler = { [weak self] _, done in
-        player.send(.playSurah(surah: index + 1, now: now()))
+        Player.shared.send(.playSurah(surah: plays.surah, reciter: plays.reciter, now: now()))
         self?.interface?.pushTemplate(CPNowPlayingTemplate.shared, animated: true, completion: nil)
         done()
       }
-      return item
+    } else {
+      item.accessoryType = .disclosureIndicator
+      item.handler = { [weak self] _, done in
+        guard let self else { return done() }
+        interface?.pushTemplate(list(row.id, title: row.title), animated: true, completion: nil)
+        done()
+      }
     }
-    return CPListTemplate(title: english ? reciter.name.en : reciter.name.ar, sections: [CPListSection(items: items)])
+    return item
   }
 
   /// A button that steps back or on by ayah from where the player is.
