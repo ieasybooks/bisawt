@@ -1,7 +1,8 @@
 // What the app's Android project carries of its own, beside what the player
 // module's plugin gives it (modules/bisawt-player/plugin): its launcher icon,
-// and a new text size taken in place. app.config.ts applies it.
-import { AndroidConfig, withAndroidManifest, withDangerousMod, type ConfigPlugin } from "expo/config-plugins";
+// a new text size taken in place, and the release builds' signing key.
+// app.config.ts applies it.
+import { AndroidConfig, withAndroidManifest, withAppBuildGradle, withDangerousMod, type ConfigPlugin } from "expo/config-plugins";
 import { cpSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 
@@ -37,6 +38,43 @@ const withTextSize: ConfigPlugin = (config) =>
     return config;
   });
 
-const withAndroid: ConfigPlugin = (config) => withIcons(withTextSize(config));
+/**
+ * Release builds sign with the upload key the ieasybooks apps share, as Shawared's do, when ANDROID_UPLOAD_KEYSTORE_FILE
+ * names it: the release workflow gives them the vault's ANDROID_UPLOAD_KEYSTORE (a PKCS12 keystore, alias upload, its
+ * password in ANDROID_UPLOAD_KEYSTORE_PASSWORD). Without it they keep Expo's debug signing, which no store takes. Google
+ * Play signs the upload again with the app's own key; AppGallery takes the APK as this key signed it.
+ */
+const withReleaseSigning: ConfigPlugin = (config) =>
+  withAppBuildGradle(config, (config) => {
+    config.modResults.contents = addReleaseSigning(config.modResults.contents);
+    return config;
+  });
+
+const RELEASE_SIGNING_CONFIG = `
+        release {
+            if (System.getenv("ANDROID_UPLOAD_KEYSTORE_FILE")) {
+                storeFile file(System.getenv("ANDROID_UPLOAD_KEYSTORE_FILE"))
+                storeType "pkcs12"
+                storePassword System.getenv("ANDROID_UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias "upload"
+                keyPassword System.getenv("ANDROID_UPLOAD_KEYSTORE_PASSWORD")
+            }
+        }`;
+
+const RELEASE_SIGNING = 'signingConfig System.getenv("ANDROID_UPLOAD_KEYSTORE_FILE") ? signingConfigs.release : signingConfigs.debug';
+
+/** Expo's android/app/build.gradle with the release signing config, which its release build type takes when the key is given. */
+export function addReleaseSigning(gradle: string): string {
+  if (gradle.includes("ANDROID_UPLOAD_KEYSTORE_FILE")) return gradle;
+  const signingConfigs = gradle.match(/\n    signingConfigs \{\n/);
+  // The release build type, up to its first signingConfig line.
+  const releaseBuildType = gradle.match(/(\n    buildTypes \{[\s\S]*?\n        release \{[\s\S]*?)signingConfig signingConfigs\.debug/);
+  if (!signingConfigs || !releaseBuildType)
+    throw new Error("withReleaseSigning: android/app/build.gradle no longer has Expo's signingConfigs and release build type");
+  const withConfig = gradle.replace(signingConfigs[0], `${signingConfigs[0].slice(0, -1)}${RELEASE_SIGNING_CONFIG}\n`);
+  return withConfig.replace(releaseBuildType[0], `${releaseBuildType[1]}${RELEASE_SIGNING}`);
+}
+
+const withAndroid: ConfigPlugin = (config) => withIcons(withTextSize(withReleaseSigning(config)));
 
 export default withAndroid;
