@@ -22,7 +22,7 @@
 import { parseCatalog } from "@bisawt/catalog";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SITE } from "../apps/app/src/paths";
+import { SITE } from "../apps/app/src/site";
 import { AUDIO_BASE } from "../apps/app/src/player/config";
 import { IMMUTABLE, REVALIDATE, shellPath } from "../apps/app/worker/site";
 import { CATALOG_FILE } from "./catalog/paths.ts";

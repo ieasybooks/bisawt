@@ -11,7 +11,8 @@ import qrcode from "qrcode-generator";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LANGS, type Lang } from "../apps/app/src/i18n";
-import { paths, SITE } from "../apps/app/src/paths";
+import { paths } from "../apps/app/src/paths";
+import { SITE } from "../apps/app/src/site";
 import { STATIC_SKY } from "../apps/app/src/theme/sky";
 import { REPO } from "./catalog/paths.ts";
 

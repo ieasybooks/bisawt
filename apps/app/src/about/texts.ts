@@ -2,7 +2,7 @@
 // sections, ending with links to the other three. The stores link Support and
 // Privacy. The Arabic is the approved mocks'.
 import type { Lang } from "../i18n";
-import { SITE } from "../paths";
+import { SITE } from "../site";
 
 /** Where listeners write to us: support, mistakes in a text or a timing, privacy requests. */
 const CONTACT = "easybooksdev@gmail.com";

@@ -2,7 +2,8 @@ import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html
 import type { ReactNode } from "react";
 import { LANGS, t } from "../i18n";
 import { ICONS } from "../pages";
-import { paths, SITE } from "../paths";
+import { paths } from "../paths";
+import { SITE } from "../site";
 import { APP_STORE_ID, appBanner, LISTED, smartBannerArgument, storeRedirect, type BarTexts } from "../stores/stores";
 import { rgb, STATIC_SKY } from "../theme/sky";
 import { WIDE } from "../ui/viewport";

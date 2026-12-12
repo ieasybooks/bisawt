@@ -3,8 +3,6 @@
 import { SURAHS } from "@bisawt/catalog";
 import { isLang, type Lang } from "./i18n";
 
-export { SITE } from "./site";
-
 /** A surah's part of an address, from its English name: al-kahf, ali-imran. */
 export const surahSlug = (surah: number) =>
   SURAHS[surah - 1]!.en.toLowerCase()

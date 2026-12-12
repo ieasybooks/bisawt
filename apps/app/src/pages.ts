@@ -6,7 +6,8 @@
 import { ReciterInfo, SURAHS } from "@bisawt/catalog";
 import { PAGES, TEXTS, type PageName } from "./about/texts";
 import { isLang, t, type Lang } from "./i18n";
-import { paths, SITE, surahOfSlug, surahSlug } from "./paths";
+import { paths, surahOfSlug, surahSlug } from "./paths";
+import { SITE } from "./site";
 
 export type WebPage =
   | { kind: "listen"; lang: Lang }

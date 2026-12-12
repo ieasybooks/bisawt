@@ -1,5 +1,5 @@
 // The site's links open the apps at the same page (docs/web-deployment.md#app-links): iOS's associated domain
-// and Android's verified filter, for the site's host (SITE in src/paths.ts) and the paths Apple's file under
+// and Android's verified filter, for the site's host (SITE in src/site.ts) and the paths Apple's file under
 // public/.well-known claims. Expo Router routes the link by its path, as it does a bisawt:// one. app.config.ts
 // applies it.
 import type { ConfigPlugin } from "expo/config-plugins";
