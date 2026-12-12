@@ -33,10 +33,15 @@ function Root() {
   useKeptPage(usePathname());
   useEffect(() => {
     if (!web) return;
-    document.documentElement.lang = lang;
-    document.documentElement.dir = dir;
+    const root = document.documentElement;
+    root.lang = lang;
+    root.dir = dir;
     document.body.style.backgroundColor = palette.h;
-  }, [lang, dir, palette.h]);
+    // The app bar above the page on phones' browsers takes the page's sky at its top (app/+html.tsx).
+    root.style.setProperty("--sky-top", palette.t);
+    root.style.setProperty("--ink", palette.ink);
+    root.style.setProperty("--sep", palette.sep);
+  }, [lang, dir, palette.h, palette.t, palette.ink, palette.sep]);
   return (
     <Dir
       dir={dir}

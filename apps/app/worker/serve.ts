@@ -9,6 +9,9 @@
 // - A surah's address for a reciter the build doesn't list gets the surah's
 //   page, kept out of search: the catalog in our storage can list reciters
 //   before the site is deployed again, and the page waits for it.
+// - The app page (/ar/app, /en/app), which sends a phone on to its store, is
+//   a page only once a store lists the apps (src/stores/stores.ts), and /app,
+//   the address to share for them, goes to it.
 // - An unknown surah or ayah, or any other address, gets the not-found page
 //   in its language, as a 404; the bare domain goes to the listen page. An
 //   address that names no language is in the one the listener chose, which a
@@ -23,7 +26,8 @@ import { DOCUMENT_START, missingPath, REVALIDATE, shellPath, SITE_FILE, type She
 /** Workers' static assets, apps/app/dist. */
 export type Assets = { fetch(request: Request | string): Promise<Response> };
 
-const shellOf = (page: WebPage): Shell => (page.kind === "listen" ? "listen" : page.kind === "text" ? page.name : "surah");
+const shellOf = (page: WebPage): Shell =>
+  page.kind === "text" ? page.name : page.kind === "listen" || page.kind === "app" ? page.kind : "surah";
 
 /** A page the export rendered, in its language and direction, with `head` written in. */
 export function withHead(html: string, lang: Lang, head: string): string {
@@ -84,7 +88,15 @@ export function serve(assets: Assets) {
       });
     }
     const known = JSON.parse(await read(url, SITE_FILE)) as Site;
-    const page = pageAt(url.pathname, known.reciters);
+    const offersApp = known.stores.length > 0;
+    if (url.pathname === "/app" && offersApp) {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: paths.app(chosen) + url.search, Vary: "Cookie", "Cache-Control": REVALIDATE },
+      });
+    }
+    const found = pageAt(url.pathname, known.reciters);
+    const page = found && "kind" in found && found.kind === "app" && !offersApp ? null : found;
     if (page && "redirect" in page) {
       return new Response(null, { status: 308, headers: { Location: page.redirect + url.search, "Cache-Control": REVALIDATE } });
     }

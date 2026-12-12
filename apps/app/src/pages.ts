@@ -11,6 +11,8 @@ import { paths, SITE, surahOfSlug, surahSlug } from "./paths";
 export type WebPage =
   | { kind: "listen"; lang: Lang }
   | { kind: "text"; lang: Lang; name: PageName }
+  /** The apps in their stores (stores/AppPage.web.tsx), which the site serves only once a store lists them. */
+  | { kind: "app"; lang: Lang }
   /** A surah's ayat in a reciter's voice, from `ayah` when a link names one. */
   | { kind: "surah"; lang: Lang; reciter: ReciterInfo; surah: number; ayah: number | null };
 
@@ -31,6 +33,7 @@ export function pageAt(
   if (!isLang(lang)) return null;
   if (rest.length === 0) return { kind: "listen", lang };
   if (rest.length === 1) {
+    if (rest[0] === "app") return { kind: "app", lang };
     const name = PAGES.find((page) => page === rest[0]);
     return name ? { kind: "text", lang, name } : null;
   }
@@ -53,6 +56,7 @@ export function pageAt(
 function pathOf(page: WebPage, lang = page.lang): string {
   if (page.kind === "listen") return paths.listen(lang);
   if (page.kind === "text") return paths[page.name](lang);
+  if (page.kind === "app") return paths.app(lang);
   return paths.surah(lang, page.reciter.id, page.surah, page.ayah ?? undefined);
 }
 
@@ -62,6 +66,7 @@ export function titleOf(page: WebPage): string {
   const app = t(lang, "appName");
   if (page.kind === "listen") return `${app} · ${t(lang, "tagline")}`;
   if (page.kind === "text") return `${TEXTS[page.name][lang].title} · ${app}`;
+  if (page.kind === "app") return t(lang, "appTitle");
   const surah = SURAHS[page.surah - 1]![lang];
   const named = page.ayah === null ? surah : t(lang, "ayahOfSurah", { surah, n: page.ayah });
   return [named, page.reciter.name[lang], app].join(" · ");
@@ -74,6 +79,7 @@ function descriptionOf(page: WebPage): string {
   const { lang } = page;
   if (page.kind === "listen") return t(lang, "siteDescription");
   if (page.kind === "text") return TEXTS[page.name][lang].description;
+  if (page.kind === "app") return t(lang, "appLead");
   const vars = {
     surah: SURAHS[page.surah - 1]![lang],
     reciter: page.reciter.name[lang],
@@ -99,7 +105,8 @@ const link = (attributes: string, href: string) => `<link ${attributes} href="${
  * The tags a page's head carries: its title and description; its canonical address and its address in each
  * language, in Arabic and English, Arabic being the one for other languages, as it's the app's own; and its Open
  * Graph card, with the surah's picture on a surah's page. An ayah's page is its surah's, so it names the surah's
- * address as canonical, and the ayah's as the one shared.
+ * address as canonical, and the ayah's as the one shared. The app page, which sends phones on to the stores, stays
+ * out of search.
  */
 export function headTags(page: WebPage): string {
   const { lang } = page;
@@ -129,6 +136,7 @@ export function headTags(page: WebPage): string {
       meta("property", "og:image:alt", SURAHS[page.surah - 1]!.ar),
     );
   }
+  if (page.kind === "app") tags.push(meta("name", "robots", "noindex"));
   tags.push(meta("name", "twitter:card", "summary"));
   return tags.join("");
 }

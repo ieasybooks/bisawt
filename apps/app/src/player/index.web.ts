@@ -8,6 +8,7 @@ import { createWebPlayer, recordingsOf, type Source, type WebPlayer } from "@bis
 import Constants from "expo-constants";
 import { useSyncExternalStore } from "react";
 import type { Player, Position } from "./api";
+import { OPEN_APP_EVENT } from "../stores/stores";
 import { AUDIO_BASE } from "./config";
 
 const SAVED = "bisawt.player";
@@ -82,7 +83,11 @@ const player: WebPlayer | null = browser
       },
     )
   : null;
-if (player) void refresh();
+if (player) {
+  void refresh();
+  // Leaving for the app from the site's app bar (app/+html.tsx) pauses the page, so the two don't play at once.
+  window.addEventListener(OPEN_APP_EVENT, () => player.state.playing && player.send({ type: "toggle", now: Date.now() }));
+}
 
 /** The MD5 of the catalog this build ships (app.config.ts). */
 const SHIPPED_MD5: unknown = Constants.expoConfig?.extra?.catalogMd5;

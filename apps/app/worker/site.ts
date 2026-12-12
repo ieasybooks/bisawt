@@ -4,6 +4,7 @@
 import type { ReciterInfo } from "@bisawt/catalog";
 import type { PageName } from "../src/about/texts";
 import type { Lang } from "../src/i18n";
+import type { Store } from "../src/stores/stores";
 
 /** Where the release keeps what only the Worker reads, which no address serves as it is (wrangler.jsonc's run_worker_first). */
 export const WORKER_DIR = "_worker";
@@ -16,14 +17,16 @@ export type Site = {
   scripts: string[];
   /** Where the app plays recitations and refreshes its catalog from. */
   audio: string;
+  /** The stores that list the apps (src/stores/stores.ts): the app page is served only once one does. */
+  stores: Store[];
 };
 export const SITE_FILE = `/${WORKER_DIR}/site.json`;
 
 /** How every page the export renders starts (app/+html.tsx); the Worker writes a page's head right after, ahead of its styles. */
 export const DOCUMENT_START = '<!DOCTYPE html><html><head><meta charSet="utf-8"/>';
 
-/** The pages the export renders that the Worker serves, in each language: the listen page, a surah's, and each text page. */
-export type Shell = "listen" | "surah" | PageName;
+/** The pages the export renders that the Worker serves, in each language: the listen page, a surah's, each text page, and the app page. */
+export type Shell = "listen" | "surah" | PageName | "app";
 export const shellPath = (lang: Lang, shell: Shell) => `/${WORKER_DIR}/${lang}/${shell}.html`;
 /** The page for an address that names none, in each language. */
 export const missingPath = (lang: Lang) => `/${WORKER_DIR}/${lang}/404.html`;

@@ -26,6 +26,8 @@ export const paths = {
   support: (lang: Lang) => `/${lang}/support`,
   privacy: (lang: Lang) => `/${lang}/privacy`,
   terms: (lang: Lang) => `/${lang}/terms`,
+  /** The page that leads to the apps in their stores, once one lists them (stores/stores.ts). */
+  app: (lang: Lang) => `/${lang}/app`,
 };
 
 /** The language an address names, if it names one. */

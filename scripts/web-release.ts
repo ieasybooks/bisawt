@@ -3,7 +3,8 @@
 // after Expo's export; it changes no file whose name carries its hash.
 //
 // - The pages the Worker serves, moved under _worker/, which no address serves
-//   as it is: each language's listen page, text pages and surah page. Every
+//   as it is: each language's listen page, text pages, surah page and app
+//   page. Every
 //   surah's page renders the same (docs/web-deployment.md), and so does an
 //   ayah's, which it checks, since the Worker serves both from one. Expo's
 //   other copies, under group names and for the routes' own names, go.
@@ -12,7 +13,9 @@
 //   surah's.
 // - _worker/site.json: the catalog's reciters, which say which addresses are
 //   pages, the pages' inline scripts by hash for the Content-Security-Policy,
-//   and the audio address the app was built with.
+//   the audio address the app was built with, and the stores that list the
+//   apps, without which there is no app page. It fails if the build has the
+//   stores' stand-in IDs, which are the browser checks' (src/stores/stores.ts).
 // - The surahs' pictures, under surahs/, for link previews.
 // - sitemap.xml, every page in both languages, and robots.txt.
 // - Asset addresses. Cloudflare answers an address with @ or + with a redirect
@@ -40,6 +43,7 @@ import { dirOf, LANGS, t, type Lang } from "../apps/app/src/i18n";
 import { iconTags, missingTags, surahPicture } from "../apps/app/src/pages";
 import { paths, SITE } from "../apps/app/src/paths";
 import { AUDIO_BASE } from "../apps/app/src/player/config";
+import { LISTED, STAND_IN } from "../apps/app/src/stores/stores";
 import { gradientOf, STATIC_SKY, STOPS } from "../apps/app/src/theme/sky";
 import {
   DOCUMENT_START,
@@ -81,6 +85,7 @@ const exportedPages = (lang: Lang): [from: string, shell: Shell][] => [
   [`${lang}/index.html`, "listen"],
   ...PAGES.map((name): [string, Shell] => [`${lang}/${name}.html`, name]),
   [`${lang}/[reciter]/[surah].html`, "surah"],
+  [`${lang}/app.html`, "app"],
 ];
 
 /** Moves the pages the Worker serves under _worker/, and removes every other page Expo wrote. */
@@ -218,6 +223,8 @@ export function limitProblems(dist: string): string[] {
 if (import.meta.main) {
   if (!existsSync(join(DIST, "_expo"))) throw new Error(`${DIST} isn't a web export: run bun run web:build`);
   if (existsSync(join(DIST, WORKER_DIR))) throw new Error(`${DIST} is finished already: run bun run web:build`);
+  if (STAND_IN)
+    throw new Error("the release never offers the apps from stand-in store IDs: build it without EXPO_PUBLIC_BISAWT_STAND_IN_STORES");
   const encoded = encodedAssetAddresses(DIST);
   if (encoded.length) {
     throw new Error(
@@ -228,7 +235,7 @@ if (import.meta.main) {
   const shells = LANGS.flatMap((lang) => exportedPages(lang).map(([, shell]) => read(join(DIST, shellPath(lang, shell)))));
   for (const lang of LANGS) write(join(DIST, missingPath(lang)), missingPage(lang));
   const reciters = parseCatalog(JSON.parse(read(CATALOG_FILE))).reciters.map((reciter) => ReciterInfo.parse(reciter));
-  const site: Site = { reciters, scripts: inlineScripts(shells), audio: new URL(AUDIO_BASE).origin };
+  const site: Site = { reciters, scripts: inlineScripts(shells), audio: new URL(AUDIO_BASE).origin, stores: [...LISTED] };
   write(join(DIST, SITE_FILE), JSON.stringify(site));
   SURAHS.forEach((_, i) => {
     const picture = surahPicture(i + 1);

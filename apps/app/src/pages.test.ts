@@ -18,6 +18,7 @@ test("every address of the app is a page", () => {
   expect(at("/en/privacy")).toEqual({ kind: "text", lang: "en", name: "privacy" });
   expect(at("/en/alafasy/al-kahf")).toEqual({ kind: "surah", lang: "en", reciter: alafasy, surah: 18, ayah: null });
   expect(at("/ar/muaiqly/al-baqarah/286")).toEqual({ kind: "surah", lang: "ar", reciter: muaiqly, surah: 2, ayah: 286 });
+  expect(at("/en/app")).toEqual({ kind: "app", lang: "en" });
 });
 
 test("an unknown reciter, surah or ayah is no page, nor is any other address", () => {
@@ -90,6 +91,15 @@ test("the other pages have no picture, and a missing one keeps out of search", (
   );
   expect(attribute(head, 'property="og:image"')).toBeUndefined();
   expect(missingTags("ar")).toBe('<title>لم نجد هذه الصفحة · بصوت</title><meta name="robots" content="noindex"/>');
+});
+
+test("the app page names the apps and keeps out of search: it only sends phones on to their stores", () => {
+  const head = headTags(at("/ar/app") as never);
+  expect(head).toContain("<title>تطبيق بصوت</title>");
+  expect(attribute(head, 'name="description"')).toBe("تستمر التلاوة في تطبيق بصوت والشاشة مقفلة، وتسمع فيه ما نزّلته دون اتصال.");
+  expect(attribute(head, 'name="robots"')).toBe("noindex");
+  expect(attribute(head, "canonical", "href")).toBe("https://bisawt.ieasybooks.com/ar/app");
+  expect(attribute(headTags(at("/en/about") as never), 'name="robots"')).toBeUndefined();
 });
 
 test("a head's words can't break out of their tags", () => {

@@ -29,6 +29,7 @@ const pagesIn = (lang: string, surah = page(`${lang} surah`)) => ({
   [`${lang}/[reciter]/[surah].html`]: surah,
   [`${lang}/[reciter]/[surah]/[ayah].html`]: page(`${lang} surah`),
   [`${lang}/(listen)/[reciter]/[surah].html`]: surah,
+  [`${lang}/app.html`]: page(`${lang} app`),
 });
 
 const all = (dir: string): string[] =>
@@ -50,7 +51,7 @@ test("keeps each language's pages for the Worker, and no other page", () => {
   expect(all(dist)).toEqual([
     "_expo/static/js/web/entry.js",
     ...["ar", "en"].flatMap((lang) =>
-      ["about", "listen", "privacy", "support", "surah", "terms"].map((name) => `_worker/${lang}/${name}.html`),
+      ["about", "app", "listen", "privacy", "support", "surah", "terms"].map((name) => `_worker/${lang}/${name}.html`),
     ),
   ]);
   expect(readFileSync(join(dist, "_worker/en/surah.html"), "utf8")).toBe(page("en surah"));

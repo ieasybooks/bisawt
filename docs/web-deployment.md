@@ -13,6 +13,8 @@ bisawt.ieasybooks.com is the Expo app's web export, served by the `bisawt-web` W
 | `/` | to the listen page in the language the listener chose in the ⋯ sheet, which a cookie keeps, or Arabic | 302 |
 | a trailing slash, a surah by its number (`/en/alafasy/18`) | to the page's own address | 308 |
 | `/ar/<reciter>/<surah>` for a reciter the site doesn't list yet | the surah's page, its head naming the surah and kept out of search | 200 |
+| `/ar/app`, `/en/app`, once a store lists the apps | the apps in their stores, kept out of search; a phone goes on to its store ([the apps on phones](#the-apps-on-phones)) | 200 |
+| `/app`, once a store lists the apps | to the app page in the language chosen, or Arabic | 302 |
 | `/.well-known/apple-app-site-association`, `/.well-known/assetlinks.json` | the files that let the apps open the site's links, as JSON ([app links](#app-links)) | 200 |
 | an unknown surah or ayah, or anything else | the not-found page, in the address's language, or the one chosen, or Arabic | 404 |
 
@@ -32,7 +34,7 @@ Links to the site open the apps at the same page, as iOS universal links and And
 
 - `apps/app/public/.well-known/apple-app-site-association` and `assetlinks.json`, which the export copies as they are. The release serves Apple's, which has no extension, as JSON (`_headers`). Apple and Google fetch both from the site's host without following redirects; `tests/hosting.spec.ts` and `scripts/check-live.ts` check that they answer that way.
 - `apps/app/plugins/links.ts` gives iOS the associated domain `applinks:<SITE's host>` and Android a verified filter (`autoVerify`) for SITE's host and the paths Apple's file claims, so the paths are written once, in Apple's file.
-- The paths are the pages the apps have: the bare domain (which opens the listen page), the listen page, a surah and an ayah, in Arabic and English (`/`, `/ar`, `/ar/*/*`, `/ar/*/*/*` and the `/en` twins). About, privacy, terms and support stay on the web, as the stores link them. `scripts/app-links.test.ts` keeps Apple's file in step with the routes: a new route fails it until it's claimed or listed as web-only.
+- The paths are the pages the apps have: the bare domain (which opens the listen page), the listen page, a surah and an ayah, in Arabic and English (`/`, `/ar`, `/ar/*/*`, `/ar/*/*/*` and the `/en` twins). About, privacy, terms and support stay on the web, as the stores link them, and so does the app page, which leads to the stores. `scripts/app-links.test.ts` keeps Apple's file in step with the routes: a new route fails it until it's claimed or listed as web-only.
 - Apple's file names the app as `KJ597HLVMB.com.bisawt.app` (the team and the bundle ID, `app.json`). The App ID needs the Associated Domains capability ([releasing.md](releasing.md)): the App Store build, and the owner's iPhone builds, carry the domain.
 - `assetlinks.json` names the keys that sign the copies the stores serve: the upload key the ieasybooks apps share (`9D:E6:FD…`), which signs the APK AppGallery serves, as in Shawared. Google Play's app signing key, which signs what Play installs, exists only once the Play app does: add its SHA-256 (Play Console, Test and release › App integrity › App signing) to `sha256_cert_fingerprints` then, or links won't open the app installed from Play.
 
@@ -45,7 +47,20 @@ To try a link on Android before the site serves the files, approve the domain fo
 `SITE` in `apps/app/src/site.ts` names the host for both, so the move is that line, and then:
 
 - bisawt.com serves the same two files (they move with the Worker), and Apple's CDN and Google fetch them there;
-- an app update, since the associated domain and Android's filter are built into each version: versions before it open only bisawt.ieasybooks.com's links, so keep that host serving the files, or redirecting everything but them, until few listeners run those versions.
+- an app update, since the associated domain and Android's filter are built into each version: versions before it open only bisawt.ieasybooks.com's links, so keep that host serving the files, or redirecting everything but them, until few listeners run those versions;
+- the QR codes of the app page are drawn again (`bun scripts/store-qr.ts`, which `scripts/store-qr.test.ts` asks for).
+
+## The apps on phones
+
+The site offers the apps on phones as Shawared's does (`apps/app/src/app/+html.tsx`, `apps/app/src/stores/stores.ts`):
+
+- Safari on iPhones and iPads gets Apple's own banner (`apple-itunes-app`), which opens the app at the page, or offers it from the App Store.
+- Other phones' browsers get the app bar above the page, drawn before the app's scripts run, with `#root` moved down to make room: the app's icon, one line («استمع في تطبيق بصوت», "Listen in the Bisawt app"), Open and ×, on the page's sky at its top and in its ink, which the app hands the bar as the sky changes. Android's browsers open the app at the same page through its `bisawt://` address, with Google Play as the fallback; apps' browsers on Android and other iOS browsers go to the store page, Huawei phones to AppGallery's. Computers, HarmonyOS NEXT and installed web apps get no bar, and neither does the app page. Open pauses the player; × hides the bar for the visit.
+- `/app` (the address to share for the apps) goes to `/ar/app` or `/en/app`, whose head sends a phone on to its store before the app's scripts run: iPhones and iPads to the App Store, Huawei's browser and apps' web views on Huawei phones to AppGallery, other Android phones to Google Play. A computer, or a phone whose store isn't known, gets the page: the stores' own badges, and on wide windows a QR code of the page (`scripts/store-qr.ts`). The page stays out of the sitemap and search; the apps' route opens the listen page.
+
+The stores' IDs are in one place, `IDS` in `apps/app/src/stores/stores.ts`: App Store Connect's Apple ID for the app, Google Play's package name (`com.bisawt.app`, once the Play app is live) and AppGallery Connect's app ID. A store without one is offered nowhere, and with none, as today, there is no banner, no bar, and no app page: `/app` is a 404. Set each when its store lists the app, and the next deploy offers it.
+
+The browser checks of the bar and the page (`tests/app-banner.spec.ts`, `tests/app.spec.ts`) run against a dev server with stand-in IDs, `EXPO_PUBLIC_BISAWT_STAND_IN_STORES=1`, which `playwright.config.ts` sets on the server it starts; give it to a server you start for `BASE_URL`. The release refuses them.
 
 ## Builds
 
@@ -64,7 +79,7 @@ Expo names the files of packages under `node_modules/.bun` by folders with `@` a
 
 - The pages the Worker serves, under `_worker/`, which no address serves as it is (`run_worker_first`): each language's listen page, text pages and surah page. Expo's other copies, under group names and for the routes' own names, go.
 - The not-found page in each language.
-- `_worker/site.json`: the catalog's reciters (which addresses are pages), the pages' inline scripts by their hashes for the Content-Security-Policy, and the origin of the audio address the app was built with.
+- `_worker/site.json`: the catalog's reciters (which addresses are pages), the pages' inline scripts by their hashes for the Content-Security-Policy, the origin of the audio address the app was built with, and the stores that list the apps (none: no app page). It fails on a build with the stores' stand-in IDs.
 - The surahs' pictures, `sitemap.xml` (every page in both languages, 12,550 addresses with 55 reciters) and `robots.txt`.
 - `_headers`: files whose names carry their content's hash (`_expo/static`, `assets`) are cached for a year as immutable; it fails if one has no hash. Apple's app-links file, which has no extension, is served as JSON. Everything else, pages included, is revalidated on each visit (`public, max-age=0, must-revalidate`), so a deploy shows at once. A missing file reaches the Worker, which answers with the not-found page, so the rule never marks a 404 immutable.
 - It fails if the export doesn't fit Workers' static assets: 20,000 files (the Free plan's limit), 25 MiB each (300 files today; Skia's WebAssembly, 7.7 MiB, is the largest).

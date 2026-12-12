@@ -7,25 +7,28 @@ const site: Site = {
   reciters: [{ id: "alafasy", name: { ar: "مشاري العفاسي", en: "Mishary Alafasy" }, style: "murattal" }],
   scripts: ["sha256-abc="],
   audio: "https://audio.example",
+  stores: [],
 };
 const page = (name: string) => `${DOCUMENT_START}<style></style></head><body>${name}</body></html>`;
 const files: Record<string, string> = {
-  "/_worker/site.json": JSON.stringify(site),
   "/_worker/ar/listen.html": page("ar listen"),
   "/_worker/en/listen.html": page("en listen"),
   "/_worker/ar/surah.html": page("ar surah"),
   "/_worker/en/surah.html": page("en surah"),
   "/_worker/en/about.html": page("en about"),
+  "/_worker/ar/app.html": page("ar app"),
+  "/_worker/en/app.html": page("en app"),
   "/_worker/ar/404.html": "ar missing",
   "/_worker/en/404.html": "en missing",
 };
 
-function worker() {
+function worker(known: Site = site) {
   const asked: string[] = [];
   const respond = serve({
     async fetch(request) {
       const path = new URL(typeof request === "string" ? request : request.url).pathname;
       asked.push(path);
+      if (path === "/_worker/site.json") return new Response(JSON.stringify(known));
       return path in files ? new Response(files[path]) : new Response(null, { status: 404 });
     },
   });
@@ -84,6 +87,29 @@ test("the bare domain goes to the listen page in the language chosen, or Arabic;
   // A trailing slash's redirect never leaves the site.
   for (const path of ["//elsewhere.example/", "///elsewhere.example/", "/\\elsewhere.example/"]) {
     expect((await get(path)).headers.get("location"), path).toBe("/elsewhere.example");
+  }
+});
+
+test("once a store lists the apps, the app page is a page kept out of search, and /app goes to it in the language chosen", async () => {
+  const { get } = worker({ ...site, stores: ["googlePlay"] });
+  const page = await get("/en/app");
+  expect(page.status).toBe(200);
+  const html = await page.text();
+  expect(html).toContain("<title>The Bisawt app</title>");
+  expect(html).toContain('<meta name="robots" content="noindex"/>');
+  expect(html).toContain("en app");
+  expect(await (await get("/ar/app")).text()).toContain("<title>تطبيق بصوت</title>");
+  const share = await get("/app?from=x", { headers: { Cookie: "lang=en" } });
+  expect([share.status, share.headers.get("location"), share.headers.get("vary")]).toEqual([302, "/en/app?from=x", "Cookie"]);
+  expect((await get("/app")).headers.get("location")).toBe("/ar/app");
+});
+
+test("until a store lists the apps, neither the app page nor /app is there", async () => {
+  const { get } = worker();
+  for (const path of ["/ar/app", "/en/app", "/app"]) {
+    const response = await get(path, { headers: { Cookie: "lang=en" } });
+    expect(response.status, path).toBe(404);
+    expect(await response.text(), path).toBe(path === "/ar/app" ? "ar missing" : "en missing");
   }
 });
 

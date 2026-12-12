@@ -18,8 +18,8 @@ const assetlinks = JSON.parse(read("public/.well-known/assetlinks.json"));
 /** The upload key the ieasybooks apps share, which signs the APK AppGallery serves (Shawared's assetlinks.json names it too). */
 const UPLOAD_KEY = "9D:E6:FD:8C:3C:3D:93:57:A5:F4:32:DA:EF:B2:49:2C:E8:46:64:45:BB:B3:77:3F:8A:BA:98:0B:8E:11:7B:4A";
 
-// The pages that stay on the web: the four the stores link.
-const WEB_ONLY = LANGS.flatMap((lang) => ["about", "privacy", "support", "terms"].map((page) => `/${lang}/${page}`));
+// The pages that stay on the web: the four the stores link, and the app page, which leads to the stores.
+const WEB_ONLY = LANGS.flatMap((lang) => ["about", "privacy", "support", "terms", "app"].map((page) => `/${lang}/${page}`));
 
 /** The app's routes as Apple's patterns, in each language: groups and index drop out, and any other [param] is "*". */
 function routes(): string[] {

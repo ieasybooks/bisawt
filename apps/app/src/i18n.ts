@@ -87,6 +87,15 @@ const ar = {
   favourited: "أُضيف إلى المفضّلة",
   unfavourited: "أُزيل من المفضّلة",
   confirmRemove: "اضغط مرة أخرى لحذف تنزيل {reciter:gen}",
+  appBar: "استمع في تطبيق بصوت",
+  openApp: "فتح",
+  appTitle: "تطبيق بصوت",
+  appLead: "تستمر التلاوة في تطبيق بصوت والشاشة مقفلة، وتسمع فيه ما نزّلته دون اتصال.",
+  appStoreBadge: "تنزيل تطبيق بصوت من App Store",
+  googlePlayBadge: "تنزيل تطبيق بصوت من Google Play",
+  appGalleryBadge: "تنزيل تطبيق بصوت من HUAWEI AppGallery",
+  appScan: "على حاسوبك؟ امسح الرمز بكاميرا جوالك، فيأخذك إلى متجر تطبيقاته.",
+  appQr: "رمز الاستجابة السريعة (QR) لصفحة تطبيق بصوت",
 } as const;
 
 type StringKey = keyof typeof ar;
@@ -164,6 +173,15 @@ const en: Record<StringKey, string> = {
   favourited: "Added to favourites",
   unfavourited: "Removed from favourites",
   confirmRemove: "Tap again to remove {reciter}'s download",
+  appBar: "Listen in the Bisawt app",
+  openApp: "Open",
+  appTitle: "The Bisawt app",
+  appLead: "The Bisawt app plays on with the screen locked, and plays what you downloaded without a connection.",
+  appStoreBadge: "Download Bisawt on the App Store",
+  googlePlayBadge: "Get Bisawt on Google Play",
+  appGalleryBadge: "Get Bisawt from HUAWEI AppGallery",
+  appScan: "On a computer? Scan the code with your phone's camera to go to its app store.",
+  appQr: "QR code for the Bisawt app page",
 };
 
 const STRINGS: Record<Lang, Record<StringKey, string>> = { ar, en };

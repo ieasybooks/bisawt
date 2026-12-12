@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { AUDIO_BASE } from "../apps/app/src/player/config.ts";
+import { LISTED } from "../apps/app/src/stores/stores.ts";
 import { SITE_FILE, type Site } from "../apps/app/worker/site.ts";
 
 // The release as Cloudflare serves it (playwright.hosting.config.ts): each
@@ -84,6 +85,26 @@ test("Apple's and Android's app-links files answer as they are, as JSON, without
     expect(header(r, "content-type"), file).toMatch(/^application\/json/);
     expect(await r.json(), file).toEqual(JSON.parse(readFileSync(join(DIST, "../public/.well-known", file), "utf8")));
   }
+});
+
+test("until a store lists the apps, nothing points to one: no banner, no bar, no app page", async ({ request }) => {
+  test.skip(LISTED.length > 0, "a store lists the apps");
+  for (const path of ["/ar/alafasy/al-kahf", "/en"]) {
+    const html = await (await request.get(path)).text();
+    for (const offer of ["apple-itunes-app", "app-banner", "apps.apple.com", "play.google.com", "appgallery.huawei.com"])
+      expect(html, `${path}: ${offer}`).not.toContain(offer);
+  }
+  for (const path of ["/app", "/ar/app", "/en/app"]) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
+});
+
+test("once a store lists the apps, /app goes to the app page, which keeps out of search", async ({ request }) => {
+  test.skip(LISTED.length === 0, "no store lists the apps yet");
+  const share = await request.get("/app", { maxRedirects: 0, headers: { Cookie: "lang=en" } });
+  expect([share.status(), header(share, "location")]).toEqual([302, "/en/app"]);
+  const r = await request.get("/en/app");
+  expect(r.status()).toBe(200);
+  expect(await html(r)).toMatchObject({ lang: "en", title: "The Bisawt app" });
+  expect(await r.text()).toContain('<meta name="robots" content="noindex"/>');
 });
 
 test("a reciter the site doesn't list yet gets the surah's page, kept out of search", async ({ request }) => {
