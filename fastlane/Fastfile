@@ -167,15 +167,19 @@ platform :ios do
 
   # Waits for App Store Connect to process the uploaded build, then sends the
   # store texts, screenshots and reviewer notes and submits the version for
-  # review, released once approved. An older version still waiting for review
-  # or in review is pulled back first so this one replaces it, a newer one
-  # stops the lane, and a re-run finding this build already submitted stops
-  # there (Ieasybooks::Release::ReviewReplacement, which alone cancels reviews:
-  # deliver's reject_if_possible stays off). A dry run says what it would do.
+  # review. Once a version is live, each new one is released once approved;
+  # the first waits, approved, to be released by hand on launch day with the
+  # other stores (docs/plan.md, Launch). An older version still waiting for
+  # review or in review is pulled back first so this one replaces it, a newer
+  # one stops the lane, and a re-run finding this build already submitted
+  # stops there (Ieasybooks::Release::ReviewReplacement, which alone cancels
+  # reviews: deliver's reject_if_possible stays off). A dry run says what it
+  # would do.
   lane :submit do |options|
     api_key = apple_api_key
     info = release_info
     app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER) || UI.user_error!("App Store Connect has no #{APP_IDENTIFIER}")
+    live = app.get_live_app_store_version
     replacement = Ieasybooks::Release::ReviewReplacement.new(
       store: Ieasybooks::Release::AppStoreReviews.new(app, Spaceship::ConnectAPI::Platform::IOS),
       version: info[:version],
@@ -188,8 +192,8 @@ platform :ios do
       UI.user_error!(e.message)
     end
     if dry_run?(options)
-      live = app.get_live_app_store_version
-      UI.message("Would submit #{info[:version]} (#{info[:ios_build_number]}) to replace #{live&.version_string || 'nothing'} on the App Store.")
+      UI.message("Would submit #{info[:version]} (#{info[:ios_build_number]}) to replace #{live&.version_string || 'nothing'} on the App Store, " \
+                 "#{live ? 'released once approved' : 'held for release by hand once approved'}.")
       clear_review.call(true)
       next
     end
@@ -214,7 +218,7 @@ platform :ios do
       screenshots_path: File.join(metadata_dir, "app-store/screenshots"),
       overwrite_screenshots: true,
       submit_for_review: true,
-      automatic_release: true,
+      automatic_release: !live.nil?,
       run_precheck_before_submit: false,
       submission_information: { add_id_info_uses_idfa: false },
       force: true

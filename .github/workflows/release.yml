@@ -1,12 +1,13 @@
 name: Release apps
 
 # Releases Bisawt's apps to the App Store, Google Play and AppGallery: each
-# store reviews them and publishes them once approved. release-please.yml calls
-# it with the tag (such as v0.2.0) it made for a merged release pull request
-# and the commit it tagged, once main's checks passed on that commit. Pushing a
-# version tag runs it too, for a commit whose checks passed on main (its
-# "Checks" status). Every job builds exactly that commit. The web deploys each
-# main commit with its own workflow (web.yml). See docs/releasing.md.
+# store reviews them and publishes them once approved (the App Store holds the
+# first version for release by hand). release-please.yml calls it with the tag
+# (such as v0.2.0) it made for a merged release pull request and the commit it
+# tagged, once main's checks passed on that commit. Pushing a version tag runs
+# it too, for a commit whose checks passed on main (its "Checks" status).
+# Every job builds exactly that commit. The web deploys each main commit with
+# its own workflow (web.yml). See docs/releasing.md.
 #
 # Any other v* tag (such as v0-dry-run), or a run started by hand with
 # dry-run ticked, is a dry run: it builds and signs both apps and has each
