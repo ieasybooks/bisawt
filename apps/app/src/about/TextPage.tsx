@@ -25,7 +25,6 @@ const FADE_BOTTOM = 48;
 
 export function TextPage({ page }: { page: PageName }) {
   const lang = useLang();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { palette } = useTheme();
   const text = TEXTS[page][lang];
@@ -39,20 +38,11 @@ export function TextPage({ page }: { page: PageName }) {
         ? null
         : t(lang, "updated", { date: UPDATED[lang] });
   useTitle(titleOf({ kind: "text", lang, name: page }));
-  const back = () => goBack(router, lang);
   const font = (weight: "regular" | "medium" = "regular") => ({ fontFamily: uiFont(lang, weight), color: ink });
 
   return (
     <Page>
-      <View style={[styles.head, { paddingTop: insets.top + BAR_TOP }]}>
-        <Pressable onPress={back} hitSlop={14} accessibilityRole="button" accessibilityLabel={t(lang, "back")} style={BAR_BUTTON}>
-          <BackIcon color={ink} rtl={lang === "ar"} />
-        </Pressable>
-        <Text style={[styles.title, font("medium")]} accessibilityRole="header" {...level(1)}>
-          {text.title}
-        </Text>
-        <View style={BAR_BUTTON} />
-      </View>
+      <TitleBar title={text.title} />
       <Faded fade={[FADE_TOP, FADE_BOTTOM]} style={styles.area}>
         <ScrollView contentContainerStyle={[styles.prose, { paddingBottom: insets.bottom + 60 }]}>
           <View style={styles.column}>
@@ -83,6 +73,31 @@ export function TextPage({ page }: { page: PageName }) {
         </ScrollView>
       </Faded>
     </Page>
+  );
+}
+
+/** A page's title, the page's one heading on the web, beside the back arrow: back where the listener came from, or to the listen page. */
+export function TitleBar({ title }: { title: string }) {
+  const lang = useLang();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { palette } = useTheme();
+  return (
+    <View style={[styles.head, { paddingTop: insets.top + BAR_TOP }]}>
+      <Pressable
+        onPress={() => goBack(router, lang)}
+        hitSlop={14}
+        accessibilityRole="button"
+        accessibilityLabel={t(lang, "back")}
+        style={BAR_BUTTON}
+      >
+        <BackIcon color={palette.ink} rtl={lang === "ar"} />
+      </Pressable>
+      <Text style={[styles.title, { fontFamily: uiFont(lang, "medium"), color: palette.ink }]} accessibilityRole="header" {...level(1)}>
+        {title}
+      </Text>
+      <View style={BAR_BUTTON} />
+    </View>
   );
 }
 
