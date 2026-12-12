@@ -96,7 +96,7 @@ test("the other pages have no picture, and a missing one keeps out of search", (
 test("the app page names the apps and keeps out of search: it only sends phones on to their stores", () => {
   const head = headTags(at("/ar/app") as never);
   expect(head).toContain("<title>تطبيق بصوت</title>");
-  expect(attribute(head, 'name="description"')).toBe("تستمر التلاوة في تطبيق بصوت والشاشة مقفلة، وتسمع فيه ما نزّلته دون اتصال.");
+  expect(attribute(head, 'name="description"')).toBe("في التطبيق تستمر التلاوة والشاشة مقفلة، وتسمع ما نزّلته دون اتصال");
   expect(attribute(head, 'name="robots"')).toBe("noindex");
   expect(attribute(head, "canonical", "href")).toBe("https://bisawt.ieasybooks.com/ar/app");
   expect(attribute(headTags(at("/en/about") as never), 'name="robots"')).toBeUndefined();

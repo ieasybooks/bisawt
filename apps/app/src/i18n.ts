@@ -90,11 +90,11 @@ const ar = {
   appBar: "استمع في تطبيق بصوت",
   openApp: "فتح",
   appTitle: "تطبيق بصوت",
-  appLead: "تستمر التلاوة في تطبيق بصوت والشاشة مقفلة، وتسمع فيه ما نزّلته دون اتصال.",
+  appLead: "في التطبيق تستمر التلاوة والشاشة مقفلة، وتسمع ما نزّلته دون اتصال",
   appStoreBadge: "تنزيل تطبيق بصوت من App Store",
   googlePlayBadge: "تنزيل تطبيق بصوت من Google Play",
   appGalleryBadge: "تنزيل تطبيق بصوت من HUAWEI AppGallery",
-  appScan: "على حاسوبك؟ امسح الرمز بكاميرا جوالك، فيأخذك إلى متجر تطبيقاته.",
+  appScan: "امسح الرمز بكاميرا جوالك لتنزّل التطبيق عليه",
   appQr: "رمز الاستجابة السريعة (QR) لصفحة تطبيق بصوت",
 } as const;
 
@@ -176,11 +176,11 @@ const en: Record<StringKey, string> = {
   appBar: "Listen in the Bisawt app",
   openApp: "Open",
   appTitle: "The Bisawt app",
-  appLead: "The Bisawt app plays on with the screen locked, and plays what you downloaded without a connection.",
+  appLead: "In the app, listening goes on with the screen locked, and downloads play offline",
   appStoreBadge: "Download Bisawt on the App Store",
   googlePlayBadge: "Get Bisawt on Google Play",
   appGalleryBadge: "Get Bisawt from HUAWEI AppGallery",
-  appScan: "On a computer? Scan the code with your phone's camera to go to its app store.",
+  appScan: "Scan with your phone's camera to get the app",
   appQr: "QR code for the Bisawt app page",
 };
 
