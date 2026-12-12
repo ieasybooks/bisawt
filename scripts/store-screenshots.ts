@@ -1,13 +1,9 @@
-// Draws the store images in apps/app/store/screenshots, laid out as
-// @ieasybooks/release's README gives: the app's own screens in each language,
-// taken on the iOS Simulator (an iPhone with a 6.9" screen and an iPad 13", for
-// the App Store) and the Android emulator (a 1080x1920 phone, for Google Play
-// and AppGallery), and the stores' icons and Google Play's feature graphic,
-// drawn as scripts/icons.ts draws the app's icon. Run it on a Mac after a change
-// to how the app looks, and commit what it writes; the release sends the images
-// to the stores.
+// Capture the release builds once on a Mac, then redraw the store listing on
+// any machine with Chromium installed for Playwright. Without arguments, do
+// both. Only compose and art write the files the release sends to the stores.
 //
-//   bun run store:screenshots [art] [iphone] [ipad] [android]   (all of them when none is named)
+//   bun run store:screenshots iphone ipad android    # scripts/store-captures
+//   bun run store:screenshots compose art            # apps/app/store/screenshots
 //
 // The screens come from the Release builds, from where these build them (or
 // from IOS_APP and ANDROID_APK):
@@ -21,9 +17,7 @@
 // app starts as on a listener's first launch. It needs Xcode's iOS 27 runtime,
 // Android's SDK with the system image below (ANDROID_HOME, or Android Studio's
 // on a Mac) and AXe, which taps the Simulator's screens (brew install
-// cameroncooke/axe/axe). The phones' screenshots keep at most 256 colours:
-// the sky's grain makes full-colour ones twice the size, and the two look the
-// same.
+// cameroncooke/axe/axe).
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -33,10 +27,12 @@ import { t, type Lang } from "../apps/app/src/i18n.ts";
 import { placeOf, skyAt, SKIES, type Sky } from "../apps/app/src/theme/sky.ts";
 import zones from "../apps/app/src/theme/zones.json";
 import { NIGHT, picture } from "./icons.ts";
+import { compose, featureGraphic, type Device, type SceneName } from "./store-design.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const APP = join(ROOT, "apps/app");
 const OUT = join(APP, "store/screenshots");
+const CAPTURES = join(ROOT, "scripts/store-captures");
 const LANGS: Lang[] = ["ar", "en"];
 const BUNDLE = "com.bisawt.app";
 
@@ -116,7 +112,7 @@ const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 const surahPath = (lang: Lang) => `/${lang}/${RECITER}/${SURAH}/${AYAH}`;
 
-type Scene = { name: string; sky: Sky; show(phone: Phone, lang: Lang): Promise<void> };
+type Scene = { name: SceneName; sky: Sky; show(phone: Phone, lang: Lang): Promise<void> };
 
 /** The scenes, in the order the stores show them: the first two or three are what a store's search shows. */
 const SCENES: Scene[] = [
@@ -173,31 +169,21 @@ const SCENES: Scene[] = [
   },
 ];
 
-/**
- * A phone's screenshot in at most 256 colours, which keeps it as small as the sky's grain lets it be and looks
- * the same, as the 24-bit PNG without alpha the stores ask for.
- */
-async function flatten(png: Buffer): Promise<Buffer> {
-  const few = await sharp(png).removeAlpha().png({ palette: true, quality: 100, dither: 1, effort: 10 }).toBuffer();
-  // From its pixels, as sharp writes a palette's image with a palette again.
-  const { data, info } = await sharp(few).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  return sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } })
-    .png({ compressionLevel: 9, adaptiveFiltering: true })
-    .toBuffer();
-}
-
-/** Takes every scene in both languages into `folders`, emptied first, a sky at a time. */
-async function shoot(phone: Phone, folders: (lang: Lang, scene: number) => string[]) {
-  for (const lang of LANGS) for (const folder of folders(lang, 0)) rmSync(join(OUT, folder), { recursive: true, force: true });
+/** Keep each distinct capture once, pixel for pixel. Play and AppGallery share the Android originals. */
+async function shoot(phone: Phone, device: Device) {
   for (const sky of new Set(SCENES.map((scene) => scene.sky))) {
     for (const lang of LANGS) {
-      for (const [i, scene] of SCENES.entries()) {
+      for (const scene of SCENES) {
         if (scene.sky !== sky) continue;
         await phone.launch(lang, sky);
         await scene.show(phone, lang);
         await wait(SETTLE);
-        const png = await flatten(await phone.shot());
-        for (const folder of folders(lang, i)) write(`${folder}/${scene.name}.png`, png);
+        const folder = join(CAPTURES, device, lang);
+        mkdirSync(folder, { recursive: true });
+        await sharp(await phone.shot())
+          .removeAlpha()
+          .webp({ lossless: true, effort: 5 })
+          .toFile(join(folder, scene.name + ".webp"));
         console.log(`  ${lang} ${scene.name}`);
       }
     }
@@ -501,30 +487,41 @@ function write(path: string, bytes: Uint8Array) {
   writeFileSync(file, bytes);
 }
 
-/**
- * The stores' icons, Android's launcher icon on its night sky as a full square, which the stores round
- * themselves; and Google Play's feature graphic, the word alone on the same sky, the same in both languages.
- */
+/** The stores round the square icons. Both languages use the same Arabic wordmark. */
 async function art() {
+  const banner = await featureGraphic(AYAH);
   for (const lang of LANGS) {
     write(`google-play/${lang}/icon.png`, picture({ size: 512, ...NIGHT }));
     write(`appgallery/${lang}/icon.png`, picture({ size: 216, ...NIGHT }));
-    const banner = picture({ size: 1024, height: 500, ...NIGHT, width: 0.8, drop: 0.02 });
-    write(`google-play/${lang}/feature-graphic.png`, await sharp(banner).removeAlpha().png().toBuffer());
+    write(`google-play/${lang}/feature-graphic.png`, banner);
   }
 }
 
-/** AppGallery takes at most five screenshots: Google Play's, as many as fit. */
-const APPGALLERY = 5;
+/** The App Store takes both sizes. AppGallery takes up to five of Google Play's phone images. */
+async function screenshots() {
+  await compose(async (render) => {
+    for (const device of ["iphone", "ipad", "android"] as const) {
+      for (const lang of LANGS) {
+        for (const [index, { name }] of SCENES.entries()) {
+          const capture = join(CAPTURES, device, lang, name + ".webp");
+          const png = await render(device, lang, name, capture, AYAH);
+          if (device === "android") {
+            write(`google-play/${lang}/phone/${name}.png`, png);
+            if (index < 5) write(`appgallery/${lang}/phone/${name}.png`, png);
+          } else write(`app-store/${lang}/${device}/${name}.png`, png);
+          console.log(`  ${device} ${lang} ${name}`);
+        }
+      }
+    }
+  });
+}
 
 const PARTS = {
+  iphone: () => simulator("iPhone-18-Pro-Max", (phone) => shoot(phone, "iphone"), false),
+  ipad: () => simulator("iPad-Pro-13-inch-M5-12GB", (phone) => shoot(phone, "ipad"), true),
+  android: () => emulator((phone) => shoot(phone, "android")),
+  compose: screenshots,
   art,
-  iphone: () => simulator("iPhone-18-Pro-Max", (phone) => shoot(phone, (lang) => [`app-store/${lang}/iphone`]), false),
-  ipad: () => simulator("iPad-Pro-13-inch-M5-12GB", (phone) => shoot(phone, (lang) => [`app-store/${lang}/ipad`]), true),
-  android: () =>
-    emulator((phone) =>
-      shoot(phone, (lang, scene) => [`google-play/${lang}/phone`, ...(scene < APPGALLERY ? [`appgallery/${lang}/phone`] : [])]),
-    ),
 };
 
 if (import.meta.main) {
@@ -534,5 +531,5 @@ if (import.meta.main) {
     console.log(part);
     await PARTS[part]();
   }
-  console.log(`store images in ${OUT}`);
+  console.log(`captures in ${CAPTURES}, store images in ${OUT}`);
 }

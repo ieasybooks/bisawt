@@ -6,7 +6,25 @@ Everything the App Store, Google Play and AppGallery show besides the apps thems
 - `ar/`, `en/`: the name, the App Store's name and subtitle, the short and full descriptions, and the App Store's keywords.
 - `release-notes/<version>/<language>.txt`: what's new in each release, at most 500 characters.
 - `review-notes/`: what App Review and AppGallery's reviewers read: the app needs no account, and how to try Siri and the car.
-- `screenshots/`: drawn by `bun run store:screenshots` on a Mac from the Release builds, on the iOS Simulator and the Android emulator (the script's header says how to build them), so redraw them when the app's look changes:
-  - five scenes per language, all Maher Al-Muaiqly at Al-Baqarah 255: Ayat al-Kursi lit under the afternoon sky, the dial at night, the reciters, Downloads, the ⋯ sheet;
-  - sizes: an iPhone 6.9" (1320x2868) and an iPad 13" (2064x2752) for the App Store, and a 1080x1920 phone for Google Play and AppGallery, which takes the same five;
-  - the stores' icons, drawn from Android's icon (`bun run store:screenshots art` draws them and the feature graphic alone, on any machine), and Google Play's feature graphic.
+- `screenshots/` holds only the finished store images.
+
+## Store images
+
+The five scenes show Maher Al-Muaiqly at Al-Baqarah 255 in Arabic and English. Ayat al-Kursi is lit under the afternoon sky, then come the dial at night, favourite reciters, Downloads and the sleep timer. Each composition frames the real screen with a tuning dial. Each tick stands for one of Al-Baqarah's 286 ayat, with the warm dot at 255. Google Play's feature graphic puts the same dial around «بصوت».
+
+### Redraw anywhere
+
+After `bun install`, install Chromium once with `bun run playwright install chromium`. From the repository root, run
+
+```sh
+bun run store:screenshots compose art
+```
+
+- `compose` uses Playwright and the app's fonts to set the headlines and position the captures. Edit the words, crops and dial in [store-design.ts](../../../scripts/store-design.ts). The iPhone (1320 × 2868) and iPad (2064 × 2752) have separate layouts. Google Play and AppGallery share the same five Android phone images per language (1080 × 1920, 24-bit RGB PNG, each under 2 MB).
+- `art` redraws the store icons and Google Play's 1024 × 500 feature graphic.
+
+### Recapture on a Mac
+
+When the app's appearance changes, build the Release targets as described in [store-screenshots.ts](../../../scripts/store-screenshots.ts). Run `bun run store:screenshots iphone ipad android` to take fresh captures in the iOS Simulator and Android emulator. Name only the devices that need new captures. The lossless WebP originals live in [scripts/store-captures](../../../scripts/store-captures), one copy per device, language and scene.
+
+Run `compose art` again, inspect the crops and headlines, then commit both the new captures and the finished images. With no arguments, `bun run store:screenshots` runs all capture and drawing steps on the Mac.
