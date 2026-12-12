@@ -1,0 +1,20 @@
+Bisawt is a native app for listening to the Quran, with its own Swift audio player, CarPlay scene and Siri handling; it isn't a wrapped website. It needs no account or login, and has no ads or purchases. It collects nothing, and asks for no permissions: the Sky theme works out its colours from the device's time zone, not its location.
+
+Audio: the catalog (https://bisawt-audio.ieasybooks.com/catalog.json, with a copy inside the app) and the MP3 recordings come from our own storage at https://bisawt-audio.ieasybooks.com, so listening needs an internet connection, except for recordings downloaded in the app or played recently.
+
+To review:
+1. The app opens in Arabic, on Al-Fatiha with Maher Al-Muaiqly, paused. For English, tap ⋯ at the top (on the left while the app is in Arabic) and choose English under Language.
+2. Tap the ring at the bottom to play and pause. The surahs sit on the dial above it: tap one to play it, or tap the lit one to open its ayat. The ayah being recited is highlighted and kept in the middle; tap another ayah to play from it.
+3. Tap the reciter's name at the top to change reciter (the star on a row marks a favourite). The magnifier searches surahs and reciters.
+4. Lock the device or leave the app: the recitation goes on in the background (audio is the app's only background mode). The lock screen shows the surah, the ayah and the reciter; its next and previous buttons move by surah, as do headphone controls.
+5. ⋯ also has a sleep timer, Downloads (a reciter's whole recitation for offline listening; on mobile data it asks first), Share, Theme and About, which links Contact & support (https://bisawt.ieasybooks.com/en/support), the privacy policy (https://bisawt.ieasybooks.com/en/privacy) and the terms of use (https://bisawt.ieasybooks.com/en/terms).
+
+Siri: with the app installed, open or closed, say:
+- "Play Surah Al-Kahf by Mishary Alafasy in Bisawt"
+- "Play Yaseen by Maher Al-Muaiqly in Bisawt"
+- in Arabic: «شغّل سورة الكهف بصوت مشاري العفاسي في بصوت»
+Bisawt plays the surah in that reciter's voice without opening its screen. A surah alone plays in the current reciter's voice; a reciter alone carries on the current surah.
+
+CarPlay (audio): connect the iPhone to CarPlay or Xcode's CarPlay Simulator; the app needn't be opened first. Bisawt shows three tabs: Recent, Surahs (in groups of ten) and Reciters (favourites first, then groups). Pick a surah or a reciter to play. On Now Playing, the title carries the ayah number, next and previous move by surah, and two extra buttons step back and forward by one ayah.
+
+Content: the Quran's text (the Madinah mushaf, in the DigitalKhatt font) and recitations of it from mp3quran.net, credited to their reciters. There are no user accounts, uploads, comments or messaging.
