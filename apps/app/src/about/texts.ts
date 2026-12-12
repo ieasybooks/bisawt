@@ -32,7 +32,7 @@ const EMAIL = `[${CONTACT}](mailto:${CONTACT})`;
 const HOST = new URL(SITE).host;
 
 /** Change with the page. */
-export const UPDATED: Record<Lang, string> = { ar: "١٠ ديسمبر ٢٠٢٦", en: "10 December 2026" };
+export const UPDATED: Record<Lang, string> = { ar: "١٢ ديسمبر ٢٠٢٦", en: "12 December 2026" };
 
 export const TEXTS: Record<PageName, Record<Lang, PageText>> = {
   about: {
@@ -167,6 +167,12 @@ export const TEXTS: Record<PageName, Record<Lang, PageText>> = {
           ],
         },
         {
+          title: "الأطفال",
+          body: [
+            `بصوت لكل الأعمار، ولا يجمع معلومات شخصية من أحد، صغيرًا كان أو كبيرًا. وإن راسلنا طفل، فلوليّ أمره أن يكتب إلينا على ${EMAIL} لنحذف رسائله.`,
+          ],
+        },
+        {
           title: "التواصل وطلبات الخصوصية",
           body: [
             `إذا راسلتنا، نتلقى ما ترسله إلينا، كاسمك وبريدك الإلكتروني ونص رسالتك، ولا نستخدمه إلا للرد عليك. ولأي سؤال عن الخصوصية، أو لطلب حذف رسائلك، راسلنا على ${EMAIL}.`,
@@ -196,6 +202,12 @@ export const TEXTS: Record<PageName, Record<Lang, PageText>> = {
           title: "Permissions",
           body: [
             "Bisawt doesn't ask for access to your location, camera, microphone or contacts. It works out the colour of your sky from your device's time zone, not from where you are.",
+          ],
+        },
+        {
+          title: "Children",
+          body: [
+            `Bisawt is for all ages, and collects no personal information from anyone, young or old. If a child has written to us, a parent or guardian can email ${EMAIL} and we'll delete the messages.`,
           ],
         },
         {
