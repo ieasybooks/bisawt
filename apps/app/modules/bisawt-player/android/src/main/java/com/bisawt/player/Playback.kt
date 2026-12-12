@@ -213,6 +213,7 @@ class Playback private constructor(private val context: Context) {
       // The fill comes first, so the player reads what it writes rather than fetch the same bytes.
       is Command.Load -> {
         val audio = catalog.recording(command.reciter, command.surah)
+        storage.keepLength(audio)
         if (command.play) filler.fill(audio, command.ms) else filler.stop()
         player.setMediaItem(mediaItem(command.reciter, command.surah), command.ms)
         // Opened paused before anything has played, as at launch, a surah isn't fetched

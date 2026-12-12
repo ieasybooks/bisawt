@@ -7,7 +7,6 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.cache.CacheWriter
-import androidx.media3.datasource.cache.ContentMetadataMutations
 import com.bisawt.player.core.SurahAudio
 import com.bisawt.player.core.byteAt
 import com.bisawt.player.core.reaches
@@ -57,7 +56,7 @@ internal class Filler(private val storage: Storage, private val catalog: Catalog
     override fun run() {
       try {
         // The player reads the file's length from the cache, and can't seek in a file of no known length.
-        storage.streamed.applyContentMetadataMutations(audio.file, ContentMetadataMutations.setContentLength(ContentMetadataMutations(), audio.bytes))
+        storage.keepLength(audio)
         for ((start, length) in listOf(from to audio.bytes - from, 0L to from)) {
           if (length == 0L) continue
           val spec =

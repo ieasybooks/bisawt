@@ -18,6 +18,7 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheEvictor
 import androidx.media3.datasource.cache.CacheSpan
 import androidx.media3.datasource.cache.CacheWriter
+import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.NoOpCacheEvictor
@@ -72,6 +73,15 @@ internal class Storage(context: Context, changed: () -> Unit) {
   /** Downloaded surahs, read from the phone only. */
   private val fromDownloads: DataSource.Factory =
     CacheDataSource.Factory().setCache(downloaded).setCacheWriteDataSinkFactory(null).setUpstreamDataSourceFactory(PlaceholderDataSource.FACTORY)
+
+  /**
+   * Keeps a surah's length as the catalog gives it where the player reads it, before it reads: in the surahs played, and
+   * in its download if any of it is there (keepLength).
+   */
+  fun keepLength(audio: SurahAudio) {
+    keepLength(streamed, audio)
+    if (downloaded.getCachedBytes(audio.file, 0, audio.bytes) > 0) keepLength(downloaded, audio)
+  }
 
   /** Whether a surah is whole on the phone, downloaded or kept as it streamed. */
   fun onPhone(audio: SurahAudio) = downloaded.isCached(audio.file, 0, audio.bytes) || streamed.isCached(audio.file, 0, audio.bytes)
@@ -137,6 +147,17 @@ private class Watched(private val evictor: CacheEvictor, private val changed: ()
     evictor.onSpanRemoved(cache, span)
     changed()
   }
+}
+
+/**
+ * Keeps a surah's length in `cache` as the catalog gives it. The player reads it there, and with none, reading pieces
+ * the phone keeps, plays the surah as if live: no place to show, and a seek goes to its start. The cache can lose it:
+ * reading a surah it holds no piece of yet drops the surah from it, its length too, so a fill that had just written
+ * the length can go on to keep the whole surah with none, and no fill runs for a whole surah again.
+ */
+private fun keepLength(cache: Cache, audio: SurahAudio) {
+  if (ContentMetadata.getContentLength(cache.getContentMetadata(audio.file)) != audio.bytes)
+    cache.applyContentMetadataMutations(audio.file, ContentMetadataMutations.setContentLength(ContentMetadataMutations(), audio.bytes))
 }
 
 /** The player's settings, in one file whose keys each class names: the place (Playback), the favourites, the language and the downloads' own. */
