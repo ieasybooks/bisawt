@@ -90,7 +90,7 @@ describe("the app links", () => {
     expect(assetlinks).toHaveLength(1);
     expect(link.relation).toEqual(["delegate_permission/common.handle_all_urls"]);
     expect(link.target).toMatchObject({ namespace: "android_app", package_name: expo.android.package });
-    // The upload key, and Google Play's app signing key once the Play app exists (docs/web-deployment.md#app-links).
+    // The upload key, and Google Play's app signing key (docs/web-deployment.md#app-links).
     const prints: string[] = link.target.sha256_cert_fingerprints;
     expect(prints).toContain(UPLOAD_KEY);
     expect(new Set(prints).size).toBe(prints.length);
