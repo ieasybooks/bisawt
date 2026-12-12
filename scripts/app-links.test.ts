@@ -37,20 +37,22 @@ function routes(): string[] {
     .sort();
 }
 
-/** Whether a claimed path takes `address`: Apple's `*` and Android's `.*` are any run of characters, slashes too. */
-const takes = (claimed: string, address: string) =>
-  new RegExp(
-    `^${claimed
-      .replaceAll(".*", "*")
-      .split("*")
-      .map((part) => part.replace(/[.?+^$()[\]{}|\\/-]/g, "\\$&"))
-      .join(".*")}$`,
-  ).test(address);
+const escaped = (text: string) => text.replace(/[.*?+^$()[\]{}|\\/-]/g, "\\$&");
+
+/** Whether a path Apple's file claims takes `address`: its `*` is any run of characters, slashes too. */
+const appleTakes = (claimed: string, address: string) => new RegExp(`^${claimed.split("*").map(escaped).join(".*")}$`).test(address);
+
+/** Whether a path of Android's filter takes `address`: a pattern's `.` is any character and `*` repeats the one before. */
+const androidTakes = ({ path, pathPattern }: { path?: string; pathPattern?: string }, address: string) =>
+  path !== undefined ? path === address : new RegExp(`^${pathPattern!.replace(/[?+^$()[\]{}|\\/-]/g, "\\$&")}$`).test(address);
 
 const applePaths = claimedPaths();
 const linked = withSiteLinks({ ...expo, name: expo.name, slug: expo.slug }, { site: SITE });
 const filter = linked.android!.intentFilters!.at(-1)!;
 const host = new URL(SITE).host;
+
+const IN_APPS = ["/", "/ar", "/en", "/ar/alafasy/al-kahf", "/en/muaiqly/al-baqarah/255"];
+const ON_WEB = [...WEB_ONLY, "/app", "/sitemap.xml", "/surahs/018.png"];
 
 describe("the app links", () => {
   it("claim every page the apps have, and only those", () => {
@@ -59,17 +61,22 @@ describe("the app links", () => {
   });
 
   it("take a surah's and an ayah's addresses, and leave the web's own pages and the address to share for the apps alone", () => {
-    const opens = (address: string) => applePaths.some((claimed) => takes(claimed, address));
-    for (const address of ["/", "/ar", "/en", "/ar/alafasy/al-kahf", "/en/muaiqly/al-baqarah/255"])
-      expect(opens(address), address).toBe(true);
-    for (const address of [...WEB_ONLY, "/app", "/sitemap.xml", "/surahs/018.png"]) expect(opens(address), address).toBe(false);
+    const opens = (address: string) => applePaths.some((claimed) => appleTakes(claimed, address));
+    for (const address of IN_APPS) expect(opens(address), address).toBe(true);
+    for (const address of ON_WEB) expect(opens(address), address).toBe(false);
   });
 
-  it("give Android the same paths, on the site's host", () => {
+  it("give Android the same addresses, on the site's host", () => {
     expect(filter).toMatchObject({ action: "VIEW", autoVerify: true, category: ["BROWSABLE", "DEFAULT"] });
     const [where, ...paths] = filter.data as { scheme?: string; host?: string; path?: string; pathPattern?: string }[];
     expect(where).toEqual({ scheme: "https", host });
-    expect(paths.map((d) => d.path ?? d.pathPattern!.replaceAll(".*", "*"))).toEqual(applePaths);
+    // An address each claimed path takes, as well as the pages that open in the apps and those that stay on the web.
+    const addresses = [...applePaths.map((claimed) => claimed.replaceAll("*", "x")), ...IN_APPS, ...ON_WEB];
+    for (const address of addresses)
+      expect(
+        paths.some((d) => androidTakes(d, address)),
+        address,
+      ).toBe(applePaths.some((claimed) => appleTakes(claimed, address)));
   });
 
   it("name the iOS app, and give it the site's host", () => {

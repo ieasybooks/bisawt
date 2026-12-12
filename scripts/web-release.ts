@@ -171,7 +171,7 @@ export function sitemap(reciters: readonly { id: string }[]): string {
 const robots = () => `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`;
 
 /** Apple's app-links file, which names no type by its extension (docs/web-deployment.md#app-links). */
-export const APPLE_APP_LINKS = ".well-known/apple-app-site-association";
+const APPLE_APP_LINKS = ".well-known/apple-app-site-association";
 
 /** _headers: the hashed files cached as immutable, which fails if one has no hash in its name, and Apple's app-links file as JSON. */
 export function headersFor(dist: string): string {

@@ -31,7 +31,7 @@ import { DIST } from "./web-release.ts";
 export class LiveError extends Error {}
 
 /** The files that let the apps open the site's links (apps/app/public/.well-known, docs/web-deployment.md#app-links). */
-export const APP_LINKS = [".well-known/apple-app-site-association", ".well-known/assetlinks.json"];
+const APP_LINKS = [".well-known/apple-app-site-association", ".well-known/assetlinks.json"];
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 

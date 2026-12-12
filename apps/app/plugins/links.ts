@@ -6,7 +6,7 @@ import type { ConfigPlugin } from "expo/config-plugins";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-export const APPLE_FILE = path.join(import.meta.dirname, "../public/.well-known/apple-app-site-association");
+const APPLE_FILE = path.join(import.meta.dirname, "../public/.well-known/apple-app-site-association");
 
 /** The paths Apple's file claims for the app, as Apple writes them: `*` is any run of characters. */
 export function claimedPaths(): string[] {
@@ -17,8 +17,7 @@ export function claimedPaths(): string[] {
 }
 
 /** A claimed path as Android's filter takes it: as it is, or as a pattern, whose `.*` is any run of characters. */
-export const androidPath = (claimed: string) =>
-  claimed.includes("*") ? { pathPattern: claimed.replaceAll("*", ".*") } : { path: claimed };
+const androidPath = (claimed: string) => (claimed.includes("*") ? { pathPattern: claimed.replaceAll("*", ".*") } : { path: claimed });
 
 const withSiteLinks: ConfigPlugin<{ site: string }> = (config, { site }) => {
   const host = new URL(site).host;
