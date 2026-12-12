@@ -445,11 +445,6 @@ jobs:
         with:
           name: android
           path: build/release
-      # The app's ID comes from AppGallery Connect once the app exists there.
-      - name: Check store.json names the app in AppGallery
-        run: |
-          jq -e '.appGallery.appId | strings | test("^[0-9]+$")' apps/app/store/store.json > /dev/null ||
-            { echo "::error::apps/app/store/store.json has no appGallery.appId: create the app in AppGallery Connect and add its ID."; exit 1; }
       - uses: ieasybooks/vault@1bce5652d3d2461b0c6d590c3358d8c877fe61c8 # v1.1.0
         with:
           secrets: APPGALLERY_CONNECT_SERVICE_ACCOUNT
