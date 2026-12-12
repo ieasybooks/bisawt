@@ -6,7 +6,7 @@ Everything the App Store, Google Play and AppGallery show besides the apps thems
 - `ar/`, `en/`: the name, the App Store's name and subtitle, the short and full descriptions, and the App Store's keywords.
 - `release-notes/<version>/<language>.txt`: what's new in each release, at most 500 characters.
 - `review-notes/`: what App Review and AppGallery's reviewers read: the app needs no account, and how to try Siri and the car.
-- `screenshots/`: drawn by `bun run store:screenshots`, so redraw them when the app's look changes:
-  - sizes: an iPhone 6.9" (1320x2868) and an iPad 13" (2064x2752) for the App Store, and a phone for Google Play and AppGallery;
-  - the stores' icons, drawn from the app's icon;
-  - Google Play's feature graphic.
+- `screenshots/`: drawn by `bun run store:screenshots` on a Mac from the Release builds, on the iOS Simulator and the Android emulator (the script's header says how to build them), so redraw them when the app's look changes:
+  - five scenes per language, all Maher Al-Muaiqly at Al-Baqarah 255: Ayat al-Kursi lit under the afternoon sky, the dial at night, the reciters, Downloads, the ⋯ sheet;
+  - sizes: an iPhone 6.9" (1320x2868) and an iPad 13" (2064x2752) for the App Store, and a 1080x1920 phone for Google Play and AppGallery, which takes the same five;
+  - the stores' icons, drawn from Android's icon (`bun run store:screenshots art` draws them and the feature graphic alone, on any machine), and Google Play's feature graphic.
