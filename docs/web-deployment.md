@@ -60,7 +60,7 @@ The site offers the apps on phones as Shawared's does (`apps/app/src/app/+html.t
 
 The stores' IDs are in one place, `IDS` in `apps/app/src/stores/stores.ts`: App Store Connect's Apple ID for the app, Google Play's package name (`com.bisawt.app`, once the Play app is live) and AppGallery Connect's app ID. A store without one is offered nowhere, and with none, as today, there is no banner, no bar, and no app page: `/app` is a 404. Set each when its store lists the app, and the next deploy offers it.
 
-The browser checks of the bar and the page (`tests/app-banner.spec.ts`, `tests/app.spec.ts`) run against a dev server with stand-in IDs, `EXPO_PUBLIC_BISAWT_STAND_IN_STORES=1`, which `playwright.config.ts` sets on the server it starts; give it to a server you start for `BASE_URL`. The release refuses them.
+The browser checks of the bar and the page (`tests/stores.spec.ts`) run against a dev server with stand-in IDs, `EXPO_PUBLIC_BISAWT_STAND_IN_STORES=1`, which `playwright.config.ts` sets on the server it starts; give it to a server you start for `BASE_URL`. The release refuses them.
 
 ## Builds
 

@@ -30,8 +30,8 @@ const ADDRESSES: Record<Store, (id: string) => string> = {
 };
 
 /**
- * IDs for the browser checks to run with (tests/app-banner.spec.ts, tests/app.spec.ts): the dev server they run
- * against is started with EXPO_PUBLIC_BISAWT_STAND_IN_STORES=1, which the release refuses (scripts/web-release.ts).
+ * IDs for the browser checks to run with (tests/stores.spec.ts): the dev server they run against is started with
+ * EXPO_PUBLIC_BISAWT_STAND_IN_STORES=1, which the release refuses (scripts/web-release.ts).
  */
 const STAND_INS: Record<Store, string> = { appStore: "1234567890", googlePlay: app.expo.android.package, appGallery: "123456789" };
 export const STAND_IN = process.env.EXPO_PUBLIC_BISAWT_STAND_IN_STORES === "1";
