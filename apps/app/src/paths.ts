@@ -3,8 +3,7 @@
 import { SURAHS } from "@bisawt/catalog";
 import { isLang, type Lang } from "./i18n";
 
-/** Where Share's links point. */
-export const SITE = "https://bisawt.ieasybooks.com";
+export { SITE } from "./site";
 
 /** A surah's part of an address, from its English name: al-kahf, ali-imran. */
 export const surahSlug = (surah: number) =>

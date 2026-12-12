@@ -1,6 +1,6 @@
 # Web deployment
 
-bisawt.ieasybooks.com is the Expo app's web export, served by the `bisawt-web` Worker (`apps/app/wrangler.jsonc`): its files as Workers static assets, and every page by the Worker (`apps/app/worker/`), which writes each address's head into the page the export rendered for its kind. Recitations and the catalog come from `bisawt-audio.ieasybooks.com`, the `bisawt-audio` R2 bucket. [ieasybooks/infrastructure](https://github.com/ieasybooks/infrastructure) owns the zone, the bucket and the Worker's custom domain (`cloudflare/bisawt.tf`); this repository owns the Worker's code and assets. Both addresses move to bisawt.com once it's registered: then `SITE` in `apps/app/src/paths.ts` and `BUCKET` in `apps/app/src/player/config.ts` change with them.
+bisawt.ieasybooks.com is the Expo app's web export, served by the `bisawt-web` Worker (`apps/app/wrangler.jsonc`): its files as Workers static assets, and every page by the Worker (`apps/app/worker/`), which writes each address's head into the page the export rendered for its kind. Recitations and the catalog come from `bisawt-audio.ieasybooks.com`, the `bisawt-audio` R2 bucket. [ieasybooks/infrastructure](https://github.com/ieasybooks/infrastructure) owns the zone, the bucket and the Worker's custom domain (`cloudflare/bisawt.tf`); this repository owns the Worker's code and assets. Both addresses move to bisawt.com once it's registered: then `SITE` in `apps/app/src/site.ts` and `BUCKET` in `apps/app/src/player/config.ts` change with them, and the apps need an update for the site's links to open them there ([app links](#app-links)).
 
 ## Pages
 
@@ -13,6 +13,7 @@ bisawt.ieasybooks.com is the Expo app's web export, served by the `bisawt-web` W
 | `/` | to the listen page in the language the listener chose in the ⋯ sheet, which a cookie keeps, or Arabic | 302 |
 | a trailing slash, a surah by its number (`/en/alafasy/18`) | to the page's own address | 308 |
 | `/ar/<reciter>/<surah>` for a reciter the site doesn't list yet | the surah's page, its head naming the surah and kept out of search | 200 |
+| `/.well-known/apple-app-site-association`, `/.well-known/assetlinks.json` | the files that let the apps open the site's links, as JSON ([app links](#app-links)) | 200 |
 | an unknown surah or ayah, or anything else | the not-found page, in the address's language, or the one chosen, or Arabic | 404 |
 
 `apps/app/src/pages.ts` says which page an address is, from the catalog's reciters and the surahs, and writes its head: the title the browser's tab also shows; a description composed in each language, a surah's naming its reciter and his style («استمع إلى سورة الكهف مرتّلةً بصوت مشاري العفاسي، وتابع آياتها وهي تُتلى.»); its canonical address and its address in each language (`hreflang`, Arabic for other languages, as it's the app's own); and its Open Graph card. A surah's card shows the surah's picture, its name in New Madina on the sky (`apps/app/assets/surahs/`, drawn by `scripts/surah-art.ts`), served at `/surahs/018.png`; the other pages have none. An ayah's page names the ayah in its title and description, and its surah's address as canonical, as it is that page from another ayah. The Worker also sets `lang` and `dir` on `<html>`, which the app used to set only once it ran.
@@ -24,6 +25,27 @@ Expo renders a page per route and language. The app reads its address only once 
 The not-found page is a page of its own (`scripts/web-release.ts`), without the app's scripts, which would read its address and turn it into another page. It shows a line and a way to the listen page on the morning sky, in the system's font.
 
 The apps and the web take new reciters from the catalog in our storage, which can list them before the site deploys again, and share links to them. They open a link to a reciter their catalog doesn't list yet with the reciter at hand, until the refreshed catalog has him. So the site answers a surah's address for a reciter it doesn't list (an id of lower-case letters, digits and hyphens) with the surah's page, under a head that names only the surah and keeps it out of search, rather than a 404.
+
+## App links
+
+Links to the site open the apps at the same page, as iOS universal links and Android's verified App Links. Expo Router routes an incoming `https://bisawt.ieasybooks.com/…` link by its path, as it does a `bisawt://` one, and the apps have the same routes as the site, so a surah's link opens that surah, and an ayah's that ayah.
+
+- `apps/app/public/.well-known/apple-app-site-association` and `assetlinks.json`, which the export copies as they are. The release serves Apple's, which has no extension, as JSON (`_headers`). Apple and Google fetch both from the site's host without following redirects; `tests/hosting.spec.ts` and `scripts/check-live.ts` check that they answer that way.
+- `apps/app/plugins/links.ts` gives iOS the associated domain `applinks:<SITE's host>` and Android a verified filter (`autoVerify`) for SITE's host and the paths Apple's file claims, so the paths are written once, in Apple's file.
+- The paths are the pages the apps have: the bare domain (which opens the listen page), the listen page, a surah and an ayah, in Arabic and English (`/`, `/ar`, `/ar/*/*`, `/ar/*/*/*` and the `/en` twins). About, privacy, terms and support stay on the web, as the stores link them. `scripts/app-links.test.ts` keeps Apple's file in step with the routes: a new route fails it until it's claimed or listed as web-only.
+- Apple's file names the app as `KJ597HLVMB.com.bisawt.app` (the team and the bundle ID, `app.json`). The App ID needs the Associated Domains capability ([releasing.md](releasing.md)): the App Store build, and the owner's iPhone builds, carry the domain.
+- `assetlinks.json` names the keys that sign the copies the stores serve: the upload key the ieasybooks apps share (`9D:E6:FD…`), which signs the APK AppGallery serves, as in Shawared. Google Play's app signing key, which signs what Play installs, exists only once the Play app does: add its SHA-256 (Play Console, Test and release › App integrity › App signing) to `sha256_cert_fingerprints` then, or links won't open the app installed from Play.
+
+Apple's CDN fetches the file again within a day or so of a change: `curl https://app-site-association.cdn-apple.com/a/v1/bisawt.ieasybooks.com` shows what devices get. Google's view is at `https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://bisawt.ieasybooks.com&relation=delegate_permission/common.handle_all_urls`. Links open the apps from other apps, such as Messages, WhatsApp or a search result, not from a page of the site or an address typed into the browser.
+
+To try a link on Android before the site serves the files, approve the domain for the installed app by hand: `adb shell pm set-app-links --package com.bisawt.app 2 bisawt.ieasybooks.com`, then `adb shell am start -a android.intent.action.VIEW -d https://bisawt.ieasybooks.com/ar/alafasy/al-kahf/10`.
+
+### Moving to bisawt.com
+
+`SITE` in `apps/app/src/site.ts` names the host for both, so the move is that line, and then:
+
+- bisawt.com serves the same two files (they move with the Worker), and Apple's CDN and Google fetch them there;
+- an app update, since the associated domain and Android's filter are built into each version: versions before it open only bisawt.ieasybooks.com's links, so keep that host serving the files, or redirecting everything but them, until few listeners run those versions.
 
 ## Builds
 
@@ -44,7 +66,7 @@ Expo names the files of packages under `node_modules/.bun` by folders with `@` a
 - The not-found page in each language.
 - `_worker/site.json`: the catalog's reciters (which addresses are pages), the pages' inline scripts by their hashes for the Content-Security-Policy, and the origin of the audio address the app was built with.
 - The surahs' pictures, `sitemap.xml` (every page in both languages, 12,550 addresses with 55 reciters) and `robots.txt`.
-- `_headers`: files whose names carry their content's hash (`_expo/static`, `assets`) are cached for a year as immutable; it fails if one has no hash. Everything else, pages included, is revalidated on each visit (`public, max-age=0, must-revalidate`), so a deploy shows at once. A missing file reaches the Worker, which answers with the not-found page, so the rule never marks a 404 immutable.
+- `_headers`: files whose names carry their content's hash (`_expo/static`, `assets`) are cached for a year as immutable; it fails if one has no hash. Apple's app-links file, which has no extension, is served as JSON. Everything else, pages included, is revalidated on each visit (`public, max-age=0, must-revalidate`), so a deploy shows at once. A missing file reaches the Worker, which answers with the not-found page, so the rule never marks a 404 immutable.
 - It fails if the export doesn't fit Workers' static assets: 20,000 files (the Free plan's limit), 25 MiB each (300 files today; Skia's WebAssembly, 7.7 MiB, is the largest).
 
 ### Headers

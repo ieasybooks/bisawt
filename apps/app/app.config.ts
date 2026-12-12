@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 import withPlayer from "./modules/bisawt-player/plugin/index.ts";
 import withAndroid from "./plugins/android.ts";
+import withSiteLinks from "./plugins/links.ts";
 import { version } from "./package.json";
+import { SITE } from "./src/site.ts";
 import { AUDIO_BASE } from "./src/player/config.ts";
 
 // The apps' version is apps/app/package.json's; the build numbers follow from
@@ -17,36 +19,40 @@ import { AUDIO_BASE } from "./src/player/config.ts";
 // as wide as the dial's lit surah, on a square it fills four fifths of
 // (scripts/icons.ts). The web gets the MD5 of the
 // catalog it ships, which is the ETag our storage gives the same catalog
-// (scripts/upload-audio.ts), to skip downloading it again.
+// (scripts/upload-audio.ts), to skip downloading it again. The site's links
+// open the apps through plugins/links.ts.
 export default ({ config }: ConfigContext): ExpoConfig =>
-  withAndroid(
-    withPlayer(
-      {
-        ...config,
-        name: config.name!,
-        slug: config.slug!,
-        version,
-        extra: {
-          ...config.extra,
-          catalogMd5: createHash("md5")
-            .update(readFileSync(require.resolve("@bisawt/catalog/catalog.json")))
-            .digest("hex"),
-        },
-        ios: { ...config.ios, buildNumber: String(buildNumber(version)) },
-        android: { ...config.android, versionCode: buildNumber(version) },
-        plugins: [
-          ...(config.plugins ?? []),
-          [
-            "expo-splash-screen",
-            {
-              image: "./assets/launch.png",
-              imageWidth: 150,
-              backgroundColor: "#b5cde3",
-              dark: { image: "./assets/launch-dark.png", backgroundColor: "#0c1226" },
-            },
+  withSiteLinks(
+    withAndroid(
+      withPlayer(
+        {
+          ...config,
+          name: config.name!,
+          slug: config.slug!,
+          version,
+          extra: {
+            ...config.extra,
+            catalogMd5: createHash("md5")
+              .update(readFileSync(require.resolve("@bisawt/catalog/catalog.json")))
+              .digest("hex"),
+          },
+          ios: { ...config.ios, buildNumber: String(buildNumber(version)) },
+          android: { ...config.android, versionCode: buildNumber(version) },
+          plugins: [
+            ...(config.plugins ?? []),
+            [
+              "expo-splash-screen",
+              {
+                image: "./assets/launch.png",
+                imageWidth: 150,
+                backgroundColor: "#b5cde3",
+                dark: { image: "./assets/launch-dark.png", backgroundColor: "#0c1226" },
+              },
+            ],
           ],
-        ],
-      },
-      { audioBase: AUDIO_BASE },
+        },
+        { audioBase: AUDIO_BASE },
+      ),
     ),
+    { site: SITE },
   );

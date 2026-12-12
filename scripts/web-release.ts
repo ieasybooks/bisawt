@@ -21,6 +21,8 @@
 //   It fails if a page, script or style sheet still names one that would be.
 // - _headers. Files whose names carry their content's hash (_expo/static,
 //   assets) are cached for a year as immutable; it fails if one has no hash.
+//   Apple's app-links file (.well-known/apple-app-site-association, from
+//   apps/app/public as the export copies it) has no extension, and is JSON.
 //   Everything else keeps Workers' default, revalidated on each visit, so a
 //   deploy shows at once. A missing file reaches the Worker, which answers
 //   with the not-found page, so the rules never cover a 404.
@@ -162,7 +164,10 @@ export function sitemap(reciters: readonly { id: string }[]): string {
 
 const robots = () => `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`;
 
-/** _headers: the hashed files cached as immutable, which fails if one has no hash in its name. */
+/** Apple's app-links file, which names no type by its extension (docs/web-deployment.md#app-links). */
+export const APPLE_APP_LINKS = ".well-known/apple-app-site-association";
+
+/** _headers: the hashed files cached as immutable, which fails if one has no hash in its name, and Apple's app-links file as JSON. */
 export function headersFor(dist: string): string {
   const unhashed = HASHED_DIRS.filter((dir) => existsSync(join(dist, dir)))
     .flatMap((dir) => [...files(join(dist, dir))])
@@ -172,9 +177,12 @@ export function headersFor(dist: string): string {
       `files without a content hash in their names, which can't be cached as immutable: ${unhashed.map((f) => relative(dist, f)).join(", ")}`,
     );
   }
-  return [...HASHED_DIRS.map((dir) => `/${dir}/*\n  Cache-Control: ${IMMUTABLE}`), "/*\n  X-Content-Type-Options: nosniff", ""].join(
-    "\n\n",
-  );
+  return [
+    ...HASHED_DIRS.map((dir) => `/${dir}/*\n  Cache-Control: ${IMMUTABLE}`),
+    `/${APPLE_APP_LINKS}\n  Content-Type: application/json`,
+    "/*\n  X-Content-Type-Options: nosniff",
+    "",
+  ].join("\n\n");
 }
 
 const NAMES_ASSETS = /\.(html|js|css)$/;

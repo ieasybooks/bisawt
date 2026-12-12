@@ -77,6 +77,15 @@ test("an unknown surah or ayah is a 404 page in its language, and so is any othe
   }
 });
 
+test("Apple's and Android's app-links files answer as they are, as JSON, without a redirect", async ({ request }) => {
+  for (const file of ["apple-app-site-association", "assetlinks.json"]) {
+    const r = await request.get(`/.well-known/${file}`, { maxRedirects: 0 });
+    expect(r.status(), file).toBe(200);
+    expect(header(r, "content-type"), file).toMatch(/^application\/json/);
+    expect(await r.json(), file).toEqual(JSON.parse(readFileSync(join(DIST, "../public/.well-known", file), "utf8")));
+  }
+});
+
 test("a reciter the site doesn't list yet gets the surah's page, kept out of search", async ({ request }) => {
   const r = await request.get("/ar/newcomer/al-kahf");
   expect(r.status()).toBe(200);

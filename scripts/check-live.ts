@@ -14,6 +14,8 @@
 //   lets it play from our storage, revalidated on each visit; an unknown
 //   surah's address is a 404, and a hashed script is cached as immutable.
 //   The hosting checks run these against the release before it's deployed.
+// - Apple's and Android's app-links files are the build's, as JSON, with no
+//   redirect: Apple and Google fetch them so, and follow none.
 // - The sampled surah's recording plays from our storage as the site's player
 //   asks for it: a ranged request from the site's origin, answered with its
 //   first bytes and CORS for the site.
@@ -27,6 +29,9 @@ import { CATALOG_FILE } from "./catalog/paths.ts";
 import { DIST } from "./web-release.ts";
 
 export class LiveError extends Error {}
+
+/** The files that let the apps open the site's links (apps/app/public/.well-known, docs/web-deployment.md#app-links). */
+export const APP_LINKS = [".well-known/apple-app-site-association", ".well-known/assetlinks.json"];
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -84,6 +89,14 @@ export async function siteProblems(site: string, dist: string, fetchFn: Fetch): 
     if (response.headers.get("cache-control") !== REVALIDATE)
       problems.push(`${path} is cached as ${response.headers.get("cache-control")}`);
   }
+  for (const file of APP_LINKS) {
+    const response = await get(`/${file}`);
+    const body = await response.text();
+    if (response.status !== 200) problems.push(`/${file}: HTTP ${response.status}, not 200`);
+    else if (!response.headers.get("content-type")?.startsWith("application/json"))
+      problems.push(`/${file} is served as ${response.headers.get("content-type")}, not JSON`);
+    else if (body !== readFileSync(join(dist, file), "utf8")) problems.push(`/${file} isn't this build's`);
+  }
   const missing = await get(`/ar/nobody/no-such-surah`);
   if (missing.status !== 404) problems.push(`an unknown surah's address answers HTTP ${missing.status}, not 404`);
   const script = scriptsOf(readFileSync(join(dist, shellPath("ar", "listen")), "utf8"))[0];
@@ -111,7 +124,7 @@ if (import.meta.main) {
     const problems = [...(await siteProblems(site, DIST, fetch)), ...(await audioProblems(fetch))];
     if (problems.length)
       throw new LiveError(`${site} doesn't serve this build as it should:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
-    console.log(`${site} serves this build: its pages, sitemap, caching and 404s, and a recording from ${AUDIO_BASE}`);
+    console.log(`${site} serves this build: its pages, sitemap, app links, caching and 404s, and a recording from ${AUDIO_BASE}`);
   } catch (error) {
     if (!(error instanceof LiveError)) throw error;
     console.error(`::error::${error.message.replaceAll("\n", "%0A")}`);

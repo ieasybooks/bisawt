@@ -93,6 +93,8 @@ test("caches the hashed files as immutable, and turns away one without its hash"
   const headers = headersFor(exported({ [`_expo/static/js/web/entry-${hash}.js`]: "", [`assets/font.${hash}.ttf`]: "" }));
   expect(headers).toContain("/_expo/static/*\n  Cache-Control: public, max-age=31536000, immutable");
   expect(headers).toContain("/assets/*\n  Cache-Control: public, max-age=31536000, immutable");
+  // Apple reads its app-links file only as JSON, and its name has no extension to say so.
+  expect(headers).toContain("/.well-known/apple-app-site-association\n  Content-Type: application/json");
   expect(() => headersFor(exported({ "assets/font.ttf": "" }))).toThrow("assets/font.ttf");
 });
 
