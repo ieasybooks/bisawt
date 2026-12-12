@@ -18,6 +18,9 @@
     "privacyUrl": "https://bisawt.ieasybooks.com/ar/privacy",
     "copyrightHolder": "الكتب المُيسّرة"
   },
+  "appGallery": {
+    "appId": "120252571"
+  },
   "audit": {
     "appStore": {
       "bundleId": "com.bisawt.app",
