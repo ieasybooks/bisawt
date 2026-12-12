@@ -293,4 +293,11 @@ Then the car's code was untangled (`docs/untangle-decisions.md`, run 5), with wh
 - **Arabic on a phone set to English** already read right to left in Android Auto, «الفاتحة – يونس» and «أ – ب» included. What was off is where a line sat: Android Auto put some Arabic lines on the right beside others on the left. In its lists each now sits where the phone's own lines do. Now Playing, whose title and reciter still sit apart, is left as it was, as its words also go to a car's own displays over Bluetooth, which we can't see; so is CarPlay, until it can be seen.
 - **A car asking, offline, for a reciter a refreshed catalog dropped** is refused, where the player failed with an error.
 
+On 12 December the launch was prepared, and the stores set up:
+
+- **The release** is Shawared's: release-please versions the apps, and each version goes to the App Store, Google Play and AppGallery ([releasing](releasing.md)). A dry run builds and signs both apps; its iOS build needed one fix, as fastlane refuses two of its options together.
+- **The stores** list Bisawt as «بصوت: استمع إلى القرآن الكريم» in App Store Connect, Google Play and AppGallery Connect, with the listings, the designed screenshots, ratings of 4+ and 3+, all ages, and no data collected. Its first Android build is in Google Play's closed testing, sent to Google's review with Android Auto's.
+- **Links to the site** open the app on phones that have it, the copy Google Play installs included. The site offers the app once the stores list it.
+- **Still open:** Siri and the links on your iPhone. And once, on the Android emulator, one ayah stayed blank on the ayat page after the app had been in the background; three tries didn't bring it back.
+
 _Agreed in conversation, 6–8 December 2026. Screens are from the working mocks, with Mishary Alafasy's recitation of Al-Baqarah. The mocks still centre the ayat; v1 justifies them._
