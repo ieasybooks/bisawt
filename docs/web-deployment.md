@@ -52,13 +52,13 @@ To try a link on Android before the site serves the files, approve the domain fo
 
 ## The apps on phones
 
-The site offers the apps on phones as Shawared's does (`apps/app/src/app/+html.tsx`, `apps/app/src/stores/stores.ts`):
+The site offers the apps on phones as Shawared's does (`apps/app/src/stores/`; `apps/app/src/app/+html.tsx` writes the offer into each page's head and body):
 
 - Safari on iPhones and iPads gets Apple's own banner (`apple-itunes-app`), which opens the app at the page, or offers it from the App Store.
-- Other phones' browsers get the app bar above the page, drawn before the app's scripts run, with `#root` moved down to make room: the app's icon, one line («استمع في تطبيق بصوت», "Listen in the Bisawt app"), Open and ×, on the page's sky at its top and in its ink, which the app hands the bar as the sky changes. Android's browsers open the app at the same page through its `bisawt://` address, with Google Play as the fallback; apps' browsers on Android and other iOS browsers go to the store page, Huawei phones to AppGallery's. Computers, HarmonyOS NEXT and installed web apps get no bar, and neither does the app page. Open pauses the player; × hides the bar for the visit.
+- Other phones' browsers get the app bar above the page, drawn before the app's scripts run, with `#root` moved down to make room: the app's icon, one line («استمع في تطبيق بصوت», "Listen in the Bisawt app"), Open and ×, on the page's sky at its top and in its ink, which the app hands the bar as the sky changes (`AppBar.tsx`, `AppBarSync`). Android's browsers open the app at the same page through its `bisawt://` address, with Google Play as the fallback; apps' browsers on Android and other iOS browsers go to the store page, Huawei phones to AppGallery's. Computers, HarmonyOS NEXT and installed web apps get no bar, and neither does the app page. Open pauses the player; × hides the bar for the visit.
 - `/app` (the address to share for the apps) goes to `/ar/app` or `/en/app`, whose head sends a phone on to its store before the app's scripts run: iPhones and iPads to the App Store, Huawei's browser and apps' web views on Huawei phones to AppGallery, other Android phones to Google Play. A computer, or a phone whose store isn't known, gets the page: the stores' own badges, and on wide windows a QR code of the page (`scripts/store-qr.ts`). The page stays out of the sitemap and search; the apps' route opens the listen page.
 
-The stores' IDs are in one place, `IDS` in `apps/app/src/stores/stores.ts`: App Store Connect's Apple ID for the app, Google Play's package name (`com.bisawt.app`, once the Play app is live) and AppGallery Connect's app ID. A store without one is offered nowhere, and with none, as today, there is no banner, no bar, and no app page: `/app` is a 404. Set each when its store lists the app, and the next deploy offers it.
+The site takes the stores' IDs from `IDS` in `apps/app/src/stores/stores.ts`: App Store Connect's Apple ID for the app, Google Play's package name (`com.bisawt.app`, once the Play app is live) and AppGallery Connect's app ID, which `apps/app/store/store.json` has too, from the day the app is created there, as the release needs it ([releasing](releasing.md#before-the-first-release)); `stores.test.ts` holds Google Play's to the apps' package and AppGallery's to `store.json`'s. A store without one is offered nowhere, and with none, as today, there is no banner, no bar, and no app page: `/app` is a 404. Set each when its store lists the app, and the next deploy offers it.
 
 The browser checks of the bar and the page (`tests/stores.spec.ts`) run against a dev server with stand-in IDs, `EXPO_PUBLIC_BISAWT_STAND_IN_STORES=1`, which `playwright.config.ts` sets on the server it starts; give it to a server you start for `BASE_URL`. The release refuses them.
 
@@ -77,7 +77,7 @@ Expo names the files of packages under `node_modules/.bun` by folders with `@` a
 
 `scripts/web-release.ts` finishes the export, laid out and cached as `apps/app/worker/site.ts` names it for the release, the Worker and the live check:
 
-- The pages the Worker serves, under `_worker/`, which no address serves as it is (`run_worker_first`): each language's listen page, text pages and surah page. Expo's other copies, under group names and for the routes' own names, go.
+- The pages the Worker serves, under `_worker/`, which no address serves as it is (`run_worker_first`): each language's listen page, text pages, surah page and app page. Expo's other copies, under group names and for the routes' own names, go.
 - The not-found page in each language.
 - `_worker/site.json`: the catalog's reciters (which addresses are pages), the pages' inline scripts by their hashes for the Content-Security-Policy, the origin of the audio address the app was built with, and the stores that list the apps (none: no app page). It fails on a build with the stores' stand-in IDs.
 - The surahs' pictures, `sitemap.xml` (every page in both languages, 12,550 addresses with 55 reciters) and `robots.txt`.

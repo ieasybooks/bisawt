@@ -165,7 +165,7 @@ The release commands and the App Store review helper come from [ieasybooks/relea
 - `@ieasybooks/release` in `apps/app/package.json`, whose `app.config.ts` imports the build numbers;
 - the `ieasybooks-release` gem in the `Gemfile`, which the Fastfile's submit lane uses.
 
-The workflows run the command from `node_modules/.bin`, never through `bunx`, which would download whatever npm has under that name if the package were missing. To take a newer version, change all three to the same commit in one pull request, then run `mise exec -- bun install` and `mise exec -- bundle lock`. Its README describes each command and the store folder's format.
+The workflows run the command from `node_modules/.bin`, never through `bunx`, which would download whatever npm has under that name if the package were missing. To take a newer version, change all three to the same commit in one pull request (`scripts/release-tool.test.ts` fails until they match), then run `mise exec -- bun install` and `mise exec -- bundle lock`. Its README describes each command and the store folder's format.
 
 ## Running the steps on a Mac
 
