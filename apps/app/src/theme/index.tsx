@@ -9,7 +9,7 @@ import { placeOf, rgb, sheetOf, skyAt, STATIC_SKY, type Sky } from "./sky";
 export const THEMES = ["sky", "dark", "light"] as const;
 export type ThemeName = (typeof THEMES)[number];
 
-type Palette = Sky & {
+export type Palette = Sky & {
   /** A sheet's ground, rising from the bottom of the page. */
   sheet: string;
   /** What dims the page under a sheet. */
@@ -47,7 +47,8 @@ export function alpha(hex: string, a: number): string {
   return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
-function palette(theme: ThemeName, sky: Sky): Palette {
+/** The colours of `theme` under `sky`. */
+export function paletteOf(theme: ThemeName, sky: Sky): Palette {
   const flat = theme === "sky" ? undefined : FLAT[theme];
   const colours = flat?.ground ?? sky;
   const ink = colours.ink;
@@ -103,7 +104,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () =>
       theme && {
         theme,
-        palette: palette(theme, sky),
+        palette: paletteOf(theme, sky),
         setTheme(next) {
           setStored(next);
           AsyncStorage.setItem(KEY, next).catch(() => {});

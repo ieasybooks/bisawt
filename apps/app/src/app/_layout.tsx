@@ -5,6 +5,7 @@ import { dirOf } from "../i18n";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useLang, web } from "../lang";
 import { useKeptPage } from "../page";
+import { AppBarSync } from "../stores/AppBarSync";
 import { ThemeProvider, useScreenOptions, useTheme } from "../theme";
 import { Dir } from "../ui/Dir";
 import { FONTS } from "../ui/fonts";
@@ -33,17 +34,10 @@ function Root() {
   useKeptPage(usePathname());
   useEffect(() => {
     if (!web) return;
-    const root = document.documentElement;
-    root.lang = lang;
-    root.dir = dir;
+    document.documentElement.lang = lang;
+    document.documentElement.dir = dir;
     document.body.style.backgroundColor = palette.h;
-    // The app bar above the page on phones' browsers takes the page's sky at its top, and its ink, hairline and
-    // chips' fill (app/+html.tsx).
-    root.style.setProperty("--sky-top", palette.t);
-    root.style.setProperty("--ink", palette.ink);
-    root.style.setProperty("--sep", palette.sep);
-    root.style.setProperty("--fill", palette.fill);
-  }, [lang, dir, palette.h, palette.t, palette.ink, palette.sep, palette.fill]);
+  }, [lang, dir, palette.h]);
   return (
     <Dir
       dir={dir}
@@ -51,6 +45,7 @@ function Root() {
       style={{ flex: 1, backgroundColor: palette.h }}
       {...(web ? { dataSet: { hydrated: String(hydrated) } } : {})}
     >
+      <AppBarSync />
       {/* The stack follows the reading direction: on iOS, Arabic pages slide in from the left. The start
           page only sends on to the listen page in the interface's language, which shows at once. */}
       <LocaleProvider direction={dir}>
