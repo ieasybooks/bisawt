@@ -1,0 +1,7 @@
+{
+  "apps/app": "0.1.0",
+  "packages/catalog": "0.1.0",
+  "packages/justify": "0.1.0",
+  "packages/player": "0.1.0",
+  "packages/quran": "0.1.0"
+}

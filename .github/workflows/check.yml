@@ -1,10 +1,11 @@
 name: Check
 
 # Every check, on pull requests and, called with the commit, on main
-# (release-please.yml's Checks status, which the site's deploys depend on):
-# typecheck and unit tests, the web release and its hosting checks under
-# wrangler dev, and debug builds of the iOS and Android apps (no signing), so
-# a change that breaks a native build shows on its pull request.
+# (release-please.yml's Checks status, which the site's deploys and the apps'
+# releases depend on): typecheck and unit tests, the web release and its
+# hosting checks under wrangler dev, debug builds of the iOS and Android apps
+# (no signing), so a change that breaks a native build shows on its pull
+# request, and fastlane loading the apps' release lanes (docs/releasing.md).
 on:
   pull_request:
   workflow_call:
@@ -120,3 +121,20 @@ jobs:
             -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -n 40
           test "${PIPESTATUS[0]}" -eq 0
+
+  # The apps' release lanes load with the gems Gemfile.lock pins: a broken
+  # Fastfile or Gemfile would otherwise show only when a release runs.
+  fastlane:
+    name: Fastlane
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - run: bundle exec fastlane lanes
