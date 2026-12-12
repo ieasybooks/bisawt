@@ -28,8 +28,8 @@ const APP = join(import.meta.dirname, "../apps/app");
 const CK = await loadCanvasKit();
 
 const WORD = "بصوت";
-/** The word's ink, as a share of the icon's width, and how far below the middle it sits (the sketches' 640 and 10 of 1024 px). */
-const WIDTH = 0.625;
+/** The word's ink, as a share of the icon's width, and how far below the middle it sits: 72% wide, wider than the sketches' 640 of 1024 px so the word reads in a store's list, and their 10 of 1024 px below. */
+const WIDTH = 0.72;
 const DROP = 10 / 1024;
 
 type Rgba = readonly [number, number, number, number];
