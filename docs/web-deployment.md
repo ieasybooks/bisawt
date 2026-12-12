@@ -69,7 +69,7 @@ What remains, on the listen page: the first script, 1.9 MB, most of it the catal
 
 ## Checks
 
-`.github/workflows/check.yml` runs on pull requests, and on main called with the commit: `bun run check`, the release with `bun run web:build` and its hosting checks (`bun run test:hosting`), and the debug builds of the apps.
+`.github/workflows/check.yml` runs on pull requests, and on main called with the commit: `bun run check`, the release with `bun run web:build` and its hosting checks (`bun run test:hosting`), the debug builds of the apps, and fastlane loading the apps' release lanes.
 
 ## Deploys
 
@@ -80,7 +80,7 @@ Each commit pushed to main deploys once its checks pass, as in Shawared. `.githu
 3. builds the release and deploys it with `wrangler deploy --message <commit> --tag <its first 12 digits>`;
 4. runs `scripts/check-live.ts`: the listen page loads this build's scripts (it waits while locations catch up), the sitemap and `robots.txt` are this build's, a page of each kind (in Arabic or English) answers in its language, naming its address, with a policy that lets it play from our storage and the build's caching, an unknown surah's address is a 404, a hashed script is immutable (the hosting checks run these against the release before it's deployed), and the first reciter's Al-Kahf answers a ranged request from the site's origin with its bytes and CORS for the site.
 
-`release-please.yml` has that name because the apps' releases join it at launch, as in Shawared: release-please's release pull request, and `release.yml` releasing the apps to the stores from the commit it tags. Until then it checks and deploys the site.
+`release-please.yml` also keeps release-please's release pull request open, and releases the apps to the stores (`release.yml`) from the commit it tags when that pull request merges ([releasing](releasing.md)).
 
 The site only moves forward along main. Each deploy records its full commit SHA as its Worker version's message, and `deploy-order.ts` reads the commit of the version serving all of the site's traffic, then asks GitHub how the new commit compares:
 
@@ -115,4 +115,4 @@ To go back, revert the change on main: the revert is a new commit and deploys li
 
 ### Vault access check
 
-Run **Release please** on main with **access-check** ticked. It deploys nothing: it checks that the vault gives `web.yml`'s jobs Bisawt's deploy token, and refuses them Shawared's and Mofied's, the store secrets and the audio upload keys.
+Run **Release please** on main with **access-check** ticked. It deploys and releases nothing: it checks that the vault gives `web.yml`'s jobs Bisawt's deploy token, and refuses them Shawared's and Mofied's, the store secrets and the audio upload keys, and the same for `release.yml`'s jobs and the store secrets ([releasing](releasing.md#secrets)).
