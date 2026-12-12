@@ -1,0 +1,142 @@
+name: Check
+
+# Every check, on pull requests and, called with the commit, on main
+# (release-please.yml's Checks status, which the site's deploys and the apps'
+# releases depend on): typecheck and unit tests, the web release and its
+# hosting checks under wrangler dev, debug builds of the iOS and Android apps
+# (no signing), so a change that breaks a native build shows on its pull
+# request, and fastlane loading the apps' release lanes (docs/releasing.md).
+on:
+  pull_request:
+  workflow_call:
+    inputs:
+      sha:
+        description: The commit to check
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces its running checks. Checks on main
+# each get their own group, by run and commit: a deploy waits on them, which
+# nothing may cancel.
+concurrency:
+  group: check-${{ github.event_name == 'pull_request' && github.ref || format('{0}-{1}', github.run_id, inputs.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      # The catalog builder's tests make, re-encode and compare audio with it.
+      - name: Install ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+      - run: bun run check
+      - run: bun run web:build
+      # The release as Cloudflare serves it: its addresses, heads, 404s,
+      # caching, Content-Security-Policy and first-visit size.
+      - name: Check the release under wrangler dev
+        run: bun run test:hosting
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: hosting-test-results
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      # The basic provider is actions/cache; the default one is proprietary.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+      - name: Generate the Android project
+        working-directory: apps/app
+        run: bunx expo prebuild --platform android --no-install
+      - name: Run the Kotlin player's rules on the shared cases
+        working-directory: apps/app/android
+        run: ./gradlew --no-daemon :bisawt-player:testDebugUnitTest
+      - name: Build a debug APK
+        working-directory: apps/app/android
+        run: ./gradlew --no-daemon assembleDebug -PreactNativeArchitectures=arm64-v8a
+
+  # The Xcode release.yml builds the App Store app with: Siri's App Intent
+  # builds only with iOS 27's SDK.
+  ios:
+    name: iOS
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      # The native player's rules and catalog reading against the shared cases in packages/player and packages/catalog.
+      - name: Test the player's rules
+        working-directory: apps/app/modules/bisawt-player/ios
+        run: swift test
+      - name: Generate the Xcode project
+        working-directory: apps/app
+        run: bunx expo prebuild --platform ios
+      - name: Build for the Simulator
+        working-directory: apps/app/ios
+        run: |
+          workspace=$(find . -maxdepth 1 -name '*.xcworkspace' | head -n 1)
+          xcodebuild -workspace "$workspace" -scheme "$(basename "$workspace" .xcworkspace)" \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 40
+          test "${PIPESTATUS[0]}" -eq 0
+
+  # The apps' release lanes load with the gems Gemfile.lock pins: a broken
+  # Fastfile or Gemfile would otherwise show only when a release runs.
+  fastlane:
+    name: Fastlane
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - run: bundle exec fastlane lanes

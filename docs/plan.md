@@ -7,7 +7,7 @@ A Quran app made for listening. Pick a reciter and a surah on one page, and foll
 - **Launch:** All together, no date set
 - **Price:** Free, nothing asked
 - **Code:** Open source
-- **Recitation:** Hafs, ~30 reciters
+- **Recitation:** Hafs, 8 reciters to start
 
 ![Listen page](plan/listen.jpg) ![Ayat page](plan/ayat.jpg) ![Search](plan/search.jpg)
 
@@ -22,6 +22,7 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 - At the top: search, the reciter (with murattal or mujawwad under the name) and **⋯**, which opens a sheet from the bottom.
 - The ring under the dial only plays and pauses, and fills right to left as the surah goes. No buttons for next or previous.
 - Opens on your last surah, paused. The first time, that's Al-Fatiha with Maher Al-Muaiqly.
+- In English, the dial shows each surah's English name large, with its Arabic name in DigitalKhatt smaller under it.
 
 ### Ayat page
 
@@ -29,14 +30,14 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 - Tap an ayah to play from its first word. Tap the lit one to hear it again.
 - Scroll anywhere. Four seconds after you stop, it returns to the ayah being recited: a glide when close, a fade when far.
 - The ring stays in the same place as on the listen page. Arabic only, in DigitalKhatt's New Madina font, which also sets the surah names on the dial. Text size follows the phone's setting.
-- Lines are justified like a printed mushaf: letters stretch to fill each line, and an ayah's last line is centred.
+- Lines are justified like a printed mushaf: the gaps between words widen a little first, then letters stretch to fill the line, as DigitalKhatt does. An ayah's last line is centred.
 - The basmala sits above every surah except At-Tawbah, unnumbered (in Al-Fatiha it is ayah 1), and lights up while it's recited.
 
 ### Search and reciters
 
 - Surahs and reciters only, no passages. By number, by name, any spelling, either language: Yaseen, Ya-Sin, ياسين and يس all find surah 36.
 - A surah and a reciter together put the pair first. Return plays the top result.
-- About 30 curated reciters, murattal and mujawwad, Hafs only, no photos.
+- Eight reciters to start, murattal and mujawwad, Hafs only, no photos: the ones whose timings pass every check. More join as they pass.
 - Favourites are reciters only. Switching reciter keeps the surah and the ayah.
 
 ### Playback
@@ -58,12 +59,12 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 
 - Sky by default: the page takes the colour of the sky from Fajr to Isha, worked out on the phone from its time zone, with no location prompt.
 - Dark and Light in the **⋯** sheet. Themes change colours only; the layout stays the same.
-- Arabic and English UI, right to left in Arabic, with Arabic-Indic digits (١٢٣) in Arabic.
+- Arabic and English UI, right to left in Arabic, with Arabic-Indic digits (١٢٣) in Arabic. Arabic on every platform until the listener chooses English in the **⋯** sheet, whatever language the phone or browser is in; the lock screen and the car follow the choice.
 - Tablets use the wide layout, with the dial and the ayat side by side. Phones stay upright.
 
 ### Car
 
-- CarPlay and Android Auto with three tabs: Recent, Surahs and Reciters, with your favourite reciters at the top of Reciters. Surahs come in groups, because some cars show only 12 rows while driving.
+- CarPlay and Android Auto with three tabs: Recent (once something has played), Surahs and Reciters, with your favourite reciters at the top of Reciters. Surahs and reciters come in groups of up to ten, because some cars show only 12 rows while driving.
 - Next and previous move by surah everywhere: the wheel, the car's screen and the lock screen. Two extra buttons on the car's screen step back and forward by ayah.
 - CarPlay doesn't allow ayah text, so the title on Now Playing carries the ayah number.
 - Voice requests in English and Arabic.
@@ -107,6 +108,7 @@ Left out on purpose. Any of them can come later.
 - Chromecast
 - Apple Watch and Wear OS
 - Mushaf page view
+- Cleaned recordings, with a setting to play the cleaned one where it exists
 
 ## How it's built
 
@@ -118,11 +120,11 @@ A bun monorepo like Shawared: one Expo app (SDK 58, React Native 0.88, expo-rout
 
 ### Native player
 
-Plain Swift and Kotlin of our own that own playback, the queue, ayah timings, places, sleep, the cache and downloads. The lock screen, headphones and later the car then work with no JavaScript running, which CarPlay requires: when it opens the app, the JavaScript doesn't start. iOS: AVQueuePlayer with the Now Playing info and remote commands. Android: Media3 in a media session service, grown into a media library service for Android Auto. It also keeps favourites, Recent and the catalog, so the car has everything with the app closed. iOS keeps each file as it streams through a resource loader; Android uses Media3's own cache. The app, the CarPlay scene or Android's media service can each start it, and a thin Expo module connects it to the screens, which get events (ayah changed, playing, paused) and send commands.
+Plain Swift and Kotlin of our own that own playback, the queue, ayah timings, places, sleep, the cache and downloads. The lock screen, headphones and later the car then work with no JavaScript running, which CarPlay requires: when it opens the app, the JavaScript doesn't start. iOS: AVQueuePlayer with the Now Playing info and remote commands. Android: Media3 in a media session service, grown into a media library service for Android Auto. It also keeps favourites, Recent, the language and the catalog, so the car has everything with the app closed. iOS keeps each file as it streams through a resource loader; Android uses Media3's own cache. The app, the CarPlay scene or Android's media service can each start it, and a thin Expo module connects it to the screens, which get events (ayah changed, playing, paused) and send commands.
 
 ### Ayat text
 
-Drawn with React Native Skia, the way the Bayaan app already draws DigitalKhatt. DigitalKhatt's justification build of New Madina holds ready-made stretched letters, and their justification rules pick which letters to stretch in each line. We break each ayah into lines for the screen width and text size, justify each line (under 1 ms a line in a desktop test, still to be timed in the app), starting around the lit ayah, and keep the results. Each ayah carries a label for screen readers. On the web, the pages built ahead of time show the ayat as plain text in the released DigitalKhatt font; Skia's 3 MB WebAssembly build loads only on the ayat page and then draws the justified lines with the same code, fading over the plain text so nothing jumps. An ayah too tall for one canvas at a large text size is drawn across several.
+Drawn with React Native Skia, the way the Bayaan app already draws DigitalKhatt. DigitalKhatt's justification build of New Madina holds ready-made stretched letters, and their justification rules pick which letters to stretch in each line. We break each ayah into lines for the screen width and text size, justify each line (under 1 ms a line, timed in the app on the iOS Simulator, the Android emulator and desktop Chromium), starting around the lit ayah, and keep the results. Each ayah carries a label for screen readers. On the web, the ayat show as plain text in the same font as soon as their surah's text has loaded, set in the lines the drawing will have, from their words' widths kept with the text; Skia's 3 MB WebAssembly build loads only where the ayat show and then draws the justified lines with the same code, in the plain text's place within one frame, so only the spacing inside the lines changes. An ayah too tall for one canvas at a large text size is drawn across several.
 
 ### Web player
 
@@ -130,11 +132,11 @@ The browser's audio player and the Media Session API, following the same rules i
 
 ### Catalog
 
-Built ahead of time by a script: for each reciter and surah, the audio file, when each ayah starts and a checksum; DigitalKhatt's Hafs text, checked letter by letter against the QPC text; surah names and the search spellings. Timings come from mp3quran, which has them for about 100 Hafs recordings, all 114 surahs each. The builder rejects variable-bitrate and low-quality files, gives every timing list the same shape, finds the basmala in the pauses before ayah 1 (where an isti'adha may also be), and its pause check allows ayat a reciter joins without a pause. Timings only match the exact file they were measured on, so those exact files are copied to our storage. The app ships with a copy of the catalog, so even a first launch from the car has everything, and, as in Shawared, refreshes it from bisawt.com, so new reciters and timing fixes need no store update. The Quran text, surah names and font ship inside the app. The app calls no outside API.
+Built ahead of time by a script: for each reciter and surah, the audio file, when each ayah starts and a checksum; DigitalKhatt's Hafs text, checked letter by letter against the QPC text; surah names and the search spellings. Timings come from mp3quran's v4 timing release, which times the basmala and every ayah of 156 Hafs recordings in full, on the exact files it names by checksum. The builder rejects variable-bitrate and low-quality files, gives every timing list the same shape, starts each ayah just ahead of its voice, and its pause check allows ayat a reciter joins without a pause. Timings only match the exact file they were measured on, so those exact files are copied to our storage. The app ships with a copy of the catalog, so even a first launch from the car has everything, and, as in Shawared, refreshes it from bisawt.com, so new reciters and timing fixes need no store update. The Quran text, surah names and font ship inside the app. The app calls no outside API.
 
 ### Hosting
 
-Like Shawared: bisawt.com on Cloudflare, set up in ieasybooks/infrastructure. Audio and the catalog sit in an R2 bucket at `audio.bisawt.com`; a page for each reciter and surah (about 6,840) is rendered ahead of time, and the Worker serves each ayah's address from its surah's page.
+Like Shawared: bisawt.com on Cloudflare, set up in ieasybooks/infrastructure. Audio and the catalog sit in an R2 bucket at `audio.bisawt.com`; a page for each reciter and surah (2,736 with today's 24 reciters) is rendered ahead of time, each with its own title and description, and the Worker serves each ayah's address from its surah's page.
 
 ### Car, later
 
@@ -228,6 +230,7 @@ We didn't discuss these. Say if you want any of them otherwise.
 - I sketch icon and wordmark directions before launch.
 - The repo, tooling and hosting follow Shawared's, and so do the accounts: the same Apple team, Google Play and Expo accounts, with the ID com.bisawt.app.
 - With Reduce Motion on, the glide and fade become instant.
+- A sleep timer that runs out while paused turns off, so it never stops playback later.
 - English names use one spelling each, such as Al-Baqarah and Maher Al-Muaiqly.
 
 ## Risks
@@ -253,6 +256,41 @@ We didn't discuss these. Say if you want any of them otherwise.
 
 ## Status
 
-Three blind reviews approved the scope and the approach on 8 December 2026, after a first round whose findings are folded in above. Development has started.
+Three blind reviews approved the scope and the approach on 8 December 2026, after a first round whose findings are folded in above. Development has started. On 9 December you approved the mocks, Maher Al-Muaiqly's mujawwad for the first launch and the reciters that pass the checks. In two blind comparisons, widening the gaps first looked better than stretching letters first, which made words touch, so DigitalKhatt's order stays.
+
+On 11 December the car's first test ran on both platforms:
+
+- **Android Auto passed**, in Google's Desktop Head Unit with Android Auto 18.1 on an emulator. With Bisawt closed, the car lists the surahs and plays one from our storage with no JavaScript running, and the phone app opened then shows the same surah, ayah and state. Next and previous move by surah from the car's screen and the wheel, two more buttons step by ayah, and the title carries the ayah number. Requests in English and Arabic, sent the way Android Auto's assistant sends them, play the surah and the reciter they name. Whether Google's assistant hands an Arabic request to Bisawt is still open: on the emulator it heard both languages, but it acts only for a signed-in Google account.
+- **CarPlay and Siri are built but not yet seen.** CarPlay's own scene lists the playing reciter's surahs and plays one through the native player, Now Playing has the two ayah buttons, and Siri's requests to play reach the player both of Apple's ways (the older media intent and iOS 27's App Intent) and find the surah and the reciter by their names in either language. Xcode 27.2 dropped the Simulator's CarPlay window, and its own CarPlay simulator works only with a plugged-in iPhone, where CarPlay shows only apps that have the entitlement, so CarPlay can be seen only once Apple grants it. Until then only the Simulator's builds carry the key, and the iPhone builds sign as before. Siri isn't in the Simulator, so it waits for a test on your iPhone, in Arabic and in English.
+- **For the build:** the lock screen shares the car's title, so it shows the ayah number too; the ayah buttons belong on the car's screen only; and when iOS runs one of the app's intents with the app closed, it opens the phone's page in the background, so the app's JavaScript should start only when that page comes to the front.
+
+Later that day the car was built on both platforms:
+
+- **Both cars show the same lists**, made in Swift and in Kotlin from one set of cases: Recent, the surahs last played, each in its voice and from its place; the surahs in twelve groups of ten, named by their first and last surah; and the reciters as the phone's picker lists them, favourites first. Picking a reciter carries the surah in hand on at the same ayah. The one in hand is marked, and its place is left to Now Playing, so no row changes with every ayah; one that can't play with no connection says so.
+- **Android Auto** showed all of it in Google's Desktop Head Unit from a cold start with no JavaScript, in Arabic and English and offline, and spoken requests in both languages played what they named. Android Auto reads its buttons from the same place as the phone's lock screen, so the ayah buttons show only while Android Auto is on a car's screen. The Queue button is gone, as there is no queue.
+- **CarPlay** is built from the same lists, but can't be seen until Apple grants the entitlement.
+- **The lock screen and the car** show the surah's picture and the title «الكهف، الآية ١٠».
+- **Siri** finds what was asked with the screens' own search, now also in Swift and Kotlin. On iOS the app's JavaScript starts only when its page comes to the front, so Siri starts the player alone. Siri still waits for a test on your iPhone.
+- **Still open:** the streaming fault the Android test saw once didn't come back in twelve tries. And a store build will need Siri turned on for the app's ID and a fresh profile, then CarPlay's once Apple grants it.
+
+A review of the build then found five faults, now fixed:
+
+- **Android stopped at launch on a phone set to Arabic (Saudi Arabia or Egypt), Persian or Bengali**, which write numbers in their own digits: it looked for the surah's picture under those digits.
+- **Search:** a surah and a reciter picked together that can't play with no connection did nothing; it says why again.
+- **Siri** said a surah played when it couldn't, with no connection and not on the phone; it now refuses, and on iOS 27 says the surah needs a connection.
+- **Android Auto's ayah buttons** could stay on the lock screen after the car went, and the car's lists were worked out at every ayah with no car connected.
+
+Links on iOS open the link's surah on the Simulator: from a cold start, on the first launch, and after Siri's way of starting the app in the background. The earlier note that they opened the last surah didn't hold.
+
+Then the car's reciters came in groups, and its Arabic was checked:
+
+- **Reciters in groups**, as the surahs are: your favourites first, then all the reciters in as few groups of up to ten as fit, named by the first letters of their first and last reciters, or by their first words where one letter has more than ten. Today that is six groups in each language, «أ – ب» to «مشاري – ي» and "A – Abdullah" to "S – Z", so six favourites and the six groups fill the twelve rows some cars show while driving.
+- **A group open when the language changes**: CarPlay opens it again under its new title. Android Auto can't give an open list a new title, so there the group stays in its language until you leave it.
+- **Arabic**: four surah names now write their hamza as the mushaf's headings do («إبراهيم», «الإنسان», «الانفطار», «الانشقاق»), with their pictures drawn again, and a reciter whose name starts with «أبو» is «أبي» after «بصوت» or «تنزيل» and «أبا» after «نزّل».
+
+Then the car's code was untangled (`docs/untangle-decisions.md`, run 5), with what it shows unchanged but for two fixes:
+
+- **Arabic on a phone set to English** already read right to left in Android Auto, «الفاتحة – يونس» and «أ – ب» included. What was off is where a line sat: Android Auto put some Arabic lines on the right beside others on the left. In its lists each now sits where the phone's own lines do. Now Playing, whose title and reciter still sit apart, is left as it was, as its words also go to a car's own displays over Bluetooth, which we can't see; so is CarPlay, until it can be seen.
+- **A car asking, offline, for a reciter a refreshed catalog dropped** is refused, where the player failed with an error.
 
 _Agreed in conversation, 6–8 December 2026. Screens are from the working mocks, with Mishary Alafasy's recitation of Al-Baqarah. The mocks still centre the ayat; v1 justifies them._

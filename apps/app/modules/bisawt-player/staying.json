@@ -1,0 +1,61 @@
+{
+  "about": "A downloaded reciter stays downloaded through a refreshed catalog that gives him new files, and the phone plays the surahs it has until his new ones are on it too: both phones' players do it (ios/Core/Staying.swift, android/.../core/Staying.kt), and both run these. A catalog here gives each reciter's surahs by their files, in order, each file's checksum its name after a #, so a port that asks after a file by its checksum (iOS) and one that asks by its key (Android) each find it: played is the catalog the phone plays, and fetched the one refreshed from our storage, unless a case gives its own. Each staying case gives the reciters downloaded and the files on the phone, and the reciters who stay. Each newWhileStaying case gives a file a reciter's download couldn't fetch, and whether it is one of the new files he stays for while he keeps the ones he has (new), or not, which stops his download. Each overlay case changes the whole of packages/catalog/catalog.json by a JSON Patch (replace, with paths that need no escapes) to make the fetched catalog, and names the reciters who stay by their places in it: the catalog the phone plays then has each of them as catalog.json has him, and every other as the fetched one has him.",
+  "played": { "a": ["a1", "a2"], "b": ["b1", "b2"] },
+  "fetched": { "a": ["a1", "a2-new"], "b": ["b1", "b2-new"] },
+  "staying": [
+    {
+      "name": "a downloaded reciter whose new files aren't on the phone yet stays on the ones that are",
+      "downloaded": ["a"],
+      "onPhone": ["a1", "a2"],
+      "stay": ["a"]
+    },
+    {
+      "name": "once his new files are all on the phone he takes them",
+      "downloaded": ["a"],
+      "onPhone": ["a1", "a2", "a2-new"],
+      "stay": []
+    },
+    {
+      "name": "a reciter still downloading takes the new files at once",
+      "downloaded": ["a"],
+      "onPhone": ["a1"],
+      "stay": []
+    },
+    {
+      "name": "a reciter not downloaded doesn't stay",
+      "downloaded": ["b"],
+      "onPhone": ["a1", "a2"],
+      "stay": []
+    },
+    {
+      "name": "a reciter the fetched catalog no longer has doesn't stay",
+      "downloaded": ["a"],
+      "fetched": { "b": ["b1", "b2-new"] },
+      "onPhone": ["a1", "a2"],
+      "stay": []
+    }
+  ],
+  "newWhileStaying": [
+    { "name": "a new file that can't be fetched leaves a staying reciter on his", "reciter": "a", "file": "a2-new", "new": true },
+    { "name": "a file he plays already stops his download", "reciter": "a", "file": "a2", "new": false },
+    { "name": "a reciter the phone doesn't play isn't staying", "reciter": "c", "file": "c1", "new": false }
+  ],
+  "overlay": [
+    {
+      "name": "a staying reciter keeps his surahs in the catalog the phone plays, and the others take the fetched ones",
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/reciters/0/surahs/0/sha256",
+          "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        {
+          "op": "replace",
+          "path": "/reciters/1/surahs/0/sha256",
+          "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        }
+      ],
+      "stay": [0]
+    }
+  ]
+}

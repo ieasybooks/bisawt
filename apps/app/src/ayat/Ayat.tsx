@@ -1,0 +1,466 @@
+// The ayat page's middle: the surah's ayat, with the one being recited lit and
+// held still in the clear middle of the page. Only an ayah taller than that
+// scrolls, slowly, while it is recited. Scroll anywhere: four seconds after you
+// stop, it goes back to the ayah being recited, gliding when it is near and
+// fading across when it is far. Tap an ayah to play from its first word.
+// With a screen reader the page stays where the reader takes it: each ayah is
+// a button that says its number and text, and the one recited reads as the
+// chosen one, but on Android (Block.tsx).
+import { passes, type Pass, type Timing } from "@bisawt/catalog";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Animated,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
+  type ViewInstance,
+} from "react-native";
+import { t, type Lang } from "../i18n";
+import type { Position } from "../player/api";
+import { useTheme } from "../theme";
+import { focusOn, useScreenReader } from "../ui/a11y";
+import { ease, FADE_MS, RETURN_MS, useReduceMotion } from "../ui/motion";
+import { Faded } from "../ui/Faded";
+import { Block } from "./Block";
+import { litBlock, plainLines, useBlocks, type Block as BlockText } from "./layout";
+import { blockHeight } from "./pitch";
+import { loadDraw } from "./loadDraw";
+import { sameSize, useDrawing, type Drawn } from "./useDrawing";
+
+const web = Platform.OS === "web";
+/** The text size the mocks read at, before the phone's own text size. */
+const TEXT_SIZE = 25;
+/** The column's side margins, and its widest on a wide screen. */
+const MARGIN = 28;
+const MAX_COLUMN = 600;
+/** The clear middle of the page, as fractions of its height: the lit ayah sits in it. */
+const CLEAR_TOP = 0.09;
+const CLEAR_BOTTOM = 0.87;
+/** The return fades instead of gliding past more than this many page heights. */
+const FAR = 1.5;
+/** Two critically damped springs in series, so a glide eases in and out (the mocks'). */
+const SPRING = 4.6;
+
+/** The keys a browser scrolls a page with. */
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
+
+/** The ayat while the web loads a surah's text. */
+const NO_BLOCKS: BlockText[] = [];
+
+/** The ayat's text size: the mocks' 25 px, a little larger in a wide column, scaled by the phone's text size setting. */
+function useTextSize(column: number): number {
+  const { fontScale } = useWindowDimensions();
+  return Math.round(TEXT_SIZE * (column >= MAX_COLUMN ? 1.12 : 1) * fontScale);
+}
+
+/** The column the ayat are set in, for a page `width` wide. */
+const columnWidth = (width: number) => Math.min(MAX_COLUMN, width - 2 * MARGIN);
+
+/**
+ * Loads what the playing surah's ayat need while the listen page shows, so
+ * they open at once: the phones load New Madina into Skia, the slow part of a
+ * first drawing; the web, which loads Skia's 3 MB only to show the ayat, loads
+ * the surah's text.
+ */
+export function LoadAhead({ surah }: { surah: number }) {
+  useBlocks(surah);
+  useEffect(() => {
+    if (!web)
+      loadDraw()
+        .then((draw) => draw.loadMadina())
+        .catch((error: unknown) => console.warn("New Madina didn't load", error));
+  }, []);
+  return null;
+}
+
+/** Where the recitation is, between the player's few updates a second: the ayat page scrolls by it. */
+function useClock(position: Position, playing: boolean): () => number {
+  const at = useRef({ ms: position.ms, time: performance.now(), playing });
+  useEffect(() => {
+    at.current = { ms: position.ms, time: performance.now(), playing };
+  }, [position.ms, playing]);
+  return useCallback(() => {
+    const { ms, time, playing } = at.current;
+    return playing ? ms + Math.min(1000, performance.now() - time) : ms;
+  }, []);
+}
+
+export function Ayat({
+  surah,
+  ayah,
+  playing,
+  timing,
+  position,
+  onPlayAyah,
+  lang,
+  active,
+  opened,
+}: {
+  surah: number;
+  /** The player's ayah: 0 for the basmala, null before it. */
+  ayah: number | null;
+  playing: boolean;
+  timing: (Timing & { duration: number }) | undefined;
+  /** Where the player last said it is. */
+  position: Position;
+  onPlayAyah(ayah: number): void;
+  lang: Lang;
+  /** False while the page is closing, or another page covers it. */
+  active: boolean;
+  /** Opened over the dial: a screen reader's focus goes to the ayah being recited once it is in place. */
+  opened: boolean;
+}) {
+  const { palette } = useTheme();
+  const reduce = useReduceMotion();
+  // VoiceOver and TalkBack scroll the page to the ayah they read: following the recitation would take it away.
+  const reader = useScreenReader();
+  const clock = useClock(position, playing);
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  const column = columnWidth(box.width);
+  const fontSize = useTextSize(column);
+  const loaded = useBlocks(surah);
+  const blocks = loaded ?? NO_BLOCKS;
+  const recited = useMemo(() => timing && passes(timing), [timing]);
+  const lit = Math.max(
+    0,
+    blocks.findIndex((b) => b.ayah === litBlock(surah, ayah, timing)),
+  );
+
+  const drawn = useDrawing(surah, loaded, column, fontSize, palette.ink);
+  /** The drawing on the page, which a drawing of a new size replaces only once the old has faded out. */
+  const [shown, setShown] = useState<Drawn | null>(null);
+  const drawing = shown?.surah === surah ? shown.drawing : null;
+  // The page is set at its drawing's size: while a new size is set, the old lines stay in their own column and
+  // gaps, not in a column of the new width, with the new size's gaps adding up above the lit ayah to push it away.
+  const set = drawing ? shown! : { width: column, fontSize };
+  const gap = set.fontSize * 0.8;
+  /** Room above the first block and below the last, so either can come to the middle. */
+  const pad = box.height * 0.45;
+  const laidOut = box.width > 0;
+  /** The web's plain text until Skia draws, in the lines the drawing will have. */
+  const plain = useMemo(
+    () => (web && loaded && laidOut ? loaded.map((block) => plainLines(block, column, fontSize)) : null),
+    [loaded, laidOut, column, fontSize],
+  );
+  /** Block `i`'s height on the page, drawn or plain: the same lines, so the same height. */
+  const heightOf = useMemo(
+    () => drawing?.height ?? (plain && ((i: number) => blockHeight(plain[i]!.length, fontSize))),
+    [drawing, plain, fontSize],
+  );
+
+  const scroll = useRef<ScrollViewInstance>(null);
+  const tops = useMemo(() => {
+    if (!heightOf) return null;
+    const tops = [pad];
+    for (let i = 1; i < blocks.length; i++) tops.push(tops[i - 1]! + heightOf(i - 1) + gap);
+    return tops;
+  }, [heightOf, pad, gap, blocks.length]);
+  const geometry = useCallback(
+    (i: number): { top: number; height: number } | undefined => (tops && heightOf ? { top: tops[i]!, height: heightOf(i) } : undefined),
+    [tops, heightOf],
+  );
+
+  // The motion's state lives in refs: the frame loop reads it sixty times a second.
+  const m = useRef({
+    y: 0,
+    v: 0,
+    g: 0,
+    gv: 0,
+    follow: true,
+    dragging: false,
+    lastUser: 0,
+    offset: 0,
+    fading: false,
+    placed: false,
+    /** The drawing on the page, by its surah and size; null without one, as while the web shows plain text. */
+    shape: null as string | null,
+    /** The focus is to go to the lit ayah once it is placed. */
+    focusing: false,
+    /** The page itself moved the focus, which isn't the keyboard taking the page over. */
+    ownFocus: false,
+  }).current;
+  const litPress = useRef<ViewInstance>(null);
+  const focusLit = useCallback(() => {
+    m.focusing = false;
+    m.ownFocus = true;
+    focusOn(litPress.current);
+    m.ownFocus = false;
+  }, [m]);
+  useEffect(() => {
+    if (!opened) return;
+    if (m.placed) focusLit();
+    else m.focusing = true;
+  }, [opened, m, focusLit]);
+  const [browsing, setBrowsing] = useState(false);
+  const [range, setRange] = useState<[number, number]>([lit - 3, lit + 6]);
+  const fade = useRef(new Animated.Value(0)).current;
+  const litRef = useRef(lit);
+  litRef.current = lit;
+
+  const setScroll = useCallback(
+    (y: number) => {
+      m.offset = y;
+      scroll.current?.scrollTo({ y, animated: false });
+    },
+    [m],
+  );
+
+  /** Which blocks to draw: those within a page of the screen. */
+  const reach = useCallback(
+    (offset: number) => {
+      if (!tops) return;
+      let from = -1;
+      let to = blocks.length - 1;
+      for (let i = 0; i < blocks.length; i++) {
+        const g = geometry(i)!;
+        if (from < 0 && g.top + g.height >= offset - box.height) from = i;
+        if (g.top > offset + 2 * box.height) {
+          to = i - 1;
+          break;
+        }
+      }
+      setRange((old) => (old[0] === from && old[1] === to ? old : [from, to]));
+    },
+    [tops, blocks.length, geometry, box.height],
+  );
+  // New geometry under a page that stands still (a new size while it is browsed) brings other blocks near the screen.
+  useLayoutEffect(() => reach(m.offset), [reach, m]);
+
+  /** Where the page's top should be for the recitation at `ms`. */
+  const goal = useCallback(
+    (ms: number) => {
+      const i = litRef.current;
+      const g = geometry(i);
+      if (!g) return null;
+      const h = box.height;
+      const clear = (CLEAR_BOTTOM - CLEAR_TOP) * h;
+      if (g.height <= clear) return g.top + g.height / 2 - (h * (CLEAR_TOP + CLEAR_BOTTOM)) / 2;
+      // Taller than the clear middle: its first line at the top as it starts, its last at the bottom as it ends.
+      const span = timing && recited ? spanOf(blocks[i]!.ayah, recited, ms, timing.duration) : null;
+      const p = span ? Math.min(1, Math.max(0, (ms - span[0]) / (span[1] - span[0]))) : 0;
+      return g.top - h * CLEAR_TOP + p * (g.height - clear);
+    },
+    [geometry, box.height, blocks, recited, timing],
+  );
+
+  // A new surah: place its lit ayah at once, then show the column.
+  useEffect(() => {
+    m.placed = false;
+    fade.setValue(0);
+  }, [surah, fade, m]);
+  // A drawing of a new size waits for the old to fade out. Any other takes the page's place at once: the
+  // drawing of the web's plain text, set in the same font, or the same lines in another ink.
+  useEffect(() => {
+    if (drawn === shown) return;
+    const onPage = shown?.surah === drawn?.surah ? shown : null;
+    if (!drawn || !onPage || !m.placed || sameSize(onPage, drawn)) return setShown(drawn);
+    let fading = true;
+    // Swapped even if the far return's fade cut this one short, as that one ends shown.
+    Animated.timing(fade, { toValue: 0, duration: reduce ? 0 : 150, useNativeDriver: !web }).start(() => {
+      if (fading) setShown(drawn);
+      fading = false;
+    });
+    // Cut short by another drawing, as when the size changes back: the page, still placed among the old lines,
+    // fades back in, or the drawing of yet another size fades it out again from where it is.
+    return () => {
+      if (!fading) return;
+      fading = false;
+      Animated.timing(fade, { toValue: 1, duration: reduce ? 0 : 150, useNativeDriver: !web }).start();
+    };
+  }, [drawn, shown, fade, m, reduce]);
+  // A drawing of a new size in place of the old (the phones'): the lit ayah is placed among its lines, which
+  // fades them in; not before they are there, so the old lines are never placed again. The drawing that takes
+  // the web's plain text's place has its lines, so the page stays as it is.
+  const drawnShape = drawing ? `${surah}|${set.width}|${set.fontSize}` : null;
+  useLayoutEffect(() => {
+    if (m.shape && drawnShape && drawnShape !== m.shape) m.placed = false;
+    m.shape = drawnShape;
+  }, [drawnShape, m]);
+
+  useEffect(() => {
+    if (!active || box.height === 0) return;
+    let frame = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const target = goal(clock());
+      if (target !== null) {
+        if (!m.placed) {
+          m.placed = true;
+          m.y = m.g = target;
+          m.v = m.gv = 0;
+          setScroll(target);
+          reach(target);
+          Animated.timing(fade, { toValue: 1, duration: reduce ? 0 : FADE_MS, easing: ease, useNativeDriver: !web }).start();
+          if (m.focusing) focusLit();
+        }
+        if (!m.follow && !m.dragging && now - m.lastUser > RETURN_MS) {
+          m.follow = true;
+          m.y = m.g = m.offset;
+          m.v = m.gv = 0;
+          setBrowsing(false);
+        }
+        if (m.follow && !m.fading && !reader) {
+          if (reduce) {
+            m.y = target;
+          } else if (Math.abs(target - m.y) > FAR * box.height) {
+            // Far away: fade across rather than scroll past dozens of ayat.
+            m.fading = true;
+            Animated.timing(fade, { toValue: 0, duration: 180, useNativeDriver: !web }).start(() => {
+              const there = goal(clock()) ?? target;
+              m.y = m.g = there;
+              m.v = m.gv = 0;
+              setScroll(there);
+              reach(there);
+              Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: !web }).start(() => (m.fading = false));
+            });
+          } else {
+            m.gv += (-2 * SPRING * m.gv - SPRING * SPRING * (m.g - target)) * dt;
+            m.g += m.gv * dt;
+            m.v += (-2 * SPRING * m.v - SPRING * SPRING * (m.y - m.g)) * dt;
+            m.y += m.v * dt;
+          }
+          if (!m.fading && Math.abs(m.y - m.offset) > 0.3) {
+            setScroll(m.y);
+            reach(m.y);
+          }
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [active, box.height, goal, clock, reduce, reader, setScroll, reach, fade, m, focusLit]);
+
+  // The screen stays on while the ayat are open and recited.
+  useEffect(() => {
+    if (web) return;
+    if (active && playing) void activateKeepAwakeAsync("ayat");
+    else void deactivateKeepAwake("ayat");
+    return () => void deactivateKeepAwake("ayat");
+  }, [active, playing]);
+
+  const touched = useCallback(() => {
+    m.follow = false;
+    m.lastUser = performance.now();
+    setBrowsing(true);
+  }, [m]);
+
+  // The keyboard takes the page over as a finger does: its focus on an ayah scrolls the page to it, as
+  // do its arrow and page keys. A click focuses an ayah too, to play it, and doesn't.
+  const focused = useCallback(() => {
+    if (!m.ownFocus && (!web || document.querySelector(":focus-visible"))) touched();
+  }, [touched, m]);
+  const root = useRef<ViewInstance>(null);
+  useEffect(() => {
+    if (!web || !active) return;
+    // Before the page sees them: React Native Web's pressables keep their keys from bubbling.
+    const key = (e: KeyboardEvent) => {
+      const column = root.current as unknown as HTMLElement | null;
+      if (SCROLL_KEYS.has(e.key) && column?.contains(document.activeElement)) touched();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [active, touched]);
+
+  // While it follows, the page scrolls itself; a finger, a wheel or the keyboard takes it over first
+  // (grab, touched). A phone reports its own scrolling a frame or two late, so the offsets can't tell
+  // the two apart. Whoever scrolls, what comes into view is drawn.
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    reach(y);
+    if (m.follow) return;
+    m.offset = y;
+    m.lastUser = performance.now();
+  };
+  const grab = () => {
+    m.dragging = true;
+    touched();
+  };
+  const letGo = () => {
+    m.dragging = false;
+    m.lastUser = performance.now();
+  };
+
+  const tap = useCallback(
+    (i: number) => {
+      const block = blocks[i]!;
+      onPlayAyah(Math.max(1, block.ayah));
+      m.follow = true;
+      m.y = m.g = m.offset;
+      m.v = m.gv = 0;
+      setBrowsing(false);
+    },
+    [blocks, onPlayAyah, m],
+  );
+
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setBox((old) => (old.width === width && old.height === height ? old : { width, height }));
+  };
+
+  return (
+    <View ref={root} style={styles.area} onLayout={onLayout}>
+      {/* The column fades outside the clear middle, as in the mocks. */}
+      <Faded fade={[CLEAR_TOP * box.height, (1 - CLEAR_BOTTOM) * box.height]} style={styles.area}>
+        <Animated.View style={[styles.area, { opacity: fade }]}>
+          {box.width > 0 && (web || drawing) && (
+            <ScrollView
+              ref={scroll}
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              showsVerticalScrollIndicator={false}
+              onScrollBeginDrag={grab}
+              onScrollEndDrag={letGo}
+              onMomentumScrollEnd={letGo}
+              onTouchStart={web ? grab : undefined}
+              onTouchEnd={web ? letGo : undefined}
+              {...(web ? { onWheel: touched } : {})}
+              contentContainerStyle={{ paddingTop: pad, paddingBottom: pad, alignItems: "center" }}
+              style={web ? ({ scrollbarWidth: "none" } as object) : undefined}
+            >
+              {blocks.map((block, i) => (
+                <Block
+                  key={`${surah}:${i}`}
+                  i={i}
+                  plain={plain?.[i]}
+                  label={block.ayah === 0 ? block.spoken : t(lang, "ayahLabel", { n: block.ayah, text: block.spoken })}
+                  state={i === lit ? "lit" : browsing ? "browsing" : "dim"}
+                  width={set.width}
+                  gap={gap}
+                  fontSize={set.fontSize}
+                  ink={palette.ink}
+                  drawing={drawing}
+                  visible={i >= range[0] && i <= range[1]}
+                  pressRef={i === lit ? litPress : undefined}
+                  onPress={tap}
+                  onFocus={focused}
+                />
+              ))}
+            </ScrollView>
+          )}
+        </Animated.View>
+      </Faded>
+    </View>
+  );
+}
+
+/** When block `ayah` (0: the basmala) is recited around `ms`, among a recording's passes: the pass of it that started
+ *  last by then, or its first, until the next pass starts or the file ends. Null if the reciter doesn't say it. */
+function spanOf(ayah: number, recited: Pass[], ms: number, duration: number): [number, number] | null {
+  const last = recited.findLastIndex((p) => p.ayah === ayah && p.start <= ms);
+  const i = last >= 0 ? last : recited.findIndex((p) => p.ayah === ayah);
+  return i < 0 ? null : [recited[i]!.start, recited[i + 1]?.start ?? duration];
+}
+
+const styles = StyleSheet.create({
+  area: { flex: 1, overflow: "hidden" },
+});

@@ -1,0 +1,40 @@
+{
+  "name": "Bisawt",
+  "languages": {
+    "ar": {
+      "appStore": "ar-SA",
+      "googlePlay": "ar",
+      "appGallery": "ar"
+    },
+    "en": {
+      "appStore": "en-US",
+      "googlePlay": "en-US",
+      "appGallery": "en-US"
+    }
+  },
+  "appStore": {
+    "supportUrl": "https://bisawt.ieasybooks.com/ar/support",
+    "marketingUrl": "https://bisawt.ieasybooks.com/",
+    "privacyUrl": "https://bisawt.ieasybooks.com/ar/privacy",
+    "copyrightHolder": "الكتب المُيسّرة"
+  },
+  "audit": {
+    "appStore": {
+      "bundleId": "com.bisawt.app",
+      "ageRating": "FOUR_PLUS"
+    },
+    "googlePlay": {
+      "packageName": "com.bisawt.app",
+      "contact": {
+        "email": "easybooksdev@gmail.com",
+        "website": "https://bisawt.ieasybooks.com",
+        "phone": ""
+      }
+    },
+    "appGallery": {
+      "ageRating": "3+",
+      "privacyUrl": "https://bisawt.ieasybooks.com/ar/privacy",
+      "dataRightsUrl": "https://bisawt.ieasybooks.com/ar/support"
+    }
+  }
+}

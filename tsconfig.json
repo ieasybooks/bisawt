@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["bun"]
+  },
+  "include": [
+    "packages/**/*.ts",
+    "scripts/**/*.ts",
+    "tests/**/*.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "playwright.hosting.config.ts",
+    "apps/app/app.config.ts",
+    "apps/app/worker/**/*.ts",
+    "apps/app/modules/*/plugin/**/*.ts",
+    "apps/app/plugins/**/*.ts"
+  ],
+  "exclude": ["node_modules"]
+}
