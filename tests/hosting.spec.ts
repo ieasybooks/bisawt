@@ -4,7 +4,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { AUDIO_BASE } from "../apps/app/src/player/config.ts";
-import { LISTED } from "../apps/app/src/stores/stores.ts";
 import { SITE_FILE, type Site } from "../apps/app/worker/site.ts";
 
 // The release as Cloudflare serves it (playwright.hosting.config.ts): each
@@ -15,7 +14,10 @@ const REVALIDATE = "public, max-age=0, must-revalidate";
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const DIST = join(import.meta.dirname, "../apps/app/dist");
 const SITE = "https://bisawt.ieasybooks.com";
-const reciters = (JSON.parse(readFileSync(join(DIST, SITE_FILE), "utf8")) as Site).reciters.length;
+const site = JSON.parse(readFileSync(join(DIST, SITE_FILE), "utf8")) as Site;
+const reciters = site.reciters.length;
+/** Whether a store lists the apps, as the release says (scripts/web-release.ts). */
+const offered = site.stores.length > 0;
 
 const header = (r: APIResponse, name: string) => r.headers()[name];
 const html = async (r: APIResponse) => {
@@ -88,7 +90,7 @@ test("Apple's and Android's app-links files answer as they are, as JSON, without
 });
 
 test("until a store lists the apps, nothing points to one: no banner, no bar, no app page", async ({ request }) => {
-  test.skip(LISTED.length > 0, "a store lists the apps");
+  test.skip(offered, "a store lists the apps");
   for (const path of ["/ar/alafasy/al-kahf", "/en"]) {
     const html = await (await request.get(path)).text();
     for (const offer of ["apple-itunes-app", "app-banner", "apps.apple.com", "play.google.com", "appgallery.huawei.com"])
@@ -98,7 +100,7 @@ test("until a store lists the apps, nothing points to one: no banner, no bar, no
 });
 
 test("once a store lists the apps, /app goes to the app page, which keeps out of search", async ({ request }) => {
-  test.skip(LISTED.length === 0, "no store lists the apps yet");
+  test.skip(!offered, "no store lists the apps yet");
   const share = await request.get("/app", { maxRedirects: 0, headers: { Cookie: "lang=en" } });
   expect([share.status(), header(share, "location")]).toEqual([302, "/en/app"]);
   const r = await request.get("/en/app");

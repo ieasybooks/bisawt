@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { LANGS } from "../i18n";
 import { ICONS } from "../pages";
 import { paths } from "../paths";
-import { SITE } from "../site";
 import { AppBar, appBarCss } from "../stores/AppBar";
 import { APP_STORE_ID, LISTED, smartBannerArgument, storeRedirect } from "../stores/stores";
 import { STATIC_SKY } from "../theme/sky";
@@ -41,7 +40,7 @@ export default function Root({ children, pathname }: { children: ReactNode; path
         {APP_STORE_ID && !appPage && (
           <>
             <meta name="apple-itunes-app" content={`app-id=${APP_STORE_ID}`} />
-            <script dangerouslySetInnerHTML={{ __html: smartBannerArgument(SITE) }} />
+            <script dangerouslySetInnerHTML={{ __html: smartBannerArgument }} />
           </>
         )}
         <ScrollViewStyleReset />

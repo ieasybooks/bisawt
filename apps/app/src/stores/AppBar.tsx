@@ -5,11 +5,12 @@
 // (stores.ts), and its script shows it on a phone that gets one. Once the app
 // runs, AppBarSync keeps it in the page's colours and pauses the player when
 // Open leaves for the app.
+import app from "../../app.json";
 import { LANGS, t } from "../i18n";
 import { paletteOf, type Palette } from "../theme";
 import { STATIC_SKY } from "../theme/sky";
 import { uiFont } from "../ui/fonts";
-import { PACKAGE, SCHEME, STORE_OF_DEVICE, STORES } from "./stores";
+import { STORE_OF_DEVICE, STORES } from "./stores";
 
 const HEIGHT = 60;
 
@@ -81,7 +82,7 @@ const LINK_OF_DEVICE = `function (ua, touchPoints, path) {
   if (!store || !stores[store]) return null;
   if (store === "appStore") return /Safari\\//.test(ua) && !${NOT_SAFARI}.test(ua) ? null : stores.appStore;
   if (store === "appGallery" || ${ANDROID_IN_APP}.test(ua)) return stores[store];
-  return "intent://" + path.replace(/^\\//, "") + "#Intent;scheme=${SCHEME};package=${PACKAGE};S.browser_fallback_url=" + encodeURIComponent(stores.googlePlay) + ";end";
+  return "intent://" + path.replace(/^\\//, "") + "#Intent;scheme=${app.expo.scheme};package=${app.expo.android.package};S.browser_fallback_url=" + encodeURIComponent(stores.googlePlay) + ";end";
 }`;
 
 const TEXTS = Object.fromEntries(

@@ -1,18 +1,21 @@
 // The apps in the three stores, and how the site offers them on phones
 // (app/+html.tsx): Safari's own banner on iPhones and iPads, the app bar above
-// the page in other phones' browsers (AppBar.tsx), and /app, the address to share for the
-// apps, which sends a phone on to its store and shows a computer the stores'
-// badges (AppPage.web.tsx). A store that doesn't list the app yet has no ID
-// here, and nothing on the site points to it: with none, there is no banner,
-// no bar and no /app. See docs/web-deployment.md.
+// the page in other phones' browsers (AppBar.tsx), and /app, the address to
+// share for the apps, which sends a phone on to its store and shows a computer
+// the stores' badges (AppPage.web.tsx). A store that doesn't list the app yet
+// has no ID here, and nothing on the site points to it: with none, there is no
+// banner, no bar and no /app. See docs/web-deployment.md.
+import app from "../../app.json";
+import { SITE } from "../site";
 
-export const STORE_NAMES = ["appStore", "googlePlay", "appGallery"] as const;
+const STORE_NAMES = ["appStore", "googlePlay", "appGallery"] as const;
 export type Store = (typeof STORE_NAMES)[number];
 
 /**
- * Each store's ID for the apps, set once it lists them (docs/releasing.md), and null until then: App Store
+ * Each store's ID for the apps, set once it lists them (docs/web-deployment.md), and null until then: App Store
  * Connect's Apple ID for the app (digits), Google Play's package name (app.json's android.package), and AppGallery
- * Connect's app ID (digits, apps/app/store/store.json's appGallery.appId).
+ * Connect's app ID (store/store.json's appGallery.appId, which the release needs from the start). stores.test.ts
+ * holds the last two to them.
  */
 const IDS: Record<Store, string | null> = {
   appStore: null,
@@ -20,15 +23,18 @@ const IDS: Record<Store, string | null> = {
   appGallery: null,
 };
 
-/** IDs for the browser checks to run with (tests/app-banner.spec.ts): the dev server they run against is started with EXPO_PUBLIC_BISAWT_STAND_IN_STORES=1. */
-const STAND_INS: Record<Store, string> = { appStore: "1234567890", googlePlay: "com.bisawt.app", appGallery: "123456789" };
-export const STAND_IN = process.env.EXPO_PUBLIC_BISAWT_STAND_IN_STORES === "1";
-
 const ADDRESSES: Record<Store, (id: string) => string> = {
   appStore: (id) => `https://apps.apple.com/app/id${id}`,
   googlePlay: (id) => `https://play.google.com/store/apps/details?id=${id}`,
   appGallery: (id) => `https://appgallery.huawei.com/app/C${id}`,
 };
+
+/**
+ * IDs for the browser checks to run with (tests/app-banner.spec.ts, tests/app.spec.ts): the dev server they run
+ * against is started with EXPO_PUBLIC_BISAWT_STAND_IN_STORES=1, which the release refuses (scripts/web-release.ts).
+ */
+const STAND_INS: Record<Store, string> = { appStore: "1234567890", googlePlay: app.expo.android.package, appGallery: "123456789" };
+export const STAND_IN = process.env.EXPO_PUBLIC_BISAWT_STAND_IN_STORES === "1";
 
 const ids = STAND_IN ? STAND_INS : IDS;
 
@@ -41,10 +47,6 @@ export const LISTED: readonly Store[] = STORE_NAMES.filter((store) => STORES[sto
 
 /** The App Store's ID for the app, which Safari's banner takes (`apple-itunes-app`), once it lists it. */
 export const APP_STORE_ID = ids.appStore;
-
-/** What Android opens the app at a page by, when the app bar opens it (AppBar.tsx): its scheme and package (app.json). */
-export const SCHEME = "bisawt";
-export const PACKAGE = "com.bisawt.app";
 
 /**
  * Which store a browser's device takes its apps from, or null to show the page, from its user agent and its
@@ -78,7 +80,7 @@ export const storeRedirect = `(function () {
 })();`;
 
 /** Safari's banner opens the app at the page the listener is on, with its query. */
-export const smartBannerArgument = (site: string) => `(function () {
+export const smartBannerArgument = `(function () {
   var meta = document.querySelector('meta[name="apple-itunes-app"]');
-  if (meta) meta.setAttribute("content", "app-id=${APP_STORE_ID}, app-argument=" + ${JSON.stringify(site)} + location.pathname + location.search);
+  if (meta) meta.setAttribute("content", "app-id=${APP_STORE_ID}, app-argument=" + ${JSON.stringify(SITE)} + location.pathname + location.search);
 })();`;
