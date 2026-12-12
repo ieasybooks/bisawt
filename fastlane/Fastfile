@@ -9,6 +9,7 @@
 # (ieasybooks/release, pinned in package.json).
 
 require "open3"
+require "plist"
 require "securerandom"
 require "ieasybooks/release"
 
@@ -20,6 +21,14 @@ TEAM_ID = "KJ597HLVMB"
 IOS_PROJECT = File.join(ROOT, "apps/app/ios")
 # Expo names the Xcode project and its target from the app's name, بصوت.
 IOS_NAME = "bswt"
+# The entitlements the App Store build signs with, which Expo writes there.
+ENTITLEMENTS = File.join(IOS_PROJECT, IOS_NAME, "#{IOS_NAME}.entitlements")
+# The App ID's capability behind each entitlement the app asks for.
+CAPABILITIES = {
+  "com.apple.developer.siri" => "Siri",
+  "com.apple.developer.associated-domains" => "Associated Domains",
+  "com.apple.developer.carplay-audio" => "CarPlay Audio, under Additional Capabilities once Apple grants it"
+}.freeze
 OUTPUT = File.join(ROOT, "build/release")
 
 skip_docs
@@ -56,6 +65,15 @@ def apple_api_key
   app_store_connect_api_key(key_id: key.fetch("key_id"), issuer_id: key.fetch("issuer_id"), key_content: key.fetch("key"), in_house: false)
 end
 
+# The entitlements the app asks for that the provisioning profile doesn't
+# grant, which would fail the build's signing.
+def missing_entitlements(profile_path)
+  UI.user_error!("#{ENTITLEMENTS} is missing; did Expo name the project otherwise?") unless File.exist?(ENTITLEMENTS)
+  profile, status = Open3.capture2("security", "cms", "-D", "-i", profile_path)
+  UI.user_error!("Couldn't read the provisioning profile #{profile_path}") unless status.success?
+  Plist.parse_xml(ENTITLEMENTS).keys - Plist.parse_xml(profile).fetch("Entitlements").keys
+end
+
 platform :ios do
   # Signs and builds the App Store IPA in a throwaway keychain, then uploads
   # it to App Store Connect. A dry run asks App Store Connect to validate the
@@ -83,14 +101,31 @@ platform :ios do
         keychain_name: keychain_name,
         keychain_password: keychain_password
       )
-      # Reuses the App Store profile for the certificate, or creates one.
-      get_provisioning_profile(
-        api_key: api_key,
-        app_identifier: APP_IDENTIFIER,
-        team_id: TEAM_ID,
-        readonly: false,
-        output_path: OUTPUT
-      )
+      # Reuses the App Store profile for the certificate, or creates one. A
+      # profile includes the App ID's capabilities as they were when it was
+      # made, so one made before a capability the app now asks for was turned
+      # on (CarPlay, once Apple grants it) is made again, once.
+      profile_for = lambda do |force|
+        get_provisioning_profile(
+          api_key: api_key,
+          app_identifier: APP_IDENTIFIER,
+          team_id: TEAM_ID,
+          readonly: false,
+          force: force,
+          output_path: OUTPUT
+        )
+        lane_context[SharedValues::SIGH_PROFILE_PATH]
+      end
+      missing = missing_entitlements(profile_for.call(false))
+      unless missing.empty?
+        UI.important("The App Store profile doesn't grant #{missing.join(', ')}; making it again.")
+        missing = missing_entitlements(profile_for.call(true))
+      end
+      unless missing.empty?
+        turn_on = missing.map { |key| CAPABILITIES.fetch(key, key) }.join("; ")
+        UI.user_error!("The App ID #{APP_IDENTIFIER} doesn't have what the app asks for (#{missing.join(', ')}). " \
+                       "Turn on #{turn_on} for it in Certificates, Identifiers & Profiles, then run the release again.")
+      end
       profile = lane_context[SharedValues::SIGH_NAME]
       update_code_signing_settings(
         path: File.join(IOS_PROJECT, "#{IOS_NAME}.xcodeproj"),
