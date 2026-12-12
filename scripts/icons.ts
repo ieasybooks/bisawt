@@ -75,7 +75,7 @@ const GROUNDS = {
 } satisfies Record<string, Ground>;
 
 /** The night sky's icon, Android's and the web's: its ground and the word's ink on it. */
-const NIGHT = { ground: GROUNDS.night, ink: INKS.night };
+export const NIGHT = { ground: GROUNDS.night, ink: INKS.night };
 
 // ---------------------------------------------------------------------------
 // The word's outlines
@@ -182,8 +182,10 @@ function word(canvas: Canvas, mark: { body: Outline; dot: Outline }, ink: Ink, w
 }
 
 type Picture = {
-  /** The PNG's side, px. */
+  /** The PNG's side, px, or its width when `height` is given. */
   size: number;
+  /** The PNG's height, px, for a picture that isn't square: its frame is then the square of its shorter side. */
+  height?: number;
   /** The icon's square in its middle, px: an adaptive icon's layer draws it in the middle 72 dp of its 108. */
   frame?: number;
   ground?: Ground;
@@ -200,14 +202,23 @@ type Picture = {
 const MARK = outlines(WORD);
 
 /** One picture as PNG bytes. */
-function picture({ size, frame = size, ground: g, ink, width = WIDTH, drop = DROP, corner, mark = MARK }: Picture): Uint8Array {
-  const surface = CK.MakeSurface(size, size)!;
+export function picture({
+  size,
+  height = size,
+  frame = Math.min(size, height),
+  ground: g,
+  ink,
+  width = WIDTH,
+  drop = DROP,
+  corner,
+  mark = MARK,
+}: Picture): Uint8Array {
+  const surface = CK.MakeSurface(size, height)!;
   const canvas = surface.getCanvas();
   canvas.clear(CK.TRANSPARENT);
-  if (corner) canvas.clipRRect(CK.RRectXY(CK.XYWHRect(0, 0, size, size), corner * size, corner * size), CK.ClipOp.Intersect, true);
-  const offset = (size - frame) / 2;
-  if (g) ground(canvas, g, offset, frame, size);
-  if (ink) word(canvas, mark, ink, width * frame, size / 2, size / 2 + drop * frame, frame);
+  if (corner) canvas.clipRRect(CK.RRectXY(CK.XYWHRect(0, 0, size, height), corner * size, corner * size), CK.ClipOp.Intersect, true);
+  if (g) ground(canvas, g, (height - frame) / 2, frame, Math.max(size, height));
+  if (ink) word(canvas, mark, ink, width * frame, size / 2, height / 2 + drop * frame, frame);
   surface.flush();
   const png = surface.makeImageSnapshot().encodeToBytes()!;
   surface.delete();
