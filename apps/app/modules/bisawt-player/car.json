@@ -454,6 +454,14 @@
   "cases": [
     {
       "name": "the car opens on three tabs: Recent, the surahs and the reciters",
+      "given": {
+        "recent": [
+          {
+            "surah": 18,
+            "reciter": "alafasy"
+          }
+        ]
+      },
       "list": "root",
       "expect": [
         {
@@ -490,7 +498,13 @@
     {
       "name": "in English",
       "given": {
-        "lang": "en"
+        "lang": "en",
+        "recent": [
+          {
+            "surah": 18,
+            "reciter": "alafasy"
+          }
+        ]
       },
       "list": "root",
       "expect": [
@@ -516,6 +530,98 @@
             {
               "id": "reciters",
               "title": "Reciters",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "before anything has played, the car opens on the surahs: an empty Recent would show only the car's own \"No items\"",
+      "list": "root",
+      "expect": [
+        {
+          "title": null,
+          "rows": [
+            {
+              "id": "surahs",
+              "title": "السور",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            },
+            {
+              "id": "reciters",
+              "title": "القرّاء",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "before anything has played, in English",
+      "given": {
+        "lang": "en"
+      },
+      "list": "root",
+      "expect": [
+        {
+          "title": null,
+          "rows": [
+            {
+              "id": "surahs",
+              "title": "Surahs",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            },
+            {
+              "id": "reciters",
+              "title": "Reciters",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nor is Recent a tab when the catalog lacks the reciter of every surah in it",
+      "given": {
+        "recent": [
+          {
+            "surah": 2,
+            "reciter": "gone"
+          }
+        ]
+      },
+      "list": "root",
+      "expect": [
+        {
+          "title": null,
+          "rows": [
+            {
+              "id": "surahs",
+              "title": "السور",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            },
+            {
+              "id": "reciters",
+              "title": "القرّاء",
               "detail": null,
               "enabled": true,
               "current": false,

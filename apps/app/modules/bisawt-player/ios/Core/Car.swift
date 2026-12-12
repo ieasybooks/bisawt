@@ -76,8 +76,10 @@ func carList(_ id: String, _ shelf: Shelf) -> [CarSection]? {
   let list = { (sections: [(String?, [CarRow])]) in sections.filter { !$0.1.isEmpty }.map { CarSection(title: $0.0, rows: $0.1) } }
 
   switch id {
+  // Recent comes in once it has a surah: empty, it would open the car on nothing but the car's own "No items".
   case CarLists.root:
-    return list([(nil, [opens(CarLists.recent, say("recent")), opens(CarLists.surahs, say("surahs")), opens(CarLists.reciters, say("reciters"))])])
+    let recent = carList(CarLists.recent, shelf)?.isEmpty == false ? [opens(CarLists.recent, say("recent"))] : []
+    return list([(nil, recent + [opens(CarLists.surahs, say("surahs")), opens(CarLists.reciters, say("reciters"))])])
   case CarLists.recent:
     return list([
       (

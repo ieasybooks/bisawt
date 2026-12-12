@@ -78,9 +78,16 @@ final class CarPlayScene: UIResponder, CPTemplateApplicationSceneDelegate {
     guard let interface else { return }
     let shelf = shelf()
     if let bar = interface.rootTemplate as? CPTabBarTemplate {
-      // The tab bar shows a tab's new title, after a change of language, only once it's given its tabs again.
-      let retitled = bar.templates.compactMap { $0 as? CPListTemplate }.map { show($0, shelf) }.contains(true)
-      if retitled { bar.updateTemplates(bar.templates) }
+      let tabs = bar.templates.compactMap { $0 as? CPListTemplate }
+      let ids = (carList(CarLists.root, shelf) ?? []).flatMap(\.rows).map(\.id)
+      // The tab bar shows a tab's new title, after a change of language, only once it's given its tabs again; and
+      // Recent comes in among them once it has a surah.
+      let retitled = tabs.map { show($0, shelf) }.contains(true)
+      if ids != tabs.compactMap({ ($0.userInfo as? Listed)?.id }) {
+        bar.updateTemplates(ids.map { id in tabs.first { ($0.userInfo as? Listed)?.id == id } ?? list(id, parent: CarLists.root) })
+      } else if retitled {
+        bar.updateTemplates(bar.templates)
+      }
     }
     for case let template as CPListTemplate in interface.templates { show(template, shelf) }
     retitle(shelf)

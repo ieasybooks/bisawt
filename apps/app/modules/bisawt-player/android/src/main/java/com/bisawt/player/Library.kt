@@ -57,6 +57,12 @@ internal class Library(context: Context, private val playback: Playback) : Media
   /** The lists cars have subscribed to, by id, with the rows they last heard of (tell). */
   private val held = HashMap<String, List<CarSection>?>()
 
+  /**
+   * The tabs the root has just added, as Recent once it has a surah, which cars are told of once more at the next change
+   * after they subscribe: Android Auto, rebuilding its tabs, shows the one it adds as empty though it was given its rows.
+   */
+  private val added = HashSet<String>()
+
   private val english
     get() = playback.language.english
 
@@ -134,7 +140,8 @@ internal class Library(context: Context, private val playback: Playback) : Media
         continue
       }
       val now = list(id)
-      if (now != rows) {
+      if (now != rows || added.remove(id)) {
+        if (id == CarLists.ROOT) added += ids(now) - ids(rows)
         held[id] = now
         session.notifyChildrenChanged(id, now?.sumOf { it.rows.size } ?: 0, null)
       }
@@ -212,6 +219,8 @@ internal class Library(context: Context, private val playback: Playback) : Media
       section.copy(rows = section.rows.map { if (group(it)) it.copy(id = it.id + LISTED_IN + lang) else it })
     }
   }
+
+  private fun ids(sections: List<CarSection>?) = sections.orEmpty().flatMap { it.rows }.map { it.id }.toSet()
 
   /** What a spoken request asks to play (core/Search.kt). */
   private fun requested(query: String) = asked(query, names(), Recitation(playback.state.surah, playback.state.reciter))

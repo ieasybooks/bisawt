@@ -70,8 +70,16 @@ fun carList(id: String, shelf: Shelf): List<CarSection>? {
   fun list(vararg sections: Pair<String?, List<CarRow>>) = sections.filter { it.second.isNotEmpty() }.map { CarSection(it.first, it.second) }
 
   return when {
+    // Recent comes in once it has a surah: empty, it would open the car on nothing but the car's own "No items".
     id == CarLists.ROOT ->
-      list(null to listOf(opens(CarLists.RECENT, say("recent")), opens(CarLists.SURAHS, say("surahs")), opens(CarLists.RECITERS, say("reciters"))))
+      list(
+        null to
+          listOfNotNull(
+            opens(CarLists.RECENT, say("recent")).takeIf { carList(CarLists.RECENT, shelf).orEmpty().isNotEmpty() },
+            opens(CarLists.SURAHS, say("surahs")),
+            opens(CarLists.RECITERS, say("reciters")),
+          )
+      )
     id == CarLists.RECENT ->
       list(
         null to
