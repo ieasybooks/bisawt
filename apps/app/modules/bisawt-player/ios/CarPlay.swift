@@ -1,7 +1,8 @@
 import CarPlay
 
-/// CarPlay's screens: three tabs, Recent, the surahs in groups and the reciters, each a list of the rows Core/Car.swift
-/// makes, and Now Playing with a step back and on by ayah beside next and previous by surah (NowPlaying.swift).
+/// CarPlay's screens: the tabs, Recent once it has a surah, the surahs in groups and the reciters, each a list of the
+/// rows Core/Car.swift makes, and Now Playing with a step back and on by ayah beside next and previous by surah
+/// (NowPlaying.swift).
 /// CarPlay starts the app in this scene alone when the phone's app isn't open, and only the phone's scene starts React
 /// Native, so this talks to the player itself, which it starts if nothing has. Info.plist names it (plugin/carplay.ts).
 @objc(BisawtCarPlayScene)

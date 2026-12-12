@@ -1,7 +1,7 @@
-// What the car shows, the same in Android Auto and CarPlay (ios/Core/Car.swift): three
-// tabs, Recent, the surahs and the reciters, both in groups, as lists of rows made from
-// what the player keeps; and the names the player gives a surah it plays, or can't. Both
-// phones run modules/bisawt-player/car.json.
+// What the car shows, the same in Android Auto and CarPlay (ios/Core/Car.swift): its
+// tabs, Recent once it has a surah, the surahs and the reciters, both in groups, as
+// lists of rows made from what the player keeps; and the names the player gives a surah
+// it plays, or can't. Both phones run modules/bisawt-player/car.json.
 package com.bisawt.player.core
 
 /** What the car's lists are made from, as the player has it. */

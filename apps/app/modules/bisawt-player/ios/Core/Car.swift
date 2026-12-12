@@ -1,7 +1,7 @@
-// What the car shows, the same in CarPlay and Android Auto (android/.../core/Car.kt): three
-// tabs, Recent, the surahs and the reciters, both in groups, as lists of rows made from
-// what the player keeps; and the names the player gives a surah it plays, or can't. Both
-// phones run modules/bisawt-player/car.json.
+// What the car shows, the same in CarPlay and Android Auto (android/.../core/Car.kt): its
+// tabs, Recent once it has a surah, the surahs and the reciters, both in groups, as
+// lists of rows made from what the player keeps; and the names the player gives a surah
+// it plays, or can't. Both phones run modules/bisawt-player/car.json.
 import Foundation
 
 /// What the car's lists are made from, as the player has it.
