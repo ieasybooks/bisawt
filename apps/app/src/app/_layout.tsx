@@ -37,11 +37,13 @@ function Root() {
     root.lang = lang;
     root.dir = dir;
     document.body.style.backgroundColor = palette.h;
-    // The app bar above the page on phones' browsers takes the page's sky at its top (app/+html.tsx).
+    // The app bar above the page on phones' browsers takes the page's sky at its top, and its ink, hairline and
+    // chips' fill (app/+html.tsx).
     root.style.setProperty("--sky-top", palette.t);
     root.style.setProperty("--ink", palette.ink);
     root.style.setProperty("--sep", palette.sep);
-  }, [lang, dir, palette.h, palette.t, palette.ink, palette.sep]);
+    root.style.setProperty("--fill", palette.fill);
+  }, [lang, dir, palette.h, palette.t, palette.ink, palette.sep, palette.fill]);
   return (
     <Dir
       dir={dir}

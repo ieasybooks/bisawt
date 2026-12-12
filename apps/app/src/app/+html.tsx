@@ -26,7 +26,8 @@ body { overflow: hidden; margin: 0; }
 `;
 
 // The bar takes the page's sky at its top, and its ink, which the app sets as the sky changes (app/_layout.tsx);
-// until it runs, the sky the page is rendered with.
+// until it runs, the sky the page is rendered with. Open is filled as the app's chips are (ui/Chip.tsx): an ink
+// outline there marks the one chosen.
 const barCss = `
 #app-banner { display: none; }
 html[data-app-banner] #app-banner {
@@ -47,7 +48,7 @@ html[data-app-banner] #root { margin-top: ${BAR_HEIGHT}px; height: calc(100% - $
 #app-banner p { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #app-banner a {
   flex: none; display: flex; align-items: center; height: 34px; padding: 0 16px; box-sizing: border-box;
-  border: 1.5px solid currentColor; border-radius: 17px; color: inherit; text-decoration: none;
+  background: var(--fill, rgba(${rgb(STATIC_SKY.ink).join(", ")}, 0.08)); border-radius: 17px; color: inherit; text-decoration: none;
   font-family: NotoKufiArabic_500Medium, system-ui, sans-serif;
 }
 html[lang="en"] #app-banner a { font-family: Inter_500Medium, system-ui, sans-serif; }
