@@ -23,11 +23,14 @@
     "test:e2e": "playwright test",
     "web:preview": "bun run --cwd apps/app preview",
     "deploy:check": "bun run web:build && bun run --cwd apps/app deploy:check",
-    "test:hosting": "playwright test --config playwright.hosting.config.ts"
+    "test:hosting": "playwright test --config playwright.hosting.config.ts",
+    "store:check": "ieasybooks-release store check --app apps/app",
+    "fastlane:check": "bundle exec fastlane lanes"
   },
   "devDependencies": {
     "@bisawt/catalog": "workspace:*",
     "@bisawt/justify": "workspace:*",
+    "@ieasybooks/release": "github:ieasybooks/release#c361cc1146ffe9349e3b6e592c5bfa0260499bf6",
     "@playwright/test": "^1.65.1",
     "@types/bun": "^1.4.4",
     "@types/node": "24",

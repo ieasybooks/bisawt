@@ -1,6 +1,8 @@
 [tools]
 bun = "1.4.4"
 node = "24.19.0"
+# The apps' release (fastlane).
+ruby = "3.4.7"
 
 [tasks.dev]
 run = "bun run dev"

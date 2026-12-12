@@ -7,6 +7,7 @@
       "devDependencies": {
         "@bisawt/catalog": "workspace:*",
         "@bisawt/justify": "workspace:*",
+        "@ieasybooks/release": "github:ieasybooks/release#c361cc1146ffe9349e3b6e592c5bfa0260499bf6",
         "@playwright/test": "^1.65.1",
         "@types/bun": "^1.4.4",
         "@types/node": "24",
