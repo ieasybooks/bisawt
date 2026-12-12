@@ -2755,7 +2755,9 @@ another agent is redrawing them.
   draws the stores' icons and Google Play's feature graphic with `icons.ts`'s `picture`, so the icon's bigger word
   (`a32b92c`) redrew both sets. The fix is to move `art` into `icons.ts`, which draws "the mark and everything made
   from it", leaving `store-screenshots.ts` the screens alone and `icons.ts` exporting nothing. Not made: another agent
-  is reworking `store-screenshots.ts` and its images now.
+  is reworking `store-screenshots.ts` and its images now. Made after the run: `icons.ts` draws the stores' icons with
+  the app's, and `store-screenshots.ts art` draws only Google Play's feature graphic, which is now part of the dial
+  design (`store-design.ts`), so `icons.ts` still exports `picture` for it.
 - **Android Auto's two refusals and the root's resend: one place each, said once, pinned?** One place each, in
   `Library.kt`: the words are the core's `needsConnection`, pinned for both phones by `car.json`; the choice between
   the passing note and the player's error is `onSetMediaItems`', cleared at the next pick or when the player leaves

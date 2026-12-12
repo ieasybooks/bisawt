@@ -21,7 +21,7 @@ bun run store:screenshots compose art
 ```
 
 - `compose` uses Playwright and the app's fonts to set the headlines and position the captures. Edit the words, crops and dial in [store-design.ts](../../../scripts/store-design.ts). The iPhone (1320 × 2868) and iPad (2064 × 2752) have separate layouts. Google Play and AppGallery share the same five Android phone images per language (1080 × 1920, 24-bit RGB PNG, each under 2 MB).
-- `art` redraws the store icons and Google Play's 1024 × 500 feature graphic.
+- `art` redraws Google Play's 1024 × 500 feature graphic. The stores' icons are drawn with the app's own by `bun scripts/icons.ts`.
 
 ### Recapture on a Mac
 

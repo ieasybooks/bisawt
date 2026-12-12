@@ -16,6 +16,8 @@
 // - apps/app/assets/launch.png and launch-dark.png: the launch screen's word.
 // - The media notification's small icon, in bisawt-player's resources.
 // - apps/app/public: the web's favicons and the home screen icon iOS takes.
+// - apps/app/store/screenshots: Google Play's 512 px icon and AppGallery's 216 px
+//   one, in each language's folder.
 //
 //   bun scripts/icons.ts
 import { glyphOutlines } from "@bisawt/justify/harfbuzz";
@@ -436,11 +438,23 @@ function web() {
   write("public/apple-touch-icon.png", picture({ size: 180, ...NIGHT }));
 }
 
+/**
+ * The stores' icons: Android's launcher icon on its night sky as a full square, which the stores round themselves,
+ * the same in both languages' folders.
+ */
+function stores() {
+  for (const lang of ["ar", "en"]) {
+    write(`store/screenshots/google-play/${lang}/icon.png`, picture({ size: 512, ...NIGHT }));
+    write(`store/screenshots/appgallery/${lang}/icon.png`, picture({ size: 216, ...NIGHT }));
+  }
+}
+
 if (import.meta.main) {
   ios();
   android();
   launch();
   notification();
   web();
+  stores();
   console.log("icons drawn");
 }

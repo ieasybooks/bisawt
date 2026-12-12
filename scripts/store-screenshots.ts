@@ -26,7 +26,6 @@ import sharp from "sharp";
 import { t, type Lang } from "../apps/app/src/i18n.ts";
 import { placeOf, skyAt, SKIES, type Sky } from "../apps/app/src/theme/sky.ts";
 import zones from "../apps/app/src/theme/zones.json";
-import { NIGHT, picture } from "./icons.ts";
 import { compose, featureGraphic, type Device, type SceneName } from "./store-design.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -487,14 +486,10 @@ function write(path: string, bytes: Uint8Array) {
   writeFileSync(file, bytes);
 }
 
-/** The stores round the square icons. Both languages use the same Arabic wordmark. */
+/** Google Play's feature graphic, the same Arabic wordmark in both languages. The stores' icons are scripts/icons.ts's. */
 async function art() {
   const banner = await featureGraphic(AYAH);
-  for (const lang of LANGS) {
-    write(`google-play/${lang}/icon.png`, picture({ size: 512, ...NIGHT }));
-    write(`appgallery/${lang}/icon.png`, picture({ size: 216, ...NIGHT }));
-    write(`google-play/${lang}/feature-graphic.png`, banner);
-  }
+  for (const lang of LANGS) write(`google-play/${lang}/feature-graphic.png`, banner);
 }
 
 /** The App Store takes both sizes. AppGallery takes up to five of Google Play's phone images. */
