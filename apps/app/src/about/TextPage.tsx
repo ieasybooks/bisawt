@@ -1,23 +1,21 @@
 // A page of prose, from About in the ⋯ sheet: its title beside a back arrow,
 // a lead and the line under it, its sections, then the other three pages.
 import Constants from "expo-constants";
-import { Link, useRouter } from "expo-router";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
+import { Link } from "expo-router";
+import { Platform, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { digits, t, type Lang } from "../i18n";
 import { useLang } from "../lang";
 import { titleOf } from "../pages";
-import { goBack, paths } from "../paths";
+import { paths } from "../paths";
 import { MUTED, useTheme } from "../theme";
+import { headingLevel } from "../ui/a11y";
 import { captionSize, uiFont } from "../ui/fonts";
 import { Faded } from "../ui/Faded";
-import { BackIcon } from "../ui/icons";
-import { BAR_BUTTON, BAR_TOP, GUTTER, Page } from "../ui/Page";
+import { GUTTER, Page } from "../ui/Page";
 import { useTitle } from "../ui/title";
 import { PAGES, TEXTS, UPDATED, runs, type PageName } from "./texts";
-
-/** The web's heading levels: the page's title over its sections. The phones have one kind of heading. */
-const level = (n: number) => (Platform.OS === "web" ? { "aria-level": n } : {});
+import { TitleBar } from "./TitleBar";
 
 /** How far the prose fades in under the top bar, and out at the bottom of the screen, as in the mocks. */
 const FADE_TOP = 24;
@@ -50,7 +48,7 @@ export function TextPage({ page }: { page: PageName }) {
             {note ? <Text style={[styles.meta, font(), { fontSize: captionSize(lang) }]}>{note}</Text> : <View style={styles.gap} />}
             {text.sections.map((section) => (
               <View key={section.title}>
-                <Text style={[styles.h3, font("medium")]} accessibilityRole="header" {...level(2)}>
+                <Text style={[styles.h3, font("medium")]} accessibilityRole="header" {...headingLevel(2)}>
                   {section.title}
                 </Text>
                 {section.body.map((p) => (
@@ -73,31 +71,6 @@ export function TextPage({ page }: { page: PageName }) {
         </ScrollView>
       </Faded>
     </Page>
-  );
-}
-
-/** A page's title, the page's one heading on the web, beside the back arrow: back where the listener came from, or to the listen page. */
-export function TitleBar({ title }: { title: string }) {
-  const lang = useLang();
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { palette } = useTheme();
-  return (
-    <View style={[styles.head, { paddingTop: insets.top + BAR_TOP }]}>
-      <Pressable
-        onPress={() => goBack(router, lang)}
-        hitSlop={14}
-        accessibilityRole="button"
-        accessibilityLabel={t(lang, "back")}
-        style={BAR_BUTTON}
-      >
-        <BackIcon color={palette.ink} rtl={lang === "ar"} />
-      </Pressable>
-      <Text style={[styles.title, { fontFamily: uiFont(lang, "medium"), color: palette.ink }]} accessibilityRole="header" {...level(1)}>
-        {title}
-      </Text>
-      <View style={BAR_BUTTON} />
-    </View>
   );
 }
 
@@ -125,8 +98,6 @@ function Paragraph({ text, lang, style }: { text: string; lang: Lang; style: Sty
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: GUTTER, paddingBottom: 12 },
-  title: { fontSize: 16, textAlign: "center", flexShrink: 1 },
   area: { flex: 1 },
   prose: { paddingHorizontal: GUTTER, paddingTop: 18, alignItems: "center" },
   column: { width: "100%", maxWidth: 640 },

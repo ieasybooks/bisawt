@@ -6,7 +6,7 @@
 // The site serves it only once a store lists the apps (worker/serve.ts).
 import { Image, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { TitleBar } from "../about/TextPage";
+import { TitleBar } from "../about/TitleBar";
 import { t, type Lang } from "../i18n";
 import { useLang } from "../lang";
 import { titleOf } from "../pages";

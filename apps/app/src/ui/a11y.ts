@@ -6,6 +6,9 @@ import type { Lang } from "../i18n";
 
 const web = Platform.OS === "web";
 
+/** A heading's level on the web, where a page's title heads its sections; the phones have one kind of heading. */
+export const headingLevel = (n: number) => (web ? { "aria-level": n } : {});
+
 /** Whether VoiceOver or TalkBack is on. Never on the web, where a page can't tell. */
 export function useScreenReader(): boolean {
   const [on, setOn] = useState(false);
