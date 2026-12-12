@@ -8,6 +8,8 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
@@ -62,6 +64,9 @@ internal class Library(context: Context, private val playback: Playback) : Media
    * after they subscribe: Android Auto, rebuilding its tabs, shows the one it adds as empty though it was given its rows.
    */
   private val added = HashSet<String>()
+
+  /** Whether the session shows a refusal as the player's error (onSetMediaItems), until the next pick or play. */
+  private var refused = false
 
   private val english
     get() = playback.language.english
@@ -134,6 +139,7 @@ internal class Library(context: Context, private val playback: Playback) : Media
    * no car holding a list, none is worked out.
    */
   fun tell(session: MediaLibrarySession) {
+    if (refused && session.player.playbackState != Player.STATE_IDLE) refuse(session, null)
     for ((id, rows) in held.entries.toList()) {
       if (session.getSubscribedControllers(id).isEmpty()) {
         held.remove(id)
@@ -151,7 +157,9 @@ internal class Library(context: Context, private val playback: Playback) : Media
   /**
    * A surah picked from a list, or asked for by voice, plays through the rules (SessionPlayer). One that names nothing
    * the catalog has, as a row kept from before a refresh, is refused; one that can't play now is refused saying why, as
-   * the phone's dial says it.
+   * the phone's dial says it. Android Auto shows a refusal as a passing note over its Now Playing, which, with nothing
+   * loaded yet, as just after the app starts, is its "Getting your selection…", left spinning once the note goes; so
+   * then it is the player's error, which Android Auto shows alone, until the next pick or play.
    */
   override fun onSetMediaItems(
     mediaSession: MediaSession,
@@ -160,16 +168,24 @@ internal class Library(context: Context, private val playback: Playback) : Media
     startIndex: Int,
     startPositionMs: Long,
   ): ListenableFuture<MediaItemsWithStartPosition> {
+    if (refused) refuse(mediaSession, null)
     val picked = mediaItems.firstOrNull()
     val recitation =
       picked?.let { recitationOf(it.mediaId) ?: it.requestMetadata.searchQuery?.let(::requested) }?.takeIf { playback.catalog.reciter(it.reciter) != null }
         ?: return Futures.immediateFailedFuture(UnsupportedOperationException("nothing to play in $picked"))
     if (!playback.playable(recitation.reciter, recitation.surah)) {
       val why = needsConnection(playback.catalog.surahs[recitation.surah - 1], english, playback.language.words)
-      mediaSession.sendError(SessionError(SessionError.ERROR_IO, why))
+      if (mediaSession.player.playbackState == Player.STATE_IDLE) refuse(mediaSession, why)
+      else mediaSession.sendError(SessionError(SessionError.ERROR_IO, why))
       return Futures.immediateFailedFuture(UnsupportedOperationException(why))
     }
     return Futures.immediateFuture(MediaItemsWithStartPosition(listOf(item(recitation, car = false)), C.INDEX_UNSET, C.TIME_UNSET))
+  }
+
+  /** Shows `why` as the player's error, or, for null, the player's own state again. */
+  private fun refuse(session: MediaSession, why: String?) {
+    session.setPlaybackException(why?.let { PlaybackException(it, null, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED) })
+    refused = why != null
   }
 
   // The car's own search, from its search button, finds what the same words spoken would play.
