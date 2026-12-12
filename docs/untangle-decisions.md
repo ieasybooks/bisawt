@@ -2625,3 +2625,205 @@ naming Al-Mulk or Minshawi would pass as the one in hand; no request in them nam
 - The import graph: each phone's `Language` reads `words.json` and hands the core its `Words`, and `i18n.ts` imports
   the module's `words.json`, the direction the words go; nothing imports anything more volatile than itself.
 - The contract, `packages/catalog/catalog.json` and the audio are unchanged.
+
+# Run 6: the launch
+
+The `untangle-codebase` skill with both additions (Comments and Tests), from `feat/v1` at `b330fe1`, on what the
+launch prep added or changed from `b37ce30` on (about 30 commits by six agents and the lead): the release pipeline,
+the store listing's folder and its check, the site's app links and its offer of the app, the stores' icons, the small
+car and player glitches, and an unslop round. The screenshots' script and images were left out halfway through, as
+another agent is redrawing them.
+
+## Baseline
+
+- `bun run check`: typecheck and 390 tests pass; prettier is clean; `bun run fastlane:check` loads the three lanes;
+  `store check` passes on a copy of the store folder with a stand-in AppGallery ID.
+- `bun run web:build` writes 14 pages and 2 not-found pages for the Worker, 315 files; the hosting checks: 26 pass,
+  4 are skipped. Playwright on a dev server with the stores' stand-in IDs: 78 runs pass and 30 are skipped.
+- Kotlin's and Swift's tests ran at the end only: the round changes nothing in them but comments.
+
+## The problems
+
+### Hidden links
+
+- The app bar was spread over four files: its style and markup in `app/+html.tsx`, its script in `stores/stores.ts`,
+  the colours it takes from the app in `app/_layout.tsx` (four CSS custom properties, named again in `+html.tsx`'s
+  style), and its pausing of the player in `player/index.web.ts`.
+- The bar's style copied the theme: its fallbacks wrote the sky's hairline and chip fill as `rgba(ink, 0.11)` and
+  `0.08`, which `theme/index.tsx` makes `sep` and `fill`, and named the interface's fonts by hand, as `ui/fonts.ts`'s
+  `uiFont` does.
+- `stores/stores.ts` copied the app's scheme and package from `app.json`, and a test held the copies to it.
+- The AppGallery app ID goes in `store/store.json` for the release and in `stores.ts`'s `IDS` for the site, and
+  nothing held the two together; `docs/web-deployment.md` said the IDs were in one place.
+- The shared release tool is pinned to one commit in `package.json`, `apps/app/package.json` and the `Gemfile`, and
+  only the docs said the three must match.
+- The stores' icons and Google Play's feature graphic are drawn by `scripts/store-screenshots.ts art` from
+  `icons.ts`'s `picture`, so a change to the icon needs both scripts run: `a32b92c`, the icon's bigger word, redrew
+  both sets.
+
+### Needless links
+
+- `player/index.web.ts`, the web player, imported the app bar's event from `stores/stores.ts`.
+- `stores/AppPage.web.tsx` took `TitleBar`, a page's title beside the back arrow, from `about/TextPage.tsx`, loading
+  the text page's whole module for one bar.
+
+### Surplus
+
+- `SITE` was defined in `site.ts`, for `app.config.ts`, and re-exported from `paths.ts`: two importers took it from
+  one, seven from the other.
+- Exports nothing else used: `STORE_NAMES`, `STORE_OF_DEVICE` and `APP_LINK_OF_DEVICE` (`stores.ts`), `APPLE_FILE`
+  and `androidPath` (`plugins/links.ts`), `APP_LINKS` (`check-live.ts`), `APPLE_APP_LINKS` (`web-release.ts`).
+- `release.yml`'s AppGallery job checked that `store.json` names the app, after the Check job's `store check`, which
+  every job waits for, had failed without it (and `appgallery publish` fails without it too).
+- `smartBannerArgument(site)` took `SITE` from its one caller.
+
+### Special cases
+
+- Kept, Android Auto's: a refusal while the player is idle shown as the player's error, not a passing note, and the
+  root telling once more of a tab it adds; iOS's wait for the first network report; Google Play's draft for an app it
+  has never published. Each is in one place and says why.
+- Kept: the app page's own cases, in the Worker, which serves it only once a store lists the apps, as the release
+  knows, and in `+html.tsx`, which gives it the redirect rather than the bar; `tests/hosting.spec.ts`'s pair of
+  checks that skip on whether a store lists the apps, one for each state of the release (the Worker's unit tests run
+  both).
+
+### Comments
+
+- False: `plugins/links.ts` put `SITE` in `paths.ts`; the car's headers (`Car.kt`, `Car.swift`, `CarPlay.swift`)
+  and App Review's notes promised three tabs, where Recent comes in once something has played;
+  `docs/web-deployment.md` left the app page out of the pages the release keeps for the Worker.
+- Said twice: `playwright.config.ts` named the stand-in IDs' variable for the offer's checks in two comments.
+
+### Tests
+
+- `tests/app-banner.spec.ts` and `tests/app.spec.ts`, one feature, each carried the stand-in stores' pages, the user
+  agents, the touch points' script and the check that the server has the stand-ins.
+- `stores.test.ts` checked the scheme and package copies, that `STORES`' keys are `LISTED`, which is made from them,
+  and that the tests run without the stand-ins; it checked the hand-set IDs only for their shape.
+- `app.spec.ts`'s last test looked for `location.replace` in the pages' source, where the bar's checks show phones
+  staying on other pages.
+- `app-links.test.ts` turned Android's patterns back into Apple's to compare them, repeating `androidPath`.
+
+## The fixes
+
+- **The app bar is one module** (`stores/AppBar.tsx`): what is drawn before the app's scripts run, its style, markup
+  and script, and the list of its colours, which gives the style's first colours, the theme's palette for the sky the
+  page is rendered with (`paletteOf`, now exported), and the ones the app sets later. `stores/AppBarSync`, which the
+  root layout renders (nothing on the phones), sets them as the sky and the theme change and pauses the player when
+  Open leaves for the app. Its fonts are `uiFont`'s. `+html.tsx` keeps the document, Apple's banner and the app page's
+  redirect; `stores.ts` the stores, which device takes which, and the redirect.
+  - The bar in four files; the player importing its event; the copied `sep`, `fill` and font names.
+- **The site's offer reads the app's scheme and package from `app.json`**, and `stores.test.ts` checks each store page
+  the site offers against what the apps and the release use: Google Play's against `app.json`'s package, AppGallery's
+  against `store.json`'s app ID, and the App Store's ID is digits. The two places for AppGallery's ID stay, as they are
+  set at different times: `store.json`'s from the day the app is created in AppGallery Connect, for the release and
+  its dry runs; `stores.ts`'s once AppGallery lists the app, so the site never links to a page that isn't there.
+  Safari's banner script reads `SITE` itself. The hosting checks read whether the release offers the apps from its
+  own `site.json`.
+  - The scheme and package copies; AppGallery's ID in two places, held by nothing; the circular and shape-only test;
+    `smartBannerArgument`'s parameter.
+- **`scripts/release-tool.test.ts`** reads the three pins of the shared release tool and fails until they match.
+- **`TitleBar` is a file of its own beside the text pages** (`about/TitleBar.tsx`), which the app page takes; not in
+  `ui/`, which imports only `theme` and `i18n` (round 3), as the bar goes back through `paths.ts` and reads the
+  page's language. The web's heading level it and the text pages use is `a11y.ts`'s `headingLevel`.
+- **`SITE` is imported from `site.ts` alone**; `paths.ts` is the addresses.
+- **One browser spec for the offer** (`tests/stores.spec.ts`), with the bar's checks and the app page's in a group
+  each; the `location.replace` check goes. The Android filter's test takes an address each claimed path opens, and
+  the web's own pages, and asks that the filter, matched by Android's own pattern rules, opens exactly those
+  Apple's file does. `stores.test.ts` also checks `store.json`'s AppGallery ID is digits, as the AppGallery job did
+  at release.
+- **The surplus and the comments** as listed: the unused exports, the AppGallery job's dead check, the false
+  comments, `playwright.config.ts`'s repeated one.
+
+## The lead's questions
+
+- **Is the AppGallery app ID one fact in two places?** Yes, set at two moments for two readers: `store.json`'s from the
+  day the app is created in AppGallery Connect, as every `store check`, dry run and release needs it; `stores.ts`'s
+  once AppGallery lists the app, so the site never links to a page that isn't there. Reading `store.json` from
+  `stores.ts` would still need a second switch for "listed", and would put the release's settings in the site's
+  bundle; so the two stay, and `stores.test.ts` now holds the site's to the release's (and Google Play's to
+  `app.json`'s package).
+- **Is there one way to import `SITE`?** There wasn't: two importers took it from `site.ts`, seven through `paths.ts`.
+  Now all nine take it from `site.ts`.
+- **Is `EXPO_PUBLIC_BISAWT_STAND_IN_STORES` the simplest way to test an offer that's off?** Yes. The offer is written
+  into each page's head from IDs fixed when the page renders, and runs before any of the app's scripts, so a browser
+  can only see it from a server that rendered with IDs; a flag at the server's start reaches the head and the app
+  alike, and the stand-ins are three constants beside the real IDs. The release refuses a build made with the flag
+  (`web-release.ts`). Left: that check reads its own environment, and `bun run web:build` runs the export and it in one
+  command; run apart by hand, an export with the flag finished without it would pass.
+- **One place for every icon, or two scripts?** Two scripts that must be run together: `store-screenshots.ts art`
+  draws the stores' icons and Google Play's feature graphic with `icons.ts`'s `picture`, so the icon's bigger word
+  (`a32b92c`) redrew both sets. The fix is to move `art` into `icons.ts`, which draws "the mark and everything made
+  from it", leaving `store-screenshots.ts` the screens alone and `icons.ts` exporting nothing. Not made: another agent
+  is reworking `store-screenshots.ts` and its images now.
+- **Android Auto's two refusals and the root's resend: one place each, said once, pinned?** One place each, in
+  `Library.kt`: the words are the core's `needsConnection`, pinned for both phones by `car.json`; the choice between
+  the passing note and the player's error is `onSetMediaItems`', cleared at the next pick or when the player leaves
+  idle (`tell`); the resend is `tell`'s, from the tabs the root added. Each is explained once, in Library's comments.
+  No test pins how they are shown: `Library` talks to Media3's session, which the module's JVM tests don't have, so
+  the head unit is their test (the glitches' shots). They are Android Auto's behaviour, so they stay.
+- **Shawared's release: copied and unused, or for the shared tool?** Copied and dead: the AppGallery job's check that
+  `store.json` names the app (dead in Shawared too); it goes. For `ieasybooks/release`, not changed here: the Android
+  release signing (`withReleaseSigning` here, `with-release-signing.js` in Shawared and Mofied) is one plugin in three
+  copies; the Fastfile's check for a profile missing an entitlement (`missing_entitlements`, `CAPABILITIES`) and the
+  first App Store version held for release by hand (`automatic_release: !live.nil?`) are Bisawt's, and would serve any
+  app whose App ID gains a capability or that launches anew; `release.yml`, `release-please.yml` and `commits.yml` are
+  Shawared's line for line but for the names, the Xcode, the vault check's list and those steps, so reusable
+  workflows there would leave each app only those.
+
+## Check: a survey and a review
+
+A fresh subagent surveyed the launch's code before the fixes; its thirty findings are folded in above, or left below
+with the reason. A second read the round's commits after them, and found no change in what the bar draws, says or
+does, and nothing new in the phones' bundles. From it, done: `TitleBar` moved out of `ui/`, where it had broken the
+rule above; the Android filter's test made exact, where the first rewrite sampled too few addresses and matched
+Android's patterns as Apple's (a filter missing `/en/*/*`, or with a pattern left as Apple writes it, passed it; both
+fail it now, tried); the AppGallery ID's digits check, which the dropped release step had held; App Review's notes;
+two comments. Said here: the browser now downloads the bar's module for `AppBarSync`, a few kilobytes, where it
+downloaded `stores.ts` for the player's event before; and `AppBarSync` sets the bar's four colours again when the
+sky's minute ticks, the same values.
+
+## Left as they are, or for the owner
+
+- **The upload key's fingerprint** in `release.yml`, `assetlinks.json` and `app-links.test.ts`: the shared key signs
+  Bisawt on AppGallery for good, and the test holds the published file to it.
+- **The bundle ID and team in the Fastfile**, as `app.json` has them: the app's identity in the stores, fixed for its
+  life, and Shawared's shape.
+- **`ruby-version: "3.4"`** in the workflows where `mise.toml` pins 3.4.7: CI takes the newest 3.4 `setup-ruby` has
+  built for the runner, as Shawared's does.
+- **The release's Check job runs `bun run check`** on a commit whose checks main already passed: the only checks a dry
+  run gets, and Shawared's.
+- **The bar's sizes** (Open's 34 px and its radius, the 14 and 13 px text) are the chips' (`ui/Chip.tsx`), in CSS that
+  runs before React Native; its comment says so.
+- **`Connection.swift` signals its semaphore at every report**, where only the first is waited for: harmless, and a
+  phone round for nothing.
+- **The app-links files' names** in four places: Apple's and Google's fixed names.
+- **`app-links.test.ts` lists the web-only pages by hand**, so a new text page fails it until someone decides.
+
+## Result
+
+- Every commit passes `bun run check` and prettier on its own: 390 tests at the start, 391 at the end (the release
+  tool's pins added; in the stores' test, the AppGallery ID's digits in place of the scheme and package copies).
+  `fastlane lanes` loads the three lanes; `store check` passes on a copy of the store folder with a stand-in
+  AppGallery ID; actionlint gives the four notes it gave before (its 1.7.7 doesn't know `queue:`, and an info on
+  `release-please.yml`), none new.
+- `bun run web:build` writes the same 315 files; every page the Worker serves is byte for byte as before but for the
+  three hashed scripts' names, and `site.json` is unchanged. The hosting checks: 26 pass and 4 are skipped, as
+  before.
+- Playwright on the dev server with the stand-in IDs: 77 runs pass and 29 are skipped. The offer's checks, one file
+  now, give 26 and 20 where the two files gave 27 and 21 (the `location.replace` check goes from both projects, and
+  the app page's check of its head now runs in both); the rest give 51 and 9, as before. The dev server renders the
+  listen, surah, text and app pages with the same markup and scripts; the bar's style gives its colours on `:root`
+  rather than as fallbacks, the same values.
+- Kotlin: 156 tests pass; Swift: 21, on the Mac. The native files changed only in comments, so Android Auto on the
+  head unit and the Simulator build weren't run again; the store images are untouched, and `bun scripts/icons.ts`
+  leaves the tree clean.
+- Lines, before and after (non-blank): workflows and fastlane 1,496 to 1,491 (the dead step); site and links 985 to
+  1,046 (the bar's module, with its header, its one list of colours and `AppBarSync`'s twenty lines, where the
+  layout set the colours in five; `TitleBar`'s own file and imports); scripts 829 to 831 (`SITE`'s own imports);
+  native 1,506 to 1,507 (comments); tests 1,668 to 1,654 (the two browser specs made one; the release tool's and the
+  stores' checks added).
+- The import graph: the web player imports nothing of the offer; `ui` still imports only `theme` and `i18n`;
+  `stores.ts` reads `app.json` and `site.ts`, `AppBar.tsx` those, `i18n`, the theme, the fonts and `stores.ts`, and
+  the root layout `AppBarSync`, which is nothing on the phones.
+- The contract, `packages/catalog/catalog.json`, the audio and the store images are unchanged.
