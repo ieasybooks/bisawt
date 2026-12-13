@@ -154,7 +154,8 @@ export function sitemap(reciters: readonly { id: string }[]): string {
     ...reciters.flatMap(({ id }) => SURAHS.map((_, i) => (lang: Lang) => paths.surah(lang, id, i + 1))),
   ];
   const urls = pages.flatMap((pathIn) => {
-    const alternates = [...LANGS.map((lang) => [lang, pathIn(lang)]), ["x-default", pathIn("en")]].map(
+    // Arabic for any other language, the app's own, as each page's head says (headTags in src/pages.ts).
+    const alternates = [...LANGS.map((lang) => [lang, pathIn(lang)]), ["x-default", pathIn("ar")]].map(
       ([hreflang, path]) => `<xhtml:link rel="alternate" hreflang="${hreflang}" href="${SITE}${path}"/>`,
     );
     return LANGS.map((lang) => `<url><loc>${SITE}${pathIn(lang)}</loc>${alternates.join("")}</url>`);

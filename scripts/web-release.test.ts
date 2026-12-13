@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { afterEach, expect, test } from "vitest";
+import { headTags, pageAt, type WebPage } from "../apps/app/src/pages";
+import { SITE } from "../apps/app/src/site";
 import { DOCUMENT_START } from "../apps/app/worker/site";
 import { encodedAssetAddresses, headersFor, inlineScripts, limitProblems, missingPage, sitemap, takePages } from "./web-release.ts";
 
@@ -85,8 +87,18 @@ test("the sitemap lists every page in both languages, each with both its address
   expect(locs).toHaveLength(2 * (1 + 4 + 2 * SURAHS.length));
   expect(locs).toContain("https://bisawt.ieasybooks.com/ar/muaiqly/an-nas");
   expect(xml).toContain(
-    '<url><loc>https://bisawt.ieasybooks.com/en/about</loc><xhtml:link rel="alternate" hreflang="ar" href="https://bisawt.ieasybooks.com/ar/about"/><xhtml:link rel="alternate" hreflang="en" href="https://bisawt.ieasybooks.com/en/about"/><xhtml:link rel="alternate" hreflang="x-default" href="https://bisawt.ieasybooks.com/en/about"/></url>',
+    '<url><loc>https://bisawt.ieasybooks.com/en/about</loc><xhtml:link rel="alternate" hreflang="ar" href="https://bisawt.ieasybooks.com/ar/about"/><xhtml:link rel="alternate" hreflang="en" href="https://bisawt.ieasybooks.com/en/about"/><xhtml:link rel="alternate" hreflang="x-default" href="https://bisawt.ieasybooks.com/ar/about"/></url>',
   );
+});
+
+test("the sitemap gives other languages the page each page's head gives them", () => {
+  const alafasy = { id: "alafasy", name: { ar: "مشاري العفاسي", en: "Mishary Alafasy" }, style: "murattal" } as const;
+  const xml = sitemap([alafasy]);
+  const xDefault = /hreflang="x-default" href="([^"]+)"/;
+  for (const path of ["/en", "/ar/privacy", "/en/alafasy/al-kahf", "/ar/alafasy/al-kahf"]) {
+    const url = xml.split("\n").find((line) => line.startsWith(`<url><loc>${SITE}${path}</loc>`))!;
+    expect(xDefault.exec(url)![1], path).toBe(xDefault.exec(headTags(pageAt(path, [alafasy]) as WebPage))![1]);
+  }
 });
 
 test("caches the hashed files as immutable, and turns away one without its hash", () => {
