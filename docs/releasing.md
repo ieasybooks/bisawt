@@ -142,10 +142,15 @@ The first build makes the App Store profile, with the App ID's capabilities. Whe
 
 ### The first release
 
-The plan has the apps go live everywhere on the same day. The release pull request raises the apps to 0.2.0: once the dry runs are done, move the first release notes from `apps/app/store/release-notes/0.1.0/` to `0.2.0/` (`docs: …`), and its **Release check** passes. Before merging it, turn on **Managed publishing** in Play Console (Publishing overview), so Google holds the approved release until you publish it. Then:
+The plan has the apps go live everywhere on the same day. The release pull request raises the apps to 0.2.0: once the dry runs are done, move the first release notes from `apps/app/store/release-notes/0.1.0/` to `0.2.0/` (`docs: …`), and its **Release check** passes. Google's **Managed publishing** holds an approved release until you publish it, but [not an app's first publication](https://support.google.com/googleplay/android-developer/answer/9859654): were the production release the first, Google would publish it the moment it approves it. So before merging the release pull request, check both of these in Play Console:
+
+1. **The closed test is published, not just approved.** Select Bisawt in Play Console: under its name, the app status says **Closed testing**, not **Draft**, and the update status **No pending changes**, not **In review**. On 12 December 2026 the closed test was still in review.
+2. **Managed publishing is on.** Publishing overview › **Managed publishing status** shows a green check and "Managed publishing is turned on". Once the closed test is published, turn it on there (**Turn on managed publishing**, then **Save**).
+
+Then:
 
 - **App Store**: with no version live, the release holds the approved version (Pending Developer Release) until you click **Release This Version**.
-- **Google Play**: if Google has never published a release of the app, not even the closed test's, the release goes up as a draft: send it for review in the Publishing overview. Once approved, **Publish changes** there; then turn Managed publishing off, so later releases publish once approved.
+- **Google Play**: the release goes into review, and once approved it waits in the Publishing overview: on launch day, **Publish changes** there; then turn Managed publishing off, so later releases publish once approved. If the job's notice says the release went up unsent, send it for review there first.
 - **AppGallery**: the release goes live as soon as Huawei approves it, as the shared tool has no way to hold it.
 
 ### CarPlay, once Apple grants it
