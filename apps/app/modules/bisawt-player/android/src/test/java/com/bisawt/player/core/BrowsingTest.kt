@@ -8,14 +8,21 @@ import org.junit.Test
 class BrowsingTest {
   @Test
   fun `the car, the player's notification and apps Android trusts browse the whole library`() {
-    assertEquals(Browsing.Everything, browsing(trusted = false, notification = false, car = true))
-    assertEquals(Browsing.Everything, browsing(trusted = false, notification = true, car = false))
-    assertEquals(Browsing.Everything, browsing(trusted = true, notification = false, car = false))
+    assertEquals(Browsing.Everything, browsing(trusted = false, notification = false, car = true, known = true))
+    assertEquals(Browsing.Everything, browsing(trusted = false, notification = true, car = false, known = true))
+    assertEquals(Browsing.Everything, browsing(trusted = true, notification = false, car = false, known = true))
   }
 
   @Test
   fun `any other app gets the root alone, to connect by, and nothing under it`() {
-    assertEquals(Browsing.Root, browsing(trusted = false, notification = false, car = false))
+    assertEquals(Browsing.Root, browsing(trusted = false, notification = false, car = false, known = true))
+  }
+
+  @Test
+  fun `an app that only names the car's package, or a trusted one's, gets the root and the controls alone`() {
+    assertEquals(Browsing.Root, browsing(trusted = false, notification = false, car = true, known = false))
+    assertEquals(Browsing.Root, browsing(trusted = false, notification = true, car = false, known = false))
+    assertEquals(Browsing.Root, browsing(trusted = true, notification = false, car = false, known = false))
   }
 
   @Test

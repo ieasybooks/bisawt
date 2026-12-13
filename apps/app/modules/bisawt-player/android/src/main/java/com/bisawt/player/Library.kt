@@ -50,6 +50,7 @@ import java.util.Locale
  * Media3 calls it on the main thread.
  */
 internal class Library(context: Context, private val playback: Playback) : MediaLibrarySession.Callback {
+  private val packages = context.packageManager
   private val surahSpellings = context.assets.open("surah-spellings.json").use { it.readBytes().decodeToString() }
   private val reciterSpellings = context.assets.open("reciter-spellings.json").use { it.readBytes().decodeToString() }
 
@@ -76,14 +77,16 @@ internal class Library(context: Context, private val playback: Playback) : Media
 
   /**
    * Every app that connects works the controls of what plays, and the ayah buttons, which move through it as next and
-   * previous do, and does as much more as core/Browsing.kt says. The lists come through connections whose package
-   * Android has checked; a choice of what plays may also come through the platform's session, which before Android 13
-   * takes the package an app gives.
+   * previous do, and does as much more as core/Browsing.kt says.
    */
   override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): ConnectionResult {
     val car = session.isAutoCompanionController(controller) || session.isAutomotiveController(controller)
+    // The package is the app's once Media3 or Android has checked it against the app that called, or once it's one of
+    // the packages of the uid that called, which Android gives and no app chooses. Through the platform's session an app
+    // names its package itself before Android 13, and before Android 9 Media3 has no uid for it.
+    val known = controller.isPackageNameVerified || packages.getPackagesForUid(controller.uid)?.contains(controller.packageName) == true
     val (commands, player) =
-      when (browsing(controller.isTrusted, session.isMediaNotificationController(controller), car)) {
+      when (browsing(controller.isTrusted, session.isMediaNotificationController(controller), car, known)) {
         Browsing.Everything -> ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS to ConnectionResult.DEFAULT_PLAYER_COMMANDS
         // The root only names the app (onGetLibraryRoot). Media3 refuses a list, an item or a search without its
         // command, and a media ID or a spoken request (onSetMediaItems) without the player's to set what plays.

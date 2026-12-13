@@ -22,9 +22,11 @@ enum class Browsing {
  * What an app may do. Android Auto, Android Automotive and the player's own notification do everything, as does an app
  * Android trusts with every app's media (Media3's ControllerInfo.isTrusted): the system's own, this app, and an app
  * that holds MEDIA_CONTENT_CONTROL, as Google's assistant does, or reads the phone's notifications, as a watch's app
- * does. Any other app gets the root and the controls alone.
+ * does. Each is known by its package, which only counts once it's sure to be the app's (`known`): before Android 13 an
+ * app on the platform's session names its package itself. Any other app gets the root and the controls alone.
  */
-fun browsing(trusted: Boolean, notification: Boolean, car: Boolean) = if (trusted || notification || car) Browsing.Everything else Browsing.Root
+fun browsing(trusted: Boolean, notification: Boolean, car: Boolean, known: Boolean) =
+  if (known && (trusted || notification || car)) Browsing.Everything else Browsing.Root
 
 /**
  * The player's commands of an app that browses only the root: play and pause, stop, seeking, next and previous, which
