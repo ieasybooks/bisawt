@@ -22,7 +22,7 @@
     },
     "apps/app": {
       "name": "@bisawt/app",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@bisawt/catalog": "workspace:*",
         "@bisawt/justify": "workspace:*",
@@ -60,28 +60,28 @@
     },
     "packages/catalog": {
       "name": "@bisawt/catalog",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "zod": "^4.6.7",
       },
     },
     "packages/justify": {
       "name": "@bisawt/justify",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "devDependencies": {
         "harfbuzzjs": "1.6.4",
       },
     },
     "packages/player": {
       "name": "@bisawt/player",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@bisawt/catalog": "workspace:*",
       },
     },
     "packages/quran": {
       "name": "@bisawt/quran",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@bisawt/catalog": "workspace:*",
         "@bisawt/justify": "workspace:*",
