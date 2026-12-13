@@ -1785,7 +1785,7 @@
       }
     },
     {
-      "name": "a link to the open surah without an ayah, as opening its ayat writes, leaves it playing",
+      "name": "a link to the open surah in the voice in hand without an ayah, as opening its ayat writes, leaves it playing",
       "state": {
         "playing": true,
         "ayah": 2,
@@ -1797,7 +1797,8 @@
         {
           "type": "open",
           "surah": 2,
-          "ayah": null
+          "ayah": null,
+          "reciter": "a"
         }
       ],
       "expect": {
@@ -1853,6 +1854,126 @@
       ],
       "expect": {
         "state": {
+          "surah": 2,
+          "playing": true
+        },
+        "commands": []
+      }
+    },
+    {
+      "name": "a link in another voice opens its surah in that voice at the ayah, paused, with one load, and leaves Recent as it was",
+      "state": {
+        "playing": true,
+        "ayah": 2,
+        "places": {
+          "2": 2
+        },
+        "recent": [
+          {
+            "surah": 2,
+            "reciter": "a"
+          }
+        ]
+      },
+      "events": [
+        {
+          "type": "open",
+          "surah": 3,
+          "ayah": 2,
+          "reciter": "imam"
+        }
+      ],
+      "expect": {
+        "state": {
+          "reciter": "imam",
+          "surah": 3,
+          "ayah": 2,
+          "playing": false,
+          "places": {
+            "2": 2,
+            "3": 2
+          },
+          "recent": [
+            {
+              "surah": 2,
+              "reciter": "a"
+            }
+          ]
+        },
+        "commands": [
+          {
+            "type": "load",
+            "reciter": "imam",
+            "surah": 3,
+            "ms": 1500,
+            "play": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a link to the open surah in another voice, without an ayah, opens it paused in that voice at its place",
+      "state": {
+        "playing": true,
+        "ayah": 2,
+        "places": {
+          "2": 2
+        },
+        "recent": [
+          {
+            "surah": 2,
+            "reciter": "a"
+          }
+        ]
+      },
+      "events": [
+        {
+          "type": "open",
+          "surah": 2,
+          "ayah": null,
+          "reciter": "b"
+        }
+      ],
+      "expect": {
+        "state": {
+          "reciter": "b",
+          "surah": 2,
+          "ayah": 2,
+          "playing": false,
+          "recent": [
+            {
+              "surah": 2,
+              "reciter": "a"
+            }
+          ]
+        },
+        "commands": [
+          {
+            "type": "load",
+            "reciter": "b",
+            "surah": 2,
+            "ms": 12500,
+            "play": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a link in a voice the catalog doesn't have does nothing",
+      "state": {
+        "playing": true
+      },
+      "events": [
+        {
+          "type": "open",
+          "surah": 3,
+          "ayah": 1,
+          "reciter": "gone"
+        }
+      ],
+      "expect": {
+        "state": {
+          "reciter": "a",
           "surah": 2,
           "playing": true
         },

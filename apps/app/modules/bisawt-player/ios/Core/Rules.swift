@@ -44,8 +44,9 @@ struct Kept: Equatable, Sendable {
 enum Event: Equatable, Sendable {
   /// The player took a catalog refreshed from our storage, which may give the surah another file.
   case refreshed
-  /// A link opens its surah, paused, at its ayah, or at the surah's place without one.
-  case open(surah: Int, ayah: Int?)
+  /// A link opens its surah, paused, at its ayah, or at the surah's place without one, in `reciter`'s voice where one
+  /// is given.
+  case open(surah: Int, ayah: Int?, reciter: String? = nil)
   /// Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
   /// A surah plays from its place, in `reciter`'s voice where one is given, as the car, a spoken request and a pair
   /// picked in search ask.
@@ -149,13 +150,16 @@ struct Rules {
       var kept = state
       kept.recent = inCatalog(state.recent, reciters)
       return move(kept, .switchReciter(reciters.contains(state.reciter) ? state.reciter : reciters[0]))
-    case .open(let surah, let linked):
-      // A link opens paused on the phones as in a browser, which won't play a page nobody has touched yet. One to
-      // the open surah without an ayah, as opening its ayat writes, leaves the player as it is.
-      guard (1...surahCount).contains(surah) else { return unchanged }
+    case .open(let surah, let given, let voice):
+      // A link opens paused on the phones as in a browser, which won't play a page nobody has touched yet: its surah
+      // in its voice, where it names one, with one load, so no other recording plays on the way or joins Recent. One
+      // to the open surah in the voice in hand without an ayah, as opening its ayat writes, leaves the player as it is.
+      let reciter = voice ?? state.reciter
+      guard (1...surahCount).contains(surah), reciters.contains(reciter) else { return unchanged }
       // An ayah the surah doesn't have counts as none.
-      let ayah = linked.flatMap { $0 >= 1 && $0 <= timing(surah).ayat.count ? $0 : nil }
-      if surah != state.surah { return open(surah, false, startOf(timing(surah), ayah ?? state.places[surah]), state.reciter) }
+      let linked = timings(reciter, surah)
+      let ayah = given.flatMap { $0 >= 1 && $0 <= linked.ayat.count ? $0 : nil }
+      if surah != state.surah || reciter != state.reciter { return open(surah, false, startOf(linked, ayah ?? state.places[surah]), reciter) }
       guard ayah != nil else { return unchanged }
       var sought = seek(startOf(timing(surah), ayah), false)
       if state.playing { sought.commands.insert(.pause, at: 0) }
@@ -372,7 +376,10 @@ extension Event: Decodable {
     let int = { (key: Keys) in try json.decode(Int.self, forKey: key) }
     switch try json.decode(String.self, forKey: .type) {
     case "refreshed": self = .refreshed
-    case "open": self = .open(surah: try int(.surah), ayah: try json.decodeIfPresent(Int.self, forKey: .ayah))
+    case "open":
+      self = .open(
+        surah: try int(.surah), ayah: try json.decodeIfPresent(Int.self, forKey: .ayah),
+        reciter: try json.decodeIfPresent(String.self, forKey: .reciter))
     case "playSurah":
       self = .playSurah(surah: try int(.surah), reciter: try json.decodeIfPresent(String.self, forKey: .reciter), now: try int(.now))
     case "toggle": self = .toggle(now: try int(.now))

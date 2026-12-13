@@ -42,8 +42,9 @@ export type Kept = Pick<State, "reciter" | "surah" | "places"> & Partial<Pick<St
 export type Event =
   /** The player took a catalog refreshed from our storage, which may give the surah another file. */
   | { type: "refreshed" }
-  /** A link opens its surah, paused, at its ayah, or at the surah's place without one. */
-  | { type: "open"; surah: number; ayah: number | null }
+  /** A link opens its surah, paused, at its ayah, or at the surah's place without one, in `reciter`'s voice where one
+   *  is given. */
+  | { type: "open"; surah: number; ayah: number | null; reciter?: string }
   /** Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
    *  A surah plays from its place, in `reciter`'s voice where one is given, as the car, a spoken request and a pair
    *  picked in search ask. */
@@ -157,13 +158,16 @@ function move(state: State, event: Event, recordings: Recordings): Step {
       return move({ ...state, recent: inCatalog(state.recent, recordings) }, { type: "switchReciter", reciter }, recordings);
     }
     case "open": {
-      // A link opens paused on the phones as in a browser, which won't play a page nobody has touched yet. One to
-      // the open surah without an ayah, as opening its ayat writes, leaves the player as it is.
-      const { surah } = event;
-      if (!(surah >= 1 && surah <= SURAHS.length)) return { state, commands: [] };
+      // A link opens paused on the phones as in a browser, which won't play a page nobody has touched yet: its surah
+      // in its voice, where it names one, with one load, so no other recording plays on the way or joins Recent. One
+      // to the open surah in the voice in hand without an ayah, as opening its ayat writes, leaves the player as it is.
+      const { surah, reciter = state.reciter } = event;
+      if (!(surah >= 1 && surah <= SURAHS.length) || !known(reciter)) return { state, commands: [] };
       // An ayah the surah doesn't have counts as none.
-      const ayah = event.ayah !== null && event.ayah >= 1 && event.ayah <= timing(surah).ayat.length ? event.ayah : null;
-      if (surah !== state.surah) return open(surah, false, startOf(timing(surah), ayah ?? state.places[surah] ?? null));
+      const linked = recordings.timing(reciter, surah);
+      const ayah = event.ayah !== null && event.ayah >= 1 && event.ayah <= linked.ayat.length ? event.ayah : null;
+      if (surah !== state.surah || reciter !== state.reciter)
+        return open(surah, false, startOf(linked, ayah ?? state.places[surah] ?? null), reciter);
       if (ayah === null) return { state, commands: [] };
       const sought = seek(startOf(timing(), ayah), false);
       return { state: sought.state, commands: state.playing ? [{ type: "pause" }, ...sought.commands] : sought.commands };

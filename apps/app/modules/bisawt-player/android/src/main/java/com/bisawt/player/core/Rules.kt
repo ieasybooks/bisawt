@@ -49,8 +49,8 @@ sealed interface Event {
   /** The player took a catalog refreshed from our storage, which may give the surah another file. */
   data object Refreshed : Event
 
-  /** A link opens its surah, paused, at its ayah, or at the surah's place without one. */
-  data class Open(val surah: Int, val ayah: Int?) : Event
+  /** A link opens its surah, paused, at its ayah, or at the surah's place without one, in `reciter`'s voice where one is given. */
+  data class Open(val surah: Int, val ayah: Int?, val reciter: String? = null) : Event
 
   /**
    * Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then. A
@@ -171,16 +171,19 @@ private fun move(state: State, event: Event, recordings: Recordings): Step {
         Event.SwitchReciter(if (state.reciter in reciters) state.reciter else reciters.first()),
         recordings,
       )
-    // A link opens paused on the phones as in a browser, which won't play a page nobody has touched yet. One to the
-    // open surah without an ayah, as opening its ayat writes, leaves the player as it is.
-    is Event.Open ->
-      if (event.surah !in 1..SURAH_COUNT) stay
+    // A link opens paused on the phones as in a browser, which won't play a page nobody has touched yet: its surah in
+    // its voice, where it names one, with one load, so no other recording plays on the way or joins Recent. One to the
+    // open surah in the voice in hand without an ayah, as opening its ayat writes, leaves the player as it is.
+    is Event.Open -> {
+      val reciter = event.reciter ?: state.reciter
+      if (event.surah !in 1..SURAH_COUNT || reciter !in reciters) stay
       else {
         val surah = event.surah
+        val linked = recordings.timing(reciter, surah)
         // An ayah the surah doesn't have counts as none.
-        val ayah = event.ayah?.takeIf { it in 1..timing(surah).ayat.size }
+        val ayah = event.ayah?.takeIf { it in 1..linked.ayat.size }
         when {
-          surah != state.surah -> open(surah, false, startOf(timing(surah), ayah ?: state.places[surah]))
+          surah != state.surah || reciter != state.reciter -> open(surah, false, startOf(linked, ayah ?: state.places[surah]), reciter)
           ayah == null -> stay
           else -> {
             val sought = seek(startOf(timing(), ayah), false)
@@ -188,6 +191,7 @@ private fun move(state: State, event: Event, recordings: Recordings): Step {
           }
         }
       }
+    }
     is Event.PlaySurah -> {
       val sleep = awake(event.now)
       val reciter = event.reciter ?: state.reciter

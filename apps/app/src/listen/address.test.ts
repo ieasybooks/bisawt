@@ -1,0 +1,59 @@
+import type { Reciter } from "@bisawt/catalog";
+import type { Event, State } from "@bisawt/player";
+import { beforeEach, expect, test, vi } from "vitest";
+import { useAddress } from "./address";
+
+// The hook runs without React: each render calls it again, its refs kept in the order it asks for them, and then runs
+// the effects whose dependencies changed, in order, as React does once a render is committed.
+const react = vi.hoisted(() => {
+  let refs: { current: unknown }[] = [];
+  let deps: unknown[][] = [];
+  let ref = 0;
+  let effect = 0;
+  let due: (() => void)[] = [];
+  return {
+    useRef: (value: unknown) => (refs[ref++] ??= { current: value }),
+    useEffect(run: () => void, given: unknown[]) {
+      const last = deps[effect];
+      if (!last || given.some((value, i) => !Object.is(value, last[i]))) due.push(run);
+      deps[effect++] = given;
+    },
+    render(hook: () => void) {
+      ref = effect = 0;
+      due = [];
+      hook();
+      for (const run of due) run();
+    },
+    unmount() {
+      refs = [];
+      deps = [];
+    },
+  };
+});
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("react", () => ({ useRef: react.useRef, useEffect: react.useEffect }));
+vi.mock("expo-router", () => ({ useRouter: () => router }));
+vi.mock("../page", () => ({ takeRestoredPage: () => null }));
+vi.mock("../ui/viewport", () => ({ useHydrated: () => true }));
+
+const listed = ["muaiqly", "alafasy"].map((id) => ({ id }) as Reciter);
+const sent: Event[] = [];
+const send = (event: Event) => sent.push(event);
+
+/** The listen screen at `path`, with the player where `state` says. */
+function render(path: string | null, state: Partial<State>, reciters = listed) {
+  const playing: State = { reciter: "muaiqly", surah: 1, ayah: null, playing: false, places: {}, sleep: { kind: "off" }, recent: [] };
+  react.render(() => useAddress({ lang: "en", path, state: { ...playing, ...state }, reciters, send }));
+}
+
+beforeEach(() => {
+  react.unmount();
+  router.replace.mockClear();
+  sent.length = 0;
+});
+
+test("a link in another voice sends the player there in one event: its surah, in its voice, at its ayah", () => {
+  render("/en/alafasy/al-kahf/10", { surah: 2, ayah: 42, playing: true });
+  expect(sent).toEqual([{ type: "open", surah: 18, ayah: 10, reciter: "alafasy" }]);
+  expect(router.replace).toHaveBeenCalledWith("/en/alafasy/al-kahf");
+});
