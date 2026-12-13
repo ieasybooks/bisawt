@@ -47,6 +47,7 @@ describe("reencoding", () => {
     audioBytes: average * 125,
     junk: 0,
     ms: 1000,
+    drift: { most: 0, least: 0 },
   });
 
   it("keeps a constant bitrate, and takes the next standard one up from a variable one's average", () => {
