@@ -17,6 +17,11 @@ ROOT = File.expand_path("..", __dir__)
 APP_IDENTIFIER = "com.bisawt.app"
 # Google Play's answer to a completed release for an app it has never published.
 DRAFT_APP = "Only releases with status draft may be created on draft app"
+# Google Play's answer to a commit when the app's changes must be sent for
+# review by hand in Play Console. supply's default commits again, unsent,
+# without a word, which leaves a green job with nothing in review; the lane
+# does that itself, and says so.
+SEND_BY_HAND = "Please set the query parameter changesNotSentForReview to true"
 TEAM_ID = "KJ597HLVMB"
 IOS_PROJECT = File.join(ROOT, "apps/app/ios")
 # Expo names the Xcode project and its target from the app's name, بصوت.
@@ -268,10 +273,20 @@ platform :android do
   #
   # Google Play takes only a draft release for an app it has never published,
   # so the first release goes up as a draft, to be sent for review in Play
-  # Console (Publishing overview).
+  # Console (Publishing overview). And where Google wants the app's changes
+  # sent for review by hand, the release goes up unsent, to be sent there too.
+  # Either way the job says so in a notice.
   lane :publish do |options|
     info = release_info
-    upload = lambda do |status|
+    status = "completed"
+    by_hand = false
+    # The notice goes straight to the job's log: the Fastfile's own puts is fastlane's, which puts a time before it,
+    # and GitHub reads a workflow command only at a line's start.
+    note = lambda do |text|
+      UI.important(text)
+      $stdout.puts("::notice::#{text}")
+    end
+    begin
       upload_to_play_store(
         json_key: ENV.fetch("GOOGLE_PLAY_SERVICE_ACCOUNT_FILE"),
         package_name: APP_IDENTIFIER,
@@ -281,18 +296,24 @@ platform :android do
         version_name: "#{info[:version]} (#{info[:android_version_code]})",
         metadata_path: File.join(metadata_dir, "google-play/metadata"),
         sync_image_upload: true,
+        changes_not_sent_for_review: by_hand,
+        rescue_changes_not_sent_for_review: false,
         validate_only: dry_run?(options)
       )
-    end
-    begin
-      upload.call("completed")
     rescue StandardError => e
-      raise unless e.message.include?(DRAFT_APP)
-      note = "Google Play has never published #{APP_IDENTIFIER}, so it takes this release only as a draft. " \
-             "Send it for review in Play Console (Publishing overview); Google publishes it once approved."
-      UI.important(note)
-      puts("::notice::#{note}")
-      upload.call("draft")
+      if status == "completed" && e.message.include?(DRAFT_APP)
+        status = "draft"
+        note.call("Google Play has never published #{APP_IDENTIFIER}, so it takes this release only as a draft. " \
+                  "Send it for review in Play Console (Publishing overview); Google publishes it once approved.")
+        retry
+      end
+      if !by_hand && e.message.include?(SEND_BY_HAND)
+        by_hand = true
+        note.call("Google Play wants #{APP_IDENTIFIER}'s changes sent for review by hand, so this release goes up unsent, " \
+                  "and nothing is in review until someone sends it: Play Console › Publishing overview › Send changes for review.")
+        retry
+      end
+      raise
     end
   end
 end
