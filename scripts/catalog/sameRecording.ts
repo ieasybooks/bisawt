@@ -12,8 +12,8 @@
 // in three places that every other copy has. And neither file may have voice
 // beyond the stretch the two share: a copy that ends before the last ayah does
 // lacks it, and one with an outro or a dua after it would keep that ayah lit
-// all through. Nor may either have voice the other lacks within it, second by
-// second: a copy muted or blanked in places.
+// all through. Nor may either have voice the other lacks in any second within
+// it: a copy muted or blanked in places.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -59,9 +59,12 @@ const ENDS = { quietDb: 20, edgeMs: 50 };
  * file and just below it in the other isn't taken for one missing. On 13
  * December 2026, in six of Abdul Basit's archive.org copies and five
  * re-encodes, where one file had voice the other was 19.5 dB below its speech
- * at most; a copy muted for seconds is 45 dB below.
+ * at most; a copy muted for seconds is 45 dB below. The windows start every
+ * `stepMs`, so one lies wholly in any silence of windowMs, two edges and a
+ * step, 1.2 s, wherever it falls: one second apart, a mute from 1.1 to 2.9 s
+ * filled none of them.
  */
-const INSIDE = { lackDb: 30, windowMs: 1000 };
+const INSIDE = { lackDb: 30, windowMs: 1000, stepMs: 100 };
 
 /** Where the copy sits against the original at one place: copy time = original time + offset, in ms. */
 type Check = { at: number; offset: number; ncc: number };
@@ -110,7 +113,7 @@ export function mapping(checks: Check[], seconds: number): Mapping & { problems:
 }
 
 /** Voice in either file that the other lacks, on `line` (compare's): beyond the stretch the two share, what the copy
- *  lacks of the original, or adds to it, at either end; and within it, second by second (INSIDE). Each file is decoded
+ *  lacks of the original, or adds to it, at either end; and within it, in any second (INSIDE). Each file is decoded
  *  whole, as compare does. */
 export async function unshared(originalFile: string, copyFile: string, line: Mapping): Promise<string[]> {
   const [original, copy] = (await Promise.all([decode(originalFile), decode(copyFile)])).map(envelope) as [Float32Array, Float32Array];
@@ -138,7 +141,7 @@ export async function unshared(originalFile: string, copyFile: string, line: Map
   const lacking: [number, number][] = [];
   const adding: [number, number][] = [];
   const [from, to] = [Math.max(0, copyStarts), Math.min(originalMs, copyEnds)];
-  for (let at = from; at < to; at += INSIDE.windowMs) {
+  for (let at = from; at < to; at += INSIDE.stepMs) {
     const end = Math.min(to, at + INSIDE.windowMs);
     const [copyAt, copyEnd] = [toCopy(at), toCopy(end)];
     if (o.voiced(at, end) && c.silent(copyAt - ENDS.edgeMs, copyEnd + ENDS.edgeMs)) lacking.push([at, end]);
@@ -149,12 +152,12 @@ export async function unshared(originalFile: string, copyFile: string, line: Map
   return problems;
 }
 
-/** Stretches that follow on from one another, as one. */
+/** Stretches in order that meet or overlap, as one. */
 function joined(stretches: [number, number][]): [number, number][] {
   const out: [number, number][] = [];
   for (const [start, end] of stretches) {
     const last = out.at(-1);
-    if (last && last[1] === start) last[1] = end;
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
     else out.push([start, end]);
   }
   return out;

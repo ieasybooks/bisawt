@@ -141,15 +141,25 @@ describe("compare, within the stretch the two share", () => {
     const [original, copy] = [recording("unmuted.mp3"), recording("muted.mp3", { muted: [1, 8] })];
     const match = await compare(original, copy);
     expect(match.problems).toEqual([]);
-    expect(await unshared(original, copy, match)).toEqual(["the copy lacks the original's voice from 0:02.0 to 0:08.0"]);
+    // Muted from 1 to 8 s, and a pause in the bursts at 8 s.
+    expect(await unshared(original, copy, match)).toEqual(["the copy lacks the original's voice from 0:01.1 to 0:08.1"]);
+  });
+
+  it("turns away a copy muted across a second's edge, wherever the mute falls", async () => {
+    // Muted from 1.1 to 2.9 s: each whole second from the file's start holds some of the voice, but a second from 1.2 s,
+    // and each up to one from 1.8 s, is silent with 50 ms either side.
+    const [original, copy] = [recording("unmuted-3.mp3"), recording("muted-across.mp3", { muted: [1.1, 2.9] })];
+    expect(await unshared(original, copy, await compare(original, copy))).toEqual([
+      "the copy lacks the original's voice from 0:01.2 to 0:02.8",
+    ]);
   });
 
   it("turns away a copy with voice where the original is silent, past the last place", async () => {
-    // Muted from 32 to 36 s: the seconds at either end hold some of its voice, give or take 50 ms.
+    // Muted from 32 to 36 s: the seconds from 32.1 to 34.9 s are silent with 50 ms either side.
     const [original, copy] = [recording("muted-late.mp3", { muted: [32, 36] }), recording("unmuted-2.mp3", { kbps: 64 })];
     const match = await compare(original, copy);
     expect(match.problems).toEqual([]);
-    expect(await unshared(original, copy, match)).toEqual(["the copy adds voice the original lacks from 0:33.0 to 0:35.0"]);
+    expect(await unshared(original, copy, match)).toEqual(["the copy adds voice the original lacks from 0:32.1 to 0:35.9"]);
   });
 
   it("passes the same recording in another encoding, on its line", async () => {
