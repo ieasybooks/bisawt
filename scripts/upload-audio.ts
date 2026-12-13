@@ -18,7 +18,7 @@
 //     bun run --cwd ../bisawt audio:upload [reciter…]
 //
 // Naming reciters uploads only their files and leaves the bucket's catalog as it is.
-import { parseCatalog, Reciter } from "@bisawt/catalog";
+import { parseCatalog, Reciter, type Catalog } from "@bisawt/catalog";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -34,9 +34,6 @@ export type Bucket = {
   digests(key: string): Promise<{ sha256: string; md5: string }>;
   put(key: string, bytes: Uint8Array, headers: { contentType: string; cacheControl: string }): Promise<void>;
 };
-
-type Named = { file: string; bytes: number; sha256: string };
-type Catalog = { reciters: { id: string; surahs: Named[] }[] };
 
 /** The MD5 of each file this has checked, by its sha256: a copy in the bucket with that MD5 is the file. */
 export type Known = { get(sha256: string): string | undefined; set(sha256: string, md5: string): void };
@@ -64,19 +61,21 @@ async function putChecked(
 
 type Progress = (line: string) => void;
 
-/** Stops a catalog the apps would refuse, or would leave a reciter out of, read as they read it (parseCatalog). */
-function appsTake(catalogBytes: Uint8Array) {
+/** The catalog in `catalogBytes` as the apps read it (parseCatalog), the files it names with it; one they would
+ *  refuse, or would leave a reciter out of, stops here. */
+function appsTake(catalogBytes: Uint8Array): Catalog {
   const json = JSON.parse(new TextDecoder().decode(catalogBytes)) as { reciters: { id?: unknown }[] };
-  let playable: number;
+  let catalog: Catalog;
   try {
-    playable = parseCatalog(json).reciters.length;
+    catalog = parseCatalog(json);
   } catch (error) {
     throw new Error(`catalog.json: ${(error as Error).message}`);
   }
-  if (playable < json.reciters.length) {
+  if (catalog.reciters.length < json.reciters.length) {
     const left = json.reciters.filter((entry) => !Reciter.safeParse(entry).success).map((entry) => String(entry?.id));
     throw new Error(`catalog.json: the apps would leave out ${left.join(", ")}, whose entries don't pass their checks`);
   }
+  return catalog;
 }
 
 /** The MD5s kept in `file`, a line per file, "<sha256> <md5>", each added as it is checked, so a run that stops keeps
@@ -101,16 +100,16 @@ export function keptMd5s(file: string): Known {
   };
 }
 
-/** Uploads the files of `only` (every reciter when empty), `jobs` at a time, then the catalog when every reciter was asked
- *  for. `known` gives the MD5s of files checked before, and takes those of the files checked now. */
+/** Uploads the files the catalog in `catalogBytes` names, of `only` (every reciter when empty), `jobs` at a time, then
+ *  those bytes when every reciter was asked for: the files checked are the ones the published catalog names. `known`
+ *  gives the MD5s of files checked before, and takes those of the files checked now. */
 export async function uploadCatalog(
-  catalog: Catalog,
   catalogBytes: Uint8Array,
   bucket: Bucket,
   read: (key: string) => Promise<Uint8Array | null>,
   { only = [] as string[], jobs = 6, log = (() => {}) as Progress, known = new Map<string, string>() as Known } = {},
 ): Promise<{ uploaded: number; present: number }> {
-  appsTake(catalogBytes);
+  const catalog = appsTake(catalogBytes);
   const unknown = only.filter((id) => !catalog.reciters.some((reciter) => reciter.id === id));
   if (unknown.length) throw new Error(`not in the catalog: ${unknown.join(", ")}`);
   const totals = { uploaded: 0, present: 0 };
@@ -211,13 +210,12 @@ if (import.meta.main) {
     process.exit(2);
   }
   const catalogBytes = await readFile(CATALOG_FILE);
-  const catalog: Catalog = JSON.parse(catalogBytes.toString("utf8"));
   const read = async (key: string) => {
     const path = join(FILES, key);
     return existsSync(path) ? new Uint8Array(await readFile(path)) : null;
   };
   const only = process.argv.slice(2);
   const known = keptMd5s(join(CACHE, "md5s.txt"));
-  const totals = await uploadCatalog(catalog, catalogBytes, r2Bucket(id, secret), read, { only, known, log: (line) => console.log(line) });
+  const totals = await uploadCatalog(catalogBytes, r2Bucket(id, secret), read, { only, known, log: (line) => console.log(line) });
   console.log(`${totals.uploaded} files uploaded, ${totals.present} already there`);
 }
