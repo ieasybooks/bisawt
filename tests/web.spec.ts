@@ -336,6 +336,12 @@ test("the ayat are drawn justified within their column, and stay as plain text, 
       while (getComputedStyle(page).overflowY !== "auto") page = page.parentElement!;
       const room = page.getBoundingClientRect();
       const bleed = Math.round(((box.width - own.width) / 2) * devicePixelRatio);
+      // Each row's ink: how much, and its leftmost and rightmost, from the column's edges.
+      const rows = Array.from({ length: height }, (_, y) => {
+        let [ink, first, last] = [0, width, -1];
+        for (let x = 0; x < width; x++) if (alpha[(y * width + x) * 4 + 3]) [ink, first, last] = [ink + 1, Math.min(first, x), x];
+        return [ink, first - bleed, width - 1 - last - bleed] as const;
+      });
       return [
         {
           ayah: ayah.getAttribute("aria-label")!.split(":")[0]!,
@@ -348,6 +354,10 @@ test("the ayat are drawn justified within their column, and stay as plain text, 
             Math.abs(box.left + box.right - own.left - own.right) <= 0.5 &&
             Math.abs(box.top + box.bottom - own.top - own.bottom) <= 0.5,
           within: box.left >= room.left && box.right <= room.right,
+          rows,
+          /** The ayah's top in the canvas's rows, and the screen's pixels to a CSS pixel. */
+          top: (own.top - box.top) * devicePixelRatio,
+          scale: devicePixelRatio,
         },
       ];
     }),
@@ -359,28 +369,33 @@ test("the ayat are drawn justified within their column, and stay as plain text, 
   await page.waitForTimeout(2000);
   await expect(page.getByRole("button", { name: /^Ayah 10:/ })).toBeVisible();
   await expect(page.locator("canvas")).toHaveCount(0);
-  // The plain text sets each ayah in the drawing's lines: whether each is justified, and how far its words run past
-  // the column.
-  const plain: Record<string, { justified: boolean; past: number }[]> = await ayat.evaluateAll((all: HTMLElement[]) =>
-    Object.fromEntries(
-      all.map((ayah) => {
-        const lines = [...ayah.querySelectorAll("div")].filter(
-          (line) => !line.childElementCount && getComputedStyle(line).whiteSpace === "nowrap",
-        );
-        return [
-          ayah.getAttribute("aria-label")!.split(":")[0]!,
-          lines.map((line) => {
-            const words = document.createRange();
-            words.selectNodeContents(line);
-            const past = words.getBoundingClientRect().width - line.getBoundingClientRect().width;
-            return { justified: getComputedStyle(line).textAlign === "justify", past };
-          }),
-        ];
-      }),
-    ),
+  // The plain text sets each ayah in the drawing's lines, PITCH apart: whether each is justified, how far its words run
+  // past the column, and where its line stands in the ayah.
+  const plain: Record<string, { justified: boolean; past: number; middle: number; pitch: number }[]> = await ayat.evaluateAll(
+    (all: HTMLElement[]) =>
+      Object.fromEntries(
+        all.map((ayah) => {
+          const lines = [...ayah.querySelectorAll("div")].filter(
+            (line) => !line.childElementCount && getComputedStyle(line).whiteSpace === "nowrap",
+          );
+          return [
+            ayah.getAttribute("aria-label")!.split(":")[0]!,
+            lines.map((line) => {
+              const [words, box] = [document.createRange(), line.getBoundingClientRect()];
+              words.selectNodeContents(line);
+              return {
+                justified: getComputedStyle(line).textAlign === "justify",
+                past: words.getBoundingClientRect().width - box.width,
+                middle: box.top + box.height / 2 - ayah.getBoundingClientRect().top,
+                pitch: box.height,
+              };
+            }),
+          ];
+        }),
+      ),
   );
   expect(drawn.length).toBeGreaterThan(5);
-  for (const { ayah, edge, left, right, even, within } of drawn) {
+  for (const { ayah, edge, left, right, even, within, rows, top, scale } of drawn) {
     const lines = plain[ayah]!;
     expect([even, within], ayah).toEqual([true, true]);
     // No ink reaches the canvas's edges, where it would be cut off.
@@ -388,6 +403,18 @@ test("the ayat are drawn justified within their column, and stay as plain text, 
     // Justified, the ink runs from edge to edge of the column, or past; an ayah of one shorter line is centred in it.
     if (lines.some((line) => line.justified)) expect(Math.max(left, right), ayah).toBeLessThanOrEqual(1);
     else if (lines.length === 1) expect(Math.abs(left - right), ayah).toBeLessThanOrEqual(4);
+    // And each line is drawn, as set: in the middle half of its pitch, where no other line's letters or marks reach, it
+    // has ink, from edge to edge of the column, to within a quarter of its pitch (a line's ends curve and dip), if
+    // justified, and centred if not.
+    for (const [n, { justified, middle, pitch }] of lines.entries()) {
+      const at = (y: number) => Math.round(top + y * scale);
+      const inked = rows.slice(at(middle - pitch / 4), at(middle + pitch / 4)).filter(([ink]) => ink > 0);
+      const [from, to] = [Math.min(...inked.map(([, l]) => l)), Math.min(...inked.map(([, , r]) => r))];
+      const line = `${ayah}, line ${n + 1}`;
+      expect(inked.length, line).toBeGreaterThan(0);
+      if (justified) expect(Math.max(from, to), line).toBeLessThanOrEqual((pitch / 4) * scale);
+      else expect(Math.abs(from - to), line).toBeLessThanOrEqual(6);
+    }
   }
   // Skia cuts a line wider than the column off at the canvas's edges, where its ink looks like a justified line's; the
   // plain text, in the same lines at the same size, runs past the column instead, where it can be measured.
