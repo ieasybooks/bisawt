@@ -57,3 +57,33 @@ test("a link in another voice sends the player there in one event: its surah, in
   expect(sent).toEqual([{ type: "open", surah: 18, ayah: 10, reciter: "alafasy" }]);
   expect(router.replace).toHaveBeenCalledWith("/en/alafasy/al-kahf");
 });
+
+// A link to /en/new-voice/al-kahf, a reciter the catalog doesn't list yet, opens Al-Kahf in the voice playing, and
+// the player gets there.
+function linkToNewVoice() {
+  render("/en/new-voice/al-kahf", { surah: 1 });
+  render("/en/new-voice/al-kahf", { surah: 18 });
+  sent.length = 0;
+}
+const refreshed = [...listed, { id: "new-voice" } as Reciter];
+
+test("a link's reciter the catalog lists only later takes over the link's surah then", () => {
+  linkToNewVoice();
+  render("/en/new-voice/al-kahf", { surah: 18 }, refreshed);
+  expect(sent).toEqual([{ type: "switchReciter", reciter: "new-voice" }]);
+});
+
+test("a link's reciter the catalog lists only later is forgotten once the listener leaves the link", () => {
+  linkToNewVoice();
+  render("/en", { surah: 18 });
+  render("/en", { surah: 67 });
+  render("/en", { surah: 67 }, refreshed);
+  expect(sent).toEqual([]);
+
+  // Leaving for the listen page is enough, with the link's surah still in hand.
+  react.unmount();
+  linkToNewVoice();
+  render("/en", { surah: 18 });
+  render("/en", { surah: 18 }, refreshed);
+  expect(sent).toEqual([]);
+});

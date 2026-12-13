@@ -89,13 +89,14 @@ export function useAddress({
       return;
     }
     const shown = address && surahOfSlug(address.slug);
-    if (!shown) return;
     // A link's reciter the catalog may yet list holds the address only while its surah plays, in the
-    // voice playing for him.
+    // voice playing for him. Leaving it, for another surah or page, forgets him, so a catalog that
+    // lists him later doesn't take over whatever plays then.
     if (waiting.current) {
       if (shown === state.surah && state.reciter === waiting.current.instead) return;
       waiting.current = null;
     }
+    if (!shown) return;
     if (shown === state.surah && address.reciter === state.reciter) return;
     settled.current = keyOf(state.reciter, surahSlug(state.surah));
     router.replace(paths.surah(lang, state.reciter, state.surah));
