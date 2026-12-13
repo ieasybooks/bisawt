@@ -15,7 +15,8 @@ vi.setConfig({ testTimeout: 60_000 });
  *  silence starts and ends to the sample. */
 function recording(name: string, { seed = 1, delay = 0, kbps = 128, muted = [0, 0] } = {}): string {
   const file = join(dir, name);
-  const mute = muted[1] ? `,volume=0:enable='between(t,${muted[0]},${muted[1]})'` : "";
+  // Sample by sample: a filter's enable option works a frame (1,024 samples) at a time, which would move the edges.
+  const mute = muted[1] ? `,aeval='val(0)*not(between(t,${muted[0]},${muted[1]}))':c=same` : "";
   const filter = `anoisesrc=d=40:c=pink:r=44100:a=0.5:s=${seed},volume='if(lt(mod(t*${seed + 1.3},2.1),1.4),1,0.02)':eval=frame${mute},adelay=${delay * 1000}:all=1`;
   const codec = kbps ? ["-c:a", "libmp3lame", "-b:a", `${kbps}k`] : ["-c:a", "pcm_s16le", "-f", "wav"];
   const out = spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", filter, ...codec, file]);
@@ -169,11 +170,11 @@ describe("compare, within the stretch the two share", () => {
   });
 
   it("turns away a copy with voice where the original is silent, past the last place", async () => {
-    // Muted from 32 to 36 s: the seconds from 32.1 to 34.95 s are silent with 50 ms either side.
+    // Muted from 32 to 36 s: the seconds from 32.05 to 34.95 s are silent with 50 ms either side.
     const [original, copy] = [recording("muted-late.mp3", { muted: [32, 36] }), recording("unmuted-2.mp3", { kbps: 64 })];
     const match = await compare(original, copy);
     expect(match.problems).toEqual([]);
-    expect(await unshared(original, copy, match)).toEqual(["the copy adds voice the original lacks from 0:32.1 to 0:36.0"]);
+    expect(await unshared(original, copy, match)).toEqual(["the copy adds voice the original lacks from 0:32.0 to 0:36.0"]);
   });
 
   it("passes the same recording in another encoding, on its line", async () => {
