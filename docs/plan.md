@@ -204,9 +204,9 @@ _Estimate: 4–6 weeks_
 ### Launch
 
 - Icon and wordmark, store listings in both languages, screenshots, the About, Support, Privacy and Terms pages, and privacy labels saying nothing is collected.
-- App Review, Google Play's car review and AppGallery's review. No beta: it goes to everyone at once. The first release is held in each store and released by hand on the same day.
+- App Review, Google Play's car review and AppGallery's review. No beta: it goes to everyone at once. Google Play and AppGallery publish the first release once they approve it; the App Store holds it until it's released by hand.
 
-**Done when** the web, the App Store, Google Play and AppGallery go live on the same day.
+**Done when** the web, the App Store, Google Play and AppGallery are live.
 
 _Estimate: 1–2 weeks_
 
@@ -240,7 +240,7 @@ We didn't discuss these. Say if you want any of them otherwise.
 - **Timings drift if the audio file changes.** We copy the exact files the timings were measured on, keep their checksums, and check every ayah start against the recording's pauses.
 - **DigitalKhatt's justification font differs between copies: madinafont's v1.0.0 from 2024, and a newer one in their web app. Their 25 November 2026 font release doesn't include it.** Pin one file by tag or commit and checksum after checking it has the stretching features, check it in the iOS Simulator and the Android emulator in the first week, and keep KFGQPC Hafs as the fallback.
 - **Justifying lines may be slow on a mid-range Android phone, and there's no such phone to time it on.** Time it in the first week in the Android emulator on your Mac; Bayaan already does the same work on phones. Each line is worked out once for each width and text size, then kept between sessions. If it's slow even there, the ayat are centred, as in the mocks.
-- **Google Play's car review holds every update until it is approved.** Send an Android Auto build through a closed testing track early. Its review doesn't hold up testing.
+- **Google Play's car review holds every update until it is approved.** There's no test track to send it through early, so the first release waits for it, with Google's review of the app.
 - **Android Auto is only tested in Google's simulator.** Borrow a car with Android Auto for one check before launch, if we can.
 - **Store search for بصوت is crowded, because it's an everyday word.** The store subtitle says plainly what the app is.
 
@@ -300,5 +300,7 @@ On 12 December the launch was prepared, and the stores set up:
 - **Links to the site** open the app on phones that have it, the copy Google Play installs included. The site offers the app once the stores list it.
 - **A blank ayah**, seen once on the Android emulator, was React Native Skia (2.14) losing an ayah's picture: one that reaches a view while it draws its first frame is dropped when that frame ends, and the ayah stays blank. The phones now give each view its picture before it mounts.
 - **Still open:** Siri and the links on your iPhone.
+
+On 13 December the closed test was dropped, as Bisawt has no testing: Google Play and AppGallery publish each release once they approve it. The app's setup went back to Google's review without it, and the first Android build goes to review with the first release, Android Auto's review with it.
 
 _Agreed in conversation, 6–8 December 2026. Screens are from the working mocks, with Mishary Alafasy's recitation of Al-Baqarah. The mocks still centre the ayat; v1 justifies them._
