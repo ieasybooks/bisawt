@@ -87,3 +87,33 @@ test("a link's reciter the catalog lists only later is forgotten once the listen
   render("/en", { surah: 18 }, refreshed);
   expect(sent).toEqual([]);
 });
+
+test("a link's reciter the catalog lists only later outlasts a page over the link, as About is", () => {
+  linkToNewVoice();
+  router.replace.mockClear();
+  render(null, { surah: 18 });
+  render("/en/new-voice/al-kahf", { surah: 18 });
+  // Back from About the address still names him, and the catalog that lists him then gives him the surah.
+  expect(router.replace).not.toHaveBeenCalled();
+  render("/en/new-voice/al-kahf", { surah: 18 }, refreshed);
+  expect(sent).toEqual([{ type: "switchReciter", reciter: "new-voice" }]);
+
+  // Another surah under the page over it leaves the link.
+  react.unmount();
+  linkToNewVoice();
+  render(null, { surah: 18 });
+  render(null, { surah: 67 });
+  render(null, { surah: 67 }, refreshed);
+  expect(sent).toEqual([]);
+});
+
+test("a link left in the same render as the catalog lists its reciter is left", () => {
+  linkToNewVoice();
+  render("/en", { surah: 67 }, refreshed);
+  expect(sent).toEqual([]);
+
+  react.unmount();
+  linkToNewVoice();
+  render("/en", { surah: 18 }, refreshed);
+  expect(sent).toEqual([]);
+});

@@ -35,12 +35,19 @@ export function useAddress({
   const address = path === null ? null : surahPathOf(path);
   /** The surah address last opened or written here, which needs nothing more done. */
   const settled = useRef<string | null>(null);
-  /** A link's reciter the catalog doesn't list yet, which the refreshed catalog may, and the reciter playing for him meanwhile. */
-  const waiting = useRef<{ reciter: string; instead: string } | null>(null);
+  /** A link's reciter the catalog doesn't list yet, which the refreshed catalog may, the link's surah, and the reciter
+   *  playing it for him meanwhile. */
+  const waiting = useRef<{ reciter: string; surah: number; instead: string } | null>(null);
   /** Where a link sent the player, until its state gets there. */
   const opening = useRef<{ reciter: string; surah: number } | null>(null);
   // In the browser the player's own state arrives only after the page hydrates.
   const live = useHydrated();
+  /** Whether a link's reciter still waits for the catalog: his surah in hand, in the voice playing it for him, and the
+   *  link's address in view, or a page over it, as About is. Another surah, or the listen page, leaves the link. */
+  const holds = (link: { surah: number; instead: string }) =>
+    state.surah === link.surah &&
+    state.reciter === link.instead &&
+    (path === null || (address !== null && surahOfSlug(address.slug) === link.surah));
 
   useEffect(() => {
     if (!live || path === null) return;
@@ -56,7 +63,7 @@ export function useAddress({
     const target = playedAt(path, reciters, state.reciter);
     if (!target) return router.replace(paths.listen(lang));
     const { reciter, surah, ayah } = target;
-    waiting.current = reciter === address.reciter ? null : { reciter: address.reciter, instead: state.reciter };
+    waiting.current = reciter === address.reciter ? null : { reciter: address.reciter, surah, instead: state.reciter };
     if (reciter !== state.reciter || surah !== state.surah) opening.current = target;
     // The rules open a link's surah in its voice in one go, paused, on the phones as in a browser, which won't play a
     // page nobody has touched.
@@ -69,13 +76,20 @@ export function useAddress({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, path]);
 
+  // A link's reciter the catalog lists once it is refreshed takes over the link's surah, while the link holds; leaving
+  // it forgets him, so a catalog that lists him later doesn't take over whatever plays then. Nothing is left while
+  // the player is still on its way to the link.
   useEffect(() => {
     const link = waiting.current;
-    if (link && reciters.some((r) => r.id === link.reciter)) {
+    const target = opening.current;
+    if (!link || (target && (target.surah !== state.surah || target.reciter !== state.reciter))) return;
+    if (!holds(link)) return void (waiting.current = null);
+    if (reciters.some((r) => r.id === link.reciter)) {
       waiting.current = null;
-      if (state.reciter === link.instead) send({ type: "switchReciter", reciter: link.reciter });
+      send({ type: "switchReciter", reciter: link.reciter });
     }
-  }, [reciters, send, state.reciter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reciters, send, state.surah, state.reciter, path]);
 
   // The next surah began, or another voice took over: the open page's address says so, also when the
   // page comes back from another (About) that had no surah in its address. A link's own change waits
@@ -89,14 +103,9 @@ export function useAddress({
       return;
     }
     const shown = address && surahOfSlug(address.slug);
-    // A link's reciter the catalog may yet list holds the address only while its surah plays, in the
-    // voice playing for him. Leaving it, for another surah or page, forgets him, so a catalog that
-    // lists him later doesn't take over whatever plays then.
-    if (waiting.current) {
-      if (shown === state.surah && state.reciter === waiting.current.instead) return;
-      waiting.current = null;
-    }
     if (!shown) return;
+    // A link's reciter the catalog may yet list keeps the address while he waits.
+    if (waiting.current && holds(waiting.current)) return;
     if (shown === state.surah && address.reciter === state.reciter) return;
     settled.current = keyOf(state.reciter, surahSlug(state.surah));
     router.replace(paths.surah(lang, state.reciter, state.surah));
