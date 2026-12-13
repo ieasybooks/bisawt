@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import bundled from "@bisawt/catalog/catalog.json" with { type: "json" };
 import { afterAll, describe, expect, it } from "vitest";
 import { keptMd5s, uploadCatalog, type Bucket } from "./upload-audio.ts";
 
@@ -9,20 +10,28 @@ const bytesOf = (text: string) => new TextEncoder().encode(text);
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const md5 = (bytes: Uint8Array) => createHash("md5").update(bytes).digest("hex");
 
-const local: Record<string, Uint8Array> = {
-  "a/001.000000000001.mp3": bytesOf("first"),
-  "a/002.000000000002.mp3": bytesOf("second"),
-  "b/001.000000000003.mp3": bytesOf("third"),
-};
-const named = (file: string) => ({ file, bytes: local[file]!.length, sha256: sha256(local[file]!) });
-const catalog = {
-  reciters: [
-    { id: "a", surahs: [named("a/001.000000000001.mp3"), named("a/002.000000000002.mp3")] },
-    { id: "b", surahs: [named("b/001.000000000003.mp3")] },
-  ],
-};
+/** The files kept here, by key: a few bytes for each of the two reciters' surahs below. */
+const local: Record<string, Uint8Array> = {};
+/** Reciter `id`, as the apps take him, with the bundled catalog's first reciter's timings and a file kept here for each surah. */
+function reciter(id: string) {
+  const { surahs, ...who } = bundled.reciters[0]!;
+  return {
+    ...who,
+    id,
+    surahs: surahs.map((surah, i) => {
+      const file = `${id}/${String(i + 1).padStart(3, "0")}.mp3`;
+      local[file] = bytesOf(`${id} ${i + 1}`);
+      return { ...surah, file, bytes: local[file].length, sha256: sha256(local[file]) };
+    }),
+  };
+}
+const catalog = { reciters: [reciter("a"), reciter("b")] };
 const catalogBytes = bytesOf(JSON.stringify(catalog));
 const read = async (key: string) => local[key]!;
+/** Each of a reciter's files, as the bucket would hold them. */
+const filesOf = (id: string) => Object.fromEntries(Object.entries(local).filter(([key]) => key.startsWith(`${id}/`)));
+/** The files kept here but a reciter's, deleted since they were uploaded. */
+const without = (id: string) => async (key: string) => (key.startsWith(`${id}/`) ? null : local[key]!);
 
 /** A bucket in memory that can be told to keep a damaged copy of what it is sent. `reads` lists the objects read back. */
 function memoryBucket(objects: Record<string, Uint8Array> = {}, damage = false) {
@@ -47,47 +56,48 @@ function memoryBucket(objects: Record<string, Uint8Array> = {}, damage = false) 
 
 describe("uploadCatalog", () => {
   it("uploads every file, then the catalog, and leaves matching copies alone", async () => {
-    const { bucket, objects, puts } = memoryBucket({ "a/001.000000000001.mp3": local["a/001.000000000001.mp3"]! });
+    const { bucket, objects, puts } = memoryBucket({ "a/001.mp3": local["a/001.mp3"]! });
     const totals = await uploadCatalog(catalog, catalogBytes, bucket, read, { jobs: 2 });
-    expect(totals).toEqual({ uploaded: 2, present: 1 });
+    expect(totals).toEqual({ uploaded: 227, present: 1 });
     expect(puts.at(-1)).toBe("catalog.json");
-    expect(puts).not.toContain("a/001.000000000001.mp3");
+    expect(puts).not.toContain("a/001.mp3");
     expect(objects["catalog.json"]).toEqual(catalogBytes);
   });
 
   it("replaces a copy in the bucket that differs from the file", async () => {
-    const { bucket, puts } = memoryBucket({ "b/001.000000000003.mp3": bytesOf("thirx") });
+    const { bucket, puts } = memoryBucket({ ...filesOf("b"), "b/001.mp3": bytesOf("b 0") });
     await uploadCatalog(catalog, catalogBytes, bucket, read, { only: ["b"] });
-    expect(puts).toEqual(["b/001.000000000003.mp3"]);
+    expect(puts).toEqual(["b/001.mp3"]);
   });
 
   it("leaves the catalog alone when only some reciters are uploaded", async () => {
     const { bucket, puts } = memoryBucket();
     await uploadCatalog(catalog, catalogBytes, bucket, read, { only: ["a"] });
-    expect(puts.sort()).toEqual(["a/001.000000000001.mp3", "a/002.000000000002.mp3"]);
+    expect(puts.sort()).toEqual(Object.keys(filesOf("a")).sort());
   });
 
   it("refuses a local file that isn't the one the catalog names", async () => {
     const { bucket, puts } = memoryBucket();
-    const wrong = async (key: string) => (key.startsWith("b/") ? bytesOf("other") : local[key]!);
+    const wrong = async (key: string) => (key === "b/007.mp3" ? bytesOf("other") : local[key]!);
     await expect(uploadCatalog(catalog, catalogBytes, bucket, wrong)).rejects.toThrow("isn't the one the catalog names");
     expect(puts).not.toContain("catalog.json");
   });
 
   it("takes a file deleted here as there while the bucket has it, and stops the catalog when it hasn't", async () => {
-    const gone = async (key: string) => (key.startsWith("b/") ? null : local[key]!);
-    const kept = memoryBucket({ "b/001.000000000003.mp3": local["b/001.000000000003.mp3"]! });
-    expect(await uploadCatalog(catalog, catalogBytes, kept.bucket, gone)).toEqual({ uploaded: 2, present: 1 });
+    const kept = memoryBucket(filesOf("b"));
+    expect(await uploadCatalog(catalog, catalogBytes, kept.bucket, without("b"))).toEqual({ uploaded: 114, present: 114 });
     expect(kept.puts.at(-1)).toBe("catalog.json");
-    const lost = memoryBucket();
-    await expect(uploadCatalog(catalog, catalogBytes, lost.bucket, gone)).rejects.toThrow("neither here nor in the bucket");
+    const lost = memoryBucket(filesOf("b"));
+    delete lost.objects["b/114.mp3"];
+    await expect(uploadCatalog(catalog, catalogBytes, lost.bucket, without("b"))).rejects.toThrow("neither here nor in the bucket");
     expect(lost.puts).not.toContain("catalog.json");
   });
 
   it("stops the catalog where the bucket holds other bytes, of the same size, under the key of a file deleted here", async () => {
-    const gone = async (key: string) => (key.startsWith("b/") ? null : local[key]!);
-    const { bucket, puts } = memoryBucket({ "b/001.000000000003.mp3": bytesOf("thirx") });
-    await expect(uploadCatalog(catalog, catalogBytes, bucket, gone)).rejects.toThrow("the bucket's copy isn't the file the catalog names");
+    const { bucket, puts } = memoryBucket({ ...filesOf("b"), "b/001.mp3": bytesOf("b 0") });
+    await expect(uploadCatalog(catalog, catalogBytes, bucket, without("b"))).rejects.toThrow(
+      "the bucket's copy isn't the file the catalog names",
+    );
     expect(puts).not.toContain("catalog.json");
   });
 
@@ -96,23 +106,34 @@ describe("uploadCatalog", () => {
     // Uploaded from here: its MD5 is kept as it goes.
     const first = memoryBucket();
     await uploadCatalog(catalog, catalogBytes, first.bucket, read, { known });
-    expect(known.get(sha256(local["b/001.000000000003.mp3"]!))).toBe(md5(local["b/001.000000000003.mp3"]!));
+    expect(known.get(sha256(local["b/001.mp3"]!))).toBe(md5(local["b/001.mp3"]!));
     // Deleted here since, and still in the bucket: its MD5 there vouches for it.
-    const gone = async (key: string) => (key.startsWith("b/") ? null : local[key]!);
-    await uploadCatalog(catalog, catalogBytes, first.bucket, gone, { known });
+    await uploadCatalog(catalog, catalogBytes, first.bucket, without("b"), { known });
     expect(first.reads).toEqual([]);
     // In a bucket this never saw it go to, it is read back once, then known.
-    const other = memoryBucket({ "b/001.000000000003.mp3": local["b/001.000000000003.mp3"]! });
+    const other = memoryBucket(filesOf("b"));
     const fresh = new Map<string, string>();
-    await uploadCatalog(catalog, catalogBytes, other.bucket, gone, { known: fresh });
-    await uploadCatalog(catalog, catalogBytes, other.bucket, gone, { known: fresh });
-    expect(other.reads).toEqual(["b/001.000000000003.mp3"]);
+    await uploadCatalog(catalog, catalogBytes, other.bucket, without("b"), { known: fresh });
+    await uploadCatalog(catalog, catalogBytes, other.bucket, without("b"), { known: fresh });
+    expect(other.reads.sort()).toEqual(Object.keys(filesOf("b")).sort());
   });
 
-  it("refuses a catalog with no reciters, which would leave the apps nothing to play", async () => {
+  it("refuses a catalog the apps would refuse, with no reciter to play, and sends nothing", async () => {
+    for (const refused of [{ reciters: [] }, { reciters: [{ ...reciter("c"), surahs: [] }] }]) {
+      const { bucket, puts } = memoryBucket();
+      await expect(uploadCatalog(refused, bytesOf(JSON.stringify(refused)), bucket, read)).rejects.toThrow(
+        "catalog.json: no reciter in the catalog can play",
+      );
+      expect(puts).toEqual([]);
+    }
+  });
+
+  it("refuses a catalog the apps would leave a reciter out of, naming him", async () => {
+    const broken = { reciters: [catalog.reciters[0]!, { ...catalog.reciters[1]!, surahs: catalog.reciters[1]!.surahs.slice(1) }] };
     const { bucket, puts } = memoryBucket();
-    const empty = { reciters: [] };
-    await expect(uploadCatalog(empty, bytesOf(JSON.stringify(empty)), bucket, read)).rejects.toThrow("the catalog has no reciters");
+    await expect(uploadCatalog(broken, bytesOf(JSON.stringify(broken)), bucket, read)).rejects.toThrow(
+      "catalog.json: the apps would leave out b",
+    );
     expect(puts).toEqual([]);
   });
 
@@ -133,14 +154,14 @@ describe("keptMd5s", () => {
   afterAll(() => rmSync(home, { recursive: true }));
 
   it("keeps the MD5s it is given where no folder was, as on a machine that never built the catalog, and reads them back", async () => {
-    // A file deleted here, whose copy in the bucket is read back once.
+    // A reciter's files deleted here, whose copies in the bucket are read back once.
     const kept = join(home, ".cache", "bisawt", "md5s.txt");
-    const gone = async (key: string) => (key.startsWith("b/") ? null : local[key]!);
-    const { bucket } = memoryBucket({ "b/001.000000000003.mp3": local["b/001.000000000003.mp3"]! });
-    expect(await uploadCatalog(catalog, catalogBytes, bucket, gone, { known: keptMd5s(kept) })).toEqual({ uploaded: 2, present: 1 });
-    expect(readFileSync(kept, "utf8").split("\n")).toContain(
-      `${sha256(local["b/001.000000000003.mp3"]!)} ${md5(local["b/001.000000000003.mp3"]!)}`,
-    );
-    expect(keptMd5s(kept).get(sha256(local["a/001.000000000001.mp3"]!))).toBe(md5(local["a/001.000000000001.mp3"]!));
+    const { bucket } = memoryBucket(filesOf("b"));
+    expect(await uploadCatalog(catalog, catalogBytes, bucket, without("b"), { known: keptMd5s(kept) })).toEqual({
+      uploaded: 114,
+      present: 114,
+    });
+    expect(readFileSync(kept, "utf8").split("\n")).toContain(`${sha256(local["b/001.mp3"]!)} ${md5(local["b/001.mp3"]!)}`);
+    expect(keptMd5s(kept).get(sha256(local["a/001.mp3"]!))).toBe(md5(local["a/001.mp3"]!));
   });
 });

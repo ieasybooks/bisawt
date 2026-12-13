@@ -7,8 +7,9 @@
 // bytes the catalog names. A copy already there that matches is left alone.
 // A file deleted here must still be there as the catalog names it: the bucket's
 // MD5 of it vouches for it once this has checked those bytes and kept their MD5
-// (~/.cache/bisawt/md5s.txt); until then the copy is read back and hashed. A
-// catalog without reciters is never sent: the apps would have no one to play.
+// (~/.cache/bisawt/md5s.txt); until then the copy is read back and hashed. The
+// catalog is read first as the apps read it (@bisawt/catalog's parseCatalog):
+// one they would refuse, or would leave a reciter out of, sends nothing.
 //
 // Run it with the bucket's upload keys from the vault, from an
 // ieasybooks/infrastructure checkout next to this one:
@@ -17,6 +18,7 @@
 //     bun run --cwd ../bisawt audio:upload [reciter…]
 //
 // Naming reciters uploads only their files and leaves the bucket's catalog as it is.
+import { parseCatalog, Reciter } from "@bisawt/catalog";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -62,6 +64,21 @@ async function putChecked(
 
 type Progress = (line: string) => void;
 
+/** Stops a catalog the apps would refuse, or would leave a reciter out of, read as they read it (parseCatalog). */
+function appsTake(catalogBytes: Uint8Array) {
+  const json = JSON.parse(new TextDecoder().decode(catalogBytes)) as { reciters: { id?: unknown }[] };
+  let playable: number;
+  try {
+    playable = parseCatalog(json).reciters.length;
+  } catch (error) {
+    throw new Error(`catalog.json: ${(error as Error).message}`);
+  }
+  if (playable < json.reciters.length) {
+    const left = json.reciters.filter((entry) => !Reciter.safeParse(entry).success).map((entry) => String(entry?.id));
+    throw new Error(`catalog.json: the apps would leave out ${left.join(", ")}, whose entries don't pass their checks`);
+  }
+}
+
 /** The MD5s kept in `file`, a line per file, "<sha256> <md5>", each added as it is checked, so a run that stops keeps
  *  what it found. On a machine that has never built the catalog, its folder is made with the first. */
 export function keptMd5s(file: string): Known {
@@ -93,7 +110,7 @@ export async function uploadCatalog(
   read: (key: string) => Promise<Uint8Array | null>,
   { only = [] as string[], jobs = 6, log = (() => {}) as Progress, known = new Map<string, string>() as Known } = {},
 ): Promise<{ uploaded: number; present: number }> {
-  if (!catalog.reciters.length) throw new Error("the catalog has no reciters");
+  appsTake(catalogBytes);
   const unknown = only.filter((id) => !catalog.reciters.some((reciter) => reciter.id === id));
   if (unknown.length) throw new Error(`not in the catalog: ${unknown.join(", ")}`);
   const totals = { uploaded: 0, present: 0 };
