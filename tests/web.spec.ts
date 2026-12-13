@@ -457,6 +457,14 @@ test("search finds a surah by any spelling, and Return plays the top one", async
   await inHand(page, "Ya-Sin");
 });
 
+test("search tells a reciter's two recordings apart", async ({ page }) => {
+  await open(page, "/en");
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByPlaceholder("A surah or a reciter").fill("Husary");
+  await expect(page.getByRole("button", { name: /^Mahmoud Khalil Al-Husary, Murattal, / })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Mahmoud Khalil Al-Husary, Mujawwad, / })).toBeVisible();
+});
+
 test("a sleep timer counts from when it is set", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-09T10:00:00Z") });
   await open(page, "/en");
