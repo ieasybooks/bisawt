@@ -78,7 +78,7 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 
 ### Accounts and data
 
-- No accounts. Favourites and places stay on the device. On Android, only Android Auto, the system and apps Android trusts browse Bisawt's lists or choose what plays, and only once Android confirms the app is who it says; another media app can show what plays and work its controls, but sees no list and picks nothing.
+- No accounts. Favourites and places stay on the device. On Android, an app that connects to Bisawt's player browses its lists or chooses what plays only if it is Android Auto, the system (its notification and media controls among them) or an app Android trusts, and Android confirms it is that app; any other app that connects can show what plays and work its controls, but sees no list and picks nothing.
 - Nothing is collected. Crash reports come only from the stores' own consoles.
 - About, Support, Privacy and Terms pages like Shawared's, with easybooksdev@gmail.com as the contact.
 - Free, with no ads, donations or paid tier.
