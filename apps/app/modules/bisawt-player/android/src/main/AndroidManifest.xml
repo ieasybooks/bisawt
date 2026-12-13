@@ -5,6 +5,13 @@
   <!-- Streaming with the screen locked keeps the CPU and the Wi-Fi awake. -->
   <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+  <!-- From Android 11 an app sees only the apps it names or that reach it first. Seen, Android Auto and the Google app
+       (the phone's Assistant) are confirmed by their uid as they connect (Library.onConnect), however they connect. -->
+  <queries>
+    <package android:name="com.google.android.projection.gearhead" />
+    <package android:name="com.google.android.googlequicksearchbox" />
+  </queries>
+
   <application>
     <!-- A media library: Android Auto, and other browsers, find it by either action, Media3's or the platform's. -->
     <service android:name="com.bisawt.player.PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
