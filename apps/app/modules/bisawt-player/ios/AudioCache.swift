@@ -182,6 +182,8 @@ final class AudioCache: NSObject {
     stream.task = nil
     stream.save()
     streams[stream.audio.sha256] = nil
+    // What came of a surah left part way counts toward the limit too, now that no stream holds it.
+    evict()
   }
 
   /// Drops the least recently played surahs, whole or in part, until the cache fits in its limit.
