@@ -348,7 +348,7 @@ def main():
 
         uroman = ur.Uroman()
         texts = {surah: quran_text(f"{surah:03d}")["ayat"] for surah in range(1, 115)}
-        BASMALA["mms"] = quran_text("basmala")
+        BASMALA["mms"] = quran_text("basmala")["text"]
     out_path = a.out or os.path.join(ROOT, "aligned", f"{a.read}-{a.model}.json")
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     result = json.load(open(out_path)) if os.path.exists(out_path) else {}
