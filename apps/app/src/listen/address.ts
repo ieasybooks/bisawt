@@ -54,8 +54,13 @@ export function useAddress({
     // A page Android brings back isn't a link: the player may have played on, or still be playing, since it was
     // open, so it shows where the player is, and the address follows it below.
     const restored = takeRestoredPage() === path;
-    // Back on the listen page, a link to the surah last opened opens it again.
-    if (!address) return void (settled.current = null);
+    // Back on the listen page, a link to the surah last opened opens it again, and a link's reciter waiting for the
+    // catalog is forgotten, whether or not the player has got to the link's surah yet.
+    if (!address) {
+      settled.current = null;
+      waiting.current = null;
+      return;
+    }
     const key = keyOf(address.reciter, address.slug, address.ayah);
     if (settled.current === key) return;
     settled.current = key;

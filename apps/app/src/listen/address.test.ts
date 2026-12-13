@@ -117,3 +117,21 @@ test("a link left in the same render as the catalog lists its reciter is left", 
   render("/en", { surah: 18 }, refreshed);
   expect(sent).toEqual([]);
 });
+
+test("the listen page ends the wait though the player hadn't got to the link's surah, and About over it then doesn't bring it back", () => {
+  render("/en/new-voice/al-kahf", { surah: 1 });
+  sent.length = 0;
+  render("/en", { surah: 1 });
+  render(null, { surah: 18 });
+  render(null, { surah: 18 }, refreshed);
+  expect(sent).toEqual([]);
+});
+
+test("a catalog that lists the link's reciter while the player is on its way waits for the link's surah", () => {
+  render("/en/new-voice/al-kahf", { surah: 1 });
+  sent.length = 0;
+  render("/en/new-voice/al-kahf", { surah: 1 }, refreshed);
+  expect(sent).toEqual([]);
+  render("/en/new-voice/al-kahf", { surah: 18 }, refreshed);
+  expect(sent).toEqual([{ type: "switchReciter", reciter: "new-voice" }]);
+});
