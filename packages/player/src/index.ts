@@ -43,12 +43,12 @@ export type Event =
   /** The player took a catalog refreshed from our storage, which may give the surah another file. */
   | { type: "refreshed" }
   /** A link opens its surah, paused, at its ayah, or at the surah's place without one, in `reciter`'s voice where one
-   *  is given. */
-  | { type: "open"; surah: number; ayah: number | null; reciter?: string }
+   *  is given. A reciter given as null is none, as the native players read their JSON. */
+  | { type: "open"; surah: number; ayah: number | null; reciter?: string | null }
   /** Events that can start playback carry the time, as a sleep timer that ran out while paused is turned off then.
    *  A surah plays from its place, in `reciter`'s voice where one is given, as the car, a spoken request and a pair
-   *  picked in search ask. */
-  | { type: "playSurah"; surah: number; reciter?: string; now: number }
+   *  picked in search ask; null is none, as for open. */
+  | { type: "playSurah"; surah: number; reciter?: string | null; now: number }
   | { type: "toggle"; now: number }
   | { type: "next" }
   | { type: "previous" }
@@ -161,7 +161,8 @@ function move(state: State, event: Event, recordings: Recordings): Step {
       // A link opens paused on the phones as in a browser, which won't play a page nobody has touched yet: its surah
       // in its voice, where it names one, with one load, so no other recording plays on the way or joins Recent. One
       // to the open surah in the voice in hand without an ayah, as opening its ayat writes, leaves the player as it is.
-      const { surah, reciter = state.reciter } = event;
+      const { surah } = event;
+      const reciter = event.reciter ?? state.reciter;
       if (!(surah >= 1 && surah <= SURAHS.length) || !known(reciter)) return { state, commands: [] };
       // An ayah the surah doesn't have counts as none.
       const linked = recordings.timing(reciter, surah);
@@ -174,7 +175,8 @@ function move(state: State, event: Event, recordings: Recordings): Step {
     }
     case "playSurah": {
       // A surah that can't play now is left alone, as the dial does: playing it would only open it paused.
-      const { surah, reciter = state.reciter } = event;
+      const { surah } = event;
+      const reciter = event.reciter ?? state.reciter;
       if (!(surah >= 1 && surah <= SURAHS.length) || !known(reciter) || !recordings.playable(reciter, surah))
         return { state, commands: [] };
       const sleep = awake(event.now);

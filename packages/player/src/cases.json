@@ -489,6 +489,39 @@
       }
     },
     {
+      "name": "playing a surah with a null reciter plays it in the voice in hand, as with none given",
+      "state": {
+        "places": {
+          "3": 2
+        }
+      },
+      "events": [
+        {
+          "type": "playSurah",
+          "surah": 3,
+          "reciter": null,
+          "now": 0
+        }
+      ],
+      "expect": {
+        "state": {
+          "reciter": "a",
+          "surah": 3,
+          "ayah": 2,
+          "playing": true
+        },
+        "commands": [
+          {
+            "type": "load",
+            "reciter": "a",
+            "surah": 3,
+            "ms": 1500,
+            "play": true
+          }
+        ]
+      }
+    },
+    {
       "name": "playing the surah in hand in another voice carries on at the same ayah",
       "state": {
         "playing": true,
@@ -1978,6 +2011,41 @@
           "playing": true
         },
         "commands": []
+      }
+    },
+    {
+      "name": "a link with a null reciter opens its surah in the voice in hand, as one with none given",
+      "state": {
+        "playing": true,
+        "ayah": 2,
+        "places": {
+          "2": 2
+        }
+      },
+      "events": [
+        {
+          "type": "open",
+          "surah": 3,
+          "ayah": 2,
+          "reciter": null
+        }
+      ],
+      "expect": {
+        "state": {
+          "reciter": "a",
+          "surah": 3,
+          "ayah": 2,
+          "playing": false
+        },
+        "commands": [
+          {
+            "type": "load",
+            "reciter": "a",
+            "surah": 3,
+            "ms": 1500,
+            "play": false
+          }
+        ]
       }
     },
     {
