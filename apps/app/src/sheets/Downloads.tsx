@@ -1,8 +1,8 @@
 // Downloads, from the ⋯ sheet on the phones: what is on the phone first, then
 // everyone else, each with their size. A tick is downloaded (tap, then «حذف»,
 // to remove it, and the circle drains); a filling circle is downloading and a
-// dashed one waits for Wi-Fi (tap either to stop); an arrow downloads. On
-// mobile data the row itself asks: now, or on Wi-Fi.
+// dashed one waits for Wi-Fi (tap either to stop); an arrow downloads, on
+// Wi-Fi only. On mobile data the row itself asks: now, or on Wi-Fi.
 import type { Reciter } from "@bisawt/catalog";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View, type TextInstance } from "react-native";
@@ -18,6 +18,7 @@ import { captionSize, uiFont } from "../ui/fonts";
 import { list, ListHeading } from "../ui/List";
 import { Sheet } from "../ui/Sheet";
 import { useByName } from "./byName";
+import { startOn } from "./startOn";
 
 /** How long a removed reciter's circle takes to drain. */
 const DRAIN_MS = 1200;
@@ -66,8 +67,9 @@ function DownloadsSheet({ open, onClose, lang, reciters, downloads }: Props & { 
     }
     setConfirming(null);
     if (kind === "downloading" || kind === "waiting") return downloads.remove(id);
-    if (connection === "cellular") return setAsking(asking === id ? null : id);
-    downloads.start(id, "now");
+    const when = startOn(connection);
+    if (when === "ask") return setAsking(asking === id ? null : id);
+    downloads.start(id, when);
   };
 
   const row = (reciter: Reciter) => (
