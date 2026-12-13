@@ -195,15 +195,15 @@ internal class Downloads(
   }
 
   /**
-   * A surah may come down as other bytes than the catalog's: it's fetched again, and the third time the server can't
-   * give it. One that checks out is marked so with its bytes, which outlasts the player.
+   * A surah may come down as other bytes than the catalog's, or not be marked checked, as when the phone can't write:
+   * it's fetched again, and the third time it counts as one the server can't give (failed). One that checks out is
+   * marked so with its bytes, which outlasts the player, and only then does the player read it (Storage.playing).
    */
   private fun check(download: Download) {
     val audio = surah(download) ?: return
     files.execute {
-      val good = runCatching { storage.downloadedSha256(audio) == audio.sha256 }.getOrDefault(false)
+      val good = runCatching { storage.downloadedSha256(audio) == audio.sha256 && storage.markChecked(audio) }.getOrDefault(false)
       if (good) {
-        runCatching { storage.markChecked(audio) }
         main.post {
           // The screens count it kept only now (core/DownloadStatus.kt).
           refresh()

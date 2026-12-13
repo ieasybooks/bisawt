@@ -12,6 +12,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.PlaceholderDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
@@ -43,21 +44,20 @@ internal class Storage(context: Context, changed: () -> Unit) {
   /** Downloaded reciters, which stay until they're removed. */
   val downloaded = SimpleCache(File(context.noBackupFilesDir, "downloaded"), NoOpCacheEvictor(), database)
 
+  /** The surahs played, as the player reads them: it waits for the part the filler is writing, rather than fetch it too. */
+  private val streaming: DataSource.Factory =
+    CacheDataSource.Factory().setCache(streamed).setCacheWriteDataSinkFactory(null).setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE).setUpstreamDataSourceFactory(network)
+
   /**
    * What the player reads, and never writes: the filler fetches the surah played, and the player waits for the part
-   * it's writing, rather than fetch it too, and streams only where it isn't.
+   * it's writing, rather than fetch it too, and streams only where it isn't. A download is read only once it's checked
+   * (Downloads.check); until then the surah plays as if it weren't downloaded, so bytes that came down wrong never play.
    */
-  val playing: DataSource.Factory =
-    CacheDataSource.Factory()
-      .setCache(downloaded)
-      .setCacheWriteDataSinkFactory(null)
-      .setUpstreamDataSourceFactory(
-        CacheDataSource.Factory()
-          .setCache(streamed)
-          .setCacheWriteDataSinkFactory(null)
-          .setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE)
-          .setUpstreamDataSourceFactory(network)
-      )
+  val playing =
+    DataSource.Factory {
+      val downloads = CacheDataSource.Factory().setCache(downloaded).setCacheWriteDataSinkFactory(null).setUpstreamDataSourceFactory(streaming)
+      Checked(downloads.createDataSource(), streaming.createDataSource()) { file -> checked(file) }
+    }
 
   /** What fills a surah in, a piece at a time. */
   val filling: CacheDataSource.Factory =
@@ -83,12 +83,14 @@ internal class Storage(context: Context, changed: () -> Unit) {
     if (downloaded.getCachedBytes(audio.file, 0, audio.bytes) > 0) keepLength(downloaded, audio)
   }
 
-  /** Whether a surah is whole on the phone, downloaded or kept as it streamed. */
-  fun onPhone(audio: SurahAudio) = downloaded.isCached(audio.file, 0, audio.bytes) || streamed.isCached(audio.file, 0, audio.bytes)
+  /** Whether a surah is whole on the phone, downloaded and checked or kept as it streamed: as the player reads it. */
+  fun onPhone(audio: SurahAudio) = (checked(audio) && downloaded.isCached(audio.file, 0, audio.bytes)) || streamed.isCached(audio.file, 0, audio.bytes)
 
   /** Whether a surah can start at `ms` with no connection from the part of it that came, though it isn't whole on the phone. */
-  fun startsOnPhone(audio: SurahAudio, ms: Long) =
-    startsFrom(audio, ms) { from, length -> downloaded.isCached(audio.file, from, length) || streamed.isCached(audio.file, from, length) }
+  fun startsOnPhone(audio: SurahAudio, ms: Long): Boolean {
+    val download = checked(audio)
+    return startsFrom(audio, ms) { from, length -> (download && downloaded.isCached(audio.file, from, length)) || streamed.isCached(audio.file, from, length) }
+  }
 
   /** A downloaded surah's checksum, to hold against the catalog's. Blocks. */
   fun downloadedSha256(audio: SurahAudio): String {
@@ -110,15 +112,23 @@ internal class Storage(context: Context, changed: () -> Unit) {
 
   /**
    * Marks a downloaded surah as checked against the catalog's checksum, in the cache's own index, which goes with its
-   * bytes, unless they went while it was checked. Blocks.
+   * bytes; says whether it did, which it doesn't if they went while it was checked. Blocks, and throws when the phone
+   * can't write the index.
    */
-  fun markChecked(audio: SurahAudio) {
-    if (downloaded.isCached(audio.file, 0, audio.bytes))
-      downloaded.applyContentMetadataMutations(audio.file, ContentMetadataMutations().set(CHECKED, audio.sha256))
+  fun markChecked(audio: SurahAudio): Boolean {
+    if (!downloaded.isCached(audio.file, 0, audio.bytes)) return false
+    downloaded.applyContentMetadataMutations(audio.file, ContentMetadataMutations().set(CHECKED, audio.sha256))
+    return true
   }
 
   /** Whether a downloaded surah was checked against the catalog's checksum. */
   fun checked(audio: SurahAudio) = downloaded.getContentMetadata(audio.file).get(CHECKED, null as String?) == audio.sha256
+
+  /**
+   * Whether a download was checked, by its file: marked only once its bytes matched the catalog's checksum, and a file
+   * never takes other bytes.
+   */
+  private fun checked(file: String) = downloaded.getContentMetadata(file).get(CHECKED, null as String?) != null
 
   /** Copies a downloaded surah into the surahs played, where it goes in its turn. Blocks. */
   fun keepDownloaded(audio: SurahAudio) =
@@ -133,6 +143,36 @@ internal class Storage(context: Context, changed: () -> Unit) {
   private companion object {
     /** The checksum a downloaded surah was found to have. */
     const val CHECKED = "bisawt-checked-sha256"
+  }
+}
+
+/** Reads a surah's file from `download` once `checked` says it was checked, and from `stream` until then. */
+private class Checked(private val download: DataSource, private val stream: DataSource, private val checked: (String) -> Boolean) : DataSource {
+  private var reading: DataSource? = null
+
+  override fun addTransferListener(transferListener: TransferListener) {
+    download.addTransferListener(transferListener)
+    stream.addTransferListener(transferListener)
+  }
+
+  override fun open(dataSpec: DataSpec): Long {
+    val source = if (dataSpec.key?.let(checked) == true) download else stream
+    reading = source
+    return source.open(dataSpec)
+  }
+
+  override fun read(buffer: ByteArray, offset: Int, length: Int) = reading!!.read(buffer, offset, length)
+
+  override fun getUri(): Uri? = reading?.uri
+
+  override fun getResponseHeaders(): Map<String, List<String>> = reading?.responseHeaders ?: emptyMap()
+
+  override fun close() {
+    try {
+      reading?.close()
+    } finally {
+      reading = null
+    }
   }
 }
 
