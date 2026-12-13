@@ -1302,7 +1302,8 @@ was left alone. The player contract (`api.ts`, the native module,
   13 December, a link carries its reciter in the one `open` event, and one in
   another voice opens there paused. A link waiting for a reciter the catalog
   doesn't list yet keeps its surah: a page covering it (About) doesn't end the
-  wait, another surah or the listen page does, and the late reciter switches
+  wait, another surah or the listen page does (the listen page at once, even
+  before the player reaches the link's surah), and the late reciter switches
   only that surah; TalkBack's exception to `chosen()` on the
   lit ayah; the web's `ownPause`, refused `play()` and `timeupdate` before
   metadata; Android's `held` and the idle Load; the late link and the page
