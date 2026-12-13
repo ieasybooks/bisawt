@@ -26,6 +26,9 @@ export type Mp3Scan = {
   junk: number;
   /** Playing time of the frames read. */
   ms: number;
+  /** How far the frames read play past their bytes at each frame's bitrate, at most and at least, in ms, taken
+   *  after each frame: where a seek by arithmetic lands in a constant-bitrate file, late or early (unpaddedMs). */
+  drift: { most: number; least: number };
 };
 
 const KBPS_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
@@ -85,6 +88,7 @@ export function scanMp3(bytes: Uint8Array): Mp3Scan {
     audioBytes: 0,
     junk: 0,
     ms: 0,
+    drift: { most: 0, least: 0 },
   };
   let samples = 0;
   let first = true;
@@ -110,6 +114,9 @@ export function scanMp3(bytes: Uint8Array): Mp3Scan {
       scan.bitrates.set(h.kbps, (scan.bitrates.get(h.kbps) ?? 0) + 1);
       samples += h.samples;
       if (h.sampleRate !== scan.sampleRate) scan.sampleRate = Math.min(scan.sampleRate, h.sampleRate);
+      const drift = (samples / scan.sampleRate) * 1000 - (scan.audioBytes * 8) / h.kbps;
+      if (drift > scan.drift.most) scan.drift.most = drift;
+      if (drift < scan.drift.least) scan.drift.least = drift;
     }
     first = false;
     at += h.length;
@@ -151,7 +158,7 @@ export function fileProblems(scan: Mp3Scan): string[] {
   // A player seeking by arithmetic counts junk as audio and lands late by its playing time.
   if (kbps && (scan.junk * 8) / kbps > MAX_SEEK_ERROR_MS)
     problems.push(`${scan.junk} bytes of junk between frames (${Math.round((scan.junk * 8) / kbps)} ms)`);
-  const late = kbps ? unpaddedMs(scan, kbps) : 0;
+  const late = kbps ? unpaddedMs(scan) : 0;
   if (Math.abs(late) > MAX_SEEK_ERROR_MS)
     problems.push(
       `frames ${late > 0 ? "without" : "with extra"} padding: a seek by arithmetic lands up to ${Math.abs(late)} ms ${late > 0 ? "late" : "early"}`,
@@ -160,9 +167,12 @@ export function fileProblems(scan: Mp3Scan): string[] {
 }
 
 /** How much longer a constant-bitrate file plays than its frames' bytes at
- *  `kbps` say, in milliseconds. At 44.1 or 22.05 kHz a frame holds a fraction
- *  of a byte more than a whole number, and an encoder adds a padding byte to
- *  some frames to make up for it. One that never does plays 0.1 to 0.5% longer
- *  than its bytes say, so a player that finds a time by arithmetic lands
- *  late, 2.3 s at 1,000 s, and later the further into the file. */
-const unpaddedMs = (scan: Mp3Scan, kbps: number) => Math.round(scan.ms - (scan.audioBytes * 8) / kbps);
+ *  its bitrate say, in milliseconds, wherever in it that is most: at 44.1 or
+ *  22.05 kHz a frame holds a fraction of a byte more than a whole number, and
+ *  an encoder adds a padding byte to some frames to make up for it. One that
+ *  never does plays 0.1 to 0.5% longer than its bytes say, so a player that
+ *  finds a time by arithmetic lands late, 2.3 s at 1,000 s, and later the
+ *  further into the file. Negative where it lands early at worst. A stretch
+ *  without padding followed by one with too much ends even, though a seek in
+ *  the middle lands late, so the end alone can't tell. */
+const unpaddedMs = ({ drift }: Mp3Scan) => Math.round(drift.most >= -drift.least ? drift.most : drift.least);

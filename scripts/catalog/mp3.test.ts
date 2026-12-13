@@ -129,10 +129,23 @@ describe("scanMp3", () => {
       "frames without padding: a seek by arithmetic lands up to 120 ms late",
     ]);
     expect(fileProblems(scanMp3(repeat(2000, padded128)))).toEqual([]);
-    // 1,678 unpadded frames play 100 ms longer than their bytes say, 1,679 101 ms.
-    expect(fileProblems(scanMp3(repeat(1678, () => frame(128))))).toEqual([]);
-    expect(fileProblems(scanMp3(repeat(1679, () => frame(128))))).toEqual([
+    // 1,676 unpadded frames play 100.48 ms longer than their bytes say, 1,677 100.54 ms.
+    expect(fileProblems(scanMp3(repeat(1676, () => frame(128))))).toEqual([]);
+    expect(fileProblems(scanMp3(repeat(1677, () => frame(128))))).toEqual([
       "frames without padding: a seek by arithmetic lands up to 101 ms late",
     ]);
+  });
+
+  it("turns away a file whose frames drift by more than 100 ms anywhere, though they end even", () => {
+    // At 64 kbps a frame holds 208.98 bytes: 4,000 unpadded frames play 490 ms past their bytes, and 192,000 frames each
+    // padded play 490 ms short of theirs: the file ends even, and a seek 104 s in lands 490 ms late.
+    const many = (n: number, one: Uint8Array) => {
+      const out = new Uint8Array(n * one.length);
+      for (let i = 0; i < n; i++) out.set(one, i * one.length);
+      return out;
+    };
+    const scan = scanMp3(join(many(4000, frame(64)), many(192_000, frame(64, { padded: true }))));
+    expect(Math.abs(scan.ms - (scan.audioBytes * 8) / 64)).toBeLessThan(1);
+    expect(fileProblems(scan)).toEqual(["frames without padding: a seek by arithmetic lands up to 490 ms late"]);
   });
 });
