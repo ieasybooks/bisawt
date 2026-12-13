@@ -1,0 +1,30 @@
+name: Dry run version
+description: Raises the apps to the next patch version for a dry run, with this version's release notes.
+# A store refuses what it already has, even only to check it: App Store
+# Connect a version it has released and a build number it has, Google Play a
+# version code. The apps' version is usually the one last released, so a dry
+# run builds and checks the next patch version, as a release after it would
+# be. Every job of a dry run that reads the version runs this, after
+# `bun install --frozen-lockfile` (the lockfile holds the version too), so its
+# store hears of the same version as its build.
+runs:
+  using: composite
+  steps:
+    - name: Build a dry run as the next patch version
+      shell: bash
+      working-directory: apps/app
+      run: |
+        version=$(jq -r .version package.json)
+        if ! [[ $version =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+          echo "::error::apps/app/package.json's version, $version, isn't major.minor.patch."
+          exit 1
+        fi
+        next="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+        jq --arg version "$next" '.version = $version' package.json > "$RUNNER_TEMP/package.json"
+        mv "$RUNNER_TEMP/package.json" package.json
+        # The release notes go with the version that has them: the check job
+        # checked them as this version's.
+        if [ ! -e "store/release-notes/$next" ]; then
+          cp -R "store/release-notes/$version" "store/release-notes/$next"
+        fi
+        echo "This dry run of $version builds and checks as $next."
