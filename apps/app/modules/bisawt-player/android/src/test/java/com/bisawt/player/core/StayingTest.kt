@@ -43,9 +43,12 @@ class StayingTest {
     for (c in cases.getJSONArray("overlay").objects()) {
       val fresh = JSONObject(had).also { patch(it, c.getJSONArray("patch")) }.toString()
       val ids = List(c.getJSONArray("stay").length()) { before[c.getJSONArray("stay").getInt(it)].id }.toSet()
-      val playing = parseCatalog(withStaying(fresh, surahsOf(had, ids)), surahs).reciters
+      val played = withStaying(fresh, surahsOf(had, ids))
       val after = parseCatalog(fresh, surahs).reciters
-      assertEquals(c.getString("name"), after.map { reciter -> if (reciter.id in ids) before.first { it.id == reciter.id } else reciter }, playing)
+      val expected = after.map { reciter -> if (reciter.id in ids) before.first { it.id == reciter.id } else reciter }
+      for (playing in listOf(played, withStaying(fresh, surahsOf(played, ids)))) {
+        assertEquals(c.getString("name"), expected, parseCatalog(playing, surahs).reciters)
+      }
     }
   }
 }

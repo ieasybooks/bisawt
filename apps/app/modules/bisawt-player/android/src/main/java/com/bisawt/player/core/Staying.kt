@@ -24,22 +24,28 @@ fun staying(downloaded: Set<String>, played: Catalog, fetched: Catalog, onPhone:
 fun newWhileStaying(played: Catalog, reciter: String, file: String): Boolean =
   played.reciters.find { it.id == reciter }?.surahs?.none { it.file == file } == true
 
-/** The surahs of the reciters `ids` as a catalog's JSON gives them, by reciter. */
+/**
+ * The surahs of the reciters `ids` as a catalog's JSON gives them, by reciter. A catalog may hold entries that aren't
+ * reciters, which parseCatalog leaves out, and so does this.
+ */
 fun surahsOf(json: String, ids: Set<String>): Map<String, JSONArray> {
   val reciters = JSONObject(json).getJSONArray("reciters")
   return (0 until reciters.length())
-    .map(reciters::getJSONObject)
-    .filter { it.optString("id") in ids }
-    .associate { it.getString("id") to it.getJSONArray("surahs") }
+    .mapNotNull(reciters::optJSONObject)
+    .filter { it.optString("id") in ids && it.optJSONArray("surahs") != null }
+    .associate { it.optString("id") to it.getJSONArray("surahs") }
 }
 
-/** A catalog's JSON with the surahs each staying reciter has, by reciter, in place of the ones it gives him. */
+/**
+ * A catalog's JSON with the surahs each staying reciter has, by reciter, in place of the ones it gives him. An entry that
+ * isn't a reciter stays as it is, for parseCatalog to leave out.
+ */
 fun withStaying(json: String, staying: Map<String, JSONArray>): String {
   if (staying.isEmpty()) return json
   val catalog = JSONObject(json)
   val reciters = catalog.getJSONArray("reciters")
   for (i in 0 until reciters.length()) {
-    val reciter = reciters.getJSONObject(i)
+    val reciter = reciters.optJSONObject(i) ?: continue
     staying[reciter.optString("id")]?.let { reciter.put("surahs", it) }
   }
   return catalog.toString()

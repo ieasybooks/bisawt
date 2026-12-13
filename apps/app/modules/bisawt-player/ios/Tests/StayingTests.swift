@@ -65,7 +65,9 @@ func playsTheStayingReciterSurahsAndTheFetchedOnesOfTheRest(_ c: StayingCases.Ov
   let fetched = try JSONEncoder().encode(fresh)
   let before = try parseCatalog(had, surahs: surahs)
   let ids = Set(c.stay.map { before[$0].id })
-  let playing = try parseCatalog(withStaying(fetched, surahsOf(had, ids)!)!, surahs: surahs)
+  let played = try #require(surahsOf(had, ids).flatMap { withStaying(fetched, $0) })
+  let again = try #require(surahsOf(played, ids).flatMap { withStaying(fetched, $0) })
   let after = try parseCatalog(fetched, surahs: surahs)
-  #expect(playing == after.map { reciter in ids.contains(reciter.id) ? before.first { $0.id == reciter.id }! : reciter })
+  let expected = after.map { reciter in ids.contains(reciter.id) ? before.first { $0.id == reciter.id }! : reciter }
+  for playing in [played, again] { #expect(try parseCatalog(playing, surahs: surahs) == expected) }
 }
