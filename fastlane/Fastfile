@@ -65,6 +65,29 @@ def apple_api_key
   app_store_connect_api_key(key_id: key.fetch("key_id"), issuer_id: key.fetch("issuer_id"), key_content: key.fetch("key"), in_house: false)
 end
 
+# App Review's contact, which Apple refuses a submission without. It is
+# private, so the listing in apps/app/store leaves it out and it lives in App
+# Store Connect alone, on each version.
+REVIEW_CONTACT = {
+  contact_first_name: "first name",
+  contact_last_name: "last name",
+  contact_phone: "phone",
+  contact_email: "email"
+}.freeze
+
+# Stops the lane, saying where to fill it in, when the App Store version
+# lacks any of App Review's contact. `version` is fetched with its
+# appStoreReviewDetail included; one without a review detail has none.
+def check_review_contact(version)
+  detail = version.app_store_review_detail
+  missing = REVIEW_CONTACT.reject { |field, _| detail&.public_send(field).to_s.strip != "" }.values
+  return if missing.empty?
+
+  UI.user_error!("Version #{version.version_string} on App Store Connect lacks App Review's contact (#{missing.join(', ')}), " \
+                 "without which Apple accepts no submission. Fill it in at App Store Connect › the app › " \
+                 "version #{version.version_string} › App Review Information, then run the job again.")
+end
+
 # The entitlements the app asks for that the provisioning profile doesn't
 # grant, which would fail the build's signing.
 def missing_entitlements(profile_path)
@@ -173,8 +196,9 @@ platform :ios do
   # review or in review is pulled back first so this one replaces it, a newer
   # one stops the lane, and a re-run finding this build already submitted
   # stops there (Ieasybooks::Release::ReviewReplacement, which alone cancels
-  # reviews: deliver's reject_if_possible stays off). A dry run says what it
-  # would do.
+  # reviews: deliver's reject_if_possible stays off). The version must have
+  # App Review's contact, which the listing doesn't send. A dry run says what
+  # it would do, and checks the contact on the version being prepared.
   lane :submit do |options|
     api_key = apple_api_key
     info = release_info
@@ -195,6 +219,13 @@ platform :ios do
       UI.message("Would submit #{info[:version]} (#{info[:ios_build_number]}) to replace #{live&.version_string || 'nothing'} on the App Store, " \
                  "#{live ? 'released once approved' : 'held for release by hand once approved'}.")
       clear_review.call(true)
+      # deliver gives the version being prepared this release's number; with none, it makes one.
+      preparing = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS, includes: "appStoreReviewDetail")
+      if preparing
+        check_review_contact(preparing)
+      else
+        UI.message("No version is being prepared on App Store Connect, so App Review's contact is checked once the release makes #{info[:version]}.")
+      end
       next
     end
 
@@ -208,6 +239,9 @@ platform :ios do
       return_spaceship_testflight_build: false
     )
     next if clear_review.call(false) == :already_submitted
+    # deliver would name or make the version itself; done first, the version it submits can be checked.
+    app.ensure_version!(info[:version], platform: Spaceship::ConnectAPI::Platform::IOS)
+    check_review_contact(app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS, includes: "appStoreReviewDetail"))
     upload_to_app_store(
       api_key: api_key,
       app_identifier: APP_IDENTIFIER,
