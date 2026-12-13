@@ -20,8 +20,11 @@ final class Downloads: NSObject {
   var onChange: (_ onPhone: Bool) -> Void = { _ in }
 
   private static let key = "bisawt.downloads"
-  /// The answers that aren't the catalog's file a surah may have before its reciter's download stops (`failed`).
+  /// The answers that aren't the catalog's file, or files the phone couldn't keep, a surah may have before its
+  /// reciter's download stops (`failed`).
   private static let tries = 3
+  /// How long a download a connection error stopped waits before it goes on, if the network doesn't change first.
+  private static let retryAfter: DispatchTimeInterval = .seconds(30)
   /// What iOS waits on after waking the app for a session's events, by the session's identifier, and the sessions whose
   /// events were all handled before iOS handed it over.
   private static let finishing = Locked((waiting: [String: () -> Void](), done: Set<String>()))
@@ -35,9 +38,10 @@ final class Downloads: NSObject {
   /// By the file's sha256.
   private var tasks: [String: (task: URLSessionDownloadTask, when: When)] = [:]
   private var written: [String: Int64] = [:]
-  /// Answers that weren't the catalog's file, by sha256: an HTTP error, or other bytes. The third is the last.
+  /// Answers that weren't the catalog's file, by sha256: an HTTP error, or other bytes, or a file the phone couldn't
+  /// keep. The third is the last.
   private var failures: [String: Int] = [:]
-  /// Downloads a lost connection stopped, until it comes back.
+  /// Downloads a lost connection stopped, until it comes back or `retryAfter` passes.
   private var stalled: Set<String> = []
   /// Where they stopped, when iOS can carry on from there.
   private var resumeData: [String: Data] = [:]
@@ -205,9 +209,9 @@ final class Downloads: NSObject {
     reciters.wrapped = Set(asked.keys)
   }
 
-  /// The server didn't give the catalog's file, which it may yet: `tries` times, and the reciter's download stops. A
-  /// reciter a refreshed catalog gave the file to, who stays on the surahs he has meanwhile (Library.settle), keeps them,
-  /// and the file is asked for again at the next launch.
+  /// The server didn't give the catalog's file, or the phone couldn't keep it, which may yet change: `tries` times, and
+  /// the reciter's download stops. A reciter a refreshed catalog gave the file to, who stays on the surahs he has
+  /// meanwhile (Library.settle), keeps them, and the file is asked for again at the next launch.
   private func failed(_ sha: String) {
     failures[sha, default: 0] += 1
     guard failures[sha]! >= Self.tries, let reciter = wanted()[sha]?.reciter else { return }
@@ -255,7 +259,9 @@ extension Downloads: URLSessionDownloadDelegate {
     do {
       try FileManager.default.moveItem(at: location, to: Files.downloaded(sha))
     } catch {
-      return log.error("download \(sha, privacy: .public): \(error, privacy: .public)")
+      // As with a full phone: it counts as a try, so it isn't fetched again for ever.
+      log.error("download \(sha, privacy: .public): \(error, privacy: .public)")
+      return failed(sha)
     }
     // Said as it lands, also when iOS woke the app for it before the tasks running are known: the last of a staying
     // reciter's new files lets him take them (Player.settle).
@@ -271,6 +277,11 @@ extension Downloads: URLSessionDownloadDelegate {
       log.error("download \(sha, privacy: .public): \(error, privacy: .public)")
       stalled.insert(sha)
       resumeData[sha] = (error as? URLError)?.downloadTaskResumeData
+      // A lost connection goes on when the phone's network changes (connectionChanged); one that timed out on a
+      // network that stays may see no change, so it goes on after a while either way.
+      queue.asyncAfter(deadline: .now() + Self.retryAfter) { [self] in
+        if stalled.remove(sha) != nil { sync() }
+      }
     }
     sync()
   }
