@@ -2,7 +2,7 @@
 // page gets a way to draw each block; it decides which blocks are near enough
 // to the screen to draw. On the web this module and Skia load only with the
 // ayat (loadDraw.web.ts).
-import { AlphaType, Canvas, ColorType, Paragraph, Skia } from "@shopify/react-native-skia";
+import { AlphaType, ColorType, createPicture, Skia, SkiaPictureView, type SkCanvas } from "@shopify/react-native-skia";
 import type { ReactNode } from "react";
 import { PixelRatio, Platform } from "react-native";
 import { setSurah, type Block } from "./layout";
@@ -19,7 +19,7 @@ export type Drawing = {
   draw(i: number): ReactNode;
 };
 
-/** Lines in one canvas, so the tallest ayah at the largest text size never asks for a canvas taller than a phone draws. */
+/** Lines in one view, so the tallest ayah at the largest text size never asks for a canvas taller than a phone draws. */
 const CANVAS_LINES = 12;
 
 /** `surah`, its `blocks` set in a column `width` wide at `fontSize`, in `ink`. */
@@ -36,7 +36,7 @@ export async function prepare(surah: number, blocks: Block[], width: number, fon
     return made;
   };
   if (Platform.OS === "web") {
-    // A browser gives a page about sixteen WebGL contexts, one per <Canvas>, so the web
+    // A browser gives a page about sixteen WebGL contexts, one per Skia view, so the web
     // paints each block in software into a plain canvas instead.
     const rasters = new Map<number, ReactNode>();
     return {
@@ -58,24 +58,32 @@ export async function prepare(surah: number, blocks: Block[], width: number, fon
     draw(i) {
       const known = elements.get(i);
       if (known) return known;
-      const canvases: ReactNode[] = [];
+      const views: ReactNode[] = [];
       const all = paragraphs(i);
       for (let first = 0; first < all.length; first += CANVAS_LINES) {
         const part = all.slice(first, first + CANVAS_LINES);
-        // Each canvas holds its last line whole; the next one starts where that line's pitch ends.
+        // Each view holds its last line whole; the next one starts where that line's pitch ends.
         const overlap = first + part.length < all.length ? pitch - blockHeight(1, fontSize) : 0;
-        canvases.push(
-          <Canvas key={first} style={{ width, height: blockHeight(part.length, fontSize), marginBottom: overlap }}>
-            {part.map((line, n) => (
-              <Paragraph key={n} paragraph={line.paragraph} x={line.x} y={n * pitch} width={line.width} />
-            ))}
-          </Canvas>,
+        // Recorded here and handed to the view before it mounts, so its first frame has it. A <Canvas> sends its
+        // picture once it has mounted, and Skia (2.14) loses one that arrives while the view draws that first frame:
+        // the frame's end clears the redraw the picture asked for, and the ayah stays blank.
+        const picture = createPicture((canvas) => paintLines(canvas, part, pitch));
+        views.push(
+          <SkiaPictureView
+            key={first}
+            picture={picture}
+            style={{ width, height: blockHeight(part.length, fontSize), marginBottom: overlap }}
+          />,
         );
       }
-      elements.set(i, canvases);
-      return canvases;
+      elements.set(i, views);
+      return views;
     },
   };
+}
+
+function paintLines(canvas: SkCanvas, lines: DrawnLine[], pitch: number) {
+  lines.forEach((line, n) => line.paragraph.paint(canvas, line.x, n * pitch));
 }
 
 /** A block's lines painted at the screen's pixel density. */
@@ -87,7 +95,7 @@ function paint(lines: DrawnLine[], width: number, height: number, pitch: number)
   const surface = Skia.Surface.Make(w, h)!;
   const canvas = surface.getCanvas();
   canvas.scale(scale, scale);
-  lines.forEach((line, n) => line.paragraph.paint(canvas, line.x, n * pitch));
+  paintLines(canvas, lines, pitch);
   surface.flush();
   const image = surface.makeImageSnapshot();
   const pixels = image.readPixels(0, 0, {
