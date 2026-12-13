@@ -315,8 +315,9 @@ test("the ayat are drawn justified within their column, and stay as plain text, 
   await open(page, "/en/alafasy/al-kahf/10");
   const ayat = page.getByRole("button", { name: /^Ayah \d+:/ });
   await expect(ayat.locator("canvas").first()).toBeAttached({ timeout: 30_000 });
-  // Each drawn ayah's ink across its canvas, the column's width in the screen's pixels: how far it stays from either
-  // edge, and whether the canvas lies within its ayah.
+  // Each drawn ayah's ink across its canvas, in the screen's pixels. The canvas reaches past its ayah, as far on either
+  // side, and as far above as below, within the page, so a letter or mark drawn past its line isn't cut off: how far
+  // the ink stays from the canvas's edges, and from the column's.
   const drawn = await ayat.evaluateAll((all: HTMLElement[]) =>
     all.flatMap((ayah) => {
       const canvas = ayah.querySelector("canvas");
@@ -324,16 +325,29 @@ test("the ayat are drawn justified within their column, and stay as plain text, 
       const { width, height } = canvas;
       const alpha = canvas.getContext("2d")!.getImageData(0, 0, width, height).data;
       const inked = (x: number) => Array.from({ length: height }, (_, y) => alpha[(y * width + x) * 4 + 3]).some(Boolean);
-      let [left, right] = [0, 0];
+      const inkedRow = (y: number) => Array.from({ length: width }, (_, x) => alpha[(y * width + x) * 4 + 3]).some(Boolean);
+      let [left, right, top, bottom] = [0, 0, 0, 0];
       while (left < width && !inked(left)) left++;
       while (right < width && !inked(width - 1 - right)) right++;
+      while (top < height && !inkedRow(top)) top++;
+      while (bottom < height && !inkedRow(height - 1 - bottom)) bottom++;
       const [box, own] = [canvas.getBoundingClientRect(), ayah.getBoundingClientRect()];
+      let page = ayah.parentElement!;
+      while (getComputedStyle(page).overflowY !== "auto") page = page.parentElement!;
+      const room = page.getBoundingClientRect();
+      const bleed = Math.round(((box.width - own.width) / 2) * devicePixelRatio);
       return [
         {
           ayah: ayah.getAttribute("aria-label")!.split(":")[0]!,
-          left,
-          right,
-          within: box.left >= own.left - 0.5 && box.right <= own.right + 0.5,
+          edge: Math.min(left, right, top, bottom),
+          left: left - bleed,
+          right: right - bleed,
+          even:
+            bleed > 0 &&
+            box.height > own.height &&
+            Math.abs(box.left + box.right - own.left - own.right) <= 0.5 &&
+            Math.abs(box.top + box.bottom - own.top - own.bottom) <= 0.5,
+          within: box.left >= room.left && box.right <= room.right,
         },
       ];
     }),
@@ -366,10 +380,12 @@ test("the ayat are drawn justified within their column, and stay as plain text, 
     ),
   );
   expect(drawn.length).toBeGreaterThan(5);
-  for (const { ayah, left, right, within } of drawn) {
+  for (const { ayah, edge, left, right, even, within } of drawn) {
     const lines = plain[ayah]!;
-    expect(within, ayah).toBe(true);
-    // Justified, the ink runs from edge to edge of the column; an ayah of one shorter line is centred in it.
+    expect([even, within], ayah).toEqual([true, true]);
+    // No ink reaches the canvas's edges, where it would be cut off.
+    expect(edge, ayah).toBeGreaterThanOrEqual(1);
+    // Justified, the ink runs from edge to edge of the column, or past; an ayah of one shorter line is centred in it.
     if (lines.some((line) => line.justified)) expect(Math.max(left, right), ayah).toBeLessThanOrEqual(1);
     else if (lines.length === 1) expect(Math.abs(left - right), ayah).toBeLessThanOrEqual(4);
   }

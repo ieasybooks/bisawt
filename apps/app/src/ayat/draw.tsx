@@ -21,6 +21,17 @@ export type Drawing = {
 
 /** Lines in one view, so the tallest ayah at the largest text size never asks for a canvas taller than a phone draws. */
 const CANVAS_LINES = 12;
+/**
+ * How far a block's canvas reaches past its box, in ems: `x` on either side, `y` above and below. Letters and marks
+ * draw past a line's box, and the box's edge would cut them off: a final meem's tail or a kaf's stroke reaches up to
+ * 0.26 em past a line's ends, and the pause marks stacked over Ya-Sin 52 up to 0.28 em above its line. Across, it
+ * stays within the page's 28 px margins: at iOS's largest text size the ayat are set at 89 px at most, or 100 in the
+ * widest column, so it reaches 25 px past the column, or 28. Up and down it has the gap between blocks, 0.8 em.
+ */
+const BLEED = { x: 0.28, y: 0.4 };
+
+/** A canvas's reach past its box, in whole pixels. */
+export type Bleed = { x: number; y: number };
 
 /** `surah`, its `blocks` set in a column `width` wide at `fontSize`, in `ink`. */
 export async function prepare(surah: number, blocks: Block[], width: number, fontSize: number, ink: string): Promise<Drawing> {
@@ -28,6 +39,8 @@ export async function prepare(surah: number, blocks: Block[], width: number, fon
   const setting = setSurah(surah, blocks, width, fontSize, text.shaper);
   const color = Skia.Color(ink);
   const pitch = PITCH * fontSize;
+  // In whole pixels, so the lines fall on the screen's pixels as they would in a canvas of the box's size.
+  const bleed: Bleed = { x: Math.round(BLEED.x * fontSize), y: Math.round(BLEED.y * fontSize) };
   const drawn = new Map<number, DrawnLine[]>();
   const height = (i: number) => blockHeight(setting.lineCount(i), fontSize);
   const paragraphs = (i: number) => {
@@ -44,8 +57,8 @@ export async function prepare(surah: number, blocks: Block[], width: number, fon
       draw(i) {
         let raster = rasters.get(i);
         if (!raster) {
-          const pixels = () => paint(paragraphs(i), width, height(i), pitch);
-          rasters.set(i, (raster = <Raster pixels={pixels} width={width} height={height(i)} />));
+          const pixels = () => paint(paragraphs(i), width + 2 * bleed.x, height(i) + 2 * bleed.y, pitch, bleed);
+          rasters.set(i, (raster = <Raster pixels={pixels} width={width} height={height(i)} bleed={bleed} />));
         }
         return raster;
       },
@@ -67,12 +80,18 @@ export async function prepare(surah: number, blocks: Block[], width: number, fon
         // Recorded here and handed to the view before it mounts, so its first frame has it. A <Canvas> sends its
         // picture once it has mounted, and Skia (2.14) loses one that arrives while the view draws that first frame:
         // the frame's end clears the redraw the picture asked for, and the ayah stays blank.
-        const picture = createPicture((canvas) => paintLines(canvas, part, pitch));
+        const picture = createPicture((canvas) => paintLines(canvas, part, pitch, bleed));
         views.push(
           <SkiaPictureView
             key={first}
             picture={picture}
-            style={{ width, height: blockHeight(part.length, fontSize), marginBottom: overlap }}
+            style={{
+              width: width + 2 * bleed.x,
+              height: blockHeight(part.length, fontSize) + 2 * bleed.y,
+              marginHorizontal: -bleed.x,
+              marginTop: -bleed.y,
+              marginBottom: overlap - bleed.y,
+            }}
           />,
         );
       }
@@ -82,12 +101,13 @@ export async function prepare(surah: number, blocks: Block[], width: number, fon
   };
 }
 
-function paintLines(canvas: SkCanvas, lines: DrawnLine[], pitch: number) {
-  lines.forEach((line, n) => line.paragraph.paint(canvas, line.x, n * pitch));
+/** A block's lines, in a canvas that reaches `bleed` past their box. */
+function paintLines(canvas: SkCanvas, lines: DrawnLine[], pitch: number, bleed: Bleed) {
+  lines.forEach((line, n) => line.paragraph.paint(canvas, bleed.x + line.x, bleed.y + n * pitch));
 }
 
-/** A block's lines painted at the screen's pixel density. */
-function paint(lines: DrawnLine[], width: number, height: number, pitch: number): ImageData {
+/** A block's lines painted at the screen's pixel density, in a canvas `width` by `height` with its bleed. */
+function paint(lines: DrawnLine[], width: number, height: number, pitch: number, bleed: Bleed): ImageData {
   const scale = PixelRatio.get();
   // Rounded to the box's pixels: a block a whole number of pixels tall can come out a hair over in floating point
   // (a line at 25 px is 55.00000000000001 px), which a pixel more would squeeze into the box.
@@ -95,7 +115,7 @@ function paint(lines: DrawnLine[], width: number, height: number, pitch: number)
   const surface = Skia.Surface.Make(w, h)!;
   const canvas = surface.getCanvas();
   canvas.scale(scale, scale);
-  paintLines(canvas, lines, pitch);
+  paintLines(canvas, lines, pitch, bleed);
   surface.flush();
   const image = surface.makeImageSnapshot();
   const pixels = image.readPixels(0, 0, {
