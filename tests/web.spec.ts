@@ -565,6 +565,21 @@ test("the ⋯ sheet sets the theme and the sleep timer, and shows what Share sen
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(17, 23, 35)");
 });
 
+test("the ⋯ sheet scrolls in a short window, so every sleep choice can be reached", async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await open(page, "/en");
+  await page.getByRole("button", { name: "More" }).first().click();
+  const dialog = page.getByRole("dialog");
+  // Risen, it takes the focus.
+  await expect(dialog).toBeFocused();
+  for (const name of ["End of surah", "15 min", "30 min", "1 hour"]) {
+    await expect(dialog.getByRole("button", { name, exact: true })).toBeInViewport();
+  }
+  const about = dialog.getByRole("button", { name: "About Bisawt" });
+  await about.scrollIntoViewIfNeeded();
+  await expect(about).toBeInViewport();
+});
+
 test("Arabic is the language until another is chosen in the ⋯ sheet, which changes it in place and keeps it", async ({ page }) => {
   // Whatever language the browser asks for.
   await page.setExtraHTTPHeaders({ "Accept-Language": "en-US,en;q=0.9" });
