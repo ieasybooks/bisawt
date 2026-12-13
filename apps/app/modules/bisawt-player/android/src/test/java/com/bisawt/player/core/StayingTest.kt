@@ -1,6 +1,7 @@
 package com.bisawt.player.core
 
 import java.io.File
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -38,15 +39,16 @@ class StayingTest {
   @Test
   fun `the catalog the phone plays has the staying reciters' surahs and the fetched ones of the rest`() {
     val surahs = parseSurahs(File(repo, "packages/catalog/src/surahs.json").readText())
-    val had = File(repo, "packages/catalog/catalog.json").readText()
-    val before = parseCatalog(had, surahs).reciters
+    val catalog = File(repo, "packages/catalog/catalog.json").readText()
     for (c in cases.getJSONArray("overlay").objects()) {
-      val fresh = JSONObject(had).also { patch(it, c.getJSONArray("patch")) }.toString()
+      val had = JSONObject(catalog).also { patch(it, c.optJSONArray("played") ?: JSONArray()) }.toString()
+      val fresh = JSONObject(catalog).also { patch(it, c.getJSONArray("patch")) }.toString()
+      val before = parseCatalog(had, surahs).reciters
       val ids = List(c.getJSONArray("stay").length()) { before[c.getJSONArray("stay").getInt(it)].id }.toSet()
-      val played = withStaying(fresh, surahsOf(had, ids))
+      val played = withStaying(fresh, surahsOf(had, ids, surahs), surahs)
       val after = parseCatalog(fresh, surahs).reciters
       val expected = after.map { reciter -> if (reciter.id in ids) before.first { it.id == reciter.id } else reciter }
-      for (playing in listOf(played, withStaying(fresh, surahsOf(played, ids)))) {
+      for (playing in listOf(played, withStaying(fresh, surahsOf(played, ids, surahs), surahs))) {
         assertEquals(c.getString("name"), expected, parseCatalog(playing, surahs).reciters)
       }
     }

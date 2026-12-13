@@ -25,28 +25,34 @@ fun newWhileStaying(played: Catalog, reciter: String, file: String): Boolean =
   played.reciters.find { it.id == reciter }?.surahs?.none { it.file == file } == true
 
 /**
- * The surahs of the reciters `ids` as a catalog's JSON gives them, by reciter. A catalog may hold entries that aren't
- * reciters, which parseCatalog leaves out, and so does this.
+ * The surahs of the reciters `ids` as a catalog's JSON gives them, by reciter, each from the entry the player reads
+ * for him (entries).
  */
-fun surahsOf(json: String, ids: Set<String>): Map<String, JSONArray> {
-  val reciters = JSONObject(json).getJSONArray("reciters")
-  return (0 until reciters.length())
-    .mapNotNull(reciters::optJSONObject)
-    .filter { it.optString("id") in ids && it.optJSONArray("surahs") != null }
-    .associate { it.optString("id") to it.getJSONArray("surahs") }
+fun surahsOf(json: String, ids: Set<String>, surahs: List<Surah>): Map<String, JSONArray> =
+  entries(JSONObject(json).getJSONArray("reciters"), ids, surahs).mapValues { it.value.getJSONArray("surahs") }
+
+/**
+ * A catalog's JSON with the surahs each staying reciter has, by reciter, in place of the ones it gives him in the entry
+ * the player reads for him (entries). Every other entry stays as it is, for parseCatalog to read or leave out.
+ */
+fun withStaying(json: String, staying: Map<String, JSONArray>, surahs: List<Surah>): String {
+  if (staying.isEmpty()) return json
+  val catalog = JSONObject(json)
+  for ((id, entry) in entries(catalog.getJSONArray("reciters"), staying.keys, surahs)) entry.put("surahs", staying.getValue(id))
+  return catalog.toString()
 }
 
 /**
- * A catalog's JSON with the surahs each staying reciter has, by reciter, in place of the ones it gives him. An entry that
- * isn't a reciter stays as it is, for parseCatalog to leave out.
+ * The entry the player reads for each of the reciters `ids`, by id: the first that parseCatalog reads as a reciter,
+ * checked against `surahs`, never a broken one beside it, or an entry that isn't a reciter at all.
  */
-fun withStaying(json: String, staying: Map<String, JSONArray>): String {
-  if (staying.isEmpty()) return json
-  val catalog = JSONObject(json)
-  val reciters = catalog.getJSONArray("reciters")
+private fun entries(reciters: JSONArray, ids: Set<String>, surahs: List<Surah>): Map<String, JSONObject> {
+  val read = HashMap<String, JSONObject>()
   for (i in 0 until reciters.length()) {
-    val reciter = reciters.optJSONObject(i) ?: continue
-    staying[reciter.optString("id")]?.let { reciter.put("surahs", it) }
+    val entry = reciters.optJSONObject(i) ?: continue
+    val id = entry.optString("id")
+    if (id in ids && id !in read && runCatching { parseCatalog(JSONObject().put("reciters", JSONArray().put(entry)).toString(), surahs) }.isSuccess)
+      read[id] = entry
   }
-  return catalog.toString()
+  return read
 }

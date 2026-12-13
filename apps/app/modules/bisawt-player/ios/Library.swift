@@ -55,7 +55,8 @@ final class Library: @unchecked Sendable {
     if catalog == nil, !Self.keep(read.json, staying: nil) { log.error("catalog not kept: the phone may be full") }
     fetched = Locked(read)
     let stay: [String: Any] = catalog == nil ? [:] : kept?["staying"] as? [String: Any] ?? [:]
-    let played = stay.isEmpty ? nil : (try? JSONSerialization.data(withJSONObject: stay)).flatMap { withStaying(Data(read.json.utf8), $0) }
+    let played = stay.isEmpty ? nil : (try? JSONSerialization.data(withJSONObject: stay))
+      .flatMap { [surahs] in withStaying(Data(read.json.utf8), $0, surahs: surahs) }
       .flatMap { [surahs] in Self.read($0, surahs: surahs) }
     current = Locked(played ?? read)
     stayingReciters = played == nil ? [] : Set(stay.keys)
@@ -131,8 +132,8 @@ final class Library: @unchecked Sendable {
     let ids = staying(downloaded, played: played.reciters, fetched: next.reciters, onPhone: Files.isDownloaded)
     if next.json == fetched.wrapped.json && ids == stayingReciters { return false }
     // A reciter staying already has the surahs the player plays.
-    let stay = ids.isEmpty ? nil : surahsOf(Data(played.json.utf8), ids)
-    let playing = stay.flatMap { withStaying(Data(next.json.utf8), $0) }.flatMap { Self.read($0, surahs: surahs) } ?? next
+    let stay = ids.isEmpty ? nil : surahsOf(Data(played.json.utf8), ids, surahs: surahs)
+    let playing = stay.flatMap { withStaying(Data(next.json.utf8), $0, surahs: surahs) }.flatMap { Self.read($0, surahs: surahs) } ?? next
     guard Self.keep(next.json, staying: stay) else {
       log.error("catalog not kept: the phone may be full")
       return false

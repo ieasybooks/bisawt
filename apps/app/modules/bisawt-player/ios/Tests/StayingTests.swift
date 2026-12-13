@@ -24,6 +24,7 @@ struct StayingCases: Decodable, Sendable {
   }
   struct Overlay: Decodable, Sendable, CustomTestStringConvertible {
     let name: String
+    let played: [JSON.Operation]?
     let patch: [JSON.Operation]
     let stay: [Int]
     var testDescription: String { name }
@@ -59,14 +60,13 @@ func staysForANewFileOrStopsTheDownload(_ c: StayingCases.New) {
 
 @Test(arguments: StayingCases.shared.overlay)
 func playsTheStayingReciterSurahsAndTheFetchedOnesOfTheRest(_ c: StayingCases.Overlay) throws {
-  let had = try Data(contentsOf: repo.appendingPathComponent("packages/catalog/catalog.json"))
-  var fresh = try JSONDecoder().decode(JSON.self, from: had)
-  for operation in c.patch { fresh = fresh.applying(operation) }
-  let fetched = try JSONEncoder().encode(fresh)
+  let catalog = try JSONDecoder().decode(JSON.self, from: Data(contentsOf: repo.appendingPathComponent("packages/catalog/catalog.json")))
+  let had = try JSONEncoder().encode((c.played ?? []).reduce(catalog) { $0.applying($1) })
+  let fetched = try JSONEncoder().encode(c.patch.reduce(catalog) { $0.applying($1) })
   let before = try parseCatalog(had, surahs: surahs)
   let ids = Set(c.stay.map { before[$0].id })
-  let played = try #require(surahsOf(had, ids).flatMap { withStaying(fetched, $0) })
-  let again = try #require(surahsOf(played, ids).flatMap { withStaying(fetched, $0) })
+  let played = try #require(surahsOf(had, ids, surahs: surahs).flatMap { withStaying(fetched, $0, surahs: surahs) })
+  let again = try #require(surahsOf(played, ids, surahs: surahs).flatMap { withStaying(fetched, $0, surahs: surahs) })
   let after = try parseCatalog(fetched, surahs: surahs)
   let expected = after.map { reciter in ids.contains(reciter.id) ? before.first { $0.id == reciter.id }! : reciter }
   for playing in [played, again] { #expect(try parseCatalog(playing, surahs: surahs) == expected) }

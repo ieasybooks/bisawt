@@ -80,7 +80,7 @@ internal class CatalogStore(context: Context) {
   }
 
   /** What the player plays: the fetched catalog, with the surahs each staying reciter has. */
-  @Volatile private var loaded = if (staying.isEmpty()) fetched else read(withStaying(fetched.json, staying)) ?: fetched
+  @Volatile private var loaded = if (staying.isEmpty()) fetched else read(withStaying(fetched.json, staying, surahs)) ?: fetched
 
   val json: String
     get() = loaded.json
@@ -139,8 +139,8 @@ internal class CatalogStore(context: Context) {
     val ids = staying(downloaded, played.catalog, next.catalog, onPhone)
     if (next === fetched && ids == staying.keys) return false
     // A reciter staying already has the surahs the phone plays.
-    val stay = if (ids.isEmpty()) emptyMap() else surahsOf(played.json, ids)
-    val playing = if (stay.isEmpty()) next else read(withStaying(next.json, stay)) ?: next
+    val stay = if (ids.isEmpty()) emptyMap() else surahsOf(played.json, ids, surahs)
+    val playing = if (stay.isEmpty()) next else read(withStaying(next.json, stay, surahs)) ?: next
     if (!keep(next.json, stay)) return false
     // Between the player's own steps. The next take waits for this one, so it starts from it.
     val take = FutureTask<Unit> {
