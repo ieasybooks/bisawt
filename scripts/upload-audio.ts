@@ -18,9 +18,9 @@
 //
 // Naming reciters uploads only their files and leaves the bucket's catalog as it is.
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { retry } from "./catalog/download.ts";
 import { FILES } from "./catalog/files.ts";
 import { CACHE, CATALOG_FILE } from "./catalog/paths.ts";
@@ -61,6 +61,28 @@ async function putChecked(
 }
 
 type Progress = (line: string) => void;
+
+/** The MD5s kept in `file`, a line per file, "<sha256> <md5>", each added as it is checked, so a run that stops keeps
+ *  what it found. On a machine that has never built the catalog, its folder is made with the first. */
+export function keptMd5s(file: string): Known {
+  const md5s = new Map(
+    existsSync(file)
+      ? readFileSync(file, "utf8")
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => line.split(" ") as [string, string])
+      : [],
+  );
+  return {
+    get: (sha256) => md5s.get(sha256),
+    set(sha256, md5) {
+      if (md5s.get(sha256) === md5) return;
+      md5s.set(sha256, md5);
+      mkdirSync(dirname(file), { recursive: true });
+      appendFileSync(file, `${sha256} ${md5}\n`);
+    },
+  };
+}
 
 /** Uploads the files of `only` (every reciter when empty), `jobs` at a time, then the catalog when every reciter was asked
  *  for. `known` gives the MD5s of files checked before, and takes those of the files checked now. */
@@ -177,25 +199,8 @@ if (import.meta.main) {
     const path = join(FILES, key);
     return existsSync(path) ? new Uint8Array(await readFile(path)) : null;
   };
-  // A line per file, "<sha256> <md5>", added as each is checked, so a run that stops keeps what it found.
-  const kept = join(CACHE, "md5s.txt");
-  const md5s = new Map(
-    existsSync(kept)
-      ? readFileSync(kept, "utf8")
-          .split("\n")
-          .filter(Boolean)
-          .map((line) => line.split(" ") as [string, string])
-      : [],
-  );
-  const known: Known = {
-    get: (sha256) => md5s.get(sha256),
-    set(sha256, md5) {
-      if (md5s.get(sha256) === md5) return;
-      md5s.set(sha256, md5);
-      appendFileSync(kept, `${sha256} ${md5}\n`);
-    },
-  };
   const only = process.argv.slice(2);
+  const known = keptMd5s(join(CACHE, "md5s.txt"));
   const totals = await uploadCatalog(catalog, catalogBytes, r2Bucket(id, secret), read, { only, known, log: (line) => console.log(line) });
   console.log(`${totals.uploaded} files uploaded, ${totals.present} already there`);
 }

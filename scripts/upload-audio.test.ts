@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
-import { uploadCatalog, type Bucket } from "./upload-audio.ts";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { keptMd5s, uploadCatalog, type Bucket } from "./upload-audio.ts";
 
 const bytesOf = (text: string) => new TextEncoder().encode(text);
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -122,5 +125,22 @@ describe("uploadCatalog", () => {
     await expect(uploadCatalog(catalog, catalogBytes, memoryBucket().bucket, read, { only: ["c"] })).rejects.toThrow(
       "not in the catalog: c",
     );
+  });
+});
+
+describe("keptMd5s", () => {
+  const home = mkdtempSync(join(tmpdir(), "md5s-"));
+  afterAll(() => rmSync(home, { recursive: true }));
+
+  it("keeps the MD5s it is given where no folder was, as on a machine that never built the catalog, and reads them back", async () => {
+    // A file deleted here, whose copy in the bucket is read back once.
+    const kept = join(home, ".cache", "bisawt", "md5s.txt");
+    const gone = async (key: string) => (key.startsWith("b/") ? null : local[key]!);
+    const { bucket } = memoryBucket({ "b/001.000000000003.mp3": local["b/001.000000000003.mp3"]! });
+    expect(await uploadCatalog(catalog, catalogBytes, bucket, gone, { known: keptMd5s(kept) })).toEqual({ uploaded: 2, present: 1 });
+    expect(readFileSync(kept, "utf8").split("\n")).toContain(
+      `${sha256(local["b/001.000000000003.mp3"]!)} ${md5(local["b/001.000000000003.mp3"]!)}`,
+    );
+    expect(keptMd5s(kept).get(sha256(local["a/001.000000000001.mp3"]!))).toBe(md5(local["a/001.000000000001.mp3"]!));
   });
 });
