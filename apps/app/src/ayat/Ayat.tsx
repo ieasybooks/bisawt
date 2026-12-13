@@ -29,7 +29,7 @@ import { focusOn, useScreenReader } from "../ui/a11y";
 import { ease, FADE_MS, RETURN_MS, useReduceMotion } from "../ui/motion";
 import { Faded } from "../ui/Faded";
 import { Block } from "./Block";
-import { litBlock, plainLines, useBlocks, type Block as BlockText } from "./layout";
+import { largestSize, litBlock, plainLines, useBlocks, type Block as BlockText } from "./layout";
 import { blockHeight } from "./pitch";
 import { loadDraw } from "./loadDraw";
 import { sameSize, useDrawing, type Drawn } from "./useDrawing";
@@ -54,10 +54,13 @@ const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home
 /** The ayat while the web loads a surah's text. */
 const NO_BLOCKS: BlockText[] = [];
 
-/** The ayat's text size: the mocks' 25 px, a little larger in a wide column, scaled by the phone's text size setting. */
+/**
+ * The ayat's text size: the mocks' 25 px, a little larger in a wide column, scaled by the phone's text size setting,
+ * up to the size at which the Quran's widest word fits the column, as a line never breaks a word.
+ */
 function useTextSize(column: number): number {
   const { fontScale } = useWindowDimensions();
-  return Math.round(TEXT_SIZE * (column >= MAX_COLUMN ? 1.12 : 1) * fontScale);
+  return Math.min(Math.round(TEXT_SIZE * (column >= MAX_COLUMN ? 1.12 : 1) * fontScale), largestSize(column));
 }
 
 /** The column the ayat are set in, for a page `width` wide. */

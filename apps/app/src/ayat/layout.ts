@@ -70,6 +70,15 @@ export function litBlock(surah: number, ayah: number | null, timing: Timing | un
   return hasBasmala(surah) && timing?.basmala !== null ? 0 : 1;
 }
 
+/**
+ * The Quran's widest word in ems, with the ayah's end mark that a line keeps with it: «ٱلْمُسْتَكْبِرِينَ ۝٢٣»
+ * (An-Nahl 23). layout.test.ts finds it in the widths kept with the text.
+ */
+export const WIDEST = 5.102;
+
+/** The largest text size for a column `width` wide: the widest word fits it whole, so every line does. */
+export const largestSize = (width: number) => Math.floor(width / WIDEST);
+
 /** A block's words at `fontSize`, and where its lines start and end in a column `width` wide. */
 function lineBreaks(block: Pick<Block, "text" | "widths">, width: number, fontSize: number): { words: Words; breaks: [number, number][] } {
   const words = wordsAt(block.text, block.widths, fontSize);
