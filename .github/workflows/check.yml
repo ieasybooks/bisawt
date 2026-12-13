@@ -3,9 +3,10 @@ name: Check
 # Every check, on pull requests and, called with the commit, on main
 # (release-please.yml's Checks status, which the site's deploys and the apps'
 # releases depend on): typecheck and unit tests, the web release and its
-# hosting checks under wrangler dev, debug builds of the iOS and Android apps
-# (no signing), so a change that breaks a native build shows on its pull
-# request, and fastlane loading the apps' release lanes (docs/releasing.md).
+# hosting checks under wrangler dev, what a listener does in the browser,
+# debug builds of the iOS and Android apps (no signing), so a change that
+# breaks a native build shows on its pull request, and fastlane loading the
+# apps' release lanes (docs/releasing.md).
 on:
   pull_request:
   workflow_call:
@@ -55,6 +56,37 @@ jobs:
         if: failure()
         with:
           name: hosting-test-results
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
+  # What a listener does on the web (tests/web.spec.ts) and how the site offers
+  # the apps (tests/stores.spec.ts), in Chrome on a phone's screen and a
+  # computer's, against the dev server playwright.config.ts starts with the
+  # stores' stand-in IDs.
+  browser:
+    name: Browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - name: Check the web app in the browser
+        run: bun run test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-test-results
           path: |
             playwright-report
             test-results

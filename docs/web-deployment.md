@@ -69,6 +69,7 @@ The browser checks of the bar and the page (`tests/stores.spec.ts`) run against 
 | `bun run web:build` | The release in `apps/app/dist`: Expo's export, then `scripts/web-release.ts` |
 | `bun run web:preview` | The release as Cloudflare serves it, under `wrangler dev` on 127.0.0.1:8787 (`-- --port N` for another) |
 | `bun run test:hosting` | `tests/hosting.spec.ts` against the release under `wrangler dev`, or `BASE_URL` |
+| `bun run test:e2e` | What a listener does (`tests/web.spec.ts`) and the site's offer of the apps (`tests/stores.spec.ts`), on a phone's screen and a computer's, against the dev server it starts, or `BASE_URL` |
 | `bun run deploy:check` | The release, then Wrangler's deployment dry run |
 
 The export clears Metro's cache (`--clear`): Metro inlines the app config into `expo-constants` when it transforms that file, and would keep an older catalog's MD5 there (below).
@@ -106,7 +107,7 @@ What remains, on the listen page: the first script, 1.9 MB, most of it the catal
 
 ## Checks
 
-`.github/workflows/check.yml` runs on pull requests, and on main called with the commit: `bun run check`, the release with `bun run web:build` and its hosting checks (`bun run test:hosting`), the debug builds of the apps, and fastlane loading the apps' release lanes.
+`.github/workflows/check.yml` runs on pull requests, and on main called with the commit: `bun run check`, the release with `bun run web:build` and its hosting checks (`bun run test:hosting`), the browser checks against a dev server (`bun run test:e2e`, its own job), the debug builds of the apps, and fastlane loading the apps' release lanes.
 
 ## Deploys
 
