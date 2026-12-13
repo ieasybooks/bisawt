@@ -43,6 +43,8 @@ enum CarLists {
   static let reciters = "reciters"
   /// A group of surahs is named by its first: some cars list only 12 rows while driving.
   static let group = "surahs:"
+  /// The rows those cars list while driving.
+  static let rows = 12
   /// A group of reciters by its place among them, from 1, as which reciters it holds depends on the language.
   static let reciterGroup = "reciters:"
   static let groupSize = 10
@@ -120,9 +122,11 @@ func carList(_ id: String, _ shelf: Shelf) -> [CarSection]? {
       guard let n = Int(id.dropFirst(CarLists.reciterGroup.count)), groups.indices.contains(n - 1) else { return nil }
       return list([(nil, sorted[groups[n - 1].reciters].map(row))])
     }
-    // Every reciter has his group, favourites too, as the picker lists them again under all the reciters.
+    // Every reciter has his group, favourites too, as the picker lists them again under all the reciters. So the
+    // favourites above the groups are only as many as leave every group a row of the 12 some cars list, and the rest
+    // are found in their groups.
     let rows = groups.enumerated().map { opens(CarLists.reciterGroup + String($0.offset + 1), $0.element.title) }
-    let favoured = sorted.filter { shelf.favourites.contains($0.id) }
+    let favoured = sorted.filter { shelf.favourites.contains($0.id) }.prefix(max(0, CarLists.rows - rows.count))
     if favoured.isEmpty { return list([(nil, rows)]) }
     return list([(say("favourites"), favoured.map(row)), (say("allReciters"), rows)])
   default:

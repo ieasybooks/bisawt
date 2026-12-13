@@ -42,6 +42,8 @@ object CarLists {
   const val RECITERS = "reciters"
   /** A group of surahs is named by its first: some cars list only 12 rows while driving. */
   const val GROUP = "surahs:"
+  /** The rows those cars list while driving. */
+  const val ROWS = 12
   /** A group of reciters by its place among them, from 1, as which reciters it holds depends on the language. */
   const val RECITER_GROUP = "reciters:"
   const val GROUP_SIZE = 10
@@ -112,9 +114,11 @@ fun carList(id: String, shelf: Shelf): List<CarSection>? {
       val row = { reciter: Reciter -> recitation(Recitation(state.surah, reciter.id), nameOf(reciter), reciter.id == state.reciter, say(reciter.style)) }
       val groups = reciterGroups(sorted.map(::nameOf))
       if (id == CarLists.RECITERS) {
-        // Every reciter has his group, favourites too, as the picker lists them again under all the reciters.
+        // Every reciter has his group, favourites too, as the picker lists them again under all the reciters. So the
+        // favourites above the groups are only as many as leave every group a row of the 12 some cars list, and the
+        // rest are found in their groups.
         val rows = groups.mapIndexed { i, group -> opens(CarLists.RECITER_GROUP + (i + 1), group.title) }
-        val favoured = sorted.filter { it.id in shelf.favourites }
+        val favoured = sorted.filter { it.id in shelf.favourites }.take(maxOf(0, CarLists.ROWS - rows.size))
         if (favoured.isEmpty()) list(null to rows) else list(say("favourites") to favoured.map(row), say("allReciters") to rows)
       } else {
         val group = id.removePrefix(CarLists.RECITER_GROUP).toIntOrNull()?.let { groups.getOrNull(it - 1) } ?: return null

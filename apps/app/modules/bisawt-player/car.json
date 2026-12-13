@@ -2142,6 +2142,286 @@
       ]
     },
     {
+      "name": "seven favourites leave the six groups room: the first six by name come first, and the seventh is in his group",
+      "given": {
+        "favourites": ["muaiqly", "alafasy", "sudais", "minshawi", "husary", "shatri", "yasser-dosari"]
+      },
+      "list": "reciters",
+      "expect": [
+        {
+          "title": "المفضّلة",
+          "rows": [
+            {
+              "id": "shatri/18",
+              "title": "أبو بكر الشاطري",
+              "detail": "مرتّل",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 18,
+                "reciter": "shatri"
+              }
+            },
+            {
+              "id": "sudais/18",
+              "title": "عبد الرحمن السديس",
+              "detail": "مرتّل",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 18,
+                "reciter": "sudais"
+              }
+            },
+            {
+              "id": "muaiqly/18",
+              "title": "ماهر المعيقلي",
+              "detail": "مجوّد",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 18,
+                "reciter": "muaiqly"
+              }
+            },
+            {
+              "id": "minshawi/18",
+              "title": "محمد صديق المنشاوي",
+              "detail": "مرتّل",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 18,
+                "reciter": "minshawi"
+              }
+            },
+            {
+              "id": "husary/18",
+              "title": "محمود خليل الحصري",
+              "detail": "مرتّل",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 18,
+                "reciter": "husary"
+              }
+            },
+            {
+              "id": "alafasy/18",
+              "title": "مشاري العفاسي",
+              "detail": "مرتّل",
+              "enabled": true,
+              "current": true,
+              "plays": {
+                "surah": 18,
+                "reciter": "alafasy"
+              }
+            }
+          ]
+        },
+        {
+          "title": "كل القرّاء",
+          "rows": [
+            {
+              "id": "reciters:1",
+              "title": "أ – ب",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            },
+            {
+              "id": "reciters:2",
+              "title": "ت – س",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            },
+            {
+              "id": "reciters:3",
+              "title": "ص – عبد الرحمن",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            },
+            {
+              "id": "reciters:4",
+              "title": "عبد الرشيد – ع",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            },
+            {
+              "id": "reciters:5",
+              "title": "ف – محمود",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            },
+            {
+              "id": "reciters:6",
+              "title": "مشاري – ي",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "twelve favourites in English: the first six by name, and every group",
+      "given": {
+        "lang": "en",
+        "favourites": [
+          "muaiqly",
+          "alafasy",
+          "sudais",
+          "yasser-dosari",
+          "ghamdi",
+          "abdulbasit",
+          "abdulbasit-mujawwad",
+          "islam-sobhi",
+          "shuraim",
+          "minshawi",
+          "abbad",
+          "qatami"
+        ]
+      },
+      "list": "reciters",
+      "expect": [
+        {
+          "title": "Favourites",
+          "rows": [
+            {
+              "id": "abdulbasit/18",
+              "title": "Abdul Basit Abdul Samad",
+              "detail": "Murattal",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 18,
+                "reciter": "abdulbasit"
+              }
+            },
+            {
+              "id": "abdulbasit-mujawwad/18",
+              "title": "Abdul Basit Abdul Samad",
+              "detail": "Mujawwad",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 18,
+                "reciter": "abdulbasit-mujawwad"
+              }
+            },
+            {
+              "id": "sudais/18",
+              "title": "Abdulrahman Al-Sudais",
+              "detail": "Murattal",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 18,
+                "reciter": "sudais"
+              }
+            },
+            {
+              "id": "abbad/18",
+              "title": "Fares Abbad",
+              "detail": "Murattal",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 18,
+                "reciter": "abbad"
+              }
+            },
+            {
+              "id": "islam-sobhi/18",
+              "title": "Islam Sobhi",
+              "detail": "Murattal",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 18,
+                "reciter": "islam-sobhi"
+              }
+            },
+            {
+              "id": "muaiqly/18",
+              "title": "Maher Al-Muaiqly",
+              "detail": "Mujawwad",
+              "enabled": true,
+              "current": false,
+              "plays": {
+                "surah": 18,
+                "reciter": "muaiqly"
+              }
+            }
+          ]
+        },
+        {
+          "title": "All reciters",
+          "rows": [
+            {
+              "id": "reciters:1",
+              "title": "A – Abdullah",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            },
+            {
+              "id": "reciters:2",
+              "title": "Abdulrahman – Ahmad",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            },
+            {
+              "id": "reciters:3",
+              "title": "Ali – H",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            },
+            {
+              "id": "reciters:4",
+              "title": "I – Mahmoud",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            },
+            {
+              "id": "reciters:5",
+              "title": "Mansour – R",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            },
+            {
+              "id": "reciters:6",
+              "title": "S – Z",
+              "detail": null,
+              "enabled": true,
+              "current": false,
+              "plays": null
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "a group lists its reciters by name, each carrying the surah in hand on in his voice: «أ – ب»",
       "given": {},
       "list": "reciters:1",
