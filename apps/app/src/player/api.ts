@@ -15,7 +15,7 @@ export type Connection = "offline" | "wifi" | "cellular";
 /** A reciter's download, which is kept outside the 2 GB of recently played surahs. */
 export type Download =
   | { kind: "none" }
-  /** Asked on mobile data to wait for Wi-Fi. */
+  /** For Wi-Fi only, while there is none. */
   | { kind: "waiting" }
   | { kind: "downloading"; bytes: number }
   /** Every surah is on the phone. */
