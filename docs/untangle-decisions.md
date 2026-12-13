@@ -1298,7 +1298,9 @@ was left alone. The player contract (`api.ts`, the native module,
 - Kept, the system's: the screens checking `playable` before sending play or
   toggle, so a tap that can't play says why (the rules do nothing then); a
   link to the open surah without an ayah leaving the player alone (the ayat
-  page writes that address itself); TalkBack's exception to `chosen()` on the
+  page writes that address itself), in the voice in hand: since the review of
+  13 December, a link carries its reciter in the one `open` event, and one in
+  another voice opens there paused; TalkBack's exception to `chosen()` on the
   lit ayah; the web's `ownPause`, refused `play()` and `timeupdate` before
   metadata; Android's `held` and the idle Load; the late link and the page
   Android brings back; the release's check that an ayah's page renders as its

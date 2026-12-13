@@ -29,7 +29,7 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 - The whole ayah being recited is lit and sits still in the middle. Only an ayah taller than the page scrolls slowly while it is recited (19 of Al-Baqarah's 286).
 - Tap an ayah to play from its first word. Tap the lit one to hear it again.
 - Scroll anywhere. Four seconds after you stop, it returns to the ayah being recited: a glide when close, a fade when far.
-- The ring stays in the same place as on the listen page. Arabic only, in DigitalKhatt's New Madina font, which also sets the surah names on the dial. Text size follows the phone's setting.
+- The ring stays in the same place as on the listen page. Arabic only, in DigitalKhatt's New Madina font, which also sets the surah names on the dial. Text size follows the phone's setting, up to the size at which the Quran's widest word fills the column (65 pt on a 390 pt iPhone), so no word is cut off.
 - Lines are justified like a printed mushaf: the gaps between words widen a little first, then letters stretch to fill the line, as DigitalKhatt does. An ayah's last line is centred.
 - The basmala sits above every surah except At-Tawbah, unnumbered (in Al-Fatiha it is ayah 1), and lights up while it's recited.
 
@@ -52,7 +52,7 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 ### Offline
 
 - Phones keep the surahs you play as they stream, up to 2 GB, dropping the least recently played first. Yesterday's listening works in a tunnel.
-- Downloads, in the **⋯** sheet, fetches a whole reciter ahead of time and keeps it, outside the 2 GB. On mobile data it asks first: now, or on Wi-Fi. It lists each reciter's size and can remove it.
+- Downloads, in the **⋯** sheet, fetches a whole reciter ahead of time and keeps it, outside the 2 GB. On mobile data it asks first: now, or on Wi-Fi. Started on Wi-Fi or with no connection, it waits for Wi-Fi, so it never uses mobile data unasked. It lists each reciter's size and can remove it.
 - With no connection, surahs that aren't on the phone are dimmed on the dial, and tapping one says it needs a connection.
 
 ### Look
@@ -64,7 +64,7 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 
 ### Car
 
-- CarPlay and Android Auto with three tabs: Recent (once something has played), Surahs and Reciters, with your favourite reciters at the top of Reciters. Surahs and reciters come in groups of up to ten, because some cars show only 12 rows while driving.
+- CarPlay and Android Auto with three tabs: Recent (once something has played), Surahs and Reciters, with your favourite reciters at the top of Reciters. Surahs and reciters come in groups of up to ten, because some cars show only 12 rows while driving; only as many favourites show at the top as leave room for every group, and the rest are in their groups.
 - Next and previous move by surah everywhere: the wheel, the car's screen and the lock screen. Two extra buttons on the car's screen step back and forward by ayah.
 - CarPlay doesn't allow ayah text, so the title on Now Playing carries the ayah number.
 - Voice requests in English and Arabic.
@@ -78,7 +78,7 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 
 ### Accounts and data
 
-- No accounts. Favourites and places stay on the device.
+- No accounts. Favourites and places stay on the device. On Android, only Android Auto, the system and apps Android trusts browse Bisawt's lists; another media app can show and control what plays, but sees no list.
 - Nothing is collected. Crash reports come only from the stores' own consoles.
 - About, Support, Privacy and Terms pages like Shawared's, with easybooksdev@gmail.com as the contact.
 - Free, with no ads, donations or paid tier.
@@ -124,7 +124,7 @@ Plain Swift and Kotlin of our own that own playback, the queue, ayah timings, pl
 
 ### Ayat text
 
-Drawn with React Native Skia, the way the Bayaan app already draws DigitalKhatt. DigitalKhatt's justification build of New Madina holds ready-made stretched letters, and their justification rules pick which letters to stretch in each line. We break each ayah into lines for the screen width and text size, justify each line (under 1 ms a line, timed in the app on the iOS Simulator, the Android emulator and desktop Chromium), starting around the lit ayah, and keep the results. Each ayah carries a label for screen readers. On the web, the ayat show as plain text in the same font as soon as their surah's text has loaded, set in the lines the drawing will have, from their words' widths kept with the text; Skia's 3 MB WebAssembly build loads only where the ayat show and then draws the justified lines with the same code, in the plain text's place within one frame, so only the spacing inside the lines changes. An ayah too tall for one canvas at a large text size is drawn across several.
+Drawn with React Native Skia, the way the Bayaan app already draws DigitalKhatt. DigitalKhatt's justification build of New Madina holds ready-made stretched letters, and their justification rules pick which letters to stretch in each line. We break each ayah into lines for the screen width and text size, justify each line (under 1 ms a line, timed in the app on the iOS Simulator, the Android emulator and desktop Chromium), starting around the lit ayah, and keep the results. Each ayah carries a label for screen readers. On the web, the ayat show as plain text in the same font as soon as their surah's text has loaded, set in the lines the drawing will have, from their words' widths kept with the text; Skia's 3 MB WebAssembly build loads only where the ayat show and then draws the justified lines with the same code, in the plain text's place within one frame, so only the spacing inside the lines changes. An ayah too tall for one canvas at a large text size is drawn across several. Each block's drawing reaches 0.28 em past the column on either side and 0.4 em above and below, so a letter or mark reaching past its line is drawn whole.
 
 ### Web player
 
@@ -284,7 +284,7 @@ Links on iOS open the link's surah on the Simulator: from a cold start, on the f
 
 Then the car's reciters came in groups, and its Arabic was checked:
 
-- **Reciters in groups**, as the surahs are: your favourites first, then all the reciters in as few groups of up to ten as fit, named by the first letters of their first and last reciters, or by their first words where one letter has more than ten. Today that is six groups in each language, «أ – ب» to «مشاري – ي» and "A – Abdullah" to "S – Z", so six favourites and the six groups fill the twelve rows some cars show while driving.
+- **Reciters in groups**, as the surahs are: your favourites first, then all the reciters in as few groups of up to ten as fit, named by the first letters of their first and last reciters, or by their first words where one letter has more than ten. Today that is six groups in each language, «أ – ب» to «مشاري – ي» and "A – Abdullah" to "S – Z", so six favourites and the six groups fill the twelve rows some cars show while driving. With more favourites, the first six by name show at the top, and every favourite is also in its group.
 - **A group open when the language changes**: CarPlay opens it again under its new title. Android Auto can't give an open list a new title, so there the group stays in its language until you leave it.
 - **Arabic**: four surah names now write their hamza as the mushaf's headings do («إبراهيم», «الإنسان», «الانفطار», «الانشقاق»), with their pictures drawn again, and a reciter whose name starts with «أبو» is «أبي» after «بصوت» or «تنزيل» and «أبا» after «نزّل».
 
