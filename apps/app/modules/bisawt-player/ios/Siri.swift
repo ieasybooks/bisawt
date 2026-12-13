@@ -18,9 +18,9 @@ public enum Siri {
   }
 
   /// What `text` asks to play (Core/Search.swift's asked); nil if it names nothing. `via` names the intent in the log,
-  /// to tell which of the two Siri used.
+  /// to tell which of the two Siri used; what the listener said is private, which the phone's logs leave out.
   public static func item(for text: String, via intent: String) async -> Item? {
-    log.info("Siri, by \(intent, privacy: .public): \(text, privacy: .public)")
+    log.info("Siri, by \(intent, privacy: .public): \(text, privacy: .private)")
     return await MainActor.run {
       let player = Player.shared
       let inHand = Recitation(surah: player.state.surah, reciter: player.state.reciter)
