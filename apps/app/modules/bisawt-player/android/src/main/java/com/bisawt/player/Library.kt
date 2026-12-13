@@ -23,6 +23,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.bisawt.player.core.Browsing
+import com.bisawt.player.core.CONTROLS
 import com.bisawt.player.core.CarLists
 import com.bisawt.player.core.CarRow
 import com.bisawt.player.core.CarSection
@@ -74,22 +75,25 @@ internal class Library(context: Context, private val playback: Playback) : Media
     get() = playback.language.english
 
   /**
-   * Every app that connects plays, pauses and steps through what plays, and browses as much as core/Browsing.kt says.
-   * The ayah buttons go to every app, as next and previous do: Android Auto presses them through the platform's
-   * session, where before Android 9 Media3 can't tell which app it is. Its lists, and any app's, come through
-   * connections whose package Android has checked.
+   * Every app that connects works the controls of what plays, and the ayah buttons, which move through it as next and
+   * previous do, and does as much more as core/Browsing.kt says. The lists come through connections whose package
+   * Android has checked; a choice of what plays may also come through the platform's session, which before Android 13
+   * takes the package an app gives.
    */
   override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): ConnectionResult {
     val car = session.isAutoCompanionController(controller) || session.isAutomotiveController(controller)
-    val commands =
+    val (commands, player) =
       when (browsing(controller.isTrusted, session.isMediaNotificationController(controller), car)) {
-        Browsing.Everything -> ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
-        // The root only names the app (onGetLibraryRoot); Media3 refuses a list, an item or a search without its command.
-        Browsing.Root -> ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(SessionCommand.COMMAND_CODE_LIBRARY_GET_LIBRARY_ROOT).build()
+        Browsing.Everything -> ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS to ConnectionResult.DEFAULT_PLAYER_COMMANDS
+        // The root only names the app (onGetLibraryRoot). Media3 refuses a list, an item or a search without its
+        // command, and a media ID or a spoken request (onSetMediaItems) without the player's to set what plays.
+        Browsing.Root ->
+          ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(SessionCommand.COMMAND_CODE_LIBRARY_GET_LIBRARY_ROOT).build() to
+            Player.Commands.Builder().addAll(*CONTROLS.toIntArray()).build()
       }
     return ConnectionResult.AcceptedResultBuilder(session, controller)
       .setAvailableSessionCommands(commands.buildUpon().add(STEP_BACK).add(STEP_ON).build())
-      .setAvailablePlayerCommands(ConnectionResult.DEFAULT_PLAYER_COMMANDS)
+      .setAvailablePlayerCommands(player)
       .build()
   }
 
