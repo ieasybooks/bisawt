@@ -2,7 +2,9 @@
 // sky's horizon, as in the mocks. Drag its grip down, tap the page, press
 // Escape or the back button, or scrub with two fingers in VoiceOver, to put it
 // away. A screen reader's focus moves into it as it opens, onto its name; the
-// page that opens it hides what is behind it.
+// page that opens it hides what is behind it. It rises no higher than a tall
+// sheet's top, and what doesn't fit under its grip scrolls, as in a short
+// landscape window.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
@@ -10,6 +12,7 @@ import {
   PanResponder,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -122,28 +125,38 @@ export function Sheet({
           {...(web ? { "aria-hidden": true, tabIndex: -1 } : {})}
         />
       </Animated.View>
-      <Animated.View
-        ref={web ? start : undefined}
-        onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
-        {...(web ? { role: "dialog", "aria-label": label, tabIndex: -1 } : {})}
-        style={[
-          styles.sheet,
-          { backgroundColor: palette.sheet, paddingBottom: tall ? 0 : Math.max(insets.bottom, 16) + 20, transform: [{ translateY }] },
-          tall && { top: insets.top + 10 },
-          web && NO_OUTLINE,
-        ]}
-      >
-        <Grain />
-        <View
-          ref={web ? undefined : start}
-          {...pan.panHandlers}
-          style={styles.grip}
-          {...(web ? {} : { accessible: true, accessibilityRole: "header", accessibilityLabel: label })}
+      <View style={[StyleSheet.absoluteFill, { top: insets.top + 10 }]} pointerEvents="box-none">
+        <Animated.View
+          ref={web ? start : undefined}
+          onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
+          {...(web ? { role: "dialog", "aria-label": label, tabIndex: -1 } : {})}
+          style={[styles.sheet, { backgroundColor: palette.sheet, transform: [{ translateY }] }, tall && styles.tall, web && NO_OUTLINE]}
         >
-          <View style={[styles.handle, { backgroundColor: palette.ink }]} />
-        </View>
-        {children}
-      </Animated.View>
+          <Grain />
+          <View
+            ref={web ? undefined : start}
+            {...pan.panHandlers}
+            style={styles.grip}
+            {...(web ? {} : { accessible: true, accessibilityRole: "header", accessibilityLabel: label })}
+          >
+            <View style={[styles.handle, { backgroundColor: palette.ink }]} />
+          </View>
+          {/* A tall sheet's list scrolls itself. */}
+          {tall ? (
+            children
+          ) : (
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 20 }]}
+              showsVerticalScrollIndicator={false}
+              // Still where it fits, as iOS would bounce it.
+              alwaysBounceVertical={false}
+            >
+              {children}
+            </ScrollView>
+          )}
+        </Animated.View>
+      </View>
     </View>
   );
 }
@@ -160,11 +173,16 @@ const styles = StyleSheet.create({
     // On a wide screen the sheet keeps a phone's width, in the middle.
     maxWidth: 560,
     marginHorizontal: "auto",
+    maxHeight: "100%",
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: GUTTER,
     overflow: "hidden",
   },
+  tall: { top: 0 },
+  /** Across the sheet's whole width, its contents within the margin, as a list's. */
+  scroll: { flexGrow: 0, marginHorizontal: -GUTTER },
+  content: { paddingHorizontal: GUTTER },
   grip: { paddingTop: 8, paddingBottom: 8, alignItems: "center" },
   handle: { width: 36, height: 5, borderRadius: 3, opacity: 0.2 },
 });
