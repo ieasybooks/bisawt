@@ -55,13 +55,12 @@ export function useAddress({
     if (restored) return;
     const target = playedAt(path, reciters, state.reciter);
     if (!target) return router.replace(paths.listen(lang));
-    const { surah } = target;
+    const { surah, ayah } = target;
     waiting.current = target.reciter === address.reciter ? null : { reciter: address.reciter, instead: state.reciter };
     if (target.reciter !== state.reciter || surah !== state.surah) opening.current = target;
     if (target.reciter !== state.reciter) send({ type: "switchReciter", reciter: target.reciter });
     // The rules open a link paused, on the phones as in a browser, which won't play a page nobody has touched.
-    const ayah = Number(address.ayah);
-    send({ type: "open", surah, ayah: Number.isInteger(ayah) ? ayah : null });
+    send({ type: "open", surah, ayah });
     if (address.ayah !== undefined) {
       settled.current = keyOf(address.reciter, surahSlug(surah));
       router.replace(paths.surah(lang, address.reciter, surah));

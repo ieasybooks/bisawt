@@ -1,6 +1,6 @@
 import { SURAHS } from "@bisawt/catalog";
 import { expect, test } from "vitest";
-import { isListenPath, isSurahPath, langOfCookie, langOfPath, paths, surahOfSlug, surahPathOf, surahSlug } from "./paths";
+import { isListenPath, isSurahPath, langOfCookie, langOfPath, paths, playedAt, surahOfSlug, surahPathOf, surahSlug } from "./paths";
 
 test("every surah has its own slug, which leads back to it", () => {
   const slugs = SURAHS.map((_, i) => surahSlug(i + 1));
@@ -46,4 +46,12 @@ test("a surah's address gives back its parts", () => {
   expect(surahPathOf(paths.surah("ar", "alafasy", 18, 10))).toEqual({ reciter: "alafasy", slug: "al-kahf", ayah: "10" });
   expect(surahPathOf(paths.surah("en", "muaiqly", 3))).toEqual({ reciter: "muaiqly", slug: "ali-imran", ayah: undefined });
   expect([paths.about("en"), "/fr/alafasy/al-kahf", "/en/alafasy/al-kahf/10/more"].map(surahPathOf)).toEqual([null, null, null]);
+});
+
+test("a link sends the player to its ayah only if its surah has it", () => {
+  const ayahOf = (ayah: string) => playedAt(`/en/alafasy/al-kahf/${ayah}`, [{ id: "alafasy" }], "muaiqly")?.ayah;
+  expect(["1", "10", "110"].map(ayahOf)).toEqual([1, 10, 110]);
+  // Past Al-Kahf's 110 ayat, and past what the phones' players can hold, which Android's took for ayah 10.
+  expect(["111", "0", "-3", "2.5", "4294967306", "100000000000000000000"].map(ayahOf)).toEqual([null, null, null, null, null, null]);
+  expect(playedAt("/en/alafasy/al-kahf", [{ id: "alafasy" }], "muaiqly")).toEqual({ reciter: "alafasy", surah: 18, ayah: null });
 });

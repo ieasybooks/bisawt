@@ -56,17 +56,24 @@ export const isSurahPath = (pathname: string) => surahPathOf(pathname) !== null;
 
 /**
  * Where a surah's address sends the player: its surah, in its reciter, or in the one `playing` while the catalog
- * doesn't list him yet (listen/address.ts). Null for an address that names no surah.
+ * doesn't list him yet (listen/address.ts), at its ayah if the surah has it. Null for an address that names no surah.
  */
 export function playedAt(
   pathname: string,
   reciters: readonly { id: string }[],
   playing: string,
-): { reciter: string; surah: number } | null {
+): { reciter: string; surah: number; ayah: number | null } | null {
   const address = surahPathOf(pathname);
   const surah = address && surahOfSlug(address.slug);
   if (!surah) return null;
-  return { reciter: reciters.some((r) => r.id === address.reciter) ? address.reciter : playing, surah };
+  // An ayah the surah doesn't have counts as none, as in the rules; checked here, as a number past any ayah's would
+  // reach the phones' players as one they can't hold.
+  const ayah = Number(address.ayah);
+  return {
+    reciter: reciters.some((r) => r.id === address.reciter) ? address.reciter : playing,
+    surah,
+    ayah: Number.isInteger(ayah) && ayah >= 1 && ayah <= SURAHS[surah - 1]!.ayat ? ayah : null,
+  };
 }
 
 /** Whether an address is the listen page's, /<lang>, in either language. */
