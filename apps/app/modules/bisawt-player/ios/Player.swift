@@ -43,7 +43,7 @@ final class Player: NSObject {
   private var pendingStart: Int?
   /// Seeks still under way, before which the playhead reads where it was.
   private var seeking = 0
-  /// An interruption paused playback, which resumes if iOS says so when it ends.
+  /// An interruption paused playback, which resumes if iOS says so when it ends, unless the listener chose since (apply).
   private var resumeAfterInterruption = false
   private var itemStatus: NSKeyValueObservation?
   private var timeControlStatus: NSKeyValueObservation?
@@ -113,6 +113,13 @@ final class Player: NSObject {
   }
 
   private func apply(_ event: Event) {
+    switch event {
+    case .position, .ended, .interrupted, .refreshed, .setSleep:
+      break
+    default:
+      // The listener's own choice, as to play, pause or open another surah, stands over a call's end that would resume.
+      resumeAfterInterruption = false
+    }
     let next = rules.step(state, event)
     let changed = next.state != state
     state = next.state
