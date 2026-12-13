@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { betterShift, findPauses, offsetToPause, pauseDepth, verdict, type Pause } from "./pauses.ts";
+import { betterShift, findPauses, inaudible, offsetToPause, pauseDepth, verdict, type Pause } from "./pauses.ts";
 
 /** Levels every 10 ms: each span is [milliseconds, dB]. */
 const levels = (...spans: [number, number][]) => Float32Array.from(spans.flatMap(([ms, db]) => Array<number>(ms / 10).fill(db)));
@@ -117,5 +117,20 @@ describe("betterShift", () => {
         ANYWHERE,
       ),
     ).toBeNull();
+  });
+});
+
+describe("inaudible", () => {
+  it("turns away a silent file, whose starts would all pass as joined", () => {
+    // 25 s of digital silence, as envelope.ts measures it.
+    expect(inaudible(levels([25_000, -100]))).toBe("no recitation to hear: its speech is at -100 dB, under -45 dB");
+    expect(inaudible(new Float32Array())).toMatch(/^no recitation to hear/);
+  });
+
+  it("hears the quietest reciter in the catalog, and a recitation that is mostly pauses", () => {
+    expect(inaudible(levels([60_000, -32.5]))).toBeNull();
+    // Speech for 10% of the file is enough for its 95th percentile.
+    expect(inaudible(levels([9000, -100], [1000, SPEECH]))).toBeNull();
+    expect(inaudible(levels([9600, -100], [400, SPEECH]))).toMatch(/^no recitation to hear/);
   });
 });

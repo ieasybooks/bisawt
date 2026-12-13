@@ -22,7 +22,7 @@ import { constantKbps, fileProblems, scanMp3 } from "./mp3.ts";
 import { mp3quranRecording } from "./mp3quranSource.ts";
 import { CATALOG_FILE, pauseCheckFile, REPORTS, surahNumber } from "./paths.ts";
 import { CONTROL_SHIFT_MS, pauseCheckProblems, startsIn, surahShift, tally, type Shift, type Start } from "./pauseCheck.ts";
-import { findPauses, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict } from "./pauses.ts";
+import { findPauses, inaudible, JOINED_MS, NEAR_MS, offsetToPause, pauseDepth, verdict } from "./pauses.ts";
 import { quaRecording } from "./quaSource.ts";
 import { loadReciters, originOf, type ReciterSource } from "./reciters.ts";
 import type { Recording } from "./recording.ts";
@@ -61,6 +61,8 @@ async function measure(recording: Recording, surah: number): Promise<Measured> {
   const problems = [...copying, ...fileProblems(scan)];
   const heard = await levels(path, sha256);
   if (heard.errors) problems.push(`ffmpeg: ${heard.errors.split("\n")[0]}`);
+  const silent = inaudible(heard.levels);
+  if (silent) problems.push(silent);
   return {
     surah,
     path,

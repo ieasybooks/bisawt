@@ -12,12 +12,13 @@
 // in three places that every other copy has. And neither file may have voice
 // beyond the stretch the two share: a copy that ends before the last ayah does
 // lacks it, and one with an outro or a dua after it would keep that ayah lit
-// all through.
+// all through. Nor may either have voice the other lacks within it, second by
+// second: a copy muted or blanked in places.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { seconds } from "./format.ts";
+import { clock, seconds } from "./format.ts";
 import { CACHE } from "./paths.ts";
 
 const RATE = 8000;
@@ -47,6 +48,20 @@ const SAME = { ncc: 0.5, residualMs: 15, driftPpm: 20 };
  * files, where those are 36 dB below his speech or more).
  */
 const ENDS = { quietDb: 20, edgeMs: 50 };
+
+/**
+ * Within the stretch the two share, each `windowMs` where one file has voice
+ * (as beyond the ends) must have it in the other: a copy muted or blanked in
+ * places lacks those ayat, and the places compare matches at, from a minute in
+ * and ten minutes apart, can miss it. The other lacks it where its loudest 50
+ * ms there, give or take ENDS.edgeMs, stays `lackDb` below its speech, 10 dB
+ * under what counts as voice, so a soft passage just above the line in one
+ * file and just below it in the other isn't taken for one missing. On 13
+ * December 2026, in six of Abdul Basit's archive.org copies and five
+ * re-encodes, where one file had voice the other was 19.5 dB below its speech
+ * at most; a copy muted for seconds is 45 dB below.
+ */
+const INSIDE = { lackDb: 30, windowMs: 1000 };
 
 /** Where the copy sits against the original at one place: copy time = original time + offset, in ms. */
 type Check = { at: number; offset: number; ncc: number };
@@ -94,10 +109,12 @@ export function mapping(checks: Check[], seconds: number): Mapping & { problems:
   return { ...line, problems };
 }
 
-/** Voice in either file beyond the stretch the two share on `line` (compare's): what the copy lacks of the original,
- *  or adds to it, at either end. Each file is decoded whole, as compare does. */
+/** Voice in either file that the other lacks, on `line` (compare's): beyond the stretch the two share, what the copy
+ *  lacks of the original, or adds to it, at either end; and within it, second by second (INSIDE). Each file is decoded
+ *  whole, as compare does. */
 export async function unshared(originalFile: string, copyFile: string, line: Mapping): Promise<string[]> {
   const [original, copy] = (await Promise.all([decode(originalFile), decode(copyFile)])).map(envelope) as [Float32Array, Float32Array];
+  const [o, c] = [heard(original), heard(copy)];
   const scale = 1 + line.drift / 1e6;
   const [originalMs, copyMs] = [original.length * 10, copy.length * 10];
   // The original's times that fall before the copy's start and after its end, and the copy's the other way round.
@@ -109,19 +126,43 @@ export async function unshared(originalFile: string, copyFile: string, line: Map
     ["last", copyEnds, originalMs],
   ] as const;
   for (const [end, from, to] of lacks)
-    if (voiced(original, from, to)) problems.push(`the copy lacks the original's voice: its ${end} ${seconds(to - from)}`);
+    if (o.voiced(from, to)) problems.push(`the copy lacks the original's voice: its ${end} ${seconds(to - from)}`);
   const adds = [
     ["before it starts", 0, originalStarts],
     ["after it ends", originalEnds, copyMs],
   ] as const;
   for (const [where, from, to] of adds)
-    if (voiced(copy, from, to)) problems.push(`the copy adds voice the original lacks: ${seconds(to - from)} ${where}`);
+    if (c.voiced(from, to)) problems.push(`the copy adds voice the original lacks: ${seconds(to - from)} ${where}`);
+  // Within the shared stretch, on the original's clock.
+  const toCopy = (ms: number) => ms * scale + line.offset;
+  const lacking: [number, number][] = [];
+  const adding: [number, number][] = [];
+  const [from, to] = [Math.max(0, copyStarts), Math.min(originalMs, copyEnds)];
+  for (let at = from; at < to; at += INSIDE.windowMs) {
+    const end = Math.min(to, at + INSIDE.windowMs);
+    const [copyAt, copyEnd] = [toCopy(at), toCopy(end)];
+    if (o.voiced(at, end) && c.silent(copyAt - ENDS.edgeMs, copyEnd + ENDS.edgeMs)) lacking.push([at, end]);
+    if (c.voiced(copyAt, copyEnd) && o.silent(at - ENDS.edgeMs, end + ENDS.edgeMs)) adding.push([at, end]);
+  }
+  for (const [start, end] of joined(lacking)) problems.push(`the copy lacks the original's voice from ${clock(start)} to ${clock(end)}`);
+  for (const [start, end] of joined(adding)) problems.push(`the copy adds voice the original lacks from ${clock(start)} to ${clock(end)}`);
   return problems;
+}
+
+/** Stretches that follow on from one another, as one. */
+function joined(stretches: [number, number][]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const [start, end] of stretches) {
+    const last = out.at(-1);
+    if (last && last[1] === start) last[1] = end;
+    else out.push([start, end]);
+  }
+  return out;
 }
 
 /** Whether a copy is the original's recording, by compare and unshared, and the line it maps on. Both decode the two
  *  files whole, minutes for a long surah, so each verdict is kept in ~/.cache/bisawt/matches by the two checksums and
- *  the marks it was judged by: a new mark for the ends leaves the lines measured before. The measuring itself (RATE,
+ *  the marks it was judged by: a new mark for the voice leaves the lines measured before. The measuring itself (RATE,
  *  SEARCH_S and the rest) isn't in the key: a change to it needs one. */
 export async function sameRecording(
   original: string,
@@ -131,8 +172,8 @@ export async function sameRecording(
 ): Promise<Mapping & { problems: string[] }> {
   const marks = (of: object) => createHash("sha256").update(JSON.stringify(of)).digest("hex").slice(0, 8);
   const line = await kept(`${originalSha256}.${copySha256}.${marks(SAME)}.json`, () => compare(original, copy));
-  const ends = await kept(`${originalSha256}.${copySha256}.ends.${marks(ENDS)}.json`, () => unshared(original, copy, line));
-  return { ...line, problems: [...line.problems, ...ends] };
+  const voice = await kept(`${originalSha256}.${copySha256}.voice.${marks({ ENDS, INSIDE })}.json`, () => unshared(original, copy, line));
+  return { ...line, problems: [...line.problems, ...voice] };
 }
 
 async function kept<T>(name: string, make: () => Promise<T>): Promise<T> {
@@ -146,17 +187,35 @@ async function kept<T>(name: string, make: () => Promise<T>): Promise<T> {
 
 /** Whether the loudest 50 ms of `envelope` (a level every 10 ms) between two times (ms) is within ENDS.quietDb of the
  *  file's speech, its 95th percentile, where they are more than ENDS.edgeMs apart. */
-export function voiced(envelope: Float32Array, from: number, to: number): boolean {
-  const [first, last] = [Math.max(0, Math.floor(from / 10)), Math.min(envelope.length, Math.ceil(to / 10))];
-  if ((last - first) * 10 <= ENDS.edgeMs) return false;
+export const voiced = (envelope: Float32Array, from: number, to: number) => heard(envelope).voiced(from, to);
+
+/** A file's loudness (`envelope`), as voice and silence: between two times (ms), whether its loudest 50 ms is voice
+ *  (voiced) or stays INSIDE.lackDb below its speech (silent). */
+function heard(envelope: Float32Array) {
   const speech = Float64Array.from(envelope).sort()[Math.floor(0.95 * (envelope.length - 1))]!;
-  for (let i = first; i < last; i++) {
-    let power = 0;
-    const n = Math.min(last, i + 5) - i;
-    for (let j = i; j < i + n; j++) power += 10 ** (envelope[j]! / 10);
-    if (10 * Math.log10(power / n) > speech - ENDS.quietDb) return true;
-  }
-  return false;
+  const power = Float64Array.from(envelope, (db) => 10 ** (db / 10));
+  const frames = (from: number, to: number): [number, number] => [
+    Math.max(0, Math.floor(from / 10)),
+    Math.min(envelope.length, Math.ceil(to / 10)),
+  ];
+  /** The loudest 50 ms between two frames, in dB; -Infinity where there is nothing. */
+  const loudest = (first: number, last: number) => {
+    let most = -Infinity;
+    for (let i = first; i < last; i++) {
+      let sum = 0;
+      const n = Math.min(last, i + 5) - i;
+      for (let j = i; j < i + n; j++) sum += power[j]!;
+      most = Math.max(most, 10 * Math.log10(sum / n));
+    }
+    return most;
+  };
+  return {
+    voiced(from: number, to: number) {
+      const [first, last] = frames(from, to);
+      return (last - first) * 10 > ENDS.edgeMs && loudest(first, last) > speech - ENDS.quietDb;
+    },
+    silent: (from: number, to: number) => loudest(...frames(from, to)) < speech - INSIDE.lackDb,
+  };
 }
 
 /** How much of a later pass is looked for in an earlier one: its loudest stretch this long, or all of it, if half a

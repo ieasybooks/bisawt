@@ -10,10 +10,12 @@ afterAll(() => rmSync(dir, { recursive: true }));
 // ffmpeg encodes and decodes every file here, which takes seconds on a busy machine.
 vi.setConfig({ testTimeout: 60_000 });
 
-/** 40 s of noise in bursts, as speech comes in phrases, the same for the same seed; `delay` seconds of silence before it. */
-function recording(name: string, { seed = 1, delay = 0, kbps = 128 } = {}): string {
+/** 40 s of noise in bursts, as speech comes in phrases, the same for the same seed; `delay` seconds of silence before it,
+ *  and silent from `muted[0]` to `muted[1]` seconds in. */
+function recording(name: string, { seed = 1, delay = 0, kbps = 128, muted = [0, 0] } = {}): string {
   const file = join(dir, name);
-  const filter = `anoisesrc=d=40:c=pink:r=44100:a=0.5:s=${seed},volume='if(lt(mod(t*${seed + 1.3},2.1),1.4),1,0.02)':eval=frame,adelay=${delay * 1000}:all=1`;
+  const mute = muted[1] ? `,volume=0:enable='between(t,${muted[0]},${muted[1]})'` : "";
+  const filter = `anoisesrc=d=40:c=pink:r=44100:a=0.5:s=${seed},volume='if(lt(mod(t*${seed + 1.3},2.1),1.4),1,0.02)':eval=frame${mute},adelay=${delay * 1000}:all=1`;
   const out = spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", filter, "-c:a", "libmp3lame", "-b:a", `${kbps}k`, file]);
   if (out.status) throw new Error(out.stderr.toString());
   return file;
@@ -130,6 +132,29 @@ describe("compare, at the ends", () => {
     expect(await problems(edit("full.mp3"), edit("short.mp3", { cut: 0.8 }))).toEqual([
       expect.stringMatching(/^the copy lacks the original's voice: its last 0\.\d s/),
     ]);
+  });
+});
+
+describe("compare, within the stretch the two share", () => {
+  // The places compare matches at begin 10 s into a 40 s file, a minute into a longer one, and are ten minutes apart.
+  it("turns away a copy muted for seconds, though it matches at every place, from its first second on", async () => {
+    const [original, copy] = [recording("unmuted.mp3"), recording("muted.mp3", { muted: [1, 8] })];
+    const match = await compare(original, copy);
+    expect(match.problems).toEqual([]);
+    expect(await unshared(original, copy, match)).toEqual(["the copy lacks the original's voice from 0:02.0 to 0:08.0"]);
+  });
+
+  it("turns away a copy with voice where the original is silent, past the last place", async () => {
+    // Muted from 32 to 36 s: the seconds at either end hold some of its voice, give or take 50 ms.
+    const [original, copy] = [recording("muted-late.mp3", { muted: [32, 36] }), recording("unmuted-2.mp3", { kbps: 64 })];
+    const match = await compare(original, copy);
+    expect(match.problems).toEqual([]);
+    expect(await unshared(original, copy, match)).toEqual(["the copy adds voice the original lacks from 0:33.0 to 0:35.0"]);
+  });
+
+  it("passes the same recording in another encoding, on its line", async () => {
+    const [original, copy] = [recording("same.mp3"), recording("same-later.mp3", { delay: 0.3, kbps: 64 })];
+    expect(await unshared(original, copy, await compare(original, copy))).toEqual([]);
   });
 });
 

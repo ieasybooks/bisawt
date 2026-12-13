@@ -25,6 +25,17 @@ export type Pause = [number, number];
 
 const speech = (levels: Float32Array) => percentile(levels, 0.95);
 
+/** A recitation's speech reaches at least this, in dB below full scale. Over the catalog's 6,270 files on 13 December
+ *  2026 it was -14 dB in the middle and -32.5 dB at the quietest (Idrees Abkar's Ya-Sin); digital silence is -100 dB
+ *  (envelope.ts). Its starts would pass the pause check as joined, so the file is turned away here. */
+const AUDIBLE_DB = -45;
+
+/** Why a file holds no recitation to hear: its speech, by its levels, is silence or near it. Null if it holds some. */
+export function inaudible(levels: Float32Array): string | null {
+  const db = levels.length ? speech(levels) : -Infinity;
+  return db < AUDIBLE_DB ? `no recitation to hear: its speech is at ${Math.round(db)} dB, under ${AUDIBLE_DB} dB` : null;
+}
+
 function percentile(values: ArrayLike<number>, p: number): number {
   const sorted = Float64Array.from(values).sort();
   return sorted[Math.floor(p * (sorted.length - 1))]!;
