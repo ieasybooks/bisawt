@@ -155,15 +155,36 @@ test("a missing file is a 404 that isn't cached, and the Worker's own files aren
   }
 });
 
-test("the sitemap lists every page, which answers without a redirect; robots.txt names it, and the surahs' pictures are there", async ({
+test("the sitemap lists every page once, each a page the Worker serves as it is, and a sample answers; robots.txt names it, and the surahs' pictures are there", async ({
   request,
 }) => {
   const sitemap = await request.get("/sitemap.xml");
   expect(header(sitemap, "cache-control")).toBe(REVALIDATE);
   const paths = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]!).pathname);
   expect(paths).toHaveLength(2 * (1 + 4 + reciters * 114));
-  for (const path of [...paths.slice(0, 12), ...paths.slice(-2)])
-    expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
+  expect(new Set(paths).size).toBe(paths.length);
+  // Every address, read as the Worker reads it (pageAt), is a page in its own right: not a redirect, a reciter the
+  // site doesn't list, an ayah's address, the app page or nothing. Run by Bun, as the live check is above.
+  const read = `import { pageAt } from "./apps/app/src/pages.ts";
+    const { paths, reciters } = JSON.parse(await Bun.stdin.text());
+    const own = (page) => page && "kind" in page && page.kind !== "app" && (page.kind !== "surah" || page.ayah === null);
+    console.log(JSON.stringify(paths.filter((path) => !own(pageAt(path, reciters)))));`;
+  const strays = execFileSync("bun", ["--no-env-file", "--eval", read], {
+    cwd: join(import.meta.dirname, ".."),
+    input: JSON.stringify({ paths, reciters: site.reciters }),
+    encoding: "utf8",
+    timeout: 30_000,
+  });
+  expect(JSON.parse(strays)).toEqual([]);
+  // Over HTTP: the listen and text pages in both languages, and a surah of each reciter, in one language or the other.
+  const surahs = paths.filter((path) => path.split("/").length === 4);
+  const ids = [...new Set(surahs.map((path) => path.split("/")[2]!))];
+  const sample = [
+    ...paths.filter((path) => path.split("/").length < 4),
+    ...ids.map((id, i) => surahs.filter((path) => path.split("/")[2] === id)[(i * 41) % 228]!),
+  ];
+  expect(sample).toHaveLength(10 + reciters);
+  for (const path of sample) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
   expect(await (await request.get("/robots.txt")).text()).toContain(`Sitemap: ${SITE}/sitemap.xml`);
   const picture = await request.get("/surahs/018.png");
   expect([picture.status(), header(picture, "content-type")]).toEqual([200, "image/png"]);
