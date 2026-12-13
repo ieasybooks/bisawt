@@ -126,6 +126,11 @@ function Result({
   const { palette } = useTheme();
   const playable = useMatchPlayable(match, state.reciter);
   const name = (id: string) => reciters.find((r) => r.id === id)?.name[lang] ?? id;
+  /** The style of the recording a row picks, as the picker shows it: it tells a reciter's two recordings apart. */
+  const style = (id: string) => {
+    const reciter = reciters.find((r) => r.id === id);
+    return reciter && t(lang, reciter.style);
+  };
   const place = (surah: number) => state.places[surah];
   const from = (ayah: number | undefined) => (ayah ? t(lang, "fromAyah", { n: ayah }) : null);
   const font = { fontFamily: uiFont(lang), color: palette.ink };
@@ -139,19 +144,23 @@ function Result({
     title = name(match.reciter);
     const surah = SURAHS[state.surah - 1]![lang];
     const ayah = ayahReached(state);
-    line = ayah ? t(lang, "carriesOn", { surah, n: ayah }) : t(lang, "startsSurah", { surah });
+    line = [style(match.reciter), ayah ? t(lang, "carriesOn", { surah, n: ayah }) : t(lang, "startsSurah", { surah })]
+      .filter(Boolean)
+      .join(" · ");
     label = spoken(lang, title, line);
   } else {
     surahTitle = true;
     title = lang === "ar" ? madinaName(SURAHS[match.surah - 1]!.ar) : SURAHS[match.surah - 1]!.en;
     const voice = t(lang, "byReciter", { reciter: name(match.kind === "pair" ? match.reciter : state.reciter) });
-    const parts = match.kind === "pair" ? [voice] : [digits(match.surah, lang), voice];
+    const recording = match.kind === "pair" ? style(match.reciter) : undefined;
+    const parts = match.kind === "pair" ? [voice, recording] : [digits(match.surah, lang), voice];
     line = [...parts, from(place(match.surah))].filter(Boolean).join(" · ");
     label = spoken(
       lang,
       SURAHS[match.surah - 1]![lang],
       match.kind === "surah" && t(lang, "surahNumber", { n: match.surah }),
       voice,
+      recording,
       from(place(match.surah)),
     );
   }
