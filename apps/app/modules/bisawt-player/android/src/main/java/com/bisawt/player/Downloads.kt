@@ -246,7 +246,11 @@ internal class Downloads(
     moveOut(reciter, failed.request.id)
   }
 
-  /** The surahs that arrived of a stopped reciter's download, but `failed`, move to the 2 GB of surahs played; the rest go. */
+  /**
+   * The surahs that arrived of a stopped reciter's download, but `failed`, move to the 2 GB of surahs played if they
+   * were checked (Storage.keepDownloaded); the rest go. The move waits on the checks' own thread for any check under
+   * way, and one that fails meanwhile leaves its surah unmarked, as the stop keeps it from being fetched again.
+   */
   private fun moveOut(reciter: String, failed: String? = null) {
     val arrived = ArrayList<Download>()
     manager.downloadIndex.getDownloads().use {

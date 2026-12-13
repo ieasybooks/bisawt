@@ -130,10 +130,16 @@ internal class Storage(context: Context, changed: () -> Unit) {
    */
   private fun checked(file: String) = downloaded.getContentMetadata(file).get(CHECKED, null as String?) != null
 
-  /** Copies a downloaded surah into the surahs played, where it goes in its turn. Blocks. */
-  fun keepDownloaded(audio: SurahAudio) =
+  /**
+   * Copies a downloaded surah into the surahs played, where it goes in its turn, if it was checked: the player reads the
+   * surahs played with no check, so bytes that came down wrong never go there. Says whether it did. Blocks.
+   */
+  fun keepDownloaded(audio: SurahAudio): Boolean {
+    if (!checked(audio)) return false
     CacheWriter(CacheDataSource.Factory().setCache(streamed).setUpstreamDataSourceFactory(fromDownloads).createDataSource(), spec(audio), null, null)
       .cache()
+    return true
+  }
 
   /** Drops what streamed of a surah, which a download would otherwise copy rather than fetch. */
   fun forgetStreamed(audio: SurahAudio) = streamed.removeResource(audio.file)
