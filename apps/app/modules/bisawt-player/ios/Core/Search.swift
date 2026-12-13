@@ -56,10 +56,9 @@ private struct Ranked {
   var words: Int?
 }
 
-/// Lower case, without marks, apostrophes, tatweel or hamza, with each letter's other forms as one (ا for أ إ آ ٱ, ي
-/// for ى, ه for ة) and Latin digits.
-private func fold(_ text: String) -> String {
-  var folded = String.UnicodeScalarView()
+/// Lower case, without marks, apostrophes, tatweel or hamza.
+private func unmarked(_ text: String) -> String {
+  var kept = String.UnicodeScalarView()
   for scalar in text.decomposedStringWithCompatibilityMapping.lowercased().unicodeScalars {
     switch scalar.properties.generalCategory {
     case .nonspacingMark, .spacingMark, .enclosingMark: continue
@@ -67,16 +66,26 @@ private func fold(_ text: String) -> String {
     }
     switch scalar.value {
     case 0x640, 0x6E5, 0x6E6, 0x621, 0x27, 0x60, 0x2019, 0x2018, 0xB4, 0x2BF, 0x2BE, 0x2BC, 0x2BB: continue
-    case 0x671: folded.append("ا")
-    case 0x649, 0x6CC: folded.append("ي")
-    case 0x6A9: folded.append("ك")
-    case 0x629, 0x6D5: folded.append("ه")
-    case 0x660...0x669: folded.append(Unicode.Scalar(scalar.value - 0x660 + 0x30)!)
-    case 0x6F0...0x6F9: folded.append(Unicode.Scalar(scalar.value - 0x6F0 + 0x30)!)
-    default: folded.append(scalar)
+    default: kept.append(scalar)
     }
   }
-  return String(folded)
+  return String(kept)
+}
+
+/// Unmarked, with each letter's other forms as one (ا for أ إ آ ٱ, ي for ى, ه for ة) and Latin digits.
+private func fold(_ text: String) -> String {
+  string(
+    unmarked(text).unicodeScalars.map { scalar in
+      switch scalar.value {
+      case 0x671: "ا"
+      case 0x649, 0x6CC: "ي"
+      case 0x6A9: "ك"
+      case 0x629, 0x6D5: "ه"
+      case 0x660...0x669: Unicode.Scalar(scalar.value - 0x660 + 0x30)!
+      case 0x6F0...0x6F9: Unicode.Scalar(scalar.value - 0x6F0 + 0x30)!
+      default: scalar
+      }
+    })
 }
 
 /// \p{L}, as the TypeScript's expressions mean it.
@@ -371,6 +380,12 @@ private struct Spoken {
   var reciter: String?
 }
 
+/// A request's own words, which name nothing: those naming the app it is made in («على بصوت», «في تطبيق بصوت», "on
+/// Bisawt", "in the Bisawt app"), «على» among them wherever it is («سورة الكهف على الهاتف»). They are left out before
+/// the request is folded, which would make «على» «علي», a word of several reciters' names, and so can't join a name's
+/// words either: "Nuh on" is Nun.
+private let asking: Set<String> = ["على", "في", "تطبيق", "on", "in", "the", "app", "bisawt"]
+
 /// What a request said to Siri or the car's assistant names, as it passes it on: "Play Surah Al-Kahf by Mishary
 /// Alafasy on Bisawt", «شغّل سورة الكهف بصوت مشاري العفاسي», "Alafasy reciting Yaseen". Its words are found as the
 /// search finds them, but whole, as speech has no half-said word, and a surah only by its whole name or its number: the
@@ -381,7 +396,8 @@ private struct Spoken {
 /// first, a surah before a reciter, each where the request says it first, of reciters named alike the first in the
 /// catalog. A style word keeps that style's recording, as in the search.
 private func spoken(_ request: String, in names: Names) -> Spoken {
-  let (all, styles) = styled(words(request), names)
+  let kept = unmarked(request).unicodeScalars.split { !isLetter($0) && !isNumber($0) }.map { string($0) }.filter { !asking.contains($0) }
+  let (all, styles) = styled(words(kept.joined(separator: " ")), names)
   struct Named {
     let match: Match
     let run: ClosedRange<Int>

@@ -10,6 +10,29 @@
       "plays": { "surah": 18, "reciter": "alafasy" }
     },
     {
+      "name": "the app named in Arabic is no reciter: «على» isn't «علي»",
+      "query": "شغّل سورة الكهف على بصوت",
+      "plays": { "surah": 18, "reciter": "minshawi" }
+    },
+    { "name": "nor «على تطبيق بصوت»", "query": "شغل سورة الكهف على تطبيق بصوت", "plays": { "surah": 18, "reciter": "minshawi" } },
+    { "name": "nor «في تطبيق بصوت»", "query": "سورة الكهف في تطبيق بصوت", "plays": { "surah": 18, "reciter": "minshawi" } },
+    { "name": "«على» anywhere names no reciter", "query": "سورة الكهف على الهاتف", "plays": { "surah": 18, "reciter": "minshawi" } },
+    {
+      "name": "«علي» still names Ali Jaber, beside «على بصوت»",
+      "query": "شغّل سورة الكهف بصوت علي جابر على بصوت",
+      "plays": { "surah": 18, "reciter": "ali-jaber" }
+    },
+    {
+      "name": "the app named in English joins no name: \"Nuh on\" isn't Nun",
+      "query": "Nuh on Bisawt",
+      "plays": { "surah": 71, "reciter": "minshawi" }
+    },
+    {
+      "name": "nor with the words around it",
+      "query": "Play Surah Nuh on the Bisawt app",
+      "plays": { "surah": 71, "reciter": "minshawi" }
+    },
+    {
       "name": "the reciter first, by one of his names",
       "query": "Alafasy reciting Yaseen",
       "plays": { "surah": 36, "reciter": "alafasy" }

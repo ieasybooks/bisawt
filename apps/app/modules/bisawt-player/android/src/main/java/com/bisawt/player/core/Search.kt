@@ -52,14 +52,12 @@ private class Ranked(val match: Match, val quality: Int, val words: Int? = null)
 
 private val MARKS = Regex("\\p{M}|[\\u0640\\u06E5\\u06E6\\u0621'`\\u2019\\u2018\\u00B4\\u02BF\\u02BE\\u02BC\\u02BB]")
 
-/**
- * Lower case, without marks, apostrophes, tatweel or hamza, with each letter's other forms as one (ا for أ إ آ ٱ, ي for
- * ى, ه for ة) and Latin digits.
- */
+/** Lower case, without marks, apostrophes, tatweel or hamza. */
+private fun unmarked(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKD).lowercase().replace(MARKS, "")
+
+/** Unmarked, with each letter's other forms as one (ا for أ إ آ ٱ, ي for ى, ه for ة) and Latin digits. */
 private fun fold(text: String): String =
-  Normalizer.normalize(text, Normalizer.Form.NFKD)
-    .lowercase()
-    .replace(MARKS, "")
+  unmarked(text)
     .map {
       when (it) {
         'ٱ' -> 'ا'
@@ -260,6 +258,14 @@ fun asked(request: String, names: Names, inHand: Recitation): Recitation? {
 private data class Spoken(val surah: Int? = null, val reciter: String? = null)
 
 /**
+ * A request's own words, which name nothing: those naming the app it is made in («على بصوت», «في تطبيق بصوت», "on
+ * Bisawt", "in the Bisawt app"), «على» among them wherever it is («سورة الكهف على الهاتف»). They are left out before
+ * the request is folded, which would make «على» «علي», a word of several reciters' names, and so can't join a name's
+ * words either: "Nuh on" is Nun.
+ */
+private val ASKING = setOf("على", "في", "تطبيق", "on", "in", "the", "app", "bisawt")
+
+/**
  * What a request said to the car's assistant or to Siri names, as it passes it on: "Play Surah Al-Kahf by Mishary
  * Alafasy on Bisawt", «شغّل سورة الكهف بصوت مشاري العفاسي», "Alafasy reciting Yaseen". Its words are found as the search
  * finds them, but whole, as speech has no half-said word, and a surah only by its whole name or its number: the words of
@@ -271,7 +277,8 @@ private data class Spoken(val surah: Int? = null, val reciter: String? = null)
  * keeps that style's recording, as in the search.
  */
 private fun spoken(request: String, names: Names): Spoken {
-  val (all, styles) = styled(words(request), names)
+  val kept = unmarked(request).split(BETWEEN_WORDS).filter { it !in ASKING }.joinToString(" ")
+  val (all, styles) = styled(words(kept), names)
   class Named(val match: Match, val from: Int, val to: Int, val quality: Int) {
     val size
       get() = to - from + 1
