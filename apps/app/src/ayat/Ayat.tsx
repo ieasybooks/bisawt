@@ -314,7 +314,10 @@ export function Ayat({
           } else if (Math.abs(target - m.y) > FAR * box.height) {
             // Far away: fade across rather than scroll past dozens of ayat.
             m.fading = true;
-            Animated.timing(fade, { toValue: 0, duration: 180, useNativeDriver: !web }).start(() => {
+            Animated.timing(fade, { toValue: 0, duration: 180, useNativeDriver: !web }).start(({ finished }) => {
+              // Cut short, as by a new surah, it places nothing: its goal is the old page's, which may not have the
+              // new lit ayah. Whatever cut it shows the page again, and the following carries on from there.
+              if (!finished) return void (m.fading = false);
               const there = goal(clock()) ?? target;
               m.y = m.g = there;
               m.v = m.gv = 0;
