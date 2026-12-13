@@ -16,6 +16,8 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Requirements
 import com.bisawt.player.core.Reciter
 import com.bisawt.player.core.SurahAudio
+import com.bisawt.player.core.SurahDownload
+import com.bisawt.player.core.downloadStatus
 import com.bisawt.player.core.newWhileStaying
 import com.bisawt.player.core.waiting
 import java.util.concurrent.Executors
@@ -202,7 +204,11 @@ internal class Downloads(
       val good = runCatching { storage.downloadedSha256(audio) == audio.sha256 }.getOrDefault(false)
       if (good) {
         runCatching { storage.markChecked(audio) }
-        main.post(settled)
+        main.post {
+          // The screens count it kept only now (core/DownloadStatus.kt).
+          refresh()
+          settled()
+        }
       } else
         main.post {
           // Removed while it was being checked, or its reciter's download stopped: its bytes are gone, not wrong.
@@ -321,16 +327,14 @@ internal class Downloads(
     val json = JSONObject()
     for (reciter in catalog.catalog.reciters) {
       if (reciter.id in stopping) continue
-      val surahs = reciter.surahs.mapNotNull { downloads[it.file] }
-      // A reciter being removed has none from the first surah removed.
-      if (surahs.isEmpty() || surahs.any { it.state == Download.STATE_REMOVING }) continue
-      val download =
-        when {
-          surahs.size == reciter.surahs.size && surahs.all { it.state == Download.STATE_COMPLETED } -> JSONObject().put("kind", "kept")
-          reciter.id in waitingForWifi -> JSONObject().put("kind", "waiting")
-          else -> JSONObject().put("kind", "downloading").put("bytes", surahs.sumOf { it.bytesDownloaded })
+      val surahs =
+        reciter.surahs.map { audio ->
+          downloads[audio.file]?.let {
+            val whole = it.state == Download.STATE_COMPLETED
+            SurahDownload(whole, whole && storage.checked(audio), it.state == Download.STATE_REMOVING, it.bytesDownloaded)
+          }
         }
-      json.put(reciter.id, download)
+      downloadStatus(surahs, reciter.id in waitingForWifi)?.let { json.put(reciter.id, it) }
     }
     changed(json.toString())
     main.removeCallbacks(poll)
