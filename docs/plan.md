@@ -301,6 +301,6 @@ On 12 December the launch was prepared, and the stores set up:
 - **A blank ayah**, seen once on the Android emulator, was React Native Skia (2.14) losing an ayah's picture: one that reaches a view while it draws its first frame is dropped when that frame ends, and the ayah stays blank. The phones now give each view its picture before it mounts.
 - **Still open:** Siri and the links on your iPhone.
 
-On 13 December the closed test was dropped, as Bisawt has no testing: Google Play and AppGallery publish each release once they approve it. The app's setup went back to Google's review without it, and the first Android build goes to review with the first release, Android Auto's review with it.
+On 13 December the closed test was dropped, as Bisawt has no testing: Google Play and AppGallery publish each release once they approve it. The app's setup went back to Google's review without it, and the first Android build goes to review with the first release, Android Auto's review with it. The same day, 0.2.0 went to review in all three stores.
 
 _Agreed in conversation, 6–8 December 2026. Screens are from the working mocks, with Mishary Alafasy's recitation of Al-Baqarah. The mocks still centre the ayat; v1 justifies them._
