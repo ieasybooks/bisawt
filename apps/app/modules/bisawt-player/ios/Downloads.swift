@@ -20,11 +20,17 @@ final class Downloads: NSObject {
   var onChange: (_ onPhone: Bool) -> Void = { _ in }
 
   private static let key = "bisawt.downloads"
-  /// The answers that aren't the catalog's file, or files the phone couldn't keep, a surah may have before its
-  /// reciter's download stops (`failed`).
+  /// The answers that aren't the catalog's file, or tries that failed other than by the connection, as a file the phone
+  /// couldn't write or keep, a surah may have before its reciter's download stops (`failed`).
   private static let tries = 3
   /// How long a download a connection error stopped waits before it goes on, if the network doesn't change first.
   private static let retryAfter: DispatchTimeInterval = .seconds(30)
+  /// The errors of a connection that comes back: lost, unreachable, too slow, or not allowed on this network for now.
+  /// A download they stop waits for it rather than count a try.
+  private static let connectionErrors: Set<URLError.Code> = [
+    .timedOut, .networkConnectionLost, .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed,
+    .internationalRoamingOff, .callIsActive, .dataNotAllowed,
+  ]
   /// What iOS waits on after waking the app for a session's events, by the session's identifier, and the sessions whose
   /// events were all handled before iOS handed it over.
   private static let finishing = Locked((waiting: [String: () -> Void](), done: Set<String>()))
@@ -38,8 +44,8 @@ final class Downloads: NSObject {
   /// By the file's sha256.
   private var tasks: [String: (task: URLSessionDownloadTask, when: When)] = [:]
   private var written: [String: Int64] = [:]
-  /// Answers that weren't the catalog's file, by sha256: an HTTP error, or other bytes, or a file the phone couldn't
-  /// keep. The third is the last.
+  /// Answers that weren't the catalog's file, by sha256: an HTTP error, or other bytes, or a try that failed other than
+  /// by the connection. The third is the last.
   private var failures: [String: Int] = [:]
   /// Downloads a lost connection stopped, until it comes back or `retryAfter` passes.
   private var stalled: Set<String> = []
@@ -275,12 +281,19 @@ extension Downloads: URLSessionDownloadDelegate {
     written[sha] = nil
     if let error, (error as? URLError)?.code != .cancelled {
       log.error("download \(sha, privacy: .public): \(error, privacy: .public)")
-      stalled.insert(sha)
-      resumeData[sha] = (error as? URLError)?.downloadTaskResumeData
-      // A lost connection goes on when the phone's network changes (connectionChanged); one that timed out on a
-      // network that stays may see no change, so it goes on after a while either way.
-      queue.asyncAfter(deadline: .now() + Self.retryAfter) { [self] in
-        if stalled.remove(sha) != nil { sync() }
+      if let lost = error as? URLError, Self.connectionErrors.contains(lost.code) {
+        stalled.insert(sha)
+        resumeData[sha] = lost.downloadTaskResumeData
+        // A lost connection goes on when the phone's network changes (connectionChanged); one that timed out on a
+        // network that stays may see no change, so it goes on after a while either way, or once the app is back if
+        // iOS suspends it first.
+        queue.asyncAfter(deadline: .now() + Self.retryAfter) { [self] in
+          if stalled.remove(sha) != nil { sync() }
+        }
+      } else {
+        // Any other, as a file iOS couldn't write before handing it over, counts as a try, so it isn't fetched again for
+        // ever.
+        failed(sha)
       }
     }
     sync()
