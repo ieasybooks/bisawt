@@ -309,9 +309,35 @@ test("where the reciter goes back, the light goes back with him, and a tap plays
   expect(Math.abs((await playhead()) * 1000 - mulk.ayat[9])).toBeLessThan(3000);
 });
 
-test("the ayat are drawn justified, and stay as plain text where Skia can't load", async ({ page }) => {
+test("the ayat are drawn justified within their column, and stay as plain text, in the same lines, where Skia can't load", async ({
+  page,
+}) => {
   await open(page, "/en/alafasy/al-kahf/10");
-  await expect(page.locator("canvas").first()).toBeAttached({ timeout: 30_000 });
+  const ayat = page.getByRole("button", { name: /^Ayah \d+:/ });
+  await expect(ayat.locator("canvas").first()).toBeAttached({ timeout: 30_000 });
+  // Each drawn ayah's ink across its canvas, the column's width in the screen's pixels: how far it stays from either
+  // edge, and whether the canvas lies within its ayah.
+  const drawn = await ayat.evaluateAll((all: HTMLElement[]) =>
+    all.flatMap((ayah) => {
+      const canvas = ayah.querySelector("canvas");
+      if (!canvas) return [];
+      const { width, height } = canvas;
+      const alpha = canvas.getContext("2d")!.getImageData(0, 0, width, height).data;
+      const inked = (x: number) => Array.from({ length: height }, (_, y) => alpha[(y * width + x) * 4 + 3]).some(Boolean);
+      let [left, right] = [0, 0];
+      while (left < width && !inked(left)) left++;
+      while (right < width && !inked(width - 1 - right)) right++;
+      const [box, own] = [canvas.getBoundingClientRect(), ayah.getBoundingClientRect()];
+      return [
+        {
+          ayah: ayah.getAttribute("aria-label")!.split(":")[0]!,
+          left,
+          right,
+          within: box.left >= own.left - 0.5 && box.right <= own.right + 0.5,
+        },
+      ];
+    }),
+  );
   await page.route("**/canvaskit.wasm", (route) => route.abort());
   await page.reload();
   await page.locator('[data-hydrated="true"]').waitFor();
@@ -319,6 +345,38 @@ test("the ayat are drawn justified, and stay as plain text where Skia can't load
   await page.waitForTimeout(2000);
   await expect(page.getByRole("button", { name: /^Ayah 10:/ })).toBeVisible();
   await expect(page.locator("canvas")).toHaveCount(0);
+  // The plain text sets each ayah in the drawing's lines: whether each is justified, and how far its words run past
+  // the column.
+  const plain: Record<string, { justified: boolean; past: number }[]> = await ayat.evaluateAll((all: HTMLElement[]) =>
+    Object.fromEntries(
+      all.map((ayah) => {
+        const lines = [...ayah.querySelectorAll("div")].filter(
+          (line) => !line.childElementCount && getComputedStyle(line).whiteSpace === "nowrap",
+        );
+        return [
+          ayah.getAttribute("aria-label")!.split(":")[0]!,
+          lines.map((line) => {
+            const words = document.createRange();
+            words.selectNodeContents(line);
+            const past = words.getBoundingClientRect().width - line.getBoundingClientRect().width;
+            return { justified: getComputedStyle(line).textAlign === "justify", past };
+          }),
+        ];
+      }),
+    ),
+  );
+  expect(drawn.length).toBeGreaterThan(5);
+  for (const { ayah, left, right, within } of drawn) {
+    const lines = plain[ayah]!;
+    expect(within, ayah).toBe(true);
+    // Justified, the ink runs from edge to edge of the column; an ayah of one shorter line is centred in it.
+    if (lines.some((line) => line.justified)) expect(Math.max(left, right), ayah).toBeLessThanOrEqual(1);
+    else if (lines.length === 1) expect(Math.abs(left - right), ayah).toBeLessThanOrEqual(4);
+  }
+  // Skia cuts a line wider than the column off at the canvas's edges, where its ink looks like a justified line's; the
+  // plain text, in the same lines at the same size, runs past the column instead, where it can be measured.
+  for (const [ayah, lines] of Object.entries(plain))
+    for (const [n, line] of lines.entries()) expect(line.past, `${ayah}, line ${n + 1}`).toBeLessThanOrEqual(0.5);
 });
 
 test("each drawn ayah is painted at its own size in the screen's pixels, a one-line ayah too", async ({ page }) => {
