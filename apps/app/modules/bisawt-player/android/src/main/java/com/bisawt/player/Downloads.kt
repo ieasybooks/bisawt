@@ -54,6 +54,11 @@ internal class Downloads(
 
   val manager =
     DownloadManager(context, storage.database, storage.downloaded, storage.downloading, Runnable::run).apply {
+      // The downloads from before go on once they're resumed, here or by the service, on Media3's own thread, before
+      // onInitialized arranges them, and one waiting for Wi-Fi may have only the requirement, which starts as any
+      // network, to hold it off mobile data: until they're arranged, all of them wait for Wi-Fi while any reciter does.
+      // Media3 takes the requirement and the resume in the order they're asked.
+      if (forWifi().isNotEmpty()) requirements = Requirements(Requirements.NETWORK_UNMETERED)
       // Media3 starts it paused for its service to resume, which Android may refuse to start from the background.
       resumeDownloads()
       addListener(
