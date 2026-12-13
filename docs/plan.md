@@ -52,7 +52,7 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 ### Offline
 
 - Phones keep the surahs you play as they stream, up to 2 GB, dropping the least recently played first. Yesterday's listening works in a tunnel.
-- Downloads, in the **⋯** sheet, fetches a whole reciter ahead of time and keeps it, outside the 2 GB. On mobile data it asks first: now, or on Wi-Fi. Started on Wi-Fi or with no connection, it waits for Wi-Fi, so it never uses mobile data unasked. It lists each reciter's size and can remove it.
+- Downloads, in the **⋯** sheet, fetches a whole reciter ahead of time and keeps it, outside the 2 GB. On mobile data it asks first: now, or on Wi-Fi. Started on Wi-Fi or with no connection, it waits for Wi-Fi, so it never uses mobile data unasked. A downloaded surah plays from the phone once its checksum has been checked. It lists each reciter's size and can remove it.
 - With no connection, surahs that aren't on the phone are dimmed on the dial, and tapping one says it needs a connection.
 
 ### Look
@@ -78,7 +78,7 @@ The first listener is someone who listens every day. Four things set Bisawt apar
 
 ### Accounts and data
 
-- No accounts. Favourites and places stay on the device. On Android, only Android Auto, the system and apps Android trusts browse Bisawt's lists; another media app can show and control what plays, but sees no list.
+- No accounts. Favourites and places stay on the device. On Android, only Android Auto, the system and apps Android trusts browse Bisawt's lists or choose what plays; another media app can show what plays and work its controls, but sees no list and picks nothing.
 - Nothing is collected. Crash reports come only from the stores' own consoles.
 - About, Support, Privacy and Terms pages like Shawared's, with easybooksdev@gmail.com as the contact.
 - Free, with no ads, donations or paid tier.
