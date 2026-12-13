@@ -109,6 +109,8 @@ export async function uploadCatalog(
   read: (key: string) => Promise<Uint8Array | null>,
   { only = [] as string[], jobs = 6, log = (() => {}) as Progress, known = new Map<string, string>() as Known } = {},
 ): Promise<{ uploaded: number; present: number }> {
+  // No workers would check no file, and the catalog would go up all the same.
+  if (!(Number.isInteger(jobs) && jobs >= 1)) throw new Error(`jobs must be a whole number from 1, not ${jobs}`);
   const catalog = appsTake(catalogBytes);
   const unknown = only.filter((id) => !catalog.reciters.some((reciter) => reciter.id === id));
   if (unknown.length) throw new Error(`not in the catalog: ${unknown.join(", ")}`);

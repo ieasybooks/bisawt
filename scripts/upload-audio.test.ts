@@ -64,6 +64,14 @@ describe("uploadCatalog", () => {
     expect(objects["catalog.json"]).toEqual(catalogBytes);
   });
 
+  it("refuses to run with no workers, which would publish the catalog having checked nothing", async () => {
+    for (const jobs of [0, -1, 1.5]) {
+      const { bucket, puts } = memoryBucket();
+      await expect(uploadCatalog(catalogBytes, bucket, read, { jobs })).rejects.toThrow(/jobs must be a whole number from 1/);
+      expect(puts).toEqual([]);
+    }
+  });
+
   it("checks every file the catalog it publishes names, read from those very bytes", async () => {
     const { bucket, puts } = memoryBucket();
     const looked: string[] = [];
