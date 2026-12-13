@@ -60,11 +60,13 @@ const ENDS = { quietDb: 20, edgeMs: 50 };
  * December 2026, in six of Abdul Basit's archive.org copies and five
  * re-encodes, where one file had voice the other was 19.5 dB below its speech
  * at most; a copy muted for seconds is 45 dB below. The windows start every
- * `stepMs`, so one lies wholly in any silence of windowMs, two edges and a
- * step, 1.2 s, wherever it falls: one second apart, a mute from 1.1 to 2.9 s
- * filled none of them.
+ * `stepMs`, so one, its 50 ms either side and the 10 ms frames they round out
+ * to, lies wholly in any silence of windowMs, 120 ms and a step, 1.17 s,
+ * wherever it falls: every silence of 1.2 s or more is found. One second
+ * apart, a mute from 1.1 to 2.9 s filled none of them, and a tenth of a second
+ * apart, one of 1.2 s 5 ms off their grid.
  */
-const INSIDE = { lackDb: 30, windowMs: 1000, stepMs: 100 };
+const INSIDE = { lackDb: 30, windowMs: 1000, stepMs: 50 };
 
 /** Where the copy sits against the original at one place: copy time = original time + offset, in ms. */
 type Check = { at: number; offset: number; ncc: number };
