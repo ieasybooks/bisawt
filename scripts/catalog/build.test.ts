@@ -11,6 +11,10 @@ it("the bundled catalog passes the app's checks and is written back byte for byt
   expect(catalogJson(reciters)).toBe(text);
 });
 
+it("writes no catalog when every reciter was left out", () => {
+  expect(() => catalogJson([])).toThrow("no reciter passed");
+});
+
 it("notes a file that repeats itself as the stretches a listener hears again, one line each", () => {
   // One ayah, as Abdulwadood Haneef's 3:131; ayat 1 to 3 heard again, then 1 and 2, and ayah 5 on its own.
   const pass = (ayah: number, at: number, end: number, of: number, ncc = 0.99) => ({ ayah, at, end, of, ncc });

@@ -314,8 +314,10 @@ function describe(s: Start): string {
   return `${ayahName(s.surah, s.ayah)}${s.again ? " recited again" : ""}, at ${clock(s.at)}: ${s.verdict === "joined" && !Number.isFinite(s.offset) ? "no pause in the recording" : where}${opinion}`;
 }
 
-/** One line per surah, so a rebuild's changes read well in a diff. */
+/** One line per surah, so a rebuild's changes read well in a diff. A catalog with no one in it would leave the apps
+ *  nothing to play, so a build that left every reciter out writes none. */
 export function catalogJson(reciters: Reciter[]): string {
+  if (!reciters.length) throw new Error("no reciter passed, so there is no catalog to write; the reports say why");
   const lines = reciters.map(({ surahs: audio, ...reciter }) => {
     const head = JSON.stringify(reciter);
     const surahs = audio.map((s) => `        ${JSON.stringify(s)}`).join(",\n");

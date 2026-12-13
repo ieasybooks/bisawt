@@ -21,20 +21,25 @@ const catalog = {
 const catalogBytes = bytesOf(JSON.stringify(catalog));
 const read = async (key: string) => local[key]!;
 
-/** A bucket in memory that can be told to keep a damaged copy of what it is sent. */
+/** A bucket in memory that can be told to keep a damaged copy of what it is sent. `reads` lists the objects read back. */
 function memoryBucket(objects: Record<string, Uint8Array> = {}, damage = false) {
   const puts: string[] = [];
+  const reads: string[] = [];
   const bucket: Bucket = {
     async stat(key) {
       const object = objects[key];
       return object ? { size: object.length, md5: md5(object) } : null;
+    },
+    async digests(key) {
+      reads.push(key);
+      return { sha256: sha256(objects[key]!), md5: md5(objects[key]!) };
     },
     async put(key, bytes) {
       puts.push(key);
       objects[key] = damage ? bytes.slice(1) : bytes;
     },
   };
-  return { bucket, objects, puts };
+  return { bucket, objects, puts, reads };
 }
 
 describe("uploadCatalog", () => {
@@ -74,6 +79,38 @@ describe("uploadCatalog", () => {
     const lost = memoryBucket();
     await expect(uploadCatalog(catalog, catalogBytes, lost.bucket, gone)).rejects.toThrow("neither here nor in the bucket");
     expect(lost.puts).not.toContain("catalog.json");
+  });
+
+  it("stops the catalog where the bucket holds other bytes, of the same size, under the key of a file deleted here", async () => {
+    const gone = async (key: string) => (key.startsWith("b/") ? null : local[key]!);
+    const { bucket, puts } = memoryBucket({ "b/001.000000000003.mp3": bytesOf("thirx") });
+    await expect(uploadCatalog(catalog, catalogBytes, bucket, gone)).rejects.toThrow("the bucket's copy isn't the file the catalog names");
+    expect(puts).not.toContain("catalog.json");
+  });
+
+  it("reads back a copy of a file deleted here until it has seen the file's MD5, and then trusts the bucket's", async () => {
+    const known = new Map<string, string>();
+    // Uploaded from here: its MD5 is kept as it goes.
+    const first = memoryBucket();
+    await uploadCatalog(catalog, catalogBytes, first.bucket, read, { known });
+    expect(known.get(sha256(local["b/001.000000000003.mp3"]!))).toBe(md5(local["b/001.000000000003.mp3"]!));
+    // Deleted here since, and still in the bucket: its MD5 there vouches for it.
+    const gone = async (key: string) => (key.startsWith("b/") ? null : local[key]!);
+    await uploadCatalog(catalog, catalogBytes, first.bucket, gone, { known });
+    expect(first.reads).toEqual([]);
+    // In a bucket this never saw it go to, it is read back once, then known.
+    const other = memoryBucket({ "b/001.000000000003.mp3": local["b/001.000000000003.mp3"]! });
+    const fresh = new Map<string, string>();
+    await uploadCatalog(catalog, catalogBytes, other.bucket, gone, { known: fresh });
+    await uploadCatalog(catalog, catalogBytes, other.bucket, gone, { known: fresh });
+    expect(other.reads).toEqual(["b/001.000000000003.mp3"]);
+  });
+
+  it("refuses a catalog with no reciters, which would leave the apps nothing to play", async () => {
+    const { bucket, puts } = memoryBucket();
+    const empty = { reciters: [] };
+    await expect(uploadCatalog(empty, bytesOf(JSON.stringify(empty)), bucket, read)).rejects.toThrow("the catalog has no reciters");
+    expect(puts).toEqual([]);
   });
 
   it("fails when the bucket's copy doesn't match after uploading", async () => {

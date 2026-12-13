@@ -4,8 +4,11 @@
 // catalog.json itself, which the apps fetch, once every file it names is there.
 // Each file is checked against the catalog's sha256 before it goes, and the
 // bucket's copy against the file's MD5 after, so the bucket holds exactly the
-// bytes the catalog names. A copy already there that matches is left alone, and
-// a file deleted here once its copy was checked needs only to be there still.
+// bytes the catalog names. A copy already there that matches is left alone.
+// A file deleted here must still be there as the catalog names it: the bucket's
+// MD5 of it vouches for it once this has checked those bytes and kept their MD5
+// (~/.cache/bisawt/md5s.txt); until then the copy is read back and hashed. A
+// catalog without reciters is never sent: the apps would have no one to play.
 //
 // Run it with the bucket's upload keys from the vault, from an
 // ieasybooks/infrastructure checkout next to this one:
@@ -15,21 +18,26 @@
 //
 // Naming reciters uploads only their files and leaves the bucket's catalog as it is.
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { retry } from "./catalog/download.ts";
 import { FILES } from "./catalog/files.ts";
-import { CATALOG_FILE } from "./catalog/paths.ts";
+import { CACHE, CATALOG_FILE } from "./catalog/paths.ts";
 
 export type Bucket = {
   /** The size and MD5 of the object under `key`, or null if there is none. */
   stat(key: string): Promise<{ size: number; md5: string } | null>;
+  /** The sha256 and MD5 of the object under `key`, read whole. */
+  digests(key: string): Promise<{ sha256: string; md5: string }>;
   put(key: string, bytes: Uint8Array, headers: { contentType: string; cacheControl: string }): Promise<void>;
 };
 
 type Named = { file: string; bytes: number; sha256: string };
 type Catalog = { reciters: { id: string; surahs: Named[] }[] };
+
+/** The MD5 of each file this has checked, by its sha256: a copy in the bucket with that MD5 is the file. */
+export type Known = { get(sha256: string): string | undefined; set(sha256: string, md5: string): void };
 
 // A key names its bytes, so a file never changes under it.
 const FILE_HEADERS = { contentType: "audio/mpeg", cacheControl: "public, max-age=31536000, immutable" };
@@ -38,8 +46,13 @@ const CATALOG_HEADERS = { contentType: "application/json", cacheControl: "public
 
 const digest = (algorithm: string, bytes: Uint8Array) => createHash(algorithm).update(bytes).digest("hex");
 
-async function putChecked(bucket: Bucket, key: string, bytes: Uint8Array, headers: typeof FILE_HEADERS): Promise<"uploaded" | "present"> {
-  const md5 = digest("md5", bytes);
+async function putChecked(
+  bucket: Bucket,
+  key: string,
+  bytes: Uint8Array,
+  headers: typeof FILE_HEADERS,
+  md5 = digest("md5", bytes),
+): Promise<"uploaded" | "present"> {
   const matches = (copy: { size: number; md5: string } | null) => copy?.size === bytes.length && copy.md5 === md5;
   if (matches(await bucket.stat(key))) return "present";
   await bucket.put(key, bytes, headers);
@@ -49,14 +62,16 @@ async function putChecked(bucket: Bucket, key: string, bytes: Uint8Array, header
 
 type Progress = (line: string) => void;
 
-/** Uploads the files of `only` (every reciter when empty), `jobs` at a time, then the catalog when every reciter was asked for. */
+/** Uploads the files of `only` (every reciter when empty), `jobs` at a time, then the catalog when every reciter was asked
+ *  for. `known` gives the MD5s of files checked before, and takes those of the files checked now. */
 export async function uploadCatalog(
   catalog: Catalog,
   catalogBytes: Uint8Array,
   bucket: Bucket,
   read: (key: string) => Promise<Uint8Array | null>,
-  { only = [] as string[], jobs = 6, log = (() => {}) as Progress } = {},
+  { only = [] as string[], jobs = 6, log = (() => {}) as Progress, known = new Map<string, string>() as Known } = {},
 ): Promise<{ uploaded: number; present: number }> {
+  if (!catalog.reciters.length) throw new Error("the catalog has no reciters");
   const unknown = only.filter((id) => !catalog.reciters.some((reciter) => reciter.id === id));
   if (unknown.length) throw new Error(`not in the catalog: ${unknown.join(", ")}`);
   const totals = { uploaded: 0, present: 0 };
@@ -67,15 +82,25 @@ export async function uploadCatalog(
       for (let file = queue.shift(); file; file = queue.shift()) {
         const bytes = await read(file.file);
         if (!bytes) {
-          // Uploaded, checked and deleted here before: its size in the bucket is enough to know it is still there.
-          if ((await bucket.stat(file.file))?.size !== file.bytes) throw new Error(`${file.file}: neither here nor in the bucket`);
+          // Deleted here: the bucket's copy must be the file. Its size and MD5 say so once this has checked the file's
+          // bytes and kept their MD5; until then, only reading it back can.
+          const copy = await bucket.stat(file.file);
+          if (!copy) throw new Error(`${file.file}: neither here nor in the bucket`);
+          if (copy.size !== file.bytes || known.get(file.sha256) !== copy.md5) {
+            const back = copy.size === file.bytes ? await bucket.digests(file.file) : null;
+            if (back?.sha256 !== file.sha256)
+              throw new Error(`${file.file}: the bucket's copy isn't the file the catalog names, and there is none here to upload`);
+            known.set(file.sha256, back.md5);
+          }
           counts.present++;
           continue;
         }
         if (bytes.length !== file.bytes || digest("sha256", bytes) !== file.sha256) {
           throw new Error(`${file.file}: the local file isn't the one the catalog names`);
         }
-        counts[await putChecked(bucket, file.file, bytes, FILE_HEADERS)]++;
+        const md5 = digest("md5", bytes);
+        counts[await putChecked(bucket, file.file, bytes, FILE_HEADERS, md5)]++;
+        known.set(file.sha256, md5);
       }
     };
     await Promise.all(Array.from({ length: jobs }, worker));
@@ -110,6 +135,20 @@ function r2Bucket(accessKeyId: string, secretAccessKey: string): Bucket {
       if (!response.ok) throw new Error(`checking ${key}: HTTP ${response.status}`);
       return { size: Number(response.headers.get("content-length")), md5: (response.headers.get("etag") ?? "").replaceAll('"', "") };
     },
+    async digests(key) {
+      return retry(`reading ${key}`, async () => {
+        const response = await fetch(client.presign(key, { method: "GET", expiresIn: 3600 }), {
+          headers: { "Accept-Encoding": "identity" },
+        });
+        if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+        const [sha256, md5] = [createHash("sha256"), createHash("md5")];
+        for await (const chunk of response.body) {
+          sha256.update(chunk);
+          md5.update(chunk);
+        }
+        return { sha256: sha256.digest("hex"), md5: md5.digest("hex") };
+      });
+    },
     async put(key, bytes, { contentType, cacheControl }) {
       await retry(`uploading ${key}`, async () => {
         const response = await fetch(client.presign(key, { method: "PUT", expiresIn: 3600 }), {
@@ -138,7 +177,25 @@ if (import.meta.main) {
     const path = join(FILES, key);
     return existsSync(path) ? new Uint8Array(await readFile(path)) : null;
   };
+  // A line per file, "<sha256> <md5>", added as each is checked, so a run that stops keeps what it found.
+  const kept = join(CACHE, "md5s.txt");
+  const md5s = new Map(
+    existsSync(kept)
+      ? readFileSync(kept, "utf8")
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => line.split(" ") as [string, string])
+      : [],
+  );
+  const known: Known = {
+    get: (sha256) => md5s.get(sha256),
+    set(sha256, md5) {
+      if (md5s.get(sha256) === md5) return;
+      md5s.set(sha256, md5);
+      appendFileSync(kept, `${sha256} ${md5}\n`);
+    },
+  };
   const only = process.argv.slice(2);
-  const totals = await uploadCatalog(catalog, catalogBytes, r2Bucket(id, secret), read, { only, log: (line) => console.log(line) });
+  const totals = await uploadCatalog(catalog, catalogBytes, r2Bucket(id, secret), read, { only, known, log: (line) => console.log(line) });
   console.log(`${totals.uploaded} files uploaded, ${totals.present} already there`);
 }
