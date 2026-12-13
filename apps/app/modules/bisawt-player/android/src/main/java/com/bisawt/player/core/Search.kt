@@ -25,8 +25,11 @@ private const val WORDS = 3
 private const val START = 2
 private const val LATER = 1
 
+/** Words that say a surah's name comes next: «سورة الكهف», "Surah Al-Kahf". */
+private val SURAH_WORDS = setOf("surah", "sura", "surat", "soorah", "soora", "سوره")
+
 /** Words a query may carry around a name: «سورة الكهف», "Kahf by Alafasy", «بصوت العفاسي». */
-private val NOISE = setOf("surah", "sura", "surat", "soorah", "soora", "by", "sheikh", "shaikh", "shaykh", "qari", "سوره", "بصوت", "الشيخ", "شيخ", "القاري", "قاري")
+private val NOISE = SURAH_WORDS + setOf("by", "sheikh", "shaikh", "shaykh", "qari", "بصوت", "الشيخ", "شيخ", "القاري", "قاري")
 private val ARTICLES = setOf("al", "el", "an", "ar", "as", "ash", "at", "ath", "ad", "adh", "az", "ال")
 
 /** An article written onto its word: Alafasy, Elkahf, الكهف. */
@@ -35,9 +38,10 @@ private val LATIN = Regex("[a-z]")
 
 /**
  * A folded word. `typed` is the same but for the query's last word, which may be half typed: it keeps a final h that
- * `text` drops (Kah, on the way to Kahf).
+ * `text` drops (Kah, on the way to Kahf). `afterSurah`: it is said right after «سورة» or "surah", or after an article
+ * that is, so a surah's name starts with it.
  */
-internal data class Word(val text: String, val typed: String, val article: Boolean)
+internal data class Word(val text: String, val typed: String, val article: Boolean, val afterSurah: Boolean = false)
 
 /** How well an exact and a prefix match of a key count. */
 internal class Fit(var exact: Int, var prefix: Int)
@@ -85,14 +89,23 @@ private val BETWEEN_WORDS = Regex("[^\\p{L}\\p{N}]+")
 
 /** A text's words, folded, without the noise, each article a word of its own. `typing`: the text is a query, whose last word may be half typed. */
 private fun words(text: String, typing: Boolean = false): List<Word> {
-  val found = fold(text).split(BETWEEN_WORDS).filter { it.isNotEmpty() && it !in NOISE }
-  return found.flatMapIndexed { i, word ->
+  // Each word, and whether it is said right after «سورة» or "surah", or after an article that is.
+  val found = ArrayList<Pair<String, Boolean>>()
+  var afterSurah = false
+  for (word in fold(text).split(BETWEEN_WORDS).filter { it.isNotEmpty() }) {
+    if (word in NOISE) afterSurah = word in SURAH_WORDS
+    else {
+      found += word to afterSurah
+      afterSurah = afterSurah && word in ARTICLES
+    }
+  }
+  return found.flatMapIndexed { i, (word, named) ->
     if (word in ARTICLES) return@flatMapIndexed listOf(Word(word, word, true))
     val glued = GLUED.matchEntire(word)
     val rest = glued?.let { (it.groups[2] ?: it.groups[4])!!.value } ?: word
     val isLatin = LATIN.containsMatchIn(rest)
     val text = if (isLatin) latin(rest) else rest
-    val plain = Word(text, if (isLatin && typing && i == found.size - 1) vowels(rest) else text, false)
+    val plain = Word(text, if (isLatin && typing && i == found.size - 1) vowels(rest) else text, false, named)
     if (glued == null) return@flatMapIndexed listOf(plain)
     val article = (glued.groups[1] ?: glued.groups[3])!!.value
     listOf(Word(article, article, true), plain)
@@ -265,6 +278,9 @@ private data class Spoken(val surah: Int? = null, val reciter: String? = null)
  */
 private val ASKING = setOf("على", "في", "تطبيق", "on", "in", "the", "app", "bisawt")
 
+/** «لِ» before an article writes «لل»: «للدوسري», Al-Dosari's, is «الدوسري» to the names. */
+private val LI = Regex("^لل(?=\\p{L}{2,}$)")
+
 /**
  * What a request said to the car's assistant or to Siri names, as it passes it on: "Play Surah Al-Kahf by Mishary
  * Alafasy on Bisawt", «شغّل سورة الكهف بصوت مشاري العفاسي», "Alafasy reciting Yaseen". Its words are found as the search
@@ -273,11 +289,12 @@ private val ASKING = setOf("على", "في", "تطبيق", "on", "in", "the", "a
  * ways to read the request (a surah, a reciter, or one of each on words apart), the one that accounts for most of its
  * words wins; then the one with the longest name in it, so where two names overlap the longer one wins ("Ibrahim
  * Al-Dosari" is the reciter, not Surah Ibrahim by Yasser Al-Dosari); then the one named best; then the first, a surah
- * before a reciter, each where the request says it first, of reciters named alike the first in the catalog. A style word
- * keeps that style's recording, as in the search.
+ * before a reciter, each where the request says it first, of reciters named alike the first in the catalog. But a word
+ * said right after «سورة» or "surah" is the surah's, so a reciter is found in the rest: "Surah Ibrahim by Al-Dosari" is
+ * Ibrahim by Al-Dosari. A style word keeps that style's recording, as in the search.
  */
 private fun spoken(request: String, names: Names): Spoken {
-  val kept = unmarked(request).split(BETWEEN_WORDS).filter { it !in ASKING }.joinToString(" ")
+  val kept = unmarked(request).split(BETWEEN_WORDS).filter { it !in ASKING }.joinToString(" ") { it.replace(LI, "ال") }
   val (all, styles) = styled(words(kept), names)
   class Named(val match: Match, val from: Int, val to: Int, val quality: Int) {
     val size
@@ -292,6 +309,7 @@ private fun spoken(request: String, names: Names): Spoken {
       if (all[j].article) continue
       val found = find(all.subList(i, j + 1), names)
       for (s in found.surahs) if (s.quality == ALL) surahs += Named(Match.Surah(s.what), i, j, s.quality)
+      if ((i..j).any { all[it].afterSurah }) continue
       for (r in found.reciters)
         if (r.quality >= WORDS && names.recites(r.what, styles))
           reciters += Named(Match.Reciter(r.what), i, j, r.quality)

@@ -20,19 +20,20 @@ private enum Quality {
   static let later = 1
 }
 
+/// Words that say a surah's name comes next: «سورة الكهف», "Surah Al-Kahf".
+private let surahWords: Set<String> = ["surah", "sura", "surat", "soorah", "soora", "سوره"]
 /// Words a query may carry around a name: «سورة الكهف», "Kahf by Alafasy", «بصوت العفاسي».
-private let noise: Set<String> = [
-  "surah", "sura", "surat", "soorah", "soora", "by", "sheikh", "shaikh", "shaykh", "qari",
-  "سوره", "بصوت", "الشيخ", "شيخ", "القاري", "قاري",
-]
+private let noise = surahWords.union(["by", "sheikh", "shaikh", "shaykh", "qari", "بصوت", "الشيخ", "شيخ", "القاري", "قاري"])
 private let articles: Set<String> = ["al", "el", "an", "ar", "as", "ash", "at", "ath", "ad", "adh", "az", "ال"]
 
 /// A folded word. `typed` is the same but for the query's last word, which may be half typed: it keeps a final h that
-/// `text` drops (Kah, on the way to Kahf).
+/// `text` drops (Kah, on the way to Kahf). `afterSurah`: it is said right after «سورة» or "surah", or after an article
+/// that is, so a surah's name starts with it.
 private struct Word {
   var text: String
   var typed: String
   var article: Bool
+  var afterSurah = false
 }
 
 /// How well an exact and a prefix match of a key count.
@@ -144,25 +145,37 @@ private func gluedArticle(_ word: String) -> (article: String, rest: String)? {
 /// A text's words, folded, without the noise, each article a word of its own. `typing`: the text is a query, whose
 /// last word may be half typed.
 private func words(_ text: String, typing: Bool = false) -> [Word] {
-  var found: [String] = []
+  var all: [String] = []
   var current = String.UnicodeScalarView()
   for scalar in fold(text).unicodeScalars {
     if isLetter(scalar) || isNumber(scalar) {
       current.append(scalar)
     } else if !current.isEmpty {
-      found.append(String(current))
+      all.append(String(current))
       current = String.UnicodeScalarView()
     }
   }
-  if !current.isEmpty { found.append(String(current)) }
-  found.removeAll { noise.contains($0) }
-  return found.enumerated().flatMap { i, word -> [Word] in
+  if !current.isEmpty { all.append(String(current)) }
+  // Each word, and whether it is said right after «سورة» or "surah", or after an article that is.
+  var found: [(word: String, afterSurah: Bool)] = []
+  var afterSurah = false
+  for word in all {
+    if noise.contains(word) {
+      afterSurah = surahWords.contains(word)
+    } else {
+      found.append((word, afterSurah))
+      afterSurah = afterSurah && articles.contains(word)
+    }
+  }
+  return found.enumerated().flatMap { i, said -> [Word] in
+    let word = said.word
     if articles.contains(word) { return [Word(text: word, typed: word, article: true)] }
     let glued = gluedArticle(word)
     let rest = glued?.rest ?? word
     let isLatin = rest.unicodeScalars.contains(where: isLowerLatin)
     let text = isLatin ? latin(rest) : rest
-    let plain = Word(text: text, typed: isLatin && typing && i == found.count - 1 ? vowels(rest) : text, article: false)
+    let plain = Word(
+      text: text, typed: isLatin && typing && i == found.count - 1 ? vowels(rest) : text, article: false, afterSurah: said.afterSurah)
     guard let glued else { return [plain] }
     return [Word(text: glued.article, typed: glued.article, article: true), plain]
   }
@@ -386,6 +399,13 @@ private struct Spoken {
 /// words either: "Nuh on" is Nun.
 private let asking: Set<String> = ["على", "في", "تطبيق", "on", "in", "the", "app", "bisawt"]
 
+/// «لِ» before an article writes «لل»: «للدوسري», Al-Dosari's, is «الدوسري» to the names.
+private func withoutLi(_ word: String) -> String {
+  let scalars = Array(word.unicodeScalars)
+  guard scalars.count >= 4, string(scalars[..<2]) == "لل", scalars[2...].allSatisfy(isLetter) else { return word }
+  return "ال" + string(scalars[2...])
+}
+
 /// What a request said to Siri or the car's assistant names, as it passes it on: "Play Surah Al-Kahf by Mishary
 /// Alafasy on Bisawt", «شغّل سورة الكهف بصوت مشاري العفاسي», "Alafasy reciting Yaseen". Its words are found as the
 /// search finds them, but whole, as speech has no half-said word, and a surah only by its whole name or its number: the
@@ -394,10 +414,11 @@ private let asking: Set<String> = ["على", "في", "تطبيق", "on", "in", "
 /// most of its words wins; then the one with the longest name in it, so where two names overlap the longer one wins
 /// ("Ibrahim Al-Dosari" is the reciter, not Surah Ibrahim by Yasser Al-Dosari); then the one named best; then the
 /// first, a surah before a reciter, each where the request says it first, of reciters named alike the first in the
-/// catalog. A style word keeps that style's recording, as in the search.
+/// catalog. But a word said right after «سورة» or "surah" is the surah's, so a reciter is found in the rest: "Surah
+/// Ibrahim by Al-Dosari" is Ibrahim by Al-Dosari. A style word keeps that style's recording, as in the search.
 private func spoken(_ request: String, in names: Names) -> Spoken {
   let kept = unmarked(request).unicodeScalars.split { !isLetter($0) && !isNumber($0) }.map { string($0) }.filter { !asking.contains($0) }
-  let (all, styles) = styled(words(kept.joined(separator: " ")), names)
+  let (all, styles) = styled(words(kept.map(withoutLi).joined(separator: " ")), names)
   struct Named {
     let match: Match
     let run: ClosedRange<Int>
@@ -410,6 +431,7 @@ private func spoken(_ request: String, in names: Names) -> Spoken {
     for j in i..<all.count where !all[j].article {
       let found = find(all[i...j], names)
       for s in found.surahs where s.quality == Quality.all { surahs.append(Named(match: .surah(s.what), run: i...j, quality: s.quality)) }
+      if all[i...j].contains(where: \.afterSurah) { continue }
       for r in found.reciters where r.quality >= Quality.words && names.recites(r.what, in: styles) {
         reciters.append(Named(match: .reciter(r.what), run: i...j, quality: r.quality))
       }

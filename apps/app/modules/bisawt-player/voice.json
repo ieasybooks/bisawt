@@ -64,6 +64,18 @@
       "query": "Surah Ibrahim by Yasser Al-Dosari",
       "plays": { "surah": 14, "reciter": "yasser-dosari" }
     },
+    {
+      "name": "the word after \"Surah\" is the surah's, and the reciter is found in the rest: Ibrahim by Al-Dosari, not Ibrahim Al-Dosari",
+      "query": "Surah Ibrahim by Al Dosari",
+      "plays": { "surah": 14, "reciter": "yasser-dosari" }
+    },
+    { "name": "the same in Arabic", "query": "سورة إبراهيم بصوت الدوسري", "plays": { "surah": 14, "reciter": "yasser-dosari" } },
+    { "name": "«للدوسري» is Al-Dosari's", "query": "شغّل سورة إبراهيم للدوسري", "plays": { "surah": 14, "reciter": "yasser-dosari" } },
+    {
+      "name": "without «سورة», his whole name is the reciter",
+      "query": "إبراهيم الدوسري",
+      "plays": { "surah": 67, "reciter": "ibrahim-dosari" }
+    },
     { "name": "a reciter's first name that is a surah's", "query": "Saad Al-Ghamdi", "plays": { "surah": 67, "reciter": "ghamdi" } },
     {
       "name": "a word of the surah's name in the reciter's, said apart",
