@@ -31,6 +31,7 @@ import com.bisawt.player.core.Recitation
 import com.bisawt.player.core.Shelf
 import com.bisawt.player.core.Words
 import com.bisawt.player.core.asked
+import com.bisawt.player.core.browses
 import com.bisawt.player.core.carList
 import com.bisawt.player.core.id
 import com.bisawt.player.core.needsConnection
@@ -71,10 +72,22 @@ internal class Library(context: Context, private val playback: Playback) : Media
   private val english
     get() = playback.language.english
 
-  override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): ConnectionResult =
-    ConnectionResult.AcceptedResultBuilder(session)
-      .setAvailableSessionCommands(ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(STEP_BACK).add(STEP_ON).build())
+  /**
+   * Every app that connects plays, pauses and steps through what plays, and only those core/Browsing.kt names browse.
+   * The ayah buttons go to every app, as next and previous do: Android Auto presses them through the platform's
+   * session, where before Android 9 Media3 can't tell which app it is. Its lists, and any app's, come through
+   * connections whose package Android has checked.
+   */
+  override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): ConnectionResult {
+    val car = session.isAutoCompanionController(controller) || session.isAutomotiveController(controller)
+    val commands =
+      if (browses(controller.isTrusted, session.isMediaNotificationController(controller), car)) ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
+      else ConnectionResult.DEFAULT_SESSION_COMMANDS
+    return ConnectionResult.AcceptedResultBuilder(session, controller)
+      .setAvailableSessionCommands(commands.buildUpon().add(STEP_BACK).add(STEP_ON).build())
+      .setAvailablePlayerCommands(ConnectionResult.DEFAULT_PLAYER_COMMANDS)
       .build()
+  }
 
   override fun onCustomCommand(
     session: MediaSession,
