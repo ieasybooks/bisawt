@@ -1,0 +1,13 @@
+{
+  "name": "@bisawt/catalog",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./catalog.json": "./catalog.json"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

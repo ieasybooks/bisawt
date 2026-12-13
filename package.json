@@ -1,0 +1,46 @@
+{
+  "name": "bisawt",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --cwd apps/app dev",
+    "web:build": "bun run --cwd apps/app export:web && bun scripts/web-release.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/app/tsconfig.json",
+    "test": "vitest run",
+    "check": "bun run typecheck && bun run test",
+    "catalog:survey": "bun scripts/catalog/survey.ts",
+    "catalog:build": "bun scripts/catalog/build.ts",
+    "quran:extract": "bun scripts/quran/extract.ts",
+    "format": "prettier --write .",
+    "dev:audio": "bun scripts/dev-audio.ts",
+    "audio:upload": "bun scripts/upload-audio.ts",
+    "test:e2e": "playwright test",
+    "web:preview": "bun run --cwd apps/app preview",
+    "deploy:check": "bun run web:build && bun run --cwd apps/app deploy:check",
+    "test:hosting": "playwright test --config playwright.hosting.config.ts",
+    "store:check": "ieasybooks-release store check --app apps/app",
+    "store:screenshots": "bun scripts/store-screenshots.ts",
+    "fastlane:check": "bundle exec fastlane lanes"
+  },
+  "devDependencies": {
+    "@bisawt/catalog": "workspace:*",
+    "@bisawt/justify": "workspace:*",
+    "@ieasybooks/release": "github:ieasybooks/release#c361cc1146ffe9349e3b6e592c5bfa0260499bf6",
+    "@playwright/test": "^1.65.1",
+    "@types/bun": "^1.4.4",
+    "@types/node": "24",
+    "prettier": "^3.10.1",
+    "qrcode-generator": "^2.0.4",
+    "sharp": "^0.35.5",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0",
+    "wrangler": "4.158.0",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/v17.11.2/schemas/config.json",
+  "release-type": "node",
+  "include-v-in-tag": true,
+  "bump-minor-pre-major": true,
+  "bootstrap-sha": "bff1982e5384e9c69db0fa51431bb03d3b40f970",
+  "plugins": ["node-workspace"],
+  "packages": {
+    "apps/app": {
+      "component": "apps",
+      "include-component-in-tag": false
+    },
+    "packages/catalog": {
+      "component": "catalog"
+    },
+    "packages/justify": {
+      "component": "justify"
+    },
+    "packages/player": {
+      "component": "player"
+    },
+    "packages/quran": {
+      "component": "quran"
+    }
+  }
+}

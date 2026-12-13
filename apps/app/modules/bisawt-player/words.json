@@ -1,0 +1,37 @@
+{
+  "about": "The words the phones' players show themselves, with no JavaScript running: the car's lists, the title on the lock screen and the car, Android Auto's ayah buttons and the app's name at its root, and why a surah can't play, which Siri and Android Auto say. The app bundles this file for them (plugin/index.ts, android/build.gradle), and the screens take the same words into their own (apps/app/src/i18n.ts). Each player fills a {name} as t() does there: a number in the language's digits, and a reciter's name in the case {reciter:gen} or {reciter:acc} marks.",
+  "ar": {
+    "appName": "بصوت",
+    "recent": "ما سمعته حديثًا",
+    "surahs": "السور",
+    "reciters": "القرّاء",
+    "favourites": "المفضّلة",
+    "allReciters": "كل القرّاء",
+    "murattal": "مرتّل",
+    "mujawwad": "مجوّد",
+    "byReciter": "بصوت {reciter:gen}",
+    "fromAyah": "من الآية {n}",
+    "needsNet": "تحتاج إلى اتصال",
+    "needsConnection": "تحتاج سورة {surah} إلى اتصال بالإنترنت",
+    "ayahOfSurah": "{surah}، الآية {n}",
+    "previousAyah": "الآية السابقة",
+    "nextAyah": "الآية التالية"
+  },
+  "en": {
+    "appName": "Bisawt",
+    "recent": "Recent",
+    "surahs": "Surahs",
+    "reciters": "Reciters",
+    "favourites": "Favourites",
+    "allReciters": "All reciters",
+    "murattal": "Murattal",
+    "mujawwad": "Mujawwad",
+    "byReciter": "{reciter}",
+    "fromAyah": "from ayah {n}",
+    "needsNet": "needs a connection",
+    "needsConnection": "{surah} needs an internet connection",
+    "ayahOfSurah": "{surah}, ayah {n}",
+    "previousAyah": "Previous ayah",
+    "nextAyah": "Next ayah"
+  }
+}

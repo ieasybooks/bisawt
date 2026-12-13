@@ -1,0 +1,256 @@
+{
+  "about": "Every search runs these cases: the screens' (search.ts) and the phones' (Core/Search.swift and core/Search.kt in apps/app/modules/bisawt-player), each with packages/catalog/catalog.json's reciters in its order, the surahs in packages/catalog/src/surahs.json and the two spellings files beside this one. Each check of a case searches for each of its queries and expects, in its first, the match the search puts first; in its starts, the matches it puts first, in that order; or in its all, every match it gives, in order, [] where it finds nothing. A match is written as search.ts's Match. Each runner also makes these checks from the data, rather than listing them here: every surah is found first by its Arabic and its English name in surahs.json; every spelling in surah-spellings.json finds its surah first; every spelling in reciter-spellings.json's reciters finds first a reciter with the English name of the one it's listed under (a name may have two recordings, as Husary's has); and every surah number and reciter id those two files list spellings under is a surah's (1 to 114) or a reciter's in the catalog.",
+  "cases": [
+    {
+      "name": "Yaseen, Ya-Sin, ياسين and يس all find surah 36",
+      "checks": [
+        {
+          "queries": ["Yaseen", "Ya-Sin", "ياسين", "يس", "Yasin", "ya seen", "سورة يس", "Surah Yaseen"],
+          "first": { "kind": "surah", "surah": 36 }
+        }
+      ]
+    },
+    {
+      "name": "a surah's number finds it, in Latin or Arabic-Indic digits",
+      "checks": [
+        { "queries": ["36", "٣٦", "۳۶"], "first": { "kind": "surah", "surah": 36 } },
+        { "queries": ["114"], "first": { "kind": "surah", "surah": 114 } },
+        { "queries": ["١"], "first": { "kind": "surah", "surah": 1 } },
+        { "queries": ["0", "115"], "all": [] }
+      ]
+    },
+    {
+      "name": "an empty query, or one that names nothing, finds nothing",
+      "checks": [{ "queries": ["", "  ", "سورة", "Surah", "xq"], "all": [] }]
+    },
+    {
+      "name": "Arabic matches without its marks, and whatever its hamza, alef, ta marbuta and alef maqsura",
+      "checks": [
+        { "queries": ["الفاتحه", "فاتحة", "الفَاتِحَةِ"], "first": { "kind": "surah", "surah": 1 } },
+        { "queries": ["سبأ", "سبا"], "first": { "kind": "surah", "surah": 34 } },
+        { "queries": ["المومنون"], "first": { "kind": "surah", "surah": 23 } },
+        { "queries": ["الضحي"], "first": { "kind": "surah", "surah": 93 } },
+        { "queries": ["الاسراء"], "first": { "kind": "surah", "surah": 17 } },
+        { "queries": ["إبراهيم", "ابراهيم"], "first": { "kind": "surah", "surah": 14 } },
+        { "queries": ["الإنسان", "الانسان"], "first": { "kind": "surah", "surah": 76 } },
+        { "queries": ["الانفطار", "الإنفطار"], "first": { "kind": "surah", "surah": 82 } },
+        { "queries": ["الانشقاق", "الإنشقاق"], "first": { "kind": "surah", "surah": 84 } },
+        { "queries": ["آل عمران", "ال عمران"], "first": { "kind": "surah", "surah": 3 } }
+      ]
+    },
+    {
+      "name": "Latin matches whatever its case, hyphens, apostrophes, article, doubled letters and vowels",
+      "checks": [
+        { "queries": ["Kahf", "Al Kahf", "al-kahf", "Alkahf", "El Kahf"], "first": { "kind": "surah", "surah": 18 } },
+        { "queries": ["Baqara", "Baqarah"], "first": { "kind": "surah", "surah": 2 } },
+        { "queries": ["Fatiha", "Fatihah", "Al-Faatiha"], "first": { "kind": "surah", "surah": 1 } },
+        { "queries": ["Hood"], "first": { "kind": "surah", "surah": 11 } },
+        { "queries": ["Nooh"], "first": { "kind": "surah", "surah": 71 } },
+        { "queries": ["Younus"], "first": { "kind": "surah", "surah": 10 } },
+        { "queries": ["Quraish"], "first": { "kind": "surah", "surah": 106 } },
+        { "queries": ["Kauthar"], "first": { "kind": "surah", "surah": 108 } },
+        { "queries": ["An Nas", "Annas"], "first": { "kind": "surah", "surah": 114 } },
+        { "queries": ["Ash-Shams", "Al Shams"], "first": { "kind": "surah", "surah": 91 } },
+        { "queries": ["Al-Muminoon"], "first": { "kind": "surah", "surah": 23 } },
+        { "queries": ["al-ma'idah", "AL MAIDA"], "first": { "kind": "surah", "surah": 5 } },
+        { "queries": ["Ali Imran", "Aal-e-Imran"], "first": { "kind": "surah", "surah": 3 } },
+        { "queries": ["Muddathir"], "first": { "kind": "surah", "surah": 74 } }
+      ]
+    },
+    {
+      "name": "a surah's other names find it",
+      "checks": [
+        { "queries": ["براءة", "Bara'ah"], "first": { "kind": "surah", "surah": 9 } },
+        { "queries": ["بني إسرائيل"], "first": { "kind": "surah", "surah": 17 } },
+        { "queries": ["غافر", "المؤمن"], "first": { "kind": "surah", "surah": 40 } },
+        { "queries": ["فصلت", "حم السجدة"], "first": { "kind": "surah", "surah": 41 } },
+        { "queries": ["الإنسان", "الدهر"], "first": { "kind": "surah", "surah": 76 } },
+        { "queries": ["المسد", "تبت", "اللهب", "Lahab"], "first": { "kind": "surah", "surah": 111 } },
+        { "queries": ["تبارك"], "first": { "kind": "surah", "surah": 67 } },
+        { "queries": ["عم"], "first": { "kind": "surah", "surah": 78 } }
+      ]
+    },
+    {
+      "name": "the start of a name finds it while it is typed",
+      "checks": [
+        { "queries": ["kah", "الكه"], "first": { "kind": "surah", "surah": 18 } },
+        { "queries": ["Baqa", "البقر"], "first": { "kind": "surah", "surah": 2 } },
+        { "queries": ["fatih"], "first": { "kind": "surah", "surah": 1 } },
+        { "queries": ["ياس"], "first": { "kind": "surah", "surah": 36 } },
+        { "queries": ["mish", "العفا"], "first": { "kind": "reciter", "reciter": "alafasy" } },
+        { "queries": ["sudai"], "first": { "kind": "reciter", "reciter": "sudais" } }
+      ]
+    },
+    {
+      "name": "a reciter is found by either name and common spellings",
+      "checks": [
+        {
+          "queries": ["Mishary", "Mishari", "Meshari", "Alafasy", "Al-Afasy", "Afasi", "العفاسي", "مشاري", "مشاري بن راشد العفاسي"],
+          "first": { "kind": "reciter", "reciter": "alafasy" }
+        },
+        {
+          "queries": ["Sudais", "Sudaes", "Al-Sudais", "السديس", "Abdurrahman As-Sudais"],
+          "first": { "kind": "reciter", "reciter": "sudais" }
+        },
+        {
+          "queries": ["Maher", "Muaiqly", "Mu'aiqly", "Maaiqly", "Al-Muaiqli", "المعيقلي", "ماهر"],
+          "first": { "kind": "reciter", "reciter": "muaiqly" }
+        },
+        { "queries": ["Minshawi", "Menshawy", "El-Minshawy", "المنشاوي"], "first": { "kind": "reciter", "reciter": "minshawi" } },
+        { "queries": ["Shuraim", "Shuraym", "Shureim", "الشريم"], "first": { "kind": "reciter", "reciter": "shuraim" } },
+        { "queries": ["Hudhaifi", "Huthaify", "Huzaifi", "الحذيفي"], "first": { "kind": "reciter", "reciter": "hudhaifi" } },
+        { "queries": ["Basfar", "Basfer", "بصفر"], "first": { "kind": "reciter", "reciter": "basfar" } },
+        {
+          "queries": ["Luhaidan", "Lohaidan", "Al-Luhaydan", "Mohammed Al-Lohaidan", "اللحيدان"],
+          "first": { "kind": "reciter", "reciter": "luhaidan" }
+        },
+        { "queries": ["Salimi", "Mansour Al-Salemi", "Mansoor Al-Salimi", "السالمي"], "first": { "kind": "reciter", "reciter": "salimi" } },
+        { "queries": ["Nuaina", "Nauina", "Naina", "Ahmed Naina", "نعينع"], "first": { "kind": "reciter", "reciter": "naina" } },
+        {
+          "queries": ["Mustafa Ismail", "Mostafa Ismail", "Moustafa Esmail", "مصطفى اسماعيل"],
+          "first": { "kind": "reciter", "reciter": "mustafa-ismail" }
+        },
+        { "queries": ["Banna", "Al-Bana", "Mahmoud Al-Banna", "محمود البنا"], "first": { "kind": "reciter", "reciter": "banna" } },
+        {
+          "queries": ["Thubaiti", "Al-Thubaity", "Abdelbari Al-Toubayti", "عبد الباري الثبيتي"],
+          "first": { "kind": "reciter", "reciter": "thubaiti" }
+        },
+        { "queries": ["Tunaiji", "Khalifa Altunaiji", "Tonaiji", "الطنيجي"], "first": { "kind": "reciter", "reciter": "tunaiji" } },
+        { "queries": ["Hashim", "Salah Al-Hashem", "الهاشم"], "first": { "kind": "reciter", "reciter": "hashim" } },
+        { "queries": ["Sufi", "Soufi", "Abdul Rashid Ali Sufi", "عبد الرشيد علي صوفي"], "first": { "kind": "reciter", "reciter": "sufi" } },
+        { "queries": ["Dukhain", "Haytham Al-Dukhain", "Dokhain", "الدخين"], "first": { "kind": "reciter", "reciter": "dukhain" } },
+        {
+          "queries": ["Abkar", "Abkr", "Idris Abkar", "Edrees Abkar", "Idrees Abker", "أبكر", "ادريس ابكر"],
+          "first": { "kind": "reciter", "reciter": "abkar" }
+        },
+        {
+          "queries": ["Bukhatir", "Bu Khatir", "Salah Bu Khater", "Boukhatir", "بوخاطر", "صلاح بوخاطر"],
+          "first": { "kind": "reciter", "reciter": "bukhatir" }
+        },
+        {
+          "queries": ["Jalil", "Jaleel", "Khaled Al-Jalil", "Khalid Al-Jileel", "الجليل", "خالد جليل"],
+          "first": { "kind": "reciter", "reciter": "jalil" }
+        },
+        {
+          "queries": ["Qatami", "Katami", "Nasser Al-Qatamy", "Naser Al Qatami", "القطامي"],
+          "first": { "kind": "reciter", "reciter": "qatami" }
+        },
+        {
+          "queries": ["Yasser Al-Dosari", "Yasser Al-Dossary", "Yasser Al-Dawsari", "Dossari", "الدوسري", "ياسر الدوسري"],
+          "first": { "kind": "reciter", "reciter": "yasser-dosari" }
+        },
+        {
+          "queries": ["Raad Al-Kurdi", "Raad Alkurdi", "Ra'ad Al-Kurdi", "Kurdi", "الكردي", "رعد محمد الكردي"],
+          "first": { "kind": "reciter", "reciter": "raad-kurdi" }
+        },
+        { "queries": ["Khayyat", "Abdullah Khayat", "خياط", "عبد الله خياط"], "first": { "kind": "reciter", "reciter": "khayyat" } },
+        {
+          "queries": ["Islam Sobhi", "Islam Sobhy", "Eslam Sobhi", "إسلام صبحي", "اسلام صبحي"],
+          "first": { "kind": "reciter", "reciter": "islam-sobhi" }
+        },
+        {
+          "queries": ["Baleela", "Bandar Balilah", "Bander Baleelah", "بليلة", "بندر بليله"],
+          "first": { "kind": "reciter", "reciter": "baleela" }
+        },
+        {
+          "queries": ["Nabil Al-Rifai", "Nabil Al Rifay", "Nabil Refai", "نبيل الرفاعي"],
+          "first": { "kind": "reciter", "reciter": "nabil-rifai" }
+        },
+        {
+          "queries": ["Haneef", "Hanif", "Abdul Wadood Haneef", "Abdul Wadud Hanif", "حنيف", "عبدالودود حنيف"],
+          "first": { "kind": "reciter", "reciter": "haneef" }
+        },
+        {
+          "queries": [
+            "Ibrahim Al-Dosari",
+            "Ibraheem Al-Dossary",
+            "Ibrahim Aldosari",
+            "Ibrahim Al-Dawsari",
+            "إبراهيم الدوسري",
+            "ابراهيم الدوسري"
+          ],
+          "first": { "kind": "reciter", "reciter": "ibrahim-dosari" }
+        },
+        {
+          "queries": ["Hassan Saleh", "Hasan Saleh", "Hassan Salih", "Hassan Mohammed Saleh", "حسن صالح", "حسن محمد صالح"],
+          "first": { "kind": "reciter", "reciter": "hassan-saleh" }
+        },
+        {
+          "queries": ["Daghistani", "Daghestani", "Dagestani", "Zaki Dagistani", "داغستاني", "زكي داغستاني"],
+          "first": { "kind": "reciter", "reciter": "daghistani" }
+        }
+      ]
+    },
+    {
+      "name": "a surah and a reciter together put the pair first, in either order and either language, then each on its own",
+      "checks": [
+        {
+          "queries": [
+            "kahf alafasy",
+            "alafasy kahf",
+            "Al-Kahf Mishary Alafasy",
+            "Kahf by Alafasy",
+            "العفاسي الكهف",
+            "سورة الكهف بصوت العفاسي"
+          ],
+          "starts": [
+            { "kind": "pair", "surah": 18, "reciter": "alafasy" },
+            { "kind": "surah", "surah": 18 },
+            { "kind": "reciter", "reciter": "alafasy" }
+          ]
+        },
+        {
+          "queries": ["الكهف السديس"],
+          "starts": [
+            { "kind": "pair", "surah": 18, "reciter": "sudais" },
+            { "kind": "surah", "surah": 18 },
+            { "kind": "reciter", "reciter": "sudais" }
+          ]
+        },
+        { "queries": ["36 alafasy"], "first": { "kind": "pair", "surah": 36, "reciter": "alafasy" } },
+        { "queries": ["يس السديس"], "first": { "kind": "pair", "surah": 36, "reciter": "sudais" } },
+        { "queries": ["maher ٢"], "first": { "kind": "pair", "surah": 2, "reciter": "muaiqly" } }
+      ]
+    },
+    {
+      "name": "the pair is first while the second name is still being typed",
+      "checks": [
+        { "queries": ["kahf alaf", "الكهف العف"], "first": { "kind": "pair", "surah": 18, "reciter": "alafasy" } },
+        { "queries": ["alafasy kah"], "first": { "kind": "pair", "surah": 18, "reciter": "alafasy" } }
+      ]
+    },
+    {
+      "name": "a query that is one name isn't taken for a pair",
+      "checks": [
+        { "queries": ["Ali Imran"], "first": { "kind": "surah", "surah": 3 } },
+        { "queries": ["Ya Sin"], "first": { "kind": "surah", "surah": 36 } },
+        { "queries": ["Abdul Basit"], "first": { "kind": "reciter", "reciter": "abdulbasit" } },
+        { "queries": ["Ali Jaber"], "first": { "kind": "reciter", "reciter": "ali-jaber" } }
+      ]
+    },
+    {
+      "name": "a style keeps only that style's reciters",
+      "checks": [
+        {
+          "queries": ["Husary", "Husri"],
+          "all": [
+            { "kind": "reciter", "reciter": "husary" },
+            { "kind": "reciter", "reciter": "husary-mujawwad" }
+          ]
+        },
+        { "queries": ["الحصري مجود"], "all": [{ "kind": "reciter", "reciter": "husary-mujawwad" }] },
+        { "queries": ["Abdul Basit murattal"], "first": { "kind": "reciter", "reciter": "abdulbasit" } },
+        { "queries": ["Abdul Basit mujawwad"], "first": { "kind": "reciter", "reciter": "abdulbasit-mujawwad" } },
+        { "queries": ["kahf husary mujawwad"], "first": { "kind": "pair", "surah": 18, "reciter": "husary-mujawwad" } },
+        {
+          "queries": ["mujawwad"],
+          "all": [
+            { "kind": "reciter", "reciter": "muaiqly" },
+            { "kind": "reciter", "reciter": "abdulbasit-mujawwad" },
+            { "kind": "reciter", "reciter": "husary-mujawwad" }
+          ]
+        }
+      ]
+    }
+  ]
+}

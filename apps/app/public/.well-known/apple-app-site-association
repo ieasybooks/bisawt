@@ -1,0 +1,21 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["KJ597HLVMB.com.bisawt.app"],
+        "components": [
+          {
+            "/": "/",
+            "comment": "The pages the apps have, in Arabic and English: the listen page, a surah and an ayah (scripts/app-links.test.ts). About, privacy, terms, support and the app page stay on the web."
+          },
+          { "/": "/ar" },
+          { "/": "/ar/*/*" },
+          { "/": "/ar/*/*/*" },
+          { "/": "/en" },
+          { "/": "/en/*/*" },
+          { "/": "/en/*/*/*" }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "srgb:0.49804,0.65490,0.81961,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.21176,0.24706,0.43922,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Word",
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      },
+      "shadow-specializations": [
+        {
+          "value": {
+            "kind": "none",
+            "opacity": 0
+          }
+        },
+        {
+          "appearance": "tinted",
+          "value": {
+            "kind": "neutral",
+            "opacity": 0.5
+          }
+        }
+      ],
+      "specular-specializations": [
+        {
+          "value": false
+        },
+        {
+          "appearance": "tinted",
+          "value": true
+        }
+      ],
+      "layers": [
+        {
+          "name": "Dot",
+          "image-name": "dot.svg",
+          "glass-specializations": [
+            {
+              "value": false
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ],
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.83922,0.50196,0.15686,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:1.00000,0.84314,0.63137,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:1.00000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Glow",
+          "glass": false,
+          "image-name-specializations": [
+            {
+              "value": "glow-day.png"
+            },
+            {
+              "appearance": "dark",
+              "value": "glow-night.png"
+            }
+          ],
+          "hidden-specializations": [
+            {
+              "value": false
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        },
+        {
+          "name": "Word",
+          "image-name": "word.svg",
+          "glass-specializations": [
+            {
+              "value": false
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ],
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.06275,0.08235,0.12157,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.95686,0.93725,0.90588,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:0.74510,1.00000"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Ground",
+      "layers": [
+        {
+          "name": "Ground",
+          "glass": false,
+          "image-name-specializations": [
+            {
+              "value": "ground-day.png"
+            },
+            {
+              "appearance": "dark",
+              "value": "ground-night.png"
+            }
+          ],
+          "hidden-specializations": [
+            {
+              "value": false
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "iOS"
+    ]
+  }
+}

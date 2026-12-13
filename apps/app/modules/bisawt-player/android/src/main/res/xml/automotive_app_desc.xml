@@ -1,0 +1,4 @@
+<!-- Android Auto lists the app as a media app (plugin/android-auto.ts). -->
+<automotiveApp>
+  <uses name="media" />
+</automotiveApp>

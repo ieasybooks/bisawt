@@ -1,0 +1,18 @@
+Bisawt is an app for listening to the Quran: pick a reciter and a surah, then follow the ayat as they're recited. It's free, has no ads, works without an account and collects nothing about you.
+
+• The ayah being recited lights up in the script of the Madinah mushaf and stays in the middle of the screen. Tap any ayah to hear it from its start.
+• 53 reciters, murattal and mujawwad, each with the whole Quran, all reading Hafs from Asim.
+• The surahs line up like stations on a radio dial: scroll to one and tap it to play.
+• The screen takes the sky's colour hour by hour, from Fajr to Isha, following the prayer times in your time zone, without asking where you are.
+• In the car, pick a recent surah, any surah or any reciter on the car's screen. The buttons on the wheel move between surahs, and two on the screen step between ayat. Or ask out loud, in English or Arabic: "Play Surah Al-Kahf by Mishary Alafasy".
+• Download a reciter's whole recitation to listen offline; what you've played recently stays on your device too.
+• Each surah picks up where you left it, the next one follows in the same voice, and if you change reciter, the new one carries on from the same ayah. Listening goes on with the screen locked, and the lock screen and headphones move between surahs.
+• A sleep timer stops at the end of the surah, or after 15, 30 or 60 minutes, without cutting an ayah short.
+• Search surahs and reciters by name or number, in English or Arabic, however they're spelled: Yaseen, Ya-Sin and 36 all find the same surah.
+• An Arabic or English interface, in the Sky, Dark or Light theme.
+
+Listening needs an internet connection, except for what you've downloaded or played recently.
+
+The mushaf's text is checked letter by letter against the King Fahd Complex's. The recitations come from mp3quran.net, each credited to its reciter.
+
+Bisawt is made by EasyBooks, and its code is open.

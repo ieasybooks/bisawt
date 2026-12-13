@@ -1,0 +1,21 @@
+// The bisawt-web Worker: the web export (dist, finished by scripts/web-release.ts)
+// as static assets, and worker/index.ts for every address that isn't a file.
+// ieasybooks/infrastructure owns its custom domain (cloudflare/bisawt.tf), so it
+// has no routes here. See docs/web-deployment.md.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "bisawt-web",
+  "account_id": "aaed7434338705aa46de5e4e3575e02b",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-04",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Files are served by their exact names: the Worker serves every page.
+    "html_handling": "none",
+    // The pages as the export rendered them, which only the Worker reads.
+    "run_worker_first": ["/_worker/*"],
+  },
+}

@@ -1,0 +1,70 @@
+import javax.inject.Inject
+
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.bisawt'
+version = '0.1.0'
+
+// The repository's root, where the rules' shared cases and the catalog are.
+def repo = file('../../../../..')
+
+android {
+  namespace 'com.bisawt.player'
+  testOptions {
+    unitTests.all {
+      systemProperty 'bisawt.repo', repo.absolutePath
+      // The tests read the shared cases and the catalog as they run, so Gradle runs them again when these change.
+      inputs.files("$repo/packages/player/src/cases.json", "$repo/packages/catalog/src/cases.json", "$repo/apps/app/modules/bisawt-player/staying.json", "$repo/apps/app/modules/bisawt-player/voice.json", "$repo/apps/app/modules/bisawt-player/car.json", "$repo/apps/app/modules/bisawt-player/words.json", "$repo/packages/quran/src/search.json", "$repo/packages/catalog/catalog.json", "$repo/packages/catalog/src/surahs.json", "$repo/packages/quran/src/surah-spellings.json", "$repo/packages/quran/src/reciter-spellings.json")
+    }
+  }
+}
+
+// The app carries the catalog, so even a first launch from the car has everything, the spellings a spoken request's names are found by,
+// the player's own words (words.json), and the surahs' pictures the lock screen and the car show (scripts/surah-art.ts), in a folder of their own.
+abstract class BundleCatalog extends DefaultTask {
+  @InputFiles
+  abstract ConfigurableFileCollection getSources()
+
+  @InputDirectory
+  abstract DirectoryProperty getArtwork()
+
+  @OutputDirectory
+  abstract DirectoryProperty getOutputDir()
+
+  @Inject
+  abstract FileSystemOperations getFiles()
+
+  @TaskAction
+  void copy() {
+    files.sync {
+      from(sources)
+      from(artwork) { into('artwork') }
+      into(outputDir)
+    }
+  }
+}
+
+def bundleCatalog = tasks.register('bundleCatalog', BundleCatalog) {
+  sources.from("$repo/packages/catalog/catalog.json", "$repo/packages/catalog/src/surahs.json", "$repo/packages/quran/src/surah-spellings.json", "$repo/packages/quran/src/reciter-spellings.json", "$repo/apps/app/modules/bisawt-player/words.json")
+  artwork = file('../artwork')
+  outputDir = layout.buildDirectory.dir('generated/catalog')
+}
+
+androidComponents {
+  onVariants(selector().all()) { variant ->
+    variant.sources.assets.addGeneratedSourceDirectory(bundleCatalog) { it.outputDir }
+  }
+}
+
+dependencies {
+  implementation 'androidx.media3:media3-exoplayer:1.11.1'
+  implementation 'androidx.media3:media3-session:1.11.1'
+  testImplementation 'junit:junit:4.13.2'
+  // Android's own org.json is a stub in unit tests.
+  testImplementation 'org.json:json:20250517'
+  // Android's collation is ICU's, which the car's lists order reciters by.
+  testImplementation 'com.ibm.icu:icu4j:77.1'
+}
