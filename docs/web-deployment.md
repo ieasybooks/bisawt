@@ -87,7 +87,11 @@ Expo names the files of packages under `node_modules/.bun` by folders with `@` a
 
 ### Headers
 
-Pages carry a Content-Security-Policy: scripts from the site and its pages' inline scripts by their hashes; `'wasm-unsafe-eval'` for Skia's WebAssembly; styles inline, as React Native Web sets them; recitations and the catalog from `bisawt-audio.ieasybooks.com` (`media-src`, `connect-src`); no plugins, no base, no forms, and no framing. Every page and file has `X-Content-Type-Options: nosniff`; the Worker's redirects, which have no body, don't. HSTS comes from the zone, as for every ieasybooks.com address. The bucket's CORS allows only `https://bisawt.ieasybooks.com`, so on localhost the app can't refresh its catalog and keeps the one it ships; playing needs no CORS.
+Pages carry a Content-Security-Policy: scripts from the site and its pages' inline scripts by their hashes; `'wasm-unsafe-eval'` for Skia's WebAssembly; the visit statistics' beacon from `static.cloudflareinsights.com`, which reports to `cloudflareinsights.com` (`connect-src`); styles inline, as React Native Web sets them; recitations and the catalog from `bisawt-audio.ieasybooks.com` (`media-src`, `connect-src`); no plugins, no base, no forms, and no framing. Every page and file has `X-Content-Type-Options: nosniff`; the Worker's redirects, which have no body, don't. HSTS comes from the zone, as for every ieasybooks.com address. The bucket's CORS allows only `https://bisawt.ieasybooks.com`, so on localhost the app can't refresh its catalog and keeps the one it ships; playing needs no CORS.
+
+### Visit statistics
+
+The site counts its visits with Cloudflare's Web Analytics, as mofied.com and shawared.com do: the ieasybooks.com zone has it on (`cloudflare_web_analytics_site` with `auto_install` in `ieasybooks/infrastructure`), and Cloudflare writes its beacon into each page as it serves it. It sets no cookies and keeps aggregate numbers only: visits, pages, countries, referrers and how fast pages load, on the Cloudflare dashboard's Web Analytics page for the zone, filtered by `bisawt.ieasybooks.com`. The privacy policy says so (`apps/app/src/about/texts.ts`), and the apps collect nothing. Local builds and the browser checks run without it.
 
 ## The first visit
 

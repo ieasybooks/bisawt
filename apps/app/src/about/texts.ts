@@ -32,7 +32,7 @@ const EMAIL = `[${CONTACT}](mailto:${CONTACT})`;
 const HOST = new URL(SITE).host;
 
 /** Change with the page. */
-export const UPDATED: Record<Lang, string> = { ar: "١٢ ديسمبر ٢٠٢٦", en: "12 December 2026" };
+export const UPDATED: Record<Lang, string> = { ar: "١٤ ديسمبر ٢٠٢٦", en: "14 December 2026" };
 
 export const TEXTS: Record<PageName, Record<Lang, PageText>> = {
   about: {
@@ -155,9 +155,9 @@ export const TEXTS: Record<PageName, Record<Lang, PageText>> = {
           ],
         },
         {
-          title: "لا إعلانات ولا إحصاءات",
+          title: "لا إعلانات ولا تتبّع",
           body: [
-            "لا يعرض بصوت إعلانات، ولا يجمع إحصاءات، ولا يتتبّعك في التطبيقات أو المواقع الأخرى. ولا نرى إلا تقارير الأعطال التي يجمعها متجرا آبل وجوجل، إن سمحت لجهازك بمشاركتها مع المطوّرين.",
+            `لا يعرض بصوت إعلانات، ولا يتتبّعك في التطبيقات أو المواقع الأخرى. ولا يجمع التطبيق إحصاءات. أمّا موقع ${HOST} فيجمع إحصاءات إجمالية عن زياراته وسرعة تحميل صفحاته، دون ملفات تعريف الارتباط. ولا نرى من التطبيق إلا تقارير الأعطال التي يجمعها متجرا آبل وجوجل، إن سمحت لجهازك بمشاركتها مع المطوّرين.`,
           ],
         },
         {
@@ -193,9 +193,9 @@ export const TEXTS: Record<PageName, Record<Lang, PageText>> = {
           ],
         },
         {
-          title: "No ads, no analytics",
+          title: "No ads, no tracking",
           body: [
-            "Bisawt shows no ads, collects no analytics and doesn't track you across apps or websites. The only crash reports we see are the ones Apple's and Google's stores collect, if you let your device share them with developers.",
+            `Bisawt shows no ads and doesn't track you across apps or websites. The app collects no analytics. The ${HOST} website keeps aggregate statistics on its visits and how fast its pages load, without cookies. The only crash reports we see from the app are the ones Apple's and Google's stores collect, if you let your device share them with developers.`,
           ],
         },
         {

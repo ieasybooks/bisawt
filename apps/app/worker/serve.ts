@@ -36,18 +36,25 @@ export function withHead(html: string, lang: Lang, head: string): string {
 }
 
 /**
- * A page's security headers. Scripts are the site's own, and its pages' inline ones by their hashes; Skia
- * compiles WebAssembly. React Native Web sets styles inline. The recitations and the refreshed catalog come
- * from our storage. No one frames the site.
+ * Where Cloudflare's visit statistics (Web Analytics) load their beacon from and send what it measures: the
+ * ieasybooks.com zone has them on, and Cloudflare writes the beacon into each page as it serves it.
+ */
+const STATISTICS = { script: "https://static.cloudflareinsights.com", report: "https://cloudflareinsights.com" };
+
+/**
+ * A page's security headers. Scripts are the site's own, its pages' inline ones by their hashes, and the visit
+ * statistics' beacon, which Cloudflare puts in each page and which reports to Cloudflare; Skia compiles
+ * WebAssembly. React Native Web sets styles inline. The recitations and the refreshed catalog come from our
+ * storage. No one frames the site.
  */
 function securityHeaders(site: Site): Record<string, string> {
   const csp = [
     "default-src 'self'",
-    `script-src 'self' 'wasm-unsafe-eval' ${site.scripts.map((hash) => `'${hash}'`).join(" ")}`.trim(),
+    `script-src 'self' 'wasm-unsafe-eval' ${STATISTICS.script} ${site.scripts.map((hash) => `'${hash}'`).join(" ")}`.trim(),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    `connect-src 'self' ${site.audio}`,
+    `connect-src 'self' ${site.audio} ${STATISTICS.report}`,
     `media-src 'self' ${site.audio}`,
     "object-src 'none'",
     "base-uri 'none'",
