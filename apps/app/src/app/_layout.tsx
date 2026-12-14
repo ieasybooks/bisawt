@@ -37,7 +37,9 @@ function Root() {
     document.documentElement.lang = lang;
     document.documentElement.dir = dir;
     document.body.style.backgroundColor = palette.h;
-  }, [lang, dir, palette.h]);
+    // The browser's bar, in the sky at the page's top (app/+html.tsx).
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", palette.t);
+  }, [lang, dir, palette.h, palette.t]);
   return (
     <Dir
       dir={dir}

@@ -590,8 +590,9 @@ test("the ⋯ sheet sets the theme and the sleep timer, and shows what Share sen
   await page.getByRole("button", { name: "المزيد" }).first().click();
   await expect(page.getByText("البقرة · من الآية ٢٥٠ · بصوت مشاري العفاسي")).toBeVisible();
   await page.getByRole("button", { name: "داكن" }).click();
-  // Dark's ground, which stays the next time.
+  // Dark's ground, which stays the next time, and the top of it for the browser's bar.
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(17, 23, 35)");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0b0f17");
   await page.getByRole("button", { name: "ربع ساعة" }).click();
   await expect(page.getByText(/^تتوقف التلاوة بعد/)).toBeVisible();
   await page.getByRole("button", { name: "إلغاء" }).click();

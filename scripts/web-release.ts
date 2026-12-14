@@ -138,6 +138,7 @@ export function missingPage(lang: Lang): string {
   return [
     `<!DOCTYPE html><html lang="${lang}" dir="${dirOf(lang)}"><head><meta charSet="utf-8"/>`,
     '<meta name="viewport" content="width=device-width, initial-scale=1"/>',
+    `<meta name="theme-color" content="${STATIC_SKY.t}"/>`,
     missingTags(lang),
     iconTags,
     `<style>\n${css}\n</style></head><body>`,
