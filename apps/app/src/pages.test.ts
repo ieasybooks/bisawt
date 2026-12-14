@@ -84,12 +84,19 @@ test("an ayah's head is its surah's page, shared from the ayah", () => {
   expect(attribute(head, 'property="og:url"')).toBe("https://bisawt.ieasybooks.com/en/alafasy/al-kahf/10");
 });
 
-test("the other pages have no picture, and a missing one keeps out of search", () => {
+test("the other pages show the site's wide card in their language, and a missing one keeps out of search", () => {
   const head = headTags(at("/en") as never);
   expect(attribute(head, 'property="og:description"')).toBe(
     "Pick a reciter and a surah, and follow the ayat as they're recited. Free, with no ads and no sign-up.",
   );
-  expect(attribute(head, 'property="og:image"')).toBeUndefined();
+  expect(attribute(head, 'property="og:image"')).toBe("https://bisawt.ieasybooks.com/share/en.png");
+  expect(attribute(head, 'property="og:image:width"')).toBe("1200");
+  expect(attribute(head, 'property="og:image:height"')).toBe("630");
+  expect(attribute(head, 'property="og:image:alt"')).toBe("Bisawt · Listen to the Quran");
+  expect(attribute(head, 'name="twitter:card"')).toBe("summary_large_image");
+  const about = headTags(at("/ar/about") as never);
+  expect(attribute(about, 'property="og:image"')).toBe("https://bisawt.ieasybooks.com/share/ar.png");
+  expect(attribute(about, 'property="og:image:alt"')).toBe("بصوت · استمع إلى القرآن الكريم");
   expect(missingTags("ar")).toBe('<title>لم نجد هذه الصفحة · بصوت</title><meta name="robots" content="noindex"/>');
 });
 

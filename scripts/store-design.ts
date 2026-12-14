@@ -117,7 +117,7 @@ function layout(device: Device, scene: SceneName, ar: boolean): Layout {
 
 // One tick for each ayah in Al-Baqarah. Sweep clockwise like the player's
 // progress ring, then turn the whole scale so ayah 255 points at the device.
-function dial(width: number, height: number, [x, y, radius, pointer]: Layout["dial"], ayah: number, sky?: Sky) {
+export function dial(width: number, height: number, [x, y, radius, pointer]: Layout["dial"], ayah: number, sky?: Sky) {
   const count = 286;
   const circumference = 2 * Math.PI * 944;
   const ticks = Array.from({ length: count }, (_, i) => {
