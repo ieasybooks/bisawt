@@ -131,7 +131,8 @@ The first build makes the App Store profile, with the App ID's capabilities. Whe
 1. [My apps](https://developer.huawei.com/consumer/en/service/josp/agc/index.html) › Android › Release › New app: APK, mobile phone, the name in `apps/app/store/ar/name.txt`, App, Arabic. Category Apps › Education › Learning, which only Huawei's support can change later.
 2. App signing: left off, so the APK keeps its own signature, the shared upload key, as Shawared's does. Android updates an app only from the same signer, so that key is Bisawt's signature on AppGallery for good.
 3. The draft version: the age rating (3+, not only for children), the privacy policy (`https://bisawt.ieasybooks.com/ar/privacy`) and the data subject rights page (`https://bisawt.ieasybooks.com/ar/support`), as `store.json`'s audit expects; no personal data collected, no generative AI.
-4. The app ID is in `apps/app/store/store.json` (`"appGallery": { "appId": "120252571" }`), which every `store check` needs.
+4. **Compatible devices**: mobile phones and tablets, without Windows, which Shawared and Mofied list too. **Countries and regions**: every one but China mainland, as on the App Store, with the regions AppGallery adds later. Huawei installs a version on the devices it's listed for. 0.2.0 went to review listed for Windows alone and in China mainland too, and on 14 December 2026 Huawei refused it because it didn't install on a MateBook 14s, a Windows laptop. Both settings were corrected through the Publishing API (`PUT /publish/v2/app-info`), which reads the later regions as `ALL` but takes them as `OTHER`.
+5. The app ID is in `apps/app/store/store.json` (`"appGallery": { "appId": "120252571" }`), which every `store check` needs.
 
 **The first AAB, and Android Auto's review**
 
