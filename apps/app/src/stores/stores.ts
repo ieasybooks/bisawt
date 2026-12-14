@@ -2,9 +2,10 @@
 // (app/+html.tsx): Safari's own banner on iPhones and iPads, the app bar above
 // the page in other phones' browsers (AppBar.tsx), and /app, the address to
 // share for the apps, which sends a phone on to its store and shows a computer
-// the stores' badges (AppPage.web.tsx). A store that doesn't list the app yet
-// has no ID here, and nothing on the site points to it: with none, there is no
-// banner, no bar and no /app. See docs/web-deployment.md.
+// the stores' badges (AppPage.web.tsx). A store has its ID here once the app
+// is sent to it, and its link works once the store publishes the app; a store
+// without one isn't offered, and with none there is no banner, no bar and no
+// /app. See docs/web-deployment.md.
 import app from "../../app.json";
 import { SITE } from "../site";
 
@@ -12,15 +13,15 @@ const STORE_NAMES = ["appStore", "googlePlay", "appGallery"] as const;
 export type Store = (typeof STORE_NAMES)[number];
 
 /**
- * Each store's ID for the apps, set once it lists them (docs/web-deployment.md), and null until then: App Store
+ * Each store's ID for the apps, set once they're sent to it (docs/web-deployment.md), and null until then: App Store
  * Connect's Apple ID for the app (digits), Google Play's package name (app.json's android.package), and AppGallery
  * Connect's app ID (store/store.json's appGallery.appId, which the release needs from the start). stores.test.ts
  * holds the last two to them.
  */
 const IDS: Record<Store, string | null> = {
   appStore: "6846524156",
-  googlePlay: null,
-  appGallery: null,
+  googlePlay: "com.bisawt.app",
+  appGallery: "120252571",
 };
 
 const ADDRESSES: Record<Store, (id: string) => string> = {
