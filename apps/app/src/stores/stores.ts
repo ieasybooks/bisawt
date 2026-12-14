@@ -18,7 +18,7 @@ export type Store = (typeof STORE_NAMES)[number];
  * holds the last two to them.
  */
 const IDS: Record<Store, string | null> = {
-  appStore: null,
+  appStore: "6846524156",
   googlePlay: null,
   appGallery: null,
 };
