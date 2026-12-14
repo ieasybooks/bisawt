@@ -10,7 +10,9 @@ import { WIDE } from "../ui/viewport";
 
 // The document around every web page, rendered ahead of time (web only). The
 // page fills the window, and dvh follows a phone browser's toolbars so the
-// ring stays on screen. The Worker writes each page's language and direction
+// ring stays on screen. Phones' browsers paint their own bar in the sky at
+// the page's top (theme-color), which app/_layout.tsx keeps as the sky
+// changes. The Worker writes each page's language and direction
 // into it (worker/serve.ts), and the app keeps them as the address changes.
 //
 // Once a store lists the apps (stores/stores.ts), phones' browsers are offered
@@ -35,6 +37,7 @@ export default function Root({ children, pathname }: { children: ReactNode; path
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content={STATIC_SKY.t} />
         {/* The app page sends a phone on to its store before the app's scripts run. */}
         {offered && appPage && <script dangerouslySetInnerHTML={{ __html: storeRedirect }} />}
         {APP_STORE_ID && !appPage && (

@@ -5,6 +5,7 @@ import { dirname, join, relative } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import { headTags, pageAt, type WebPage } from "../apps/app/src/pages";
 import { SITE } from "../apps/app/src/site";
+import { STATIC_SKY } from "../apps/app/src/theme/sky";
 import { DOCUMENT_START } from "../apps/app/worker/site";
 import { encodedAssetAddresses, headersFor, inlineScripts, limitProblems, missingPage, sitemap, takePages } from "./web-release.ts";
 
@@ -77,6 +78,7 @@ test("the not-found page keeps out of search and leads to the listen page, in it
   const ar = missingPage("ar");
   expect(ar).toContain('<html lang="ar" dir="rtl">');
   expect(ar).toContain('<meta name="robots" content="noindex"/>');
+  expect(ar).toContain(`<meta name="theme-color" content="${STATIC_SKY.t}"/>`);
   expect(ar).toContain('<a href="/ar">عد إلى الاستماع</a>');
   expect(ar).not.toContain("<script");
 });

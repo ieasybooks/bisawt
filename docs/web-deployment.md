@@ -26,6 +26,8 @@ Expo renders a page per route and language. The app reads its address only once 
 
 The not-found page is a page of its own (`scripts/web-release.ts`), without the app's scripts, which would read its address and turn it into another page. It shows a line and a way to the listen page on the morning sky, in the system's font.
 
+Every page names the colour at the top of its sky as its `theme-color`, which phones' browsers paint their own bar in: the morning sky's as rendered, then the sky's or the theme's as the app runs (`app/_layout.tsx`), so the bar and the page meet without a seam.
+
 The apps and the web take new reciters from the catalog in our storage, which can list them before the site deploys again, and share links to them. They open a link to a reciter their catalog doesn't list yet with the reciter at hand, until the refreshed catalog has him. So the site answers a surah's address for a reciter it doesn't list (an id of lower-case letters, digits and hyphens) with the surah's page, under a head that names only the surah and keeps it out of search, rather than a 404.
 
 ## App links
