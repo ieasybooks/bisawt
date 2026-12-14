@@ -94,6 +94,14 @@ export const surahPicture = (surah: number) => `/surahs/${String(surah).padStart
 /** Its side, in px. */
 export const PICTURE_SIZE = 600;
 
+/**
+ * The site's card, which every other page's link preview shows in the page's language: the app's word on the dial
+ * at night, with its line under it (scripts/share-card.ts, into apps/app/public).
+ */
+export const shareCard = (lang: Lang) => `/share/${lang}.png`;
+/** Its size, in px: the wide picture link previews show largest. */
+export const CARD = { width: 1200, height: 630 } as const;
+
 const LOCALES: Record<Lang, string> = { ar: "ar_AR", en: "en_US" };
 
 const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
@@ -105,7 +113,8 @@ const link = (attributes: string, href: string) => `<link ${attributes} href="${
 /**
  * The tags a page's head carries: its title and description; its canonical address and its address in each
  * language, in Arabic and English, Arabic being the one for other languages, as it's the app's own; and its Open
- * Graph card, with the surah's picture on a surah's page. An ayah's page is its surah's, so it names the surah's
+ * Graph card: the surah's picture on a surah's page, small beside its title, and the site's card, wide, on every
+ * other page. An ayah's page is its surah's, so it names the surah's
  * address as canonical, and the ayah's as the one shared. The app page, which sends phones on to the stores, stays
  * out of search.
  */
@@ -136,9 +145,17 @@ export function headTags(page: WebPage): string {
       meta("property", "og:image:height", PICTURE_SIZE),
       meta("property", "og:image:alt", SURAHS[page.surah - 1]!.ar),
     );
+  } else {
+    tags.push(
+      meta("property", "og:image", SITE + shareCard(lang)),
+      meta("property", "og:image:type", "image/png"),
+      meta("property", "og:image:width", CARD.width),
+      meta("property", "og:image:height", CARD.height),
+      meta("property", "og:image:alt", `${t(lang, "appName")} · ${t(lang, "tagline")}`),
+    );
   }
   if (page.kind === "app") tags.push(meta("name", "robots", "noindex"));
-  tags.push(meta("name", "twitter:card", "summary"));
+  tags.push(meta("name", "twitter:card", page.kind === "surah" ? "summary" : "summary_large_image"));
   return tags.join("");
 }
 
