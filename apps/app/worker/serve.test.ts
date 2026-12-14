@@ -113,12 +113,12 @@ test("until a store lists the apps, neither the app page nor /app is there", asy
   }
 });
 
-test("pages allow only the site's scripts, its pages' inline ones, and our storage's audio", async () => {
+test("pages allow only the site's scripts, its pages' inline ones, the visit statistics' beacon, and our storage's audio", async () => {
   const { get } = worker();
   const csp = (await get("/en")).headers.get("content-security-policy")!;
-  expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval' 'sha256-abc='");
-  expect(csp).toContain("media-src 'self' https://audio.example");
-  expect(csp).toContain("connect-src 'self' https://audio.example");
+  expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com 'sha256-abc='");
+  expect(csp).toContain("media-src 'self' https://audio.example;");
+  expect(csp).toContain("connect-src 'self' https://audio.example https://cloudflareinsights.com;");
   expect(csp).toContain("frame-ancestors 'none'");
   expect((await get("/nowhere")).headers.get("x-content-type-options")).toBe("nosniff");
 });
