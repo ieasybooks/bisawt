@@ -28,7 +28,7 @@ ENTITLEMENTS = File.join(IOS_PROJECT, IOS_NAME, "#{IOS_NAME}.entitlements")
 CAPABILITIES = {
   "com.apple.developer.siri" => "Siri",
   "com.apple.developer.associated-domains" => "Associated Domains",
-  "com.apple.developer.carplay-audio" => "CarPlay Audio, under Additional Capabilities once Apple grants it"
+  "com.apple.developer.carplay-audio" => "CarPlay Audio App (CarPlay framework)"
 }.freeze
 OUTPUT = File.join(ROOT, "build/release")
 
@@ -128,7 +128,7 @@ platform :ios do
       # Reuses the App Store profile for the certificate, or creates one. A
       # profile includes the App ID's capabilities as they were when it was
       # made, so one made before a capability the app now asks for was turned
-      # on (CarPlay, once Apple grants it) is made again, once. No readonly:
+      # on (as CarPlay was) is made again, once. No readonly:
       # sigh refuses it beside force, even when both are false.
       profile_for = lambda do |force|
         get_provisioning_profile(

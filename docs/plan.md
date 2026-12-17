@@ -303,4 +303,6 @@ On 12 December the launch was prepared, and the stores set up:
 
 On 13 December the closed test was dropped, as Bisawt has no testing: Google Play and AppGallery publish each release once they approve it. The app's setup went back to Google's review without it, and the first Android build goes to review with the first release, Android Auto's review with it. The same day, 0.2.0 went to review in all three stores.
 
+On 14 December the App Store published 0.2.0. AppGallery had tested it on a Windows laptop, as it was listed for Windows alone, and it went back to review listed for phones and tablets. Google Play published it after Android Auto's review. On 17 December Apple granted the CarPlay audio entitlement: every iOS build now carries it, and 0.3.0 brings CarPlay to the App Store.
+
 _Agreed in conversation, 6–8 December 2026. Screens are from the working mocks, with Mishary Alafasy's recitation of Al-Baqarah. The mocks still centre the ayat; v1 justifies them._
