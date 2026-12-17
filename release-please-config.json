@@ -7,7 +7,7 @@
   "plugins": ["node-workspace"],
   "packages": {
     "apps/app": {
-      "component": "apps",
+      "package-name": "",
       "include-component-in-tag": false
     },
     "packages/catalog": {
