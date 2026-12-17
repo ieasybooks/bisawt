@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/ieasybooks/bisawt/compare/v0.2.0...v0.3.0) (2026-12-17)
+
+
+### Features
+
+* Bisawt plays in CarPlay ([#13](https://github.com/ieasybooks/bisawt/issues/13)) ([4225d36](https://github.com/ieasybooks/bisawt/commit/4225d363da1d32917ffa52b4c6b29f3b73dafae3))
+
 ## [0.2.0](https://github.com/ieasybooks/bisawt/compare/v0.1.0...v0.2.0) (2026-12-13)
 
 
