@@ -150,9 +150,9 @@ The release pull request raises the apps to 0.2.0, and the first release notes a
 - **Google Play**: Google takes only a draft for an app it has never published, so the release goes up as a draft, as the job's notice says: send it for review in the Publishing overview (**Send changes for review**). With Managed publishing off, Google publishes it once approved, as it does every release after it, which goes into review by itself.
 - **AppGallery**: the release goes live as soon as Huawei approves it.
 
-### CarPlay, once Apple grants it
+### CarPlay
 
-Apple grants CarPlay audio as a managed capability of the App ID. Turn on **CarPlay Audio** for `com.bisawt.app` (Identifiers › the App ID › Additional Capabilities) and set `CARPLAY_GRANTED` to `true` in `apps/app/modules/bisawt-player/plugin/carplay.ts` (`feat: …`, so it releases). The next release's **Build iOS** finds the App Store profile without `com.apple.developer.carplay-audio` and makes it again with it. fastlane's `template_name`, the old way to ask for an entitlement Apple grants, has done nothing since Apple dropped it from its API in May 2025.
+Apple grants CarPlay audio on request, as a managed capability of the App ID, and granted Bisawt's on 17 December 2026. **CarPlay Audio App (CarPlay framework)** is on for `com.bisawt.app` (Identifiers › the App ID › Capabilities), and every iOS build asks for `com.apple.developer.carplay-audio` (`apps/app/modules/bisawt-player/plugin/carplay.ts`). Turning it on invalidated the App ID's profiles, so the next release's **Build iOS** makes the App Store profile again, with it. fastlane's `template_name`, the old way to ask for an entitlement Apple grants, has done nothing since Apple dropped it from its API in May 2025.
 
 ### When bisawt.com comes
 
